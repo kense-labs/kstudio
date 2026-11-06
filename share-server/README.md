@@ -1,23 +1,28 @@
-# Muxin share server
+# KStudio pairing server
 
-Introduces the two sides of a shared session (WebRTC signaling) and serves
-the page that joins one from a browser. muxin.dev does the same for
-everyone; this is for running your own, and for tests. It never sees
-what's shared: the share's secret is after the `#` in the link, which
-browsers don't send, and both sides check each other's certificates end to
-end. The interface (a few JSON calls) is described in `src/share/signal.rs`.
+Introduces a Mac and an iPad for one-off pairing over WebRTC, and provides
+local test endpoints for iPad alert delivery. `kstudio.dev` provides the same
+interfaces in production; this server is for self-hosting and tests.
+
+The pairing secret stays after the `#` in the link, which browsers do not send,
+and both devices check each other's certificates end to end. The server cannot
+pair itself or inspect their traffic. The signaling interface is described in
+`src/share/signal.rs`.
 
 ```sh
-cargo run -p muxin-share-server            # http://127.0.0.1:8787
-MUXIN_SHARE_SERVER=http://127.0.0.1:8787 cargo run    # Muxin, sharing through it
+cargo run -p kstudio-share-server                  # http://127.0.0.1:8787
+KSTUDIO_SHARE_SERVER=http://127.0.0.1:8787 cargo run  # KStudio pairing through it
 ```
+
+`KSTUDIO_SHARE_SERVER` and the `/share/v1` paths are established protocol names;
+they remain unchanged for compatibility with the iPad app.
 
 ## Running it for real
 
-Browsers need https, so put it behind a proxy with TLS. With Caddy:
+Use HTTPS outside local development, for example behind Caddy:
 
 ```
-share.example.com {
+pair.example.com {
     reverse_proxy 127.0.0.1:8787
 }
 ```
@@ -29,18 +34,18 @@ networks), run a TURN relay such as coturn and tell the server about it:
 # /etc/turnserver.conf
 use-auth-secret
 static-auth-secret=<a long random secret>
-realm=share.example.com
+realm=pair.example.com
 listening-port=3478
 fingerprint
 no-cli
 ```
 
 ```sh
-MUXIN_SHARE_LISTEN=127.0.0.1:8787 \
-MUXIN_SHARE_STUN=stun:share.example.com:3478 \
-MUXIN_SHARE_TURN=turn:share.example.com:3478 \
-MUXIN_SHARE_TURN_SECRET=<the same secret> \
-muxin-share-server
+KSTUDIO_SHARE_LISTEN=127.0.0.1:8787 \
+KSTUDIO_SHARE_STUN=stun:pair.example.com:3478 \
+KSTUDIO_SHARE_TURN=turn:pair.example.com:3478 \
+KSTUDIO_SHARE_TURN_SECRET=<the same secret> \
+kstudio-share-server
 ```
 
 Each side gets TURN credentials of its own that last a day (coturn's REST
@@ -48,12 +53,11 @@ scheme). The relay only ever carries encrypted traffic.
 
 ## Endpoints
 
-- `/s`: the join page (the link is `https://<server>/s#1.<ticket>`), with its files under `/share/`.
-- `/share/v1/...`: the introductions (see `src/share/signal.rs`).
+- `/share/v1/...`: one-off Mac/iPad introductions (see `src/share/signal.rs`).
+- `/push/v1/devices`: registers a test push device.
+- `/push/v1/send`: accepts an encrypted test alert.
+- `/push/v1/sent`: reads retained test alerts; this local server does not send
+  them to Apple Push Notification service.
 - `/healthz`: `ok`.
 
-## muxin.dev
-
-The website serves the same page from its own repository (`public/share/`
-and `resources/views/share/join.blade.php`) and the same interface
-(`app/Share`). Copy changes to `web/` there too.
+There is no browser join page or public session-sharing endpoint.

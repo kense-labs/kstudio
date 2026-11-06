@@ -1,4 +1,4 @@
-//! DigitalOcean's API (v2), for the few things Muxin does there: who's signed
+//! DigitalOcean's API (v2), for the few things KStudio does there: who's signed
 //! in, which regions and sizes exist, the account's SSH keys, and creating,
 //! reading, powering and destroying droplets.
 
@@ -78,7 +78,10 @@ pub struct SshKey {
 
 impl Client {
     pub fn new(token: String) -> Client {
-        let http = reqwest::Client::builder().timeout(Duration::from_secs(30)).build().unwrap_or_default();
+        let http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(30))
+            .build()
+            .unwrap_or_default();
         Client { http, token }
     }
 
@@ -87,28 +90,41 @@ impl Client {
             .http
             .request(method, format!("{API}{path}"))
             .bearer_auth(&self.token)
-            .header("User-Agent", concat!("muxen/", env!("CARGO_PKG_VERSION")));
+            .header("User-Agent", concat!("kstudio/", env!("CARGO_PKG_VERSION")));
         if let Some(b) = body {
             req = req.json(&b);
         }
         let resp = req.send().await.map_err(|e| {
             if e.is_timeout() {
-                "DigitalOcean didn't answer within 30 seconds. Try again in a moment.".to_string()
+                "DigitalOcean 未在 30 秒内响应，请稍后重试。".to_string()
             } else {
-                format!("Couldn't reach DigitalOcean: {}", root_cause(&e))
+                format!("无法连接 DigitalOcean：{}", root_cause(&e))
             }
         })?;
         let status = resp.status();
         let text = resp.text().await.unwrap_or_default();
         if status.is_success() {
-            return Ok(if text.trim().is_empty() { Value::Null } else { serde_json::from_str(&text).unwrap_or(Value::Null) });
+            return Ok(if text.trim().is_empty() {
+                Value::Null
+            } else {
+                serde_json::from_str(&text).unwrap_or(Value::Null)
+            });
         }
-        let message = serde_json::from_str::<Value>(&text).ok().and_then(|v| v["message"].as_str().map(str::to_string)).unwrap_or_default();
+        let message = serde_json::from_str::<Value>(&text)
+            .ok()
+            .and_then(|v| v["message"].as_str().map(str::to_string))
+            .unwrap_or_default();
         Err(match status {
-            StatusCode::UNAUTHORIZED => "DigitalOcean didn't accept the sign-in. Connect again in Settings › Cloud.".into(),
-            StatusCode::FORBIDDEN => format!("DigitalOcean refused: {message} (the token may be read-only)"),
-            StatusCode::TOO_MANY_REQUESTS => "DigitalOcean is rate-limiting requests; try again in a minute.".into(),
-            _ if message.is_empty() => format!("DigitalOcean answered {status}"),
+            StatusCode::UNAUTHORIZED => {
+                "DigitalOcean 未接受登录，请在“设置 › 云服务”中重新连接。".into()
+            }
+            StatusCode::FORBIDDEN => {
+                format!("DigitalOcean 拒绝了请求：{message}（令牌可能只有只读权限）")
+            }
+            StatusCode::TOO_MANY_REQUESTS => {
+                "DigitalOcean 正在限制请求频率，请 1 分钟后重试。".into()
+            }
+            _ if message.is_empty() => format!("DigitalOcean 返回状态 {status}"),
             _ => format!("DigitalOcean: {message}"),
         })
     }
@@ -126,9 +142,16 @@ impl Client {
 
     /// Needs the billing:read permission.
     pub async fn balance(&self) -> Result<Balance, String> {
-        let v = self.call(Method::GET, "/customers/my/balance", None).await?;
+        let v = self
+            .call(Method::GET, "/customers/my/balance", None)
+            .await?;
         // Amounts come as strings ("11.21").
-        let amount = |k: &str| v[k].as_str().and_then(|s| s.parse().ok()).or_else(|| v[k].as_f64()).unwrap_or(0.);
+        let amount = |k: &str| {
+            v[k].as_str()
+                .and_then(|s| s.parse().ok())
+                .or_else(|| v[k].as_f64())
+                .unwrap_or(0.)
+        };
         Ok(Balance {
             month_to_date_usage: amount("month_to_date_usage"),
             month_to_date_balance: amount("month_to_date_balance"),
@@ -138,7 +161,9 @@ impl Client {
     }
 
     pub async fn regions(&self) -> Result<Vec<Region>, String> {
-        let v = self.call(Method::GET, "/regions?per_page=200", None).await?;
+        let v = self
+            .call(Method::GET, "/regions?per_page=200", None)
+            .await?;
         Ok(v["regions"]
             .as_array()
             .into_iter()
@@ -175,22 +200,43 @@ impl Client {
     }
 
     pub async fn ssh_keys(&self) -> Result<Vec<SshKey>, String> {
-        let v = self.call(Method::GET, "/account/keys?per_page=200", None).await?;
+        let v = self
+            .call(Method::GET, "/account/keys?per_page=200", None)
+            .await?;
         Ok(v["ssh_keys"]
             .as_array()
             .into_iter()
             .flatten()
-            .map(|k| SshKey { id: k["id"].as_u64().unwrap_or(0), public_key: k["public_key"].as_str().unwrap_or_default().to_string() })
+            .map(|k| SshKey {
+                id: k["id"].as_u64().unwrap_or(0),
+                public_key: k["public_key"].as_str().unwrap_or_default().to_string(),
+            })
             .collect())
     }
 
     pub async fn add_ssh_key(&self, name: &str, public_key: &str) -> Result<SshKey, String> {
-        let v = self.call(Method::POST, "/account/keys", Some(json!({ "name": name, "public_key": public_key }))).await?;
+        let v = self
+            .call(
+                Method::POST,
+                "/account/keys",
+                Some(json!({ "name": name, "public_key": public_key })),
+            )
+            .await?;
         let k = &v["ssh_key"];
-        Ok(SshKey { id: k["id"].as_u64().unwrap_or(0), public_key: k["public_key"].as_str().unwrap_or_default().to_string() })
+        Ok(SshKey {
+            id: k["id"].as_u64().unwrap_or(0),
+            public_key: k["public_key"].as_str().unwrap_or_default().to_string(),
+        })
     }
 
-    pub async fn create_droplet(&self, name: &str, region: &str, size: &str, ssh_key: u64, user_data: &str) -> Result<Droplet, String> {
+    pub async fn create_droplet(
+        &self,
+        name: &str,
+        region: &str,
+        size: &str,
+        ssh_key: u64,
+        user_data: &str,
+    ) -> Result<Droplet, String> {
         let body = json!({
             "name": name,
             "region": region,
@@ -206,12 +252,17 @@ impl Client {
     }
 
     pub async fn droplet(&self, id: u64) -> Result<Droplet, String> {
-        let v = self.call(Method::GET, &format!("/droplets/{id}"), None).await?;
+        let v = self
+            .call(Method::GET, &format!("/droplets/{id}"), None)
+            .await?;
         Ok(droplet(&v["droplet"]))
     }
 
     pub async fn delete_droplet(&self, id: u64) -> Result<(), String> {
-        match self.call(Method::DELETE, &format!("/droplets/{id}"), None).await {
+        match self
+            .call(Method::DELETE, &format!("/droplets/{id}"), None)
+            .await
+        {
             // Already gone is what was wanted.
             Err(e) if e.contains("404") || e.to_lowercase().contains("not be found") => Ok(()),
             other => other.map(|_| ()),
@@ -220,7 +271,13 @@ impl Client {
 
     /// "power_on", "power_off" (hard) or "shutdown" (clean).
     pub async fn droplet_action(&self, id: u64, action: &str) -> Result<(), String> {
-        self.call(Method::POST, &format!("/droplets/{id}/actions"), Some(json!({ "type": action }))).await.map(|_| ())
+        self.call(
+            Method::POST,
+            &format!("/droplets/{id}/actions"),
+            Some(json!({ "type": action })),
+        )
+        .await
+        .map(|_| ())
     }
 }
 
@@ -234,18 +291,32 @@ fn root_cause(e: &dyn std::error::Error) -> String {
 }
 
 fn strings(v: &Value) -> Vec<String> {
-    v.as_array().into_iter().flatten().filter_map(|s| s.as_str().map(str::to_string)).collect()
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|s| s.as_str().map(str::to_string))
+        .collect()
 }
 
 fn droplet(d: &Value) -> Droplet {
-    let ipv4 = d["networks"]["v4"].as_array().into_iter().flatten().find(|n| n["type"] == "public").and_then(|n| n["ip_address"].as_str()).map(str::to_string);
+    let ipv4 = d["networks"]["v4"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|n| n["type"] == "public")
+        .and_then(|n| n["ip_address"].as_str())
+        .map(str::to_string);
     Droplet {
         id: d["id"].as_u64().unwrap_or(0),
         name: d["name"].as_str().unwrap_or_default().to_string(),
         status: d["status"].as_str().unwrap_or_default().to_string(),
         ipv4,
         region: d["region"]["slug"].as_str().unwrap_or_default().to_string(),
-        size: d["size_slug"].as_str().or(d["size"]["slug"].as_str()).unwrap_or_default().to_string(),
+        size: d["size_slug"]
+            .as_str()
+            .or(d["size"]["slug"].as_str())
+            .unwrap_or_default()
+            .to_string(),
         price_hourly: d["size"]["price_hourly"].as_f64().unwrap_or(0.),
         created_at: d["created_at"].as_str().unwrap_or_default().to_string(),
     }
@@ -269,8 +340,14 @@ mod tests {
             "networks": { "v4": [ { "ip_address": "10.0.0.2", "type": "private" }, { "ip_address": "203.0.113.7", "type": "public" } ] }
         });
         let d = droplet(&v);
-        assert_eq!((d.id, d.ipv4.as_deref(), d.region.as_str(), d.size.as_str()), (7, Some("203.0.113.7"), "nyc3", "s-2vcpu-4gb"));
-        assert!(same_key("ssh-ed25519 AAAA me@mac", "ssh-ed25519 AAAA other comment"));
+        assert_eq!(
+            (d.id, d.ipv4.as_deref(), d.region.as_str(), d.size.as_str()),
+            (7, Some("203.0.113.7"), "nyc3", "s-2vcpu-4gb")
+        );
+        assert!(same_key(
+            "ssh-ed25519 AAAA me@mac",
+            "ssh-ed25519 AAAA other comment"
+        ));
         assert!(!same_key("ssh-ed25519 AAAA", "ssh-ed25519 BBBB"));
     }
 }

@@ -1,6 +1,6 @@
 //! Schedules: a command or an agent session that runs on one of the user's
 //! machines at set times. Each one lives on its machine, kept and run there
-//! by Muxin's agent through the machine's own scheduler (agent/src/schedules.rs),
+//! by KStudio's agent through the machine's own scheduler (agent/src/schedules.rs),
 //! so it runs whether or not this app is open.
 
 use std::sync::Arc;
@@ -48,8 +48,8 @@ pub struct What {
     pub prompt: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    /// The session's command line and the text typed in once it's up
-    /// (worked out by Muxin; the agent runs them as given).
+    /// 会话's command line and the text typed in once it's up
+    /// (worked out by KStudio; the agent runs them as given).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub run: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -131,23 +131,51 @@ pub struct ScheduleInput {
 
 /// "Every 15 minutes", "Every day at 9:00", "Weekdays at 18:30", "Mon, Thu at 7:00".
 pub fn when_text(w: &When) -> String {
-    let at = w.at.as_deref().map(|a| a.trim_start_matches('0').to_string()).map(|a| if a.starts_with(':') { format!("0{a}") } else { a }).unwrap_or_default();
+    let at =
+        w.at.as_deref()
+            .map(|a| a.trim_start_matches('0').to_string())
+            .map(|a| {
+                if a.starts_with(':') {
+                    format!("0{a}")
+                } else {
+                    a
+                }
+            })
+            .unwrap_or_default();
     let n = w.n.unwrap_or(1);
     match w.every.as_str() {
-        "minutes" if n == 1 => "Every minute".into(),
-        "minutes" => format!("Every {n} minutes"),
+        "minutes" if n == 1 => "每分钟".into(),
+        "minutes" => format!("每 {n} 分钟"),
         "hours" => {
-            let minute = w.at.as_deref().and_then(|a| a.split(':').nth(1)).unwrap_or("00");
-            if n == 1 { format!("Every hour at :{minute}") } else { format!("Every {n} hours at :{minute}") }
+            let minute =
+                w.at.as_deref()
+                    .and_then(|a| a.split(':').nth(1))
+                    .unwrap_or("00");
+            if n == 1 {
+                format!("每小时第 {minute} 分钟")
+            } else {
+                format!("每 {n} 小时的第 {minute} 分钟")
+            }
         }
-        "day" => format!("Every day at {at}"),
-        "weekdays" => format!("Weekdays at {at}"),
+        "day" => format!("每天 {at}"),
+        "weekdays" => format!("工作日 {at}"),
         "week" => {
-            let days: Vec<String> = w.days.iter().map(|d| {
-                let mut c = d.chars();
-                c.next().map(|f| f.to_ascii_uppercase().to_string() + &c.take(2).collect::<String>()).unwrap_or_default()
-            }).collect();
-            format!("{} at {at}", days.join(", "))
+            let days: Vec<String> = w
+                .days
+                .iter()
+                .map(|d| match d.as_str() {
+                    "mon" => "周一".into(),
+                    "tue" => "周二".into(),
+                    "wed" => "周三".into(),
+                    "thu" => "周四".into(),
+                    "fri" => "周五".into(),
+                    "sat" => "周六".into(),
+                    "sun" => "周日".into(),
+                    other => other.into(),
+                })
+                .collect();
+            let days = days.join("、");
+            format!("每周{} {at}", days.strip_prefix("周").unwrap_or(&days))
         }
         other => other.to_string(),
     }
@@ -158,7 +186,13 @@ fn new_id() -> String {
     const CHARS: &[u8] = b"abcdefghijkmnpqrstuvwxyz23456789";
     let mut bytes = [0u8; 6];
     let _ = SystemRandom::new().fill(&mut bytes);
-    format!("s-{}", bytes.iter().map(|b| CHARS[*b as usize % CHARS.len()] as char).collect::<String>())
+    format!(
+        "s-{}",
+        bytes
+            .iter()
+            .map(|b| CHARS[*b as usize % CHARS.len()] as char)
+            .collect::<String>()
+    )
 }
 
 impl Engine {
@@ -168,7 +202,7 @@ impl Engine {
             .current()
             .machines
             .iter()
-            // Not offline or disconnected: one not checked yet (just after start) is asked too.
+            // Not offline or disconnected: one 未检查 yet (just after start) is asked too.
             .filter(|m| !m.host.is_empty() && !m.is_down())
             .filter(|m| machine_id.is_none_or(|id| m.id == id))
             .map(|m| (m.id.clone(), m.name.clone()))
@@ -176,10 +210,15 @@ impl Engine {
         let asks = machines.into_iter().map(|(id, name)| {
             let me = self.clone();
             async move {
-                let mut out = MachineSchedules { machine_id: id.clone(), machine: name, ..Default::default() };
+                let mut out = MachineSchedules {
+                    machine_id: id.clone(),
+                    machine: name,
+                    ..Default::default()
+                };
                 match Box::pin(me.schedule_ctl(&id, json!({ "op": "schedules" }))).await {
                     Ok(reply) => {
-                        out.schedules = serde_json::from_value(reply["schedules"].clone()).unwrap_or_default();
+                        out.schedules =
+                            serde_json::from_value(reply["schedules"].clone()).unwrap_or_default();
                         for s in &mut out.schedules {
                             s.when_text = when_text(&s.when);
                         }
@@ -195,49 +234,141 @@ impl Engine {
     }
 
     /// Saves a schedule on a machine (new, or changed when `id` is set).
-    pub async fn schedule_save(self: &Arc<Self>, machine_id: &str, input: ScheduleInput) -> Result<Schedule, String> {
-        let (spec, probe) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    pub async fn schedule_save(
+        self: &Arc<Self>,
+        machine_id: &str,
+        input: ScheduleInput,
+    ) -> Result<Schedule, String> {
+        let (spec, probe) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         let name = input.name.trim().to_string();
         if name.is_empty() {
-            return Err("Give the schedule a name.".into());
+            return Err("请为定时任务命名。".into());
         }
-        let cwd = input.folder.clone().filter(|f| !f.trim().is_empty()).unwrap_or_else(|| "~".into());
-        let what = match (input.command.as_deref().map(str::trim).filter(|c| !c.is_empty()), input.agent.as_deref().filter(|a| !a.is_empty())) {
-            (Some(c), None) => What { kind: "command".into(), command: Some(c.to_string()), cwd: Some(cwd), ..Default::default() },
+        let cwd = input
+            .folder
+            .clone()
+            .filter(|f| !f.trim().is_empty())
+            .unwrap_or_else(|| "~".into());
+        let what = match (
+            input
+                .command
+                .as_deref()
+                .map(str::trim)
+                .filter(|c| !c.is_empty()),
+            input.agent.as_deref().filter(|a| !a.is_empty()),
+        ) {
+            (Some(c), None) => What {
+                kind: "command".into(),
+                command: Some(c.to_string()),
+                cwd: Some(cwd),
+                ..Default::default()
+            },
             (None, Some(a)) => {
-                let kind = super::sessions::agent(a).ok_or_else(|| format!("Unknown agent \"{a}\". Use one of: {}.", super::sessions::AGENTS.iter().map(|k| k.id).collect::<Vec<_>>().join(", ")))?;
-                let prompt = input.prompt.clone().map(|p| p.trim().to_string()).filter(|p| !p.is_empty());
-                let windows = matches!(crate::ops::remote::shell_for(&spec, probe.as_ref()), crate::probe::Shell::Powershell);
+                let kind = super::sessions::agent(a).ok_or_else(|| {
+                    format!(
+                        "未知智能体“{a}”。请使用：{}。",
+                        super::sessions::AGENTS
+                            .iter()
+                            .map(|k| k.id)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                })?;
+                let prompt = input
+                    .prompt
+                    .clone()
+                    .map(|p| p.trim().to_string())
+                    .filter(|p| !p.is_empty());
+                let windows = matches!(
+                    crate::ops::remote::shell_for(&spec, probe.as_ref()),
+                    crate::probe::Shell::Powershell
+                );
                 let (run, send) = super::sessions::launch_line(kind, prompt.as_deref(), windows);
-                What { kind: "agent".into(), cwd: Some(cwd), agent: Some(kind.id.into()), prompt, title: Some(name.clone()), run: Some(run), send, ..Default::default() }
+                What {
+                    kind: "agent".into(),
+                    cwd: Some(cwd),
+                    agent: Some(kind.id.into()),
+                    prompt,
+                    title: Some(name.clone()),
+                    run: Some(run),
+                    send,
+                    ..Default::default()
+                }
             }
-            (Some(_), Some(_)) => return Err("A schedule runs a command or starts an agent, not both.".into()),
-            (None, None) => return Err("Say what it runs: a command, or an agent with a prompt.".into()),
+            (Some(_), Some(_)) => {
+                return Err("定时任务只能运行命令或启动智能体，不能同时执行两者。".into());
+            }
+            (None, None) => {
+                return Err("请指定运行内容：命令，或带提示词的智能体。".into());
+            }
         };
-        let schedule = Schedule { id: input.id.clone().unwrap_or_else(new_id), name, enabled: input.enabled, when: input.when, what, ..Default::default() };
-        let reply = Box::pin(self.schedule_ctl(&spec.id, json!({ "op": "schedule_save", "schedule": schedule }))).await?;
-        let mut saved: Schedule = serde_json::from_value(reply["schedule"].clone()).unwrap_or(schedule);
+        let schedule = Schedule {
+            id: input.id.clone().unwrap_or_else(new_id),
+            name,
+            enabled: input.enabled,
+            when: input.when,
+            what,
+            ..Default::default()
+        };
+        let reply = Box::pin(self.schedule_ctl(
+            &spec.id,
+            json!({ "op": "schedule_save", "schedule": schedule }),
+        ))
+        .await?;
+        let mut saved: Schedule =
+            serde_json::from_value(reply["schedule"].clone()).unwrap_or(schedule);
         saved.when_text = when_text(&saved.when);
         Ok(saved)
     }
 
-    pub async fn schedule_delete(self: &Arc<Self>, machine_id: &str, id: &str) -> Result<(), String> {
-        Box::pin(self.schedule_ctl(machine_id, json!({ "op": "schedule_delete", "schedule_id": id }))).await.map(|_| ())
+    pub async fn schedule_delete(
+        self: &Arc<Self>,
+        machine_id: &str,
+        id: &str,
+    ) -> Result<(), String> {
+        Box::pin(self.schedule_ctl(
+            machine_id,
+            json!({ "op": "schedule_delete", "schedule_id": id }),
+        ))
+        .await
+        .map(|_| ())
     }
 
     /// Runs one now (in the background there).
     pub async fn schedule_run(self: &Arc<Self>, machine_id: &str, id: &str) -> Result<(), String> {
-        Box::pin(self.schedule_ctl(machine_id, json!({ "op": "schedule_run", "schedule_id": id }))).await.map(|_| ())
+        Box::pin(self.schedule_ctl(
+            machine_id,
+            json!({ "op": "schedule_run", "schedule_id": id }),
+        ))
+        .await
+        .map(|_| ())
     }
 
     /// A schedule's runs, and one run's output (the newest, or the one that `started` then).
-    pub async fn schedule_log(self: &Arc<Self>, machine_id: &str, id: &str, started: Option<i64>) -> Result<ScheduleLog, String> {
-        let reply = Box::pin(self.schedule_ctl(machine_id, json!({ "op": "schedule_log", "schedule_id": id, "started": started }))).await?;
-        serde_json::from_value(reply).map_err(|e| format!("The machine answered in a way Muxin can't read: {e}"))
+    pub async fn schedule_log(
+        self: &Arc<Self>,
+        machine_id: &str,
+        id: &str,
+        started: Option<i64>,
+    ) -> Result<ScheduleLog, String> {
+        let reply = Box::pin(self.schedule_ctl(
+            machine_id,
+            json!({ "op": "schedule_log", "schedule_id": id, "started": started }),
+        ))
+        .await?;
+        serde_json::from_value(reply).map_err(|e| format!("机器返回了 KStudio 无法读取的响应：{e}"))
     }
 
-    async fn schedule_ctl(self: &Arc<Self>, machine_id: &str, request: Value) -> Result<Value, String> {
-        let (spec, probe) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    async fn schedule_ctl(
+        self: &Arc<Self>,
+        machine_id: &str,
+        request: Value,
+    ) -> Result<Value, String> {
+        let (spec, probe) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if self.demo_world().is_some() {
             return Ok(demo_reply(&spec.id, &request));
         }
@@ -255,10 +386,10 @@ fn demo_reply(machine_id: &str, request: &Value) -> Value {
         "beacon" => (
             "cron",
             json!([
-                { "id": "s-n8t4qa", "name": "Nightly tests", "enabled": true, "when": { "every": "day", "at": "02:00" },
+                { "id": "s-n8t4qa", "name": "每晚测试", "enabled": true, "when": { "every": "day", "at": "02:00" },
                   "what": { "kind": "command", "command": "cd ~/api && make test", "cwd": "~/api" },
                   "last_run": { "started": hours(8), "ok": true, "exit_code": 0, "seconds": 252 }, "running": false },
-                { "id": "s-d1sk7r", "name": "Disk report", "enabled": true, "when": { "every": "hours", "n": 6, "at": "00:00" },
+                { "id": "s-d1sk7r", "name": "磁盘报告", "enabled": true, "when": { "every": "hours", "n": 6, "at": "00:00" },
                   "what": { "kind": "command", "command": "df -h / /data" },
                   "last_run": { "started": hours(2), "ok": true, "exit_code": 0, "seconds": 1 }, "running": false },
             ]),
@@ -266,7 +397,7 @@ fn demo_reply(machine_id: &str, request: &Value) -> Value {
         "forge" => (
             "launchd",
             json!([
-                { "id": "s-tr1age", "name": "Triage new issues", "enabled": true, "when": { "every": "weekdays", "at": "09:00" },
+                { "id": "s-tr1age", "name": "整理新议题", "enabled": true, "when": { "every": "weekdays", "at": "09:00" },
                   "what": { "kind": "agent", "agent": "claude", "prompt": "Go through new issues in acme/api: label them, and reply to duplicates", "cwd": "~/code/api" },
                   "last_run": { "started": hours(1), "ok": true, "session": "claude-tr1a51" }, "running": false },
             ]),
@@ -312,13 +443,23 @@ mod tests {
 
     #[test]
     fn says_when_in_words() {
-        let w = |every: &str, n: Option<u32>, at: Option<&str>, days: &[&str]| when_text(&When { every: every.into(), n, at: at.map(Into::into), days: days.iter().map(|d| d.to_string()).collect() });
-        assert_eq!(w("minutes", Some(15), None, &[]), "Every 15 minutes");
-        assert_eq!(w("hours", Some(1), Some("00:30"), &[]), "Every hour at :30");
-        assert_eq!(w("day", None, Some("09:00"), &[]), "Every day at 9:00");
-        assert_eq!(w("day", None, Some("00:15"), &[]), "Every day at 0:15");
-        assert_eq!(w("weekdays", None, Some("18:30"), &[]), "Weekdays at 18:30");
-        assert_eq!(w("week", None, Some("07:00"), &["mon", "thu"]), "Mon, Thu at 7:00");
+        let w = |every: &str, n: Option<u32>, at: Option<&str>, days: &[&str]| {
+            when_text(&When {
+                every: every.into(),
+                n,
+                at: at.map(Into::into),
+                days: days.iter().map(|d| d.to_string()).collect(),
+            })
+        };
+        assert_eq!(w("minutes", Some(15), None, &[]), "每 15 分钟");
+        assert_eq!(w("hours", Some(1), Some("00:30"), &[]), "每小时第 30 分钟");
+        assert_eq!(w("day", None, Some("09:00"), &[]), "每天 9:00");
+        assert_eq!(w("day", None, Some("00:15"), &[]), "每天 0:15");
+        assert_eq!(w("weekdays", None, Some("18:30"), &[]), "工作日 18:30");
+        assert_eq!(
+            w("week", None, Some("07:00"), &["mon", "thu"]),
+            "每周一、周四 7:00"
+        );
     }
 
     #[test]

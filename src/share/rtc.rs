@@ -1,5 +1,5 @@
-//! WebRTC for both sides of a share: a peer connection with one data
-//! channel, its events as a stream, and the certificate checks.
+//! WebRTC for iPad pairing: a peer connection with one data channel, its
+//! events as a stream, and the certificate checks.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -12,11 +12,12 @@ use tokio::sync::mpsc;
 use webrtc::data_channel::{DataChannel, DataChannelEvent};
 use webrtc::peer_connection::crypto::{self, SignatureScheme};
 use webrtc::peer_connection::{
-    PeerConnection, PeerConnectionBuilder, PeerConnectionEventHandler, RTCCertificate, RTCConfigurationBuilder, RTCIceGatheringState, RTCIceServer, RTCPeerConnectionState,
+    PeerConnection, PeerConnectionBuilder, PeerConnectionEventHandler, RTCCertificate,
+    RTCConfigurationBuilder, RTCIceGatheringState, RTCIceServer, RTCPeerConnectionState,
 };
 
 /// The data channel's label.
-pub const LABEL: &str = "muxin";
+pub const LABEL: &str = "kstudio";
 /// A guest that falls this far behind (bytes waiting to go out) is dropped
 /// rather than held in memory.
 pub const MAX_BUFFERED: usize = 16 << 20;
@@ -51,16 +52,27 @@ impl PeerConnectionEventHandler for Handler {
 /// A new share's certificate and its fingerprint.
 pub fn certificate() -> Result<(RTCCertificate, [u8; 32]), String> {
     let provider = crypto::default_provider().map_err(|e| e.to_string())?;
-    let params = CertificateParams::new(vec!["muxin-share".to_string()]).map_err(|e| e.to_string())?;
-    let cert = RTCCertificate::generate(provider.crypto(), SignatureScheme::EcdsaP256Sha256, params).map_err(|e| e.to_string())?;
-    let fp = cert.get_fingerprints(provider.crypto()).map_err(|e| e.to_string())?.into_iter().next().ok_or("no fingerprint")?;
+    let params =
+        CertificateParams::new(vec!["kstudio-share".to_string()]).map_err(|e| e.to_string())?;
+    let cert =
+        RTCCertificate::generate(provider.crypto(), SignatureScheme::EcdsaP256Sha256, params)
+            .map_err(|e| e.to_string())?;
+    let fp = cert
+        .get_fingerprints(provider.crypto())
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .next()
+        .ok_or("no fingerprint")?;
     let bytes = super::ticket::fingerprint_bytes(&fp.value).ok_or("odd fingerprint")?;
     Ok((cert, bytes))
 }
 
 /// A peer connection using the server's STUN and TURN servers (`ice`), and
 /// `cert` when given (the host's, which guests check).
-pub async fn peer(ice: &Value, cert: Option<RTCCertificate>) -> Result<(Arc<dyn PeerConnection>, mpsc::UnboundedReceiver<Event>), String> {
+pub async fn peer(
+    ice: &Value,
+    cert: Option<RTCCertificate>,
+) -> Result<(Arc<dyn PeerConnection>, mpsc::UnboundedReceiver<Event>), String> {
     let (tx, rx) = mpsc::unbounded_channel();
     let mut config = RTCConfigurationBuilder::new().with_ice_servers(ice_servers(ice));
     if let Some(c) = cert {
@@ -79,7 +91,8 @@ pub async fn peer(ice: &Value, cert: Option<RTCCertificate>) -> Result<(Arc<dyn 
 
 fn runtime() -> Arc<dyn webrtc::runtime::Runtime> {
     static RT: std::sync::OnceLock<Arc<dyn webrtc::runtime::Runtime>> = std::sync::OnceLock::new();
-    RT.get_or_init(|| webrtc::runtime::default_runtime().expect("tokio runtime")).clone()
+    RT.get_or_init(|| webrtc::runtime::default_runtime().expect("tokio runtime"))
+        .clone()
 }
 
 /// The server's `ice` list as WebRTC takes it.
@@ -90,12 +103,22 @@ fn ice_servers(ice: &Value) -> Vec<RTCIceServer> {
         .filter_map(|s| {
             let urls: Vec<String> = match &s["urls"] {
                 Value::String(u) => vec![u.clone()],
-                Value::Array(a) => a.iter().filter_map(|u| u.as_str().map(String::from)).collect(),
+                Value::Array(a) => a
+                    .iter()
+                    .filter_map(|u| u.as_str().map(String::from))
+                    .collect(),
                 _ => return None,
             };
             // STUN, and TURN over UDP: what the WebRTC here speaks (browsers
             // take the rest of the list).
-            let urls: Vec<String> = urls.into_iter().filter(|u| u.starts_with("stun:") || (u.starts_with("turn:") && (!u.contains("transport=") || u.contains("transport=udp")))).collect();
+            let urls: Vec<String> = urls
+                .into_iter()
+                .filter(|u| {
+                    u.starts_with("stun:")
+                        || (u.starts_with("turn:")
+                            && (!u.contains("transport=") || u.contains("transport=udp")))
+                })
+                .collect();
             (!urls.is_empty()).then(|| RTCIceServer {
                 urls,
                 username: s["username"].as_str().unwrap_or("").to_string(),
@@ -110,7 +133,9 @@ fn ice_servers(ice: &Value) -> Vec<RTCIceServer> {
 pub fn fingerprint(sdp: &str) -> Option<String> {
     let mut found: Option<String> = None;
     for line in sdp.lines() {
-        let Some(rest) = line.trim().strip_prefix("a=fingerprint:") else { continue };
+        let Some(rest) = line.trim().strip_prefix("a=fingerprint:") else {
+            continue;
+        };
         let (algo, value) = rest.split_once(' ')?;
         if !algo.eq_ignore_ascii_case("sha-256") {
             return None;
@@ -129,17 +154,32 @@ pub fn fingerprint(sdp: &str) -> Option<String> {
 /// the relay's when there's a relay. They come within a few hundred ms;
 /// the end of gathering itself can take far longer (or never come), and
 /// the description goes whole, so waiting for it would only delay joining.
-pub async fn gathered(pc: &Arc<dyn PeerConnection>, events: &mut mpsc::UnboundedReceiver<Event>, ice: &Value) {
+pub async fn gathered(
+    pc: &Arc<dyn PeerConnection>,
+    events: &mut mpsc::UnboundedReceiver<Event>,
+    ice: &Value,
+) {
     let servers = ice_servers(ice);
-    let has = |scheme: &str| servers.iter().any(|s| s.urls.iter().any(|u| u.starts_with(scheme)));
+    let has = |scheme: &str| {
+        servers
+            .iter()
+            .any(|s| s.urls.iter().any(|u| u.starts_with(scheme)))
+    };
     let (public, relay) = (has("stun:"), has("turn:"));
     let deadline = tokio::time::Instant::now() + Duration::from_millis(2500);
     while tokio::time::Instant::now() < deadline {
         if matches!(events.try_recv(), Ok(Event::Gathered)) {
             return;
         }
-        let sdp = pc.local_description().await.map(|d| d.sdp).unwrap_or_default();
-        if sdp.contains("typ host") && (!public || sdp.contains("typ srflx")) && (!relay || sdp.contains("typ relay")) {
+        let sdp = pc
+            .local_description()
+            .await
+            .map(|d| d.sdp)
+            .unwrap_or_default();
+        if sdp.contains("typ host")
+            && (!public || sdp.contains("typ srflx"))
+            && (!relay || sdp.contains("typ relay"))
+        {
             // A moment for the other networks' addresses.
             tokio::time::sleep(Duration::from_millis(100)).await;
             return;
@@ -158,7 +198,13 @@ const PIECE: usize = 48 * 1024;
 /// with another frame's (other channels' frames may come in between).
 fn channel_lock(dc: &Arc<dyn DataChannel>, channel: u32) -> Arc<tokio::sync::Mutex<()>> {
     let key = (Arc::as_ptr(dc) as *const () as usize, channel);
-    LOCKS.get_or_init(Default::default).lock().unwrap().entry(key).or_default().clone()
+    LOCKS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap()
+        .entry(key)
+        .or_default()
+        .clone()
 }
 
 /// Each data channel's per-channel send locks, by its address.
@@ -177,7 +223,9 @@ pub fn forget(dc: &Arc<dyn DataChannel>) {
 /// behind. A frame always goes whole: the sending carries on even when the
 /// caller stops waiting for it.
 pub async fn send(dc: &Arc<dyn DataChannel>, frame: Vec<u8>) -> Result<(), String> {
-    let Some((channel, kind, _)) = super::parse_frame(&frame) else { return Ok(()) };
+    let Some((channel, kind, _)) = super::parse_frame(&frame) else {
+        return Ok(());
+    };
     let lock = channel_lock(dc, channel);
     if frame.len() <= PIECE {
         let _one_at_a_time = lock.lock().await;
@@ -197,7 +245,10 @@ pub async fn send(dc: &Arc<dyn DataChannel>, frame: Vec<u8>) -> Result<(), Strin
 /// A frame's payload as messages of at most `PIECE` bytes: MORE frames,
 /// then the last part with its own kind.
 fn parts_of(channel: u32, kind: u8, payload: &[u8]) -> Vec<Vec<u8>> {
-    let mut parts: Vec<Vec<u8>> = payload.chunks(PIECE - 5).map(|p| super::frame(channel, super::MORE, p)).collect();
+    let mut parts: Vec<Vec<u8>> = payload
+        .chunks(PIECE - 5)
+        .map(|p| super::frame(channel, super::MORE, p))
+        .collect();
     if let Some(last) = parts.last_mut() {
         last[4] = kind;
     }
@@ -214,7 +265,9 @@ async fn send_one(dc: &Arc<dyn DataChannel>, frame: Vec<u8>) -> Result<(), Strin
         tokio::time::sleep(Duration::from_millis(50)).await;
         waited += Duration::from_millis(50);
     }
-    dc.send(BytesMut::from(&frame[..])).await.map_err(|e| e.to_string())
+    dc.send(BytesMut::from(&frame[..]))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// Waits (briefly) until what was sent has gone out, so a last word
@@ -260,7 +313,10 @@ impl Pieces {
                 return None;
             }
             self.held += body.len();
-            self.parts.entry(channel).or_default().extend_from_slice(body);
+            self.parts
+                .entry(channel)
+                .or_default()
+                .extend_from_slice(body);
             return None;
         }
         match self.parts.remove(&channel) {
@@ -296,7 +352,9 @@ pub async fn opened(dc: &Arc<dyn DataChannel>) -> bool {
             }
         }
     };
-    tokio::time::timeout(Duration::from_secs(20), wait).await.unwrap_or(false)
+    tokio::time::timeout(Duration::from_secs(20), wait)
+        .await
+        .unwrap_or(false)
 }
 
 /// A JSON message on channel 0.
@@ -318,7 +376,11 @@ mod tests {
         let big: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
         let parts = parts_of(7, super::super::DATA, &big);
         assert!(parts.len() > 1 && parts.iter().all(|p| p.len() <= PIECE));
-        assert!(parts[..parts.len() - 1].iter().all(|p| p[4] == super::super::MORE));
+        assert!(
+            parts[..parts.len() - 1]
+                .iter()
+                .all(|p| p[4] == super::super::MORE)
+        );
         let mut pieces = Pieces::default();
         // Another channel's frame in between doesn't get mixed in.
         assert_eq!(pieces.add(parts[0].clone()), None);
@@ -328,7 +390,10 @@ mod tests {
         for p in &parts[1..] {
             whole = pieces.add(p.clone());
         }
-        assert_eq!(whole, Some(super::super::frame(7, super::super::DATA, &big)));
+        assert_eq!(
+            whole,
+            Some(super::super::frame(7, super::super::DATA, &big))
+        );
         assert_eq!(pieces.held, 0);
     }
 
@@ -346,7 +411,10 @@ mod tests {
         // Over the limit: this part and the rest go, the last one too.
         assert_eq!(pieces.add(more.clone()), None);
         assert_eq!(pieces.add(more.clone()), None);
-        assert_eq!(pieces.add(super::super::frame(3, super::super::DATA, b"end")), None);
+        assert_eq!(
+            pieces.add(super::super::frame(3, super::super::DATA, b"end")),
+            None
+        );
         assert_eq!(pieces.held, 0);
         // The next frame on that channel comes through.
         let next = super::super::frame(3, super::super::DATA, b"next");
@@ -357,7 +425,9 @@ mod tests {
     fn reads_one_fingerprint() {
         let a = "AA:".repeat(31) + "AA";
         let b = "BB:".repeat(31) + "BB";
-        let one = format!("v=0\r\na=fingerprint:sha-256 {a}\r\nm=application\r\na=fingerprint:sha-256 {a}\r\n");
+        let one = format!(
+            "v=0\r\na=fingerprint:sha-256 {a}\r\nm=application\r\na=fingerprint:sha-256 {a}\r\n"
+        );
         assert_eq!(fingerprint(&one), Some("aa".repeat(32)));
         let two = format!("a=fingerprint:sha-256 {a}\r\na=fingerprint:sha-256 {b}\r\n");
         assert_eq!(fingerprint(&two), None);
@@ -373,22 +443,26 @@ mod tests {
             { "urls": "javascript:alert(1)" }
         ]));
         assert_eq!(servers.len(), 2);
-        assert_eq!(servers[1].urls, vec!["turn:t.example.com:3478?transport=udp".to_string()]);
+        assert_eq!(
+            servers[1].urls,
+            vec!["turn:t.example.com:3478?transport=udp".to_string()]
+        );
         assert_eq!(servers[1].username, "u");
     }
 }
-
 
 #[cfg(test)]
 mod relay_check {
     use super::*;
 
     /// Whether this WebRTC gets a relay address from the share server's
-    /// relay (`MUXIN_TEST_SHARE_SERVER`; makes one share's credentials).
+    /// relay (`KSTUDIO_TEST_SHARE_SERVER`; makes one share's credentials).
     #[tokio::test(flavor = "multi_thread")]
     #[ignore]
     async fn gets_a_relay_address() {
-        let server = super::super::signal::Server::new(&std::env::var("MUXIN_TEST_SHARE_SERVER").expect("MUXIN_TEST_SHARE_SERVER"));
+        let server = super::super::signal::Server::new(
+            &std::env::var("KSTUDIO_TEST_SHARE_SERVER").expect("KSTUDIO_TEST_SHARE_SERVER"),
+        );
         let room = "UkVMQVlDSEVDS1JFTEFZQw";
         let key = super::super::signal::host_key();
         let (ice, _) = server.check_in(room, &key).await.unwrap();
@@ -399,7 +473,11 @@ mod relay_check {
         pc.set_local_description(offer).await.unwrap();
         gathered(&pc, &mut events, &ice).await;
         let sdp = pc.local_description().await.unwrap().sdp;
-        let types: Vec<&str> = sdp.lines().filter_map(|l| l.split(" typ ").nth(1)).map(|t| t.split(' ').next().unwrap_or("")).collect();
+        let types: Vec<&str> = sdp
+            .lines()
+            .filter_map(|l| l.split(" typ ").nth(1))
+            .map(|t| t.split(' ').next().unwrap_or(""))
+            .collect();
         println!("after {:?}: candidate types {types:?}", t.elapsed());
         server.close(room, &key).await;
         assert!(types.contains(&"relay"), "no relay address");

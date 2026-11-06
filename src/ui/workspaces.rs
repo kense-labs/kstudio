@@ -9,7 +9,7 @@ use super::format;
 use super::kit::{self, Button, ButtonStyle, card, icon, kv, section_title};
 use super::overview::{callout, page};
 use super::root::{Root, Route};
-use super::theme::{ActiveTheme, mono_font, Theme};
+use super::theme::{ActiveTheme, Theme, mono_font};
 use crate::fleet::model::{WorkspaceCommand, WorkspaceInfo};
 
 /// Per-view state for the workspace pages, kept on the root view.
@@ -26,7 +26,11 @@ impl Root {
     pub(super) fn render_workspaces(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let s = self.snapshot.clone();
-        let rows: Vec<AnyElement> = s.workspaces.iter().map(|w| self.workspace_card(&theme, w, cx)).collect();
+        let rows: Vec<AnyElement> = s
+            .workspaces
+            .iter()
+            .map(|w| self.workspace_card(&theme, w, cx))
+            .collect();
         let allowed = s.machines.iter().filter(|m| m.workspaces_allowed).count();
 
         // Wrapped text needs its width known before layout (GPUI 0.2): what the button leaves.
@@ -41,15 +45,15 @@ impl Root {
                     .child(
                         div().flex().flex_col().flex_none().w(px(intro_width)).gap(px(4.)).child(
                             div().text_size(px(12.5)).text_color(theme.text_muted).child(
-                                "A place on your machines for an agent you're using elsewhere (Claude Code on your laptop, say) to work in: it runs commands, edits files and syncs code there through Muxin. Nothing works there on its own; to hand a task to an agent that does, start a box. Workspaces stay until deleted.",
+                                "供你在其他地方使用的智能体（例如笔记本上的 Claude Code）在你的机器上工作：通过 KStudio 运行命令、编辑文件和同步代码。工作区不会自主工作；如需将任务交给独立工作的智能体，请创建任务箱。工作区会保留到删除为止。",
                             ),
                         ).child(div().text_size(px(12.)).text_color(theme.text_placeholder).child(format!(
-                            "{allowed} of {} machines accept workspaces. Agents create them with the workspace_create MCP tool or `muxin workspace create`.",
+                            "{} 台机器中有 {allowed} 台允许工作区。智能体可通过 workspace_create MCP 工具或 `kstudio workspace create` 创建。",
                             s.machines.len()
                         ))),
                     )
                     .child(
-                        Button::new("ws-new", "New workspace")
+                        Button::new("ws-new", "新建工作区")
                             .icon("plus")
                             .style(ButtonStyle::Primary)
                             .on_click(cx.listener(|this, _, window, cx| this.show_new_workspace(None, window, cx))),
@@ -60,15 +64,20 @@ impl Root {
                     .flex()
                     .flex_col()
                     .gap(px(10.))
-                    .child(section_title(&theme, "Workspaces", Some(s.workspaces.len())))
+                    .child(section_title(&theme, "工作区", Some(s.workspaces.len())))
                     .children(rows)
                     .when(s.workspaces.is_empty(), |d| {
-                        d.child(card(&theme).child(kit::empty_state(&theme, "terminal", "No workspaces yet. Ask an agent to create one, or make one here.")))
+                        d.child(card(&theme).child(kit::empty_state(&theme, "terminal", "还没有工作区。可让智能体创建，或在此处新建。")))
                     }),
             )
     }
 
-    fn workspace_card(&self, theme: &Theme, w: &WorkspaceInfo, cx: &mut Context<Self>) -> AnyElement {
+    fn workspace_card(
+        &self,
+        theme: &Theme,
+        w: &WorkspaceInfo,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let id = w.id.clone();
         let shell = w.shell.clone();
         let last = w.history.last();
@@ -89,7 +98,12 @@ impl Root {
                     .flex()
                     .items_center()
                     .gap(px(10.))
-                    .child(kit::tile("terminal", kit::tiles::WORKSPACES.0, kit::tiles::WORKSPACES.1, 32.))
+                    .child(kit::tile(
+                        "terminal",
+                        kit::tiles::WORKSPACES.0,
+                        kit::tiles::WORKSPACES.1,
+                        32.,
+                    ))
                     .child(
                         div()
                             .flex()
@@ -101,39 +115,75 @@ impl Root {
                                     .flex()
                                     .items_center()
                                     .gap(px(8.))
-                                    .child(div().truncate().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(w.name.clone()))
-                                    .child(div().font_family(mono_font()).text_size(px(11.)).text_color(theme.text_placeholder).child(w.id.clone())),
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .text_size(px(14.))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .child(w.name.clone()),
+                                    )
+                                    .child(
+                                        div()
+                                            .font_family(mono_font())
+                                            .text_size(px(11.))
+                                            .text_color(theme.text_placeholder)
+                                            .child(w.id.clone()),
+                                    ),
                             )
-                            .child(div().truncate().text_size(px(12.)).text_color(theme.text_muted).child(workspace_subtitle(w))),
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(12.))
+                                    .text_color(theme.text_muted)
+                                    .child(workspace_subtitle(w)),
+                            ),
                     )
                     .when(w.isolation == "docker", |d| d.child(docker_pill(theme, w)))
                     .children(w.owner.clone().map(|o| kit::pill(o, theme.info)))
                     .child(status_pill(theme, w))
                     .child({
                         let ws = w.clone();
-                        Button::icon_only(SharedString::from(format!("ws-session-{}", w.id)), "square-terminal")
-                            .tooltip("New session here")
-                            .disabled(w.status != "ready")
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                        Button::icon_only(
+                            SharedString::from(format!("ws-session-{}", w.id)),
+                            "square-terminal",
+                        )
+                        .tooltip("在此新建会话")
+                        .disabled(w.status != "ready")
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
                                 cx.stop_propagation();
                                 this.new_workspace_session(&ws, window, cx)
-                            }))
+                            },
+                        ))
                     })
                     .child(
                         Button::icon_only(SharedString::from(format!("ws-copy-{}", w.id)), "copy")
-                            .tooltip("Copy shell command")
-                            .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(shell.clone()))),
+                            .tooltip("复制 Shell 命令")
+                            .on_click(move |_, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(shell.clone()))
+                            }),
                     )
                     .child({
                         let (wid, name) = (w.id.clone(), w.name.clone());
-                        Button::icon_only(SharedString::from(format!("ws-delete-{}", w.id)), "trash-2")
-                            .style(ButtonStyle::Danger)
-                            .tooltip("Delete workspace")
-                            .on_click(cx.listener(move |this, _, window, cx| this.confirm_destroy_workspace(&wid, &name, window, cx)))
+                        Button::icon_only(
+                            SharedString::from(format!("ws-delete-{}", w.id)),
+                            "trash-2",
+                        )
+                        .style(ButtonStyle::Danger)
+                        .tooltip("删除工作区")
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                this.confirm_destroy_workspace(&wid, &name, window, cx)
+                            },
+                        ))
                     }),
             )
             // What its work changed: branch, lines, pull request.
-            .children(w.git.as_ref().map(|g| super::sessions::git_line(theme, &format!("ws-{}", w.id), g, true)))
+            .children(
+                w.git
+                    .as_ref()
+                    .map(|g| super::sessions::git_line(theme, &format!("ws-{}", w.id), g, true)),
+            )
             .children(merged_pull(w).map(|n| {
                 let (wid, name) = (w.id.clone(), w.name.clone());
                 div()
@@ -146,11 +196,16 @@ impl Root {
                     .bg(theme.accent2.opacity(0.10))
                     .text_size(px(12.5))
                     .child(icon("git-merge", 14., theme.accent2))
-                    .child(div().flex_1().min_w(px(0.)).child(format!("Pull request #{n} is merged, so this worktree's work is done. Its branch stays in the checkout.")))
-                    .child(Button::new(SharedString::from(format!("ws-clean-{}", w.id)), "Clean up").on_click(cx.listener(move |this, _, window, cx| {
-                        cx.stop_propagation();
-                        this.confirm_destroy_workspace(&wid, &name, window, cx)
-                    })))
+                    .child(div().flex_1().min_w(px(0.)).child(format!(
+                        "拉取请求 #{n} 已合并，此 worktree 的工作已完成。其分支仍保留在检出中。"
+                    )))
+                    .child(
+                        Button::new(SharedString::from(format!("ws-clean-{}", w.id)), "清理")
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.confirm_destroy_workspace(&wid, &name, window, cx)
+                            })),
+                    )
             }))
             .child(
                 div()
@@ -164,9 +219,21 @@ impl Root {
                     .font_family(mono_font())
                     .text_size(px(12.))
                     .child(div().text_color(theme.text_placeholder).child("$"))
-                    .child(div().flex_1().min_w(px(0.)).truncate().text_color(if last.is_some() { theme.text } else { theme.text_placeholder }).child(
-                        last.map(|c| c.command.clone()).unwrap_or_else(|| "no commands yet".into()),
-                    ))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .truncate()
+                            .text_color(if last.is_some() {
+                                theme.text
+                            } else {
+                                theme.text_placeholder
+                            })
+                            .child(
+                                last.map(|c| c.command.clone())
+                                    .unwrap_or_else(|| "尚无命令".into()),
+                            ),
+                    )
                     .children(last.map(|c| exit_badge(theme, c))),
             )
             .child(
@@ -176,16 +243,30 @@ impl Root {
                     .gap(px(14.))
                     .text_size(px(11.5))
                     .text_color(theme.text_placeholder)
-                    .child(format!("{} command{}", w.commands, if w.commands == 1 { "" } else { "s" }))
-                    .child(format!("used {}", format::ago(Some(w.last_used_at))))
-                    .child(format!("created {}", format::ago(Some(w.created_at))))
+                    .child(format!(
+                        "{} 条命令{}",
+                        w.commands,
+                        if w.commands == 1 { "" } else { "" }
+                    ))
+                    .child(format!("使用于 {}", format::ago(Some(w.last_used_at))))
+                    .child(format!("创建于 {}", format::ago(Some(w.created_at))))
                     .child(div().flex_1())
-                    .child(div().truncate().font_family(mono_font()).child(w.path.clone())),
+                    .child(
+                        div()
+                            .truncate()
+                            .font_family(mono_font())
+                            .child(w.path.clone()),
+                    ),
             )
-            .on_click(cx.listener(move |this, _, window, cx| this.navigate(Route::Workspace(id.clone()), window, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.navigate(Route::Workspace(id.clone()), window, cx)
+            }))
             .on_mouse_down(gpui::MouseButton::Right, {
                 let wid = w.id.clone();
-                super::menu::on_right_click(move || super::menu::MenuTarget::Workspace(wid.clone()), cx)
+                super::menu::on_right_click(
+                    move || super::menu::MenuTarget::Workspace(wid.clone()),
+                    cx,
+                )
             })
             .into_any_element()
     }
@@ -200,7 +281,7 @@ impl Root {
                 .items_center()
                 .justify_center()
                 .text_color(theme.text_placeholder)
-                .child("This workspace was destroyed.")
+                .child("此工作区已删除。")
                 .into_any_element();
         };
         let shell = w.shell.clone();
@@ -222,12 +303,30 @@ impl Root {
                             .flex()
                             .items_center()
                             .gap(px(10.))
-                            .child(div().text_size(px(22.)).font_weight(FontWeight::SEMIBOLD).child(w.name.clone()))
-                            .child(div().font_family(mono_font()).text_size(px(12.)).text_color(theme.text_placeholder).child(w.id.clone()))
-                            .when(w.isolation == "docker", |d| d.child(docker_pill(&theme, &w)))
+                            .child(
+                                div()
+                                    .text_size(px(22.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(w.name.clone()),
+                            )
+                            .child(
+                                div()
+                                    .font_family(mono_font())
+                                    .text_size(px(12.))
+                                    .text_color(theme.text_placeholder)
+                                    .child(w.id.clone()),
+                            )
+                            .when(w.isolation == "docker", |d| {
+                                d.child(docker_pill(&theme, &w))
+                            })
                             .child(status_pill(&theme, &w)),
                     )
-                    .child(div().text_size(px(12.5)).text_color(theme.text_muted).child(workspace_subtitle(&w))),
+                    .child(
+                        div()
+                            .text_size(px(12.5))
+                            .text_color(theme.text_muted)
+                            .child(workspace_subtitle(&w)),
+                    ),
             )
             .child(
                 div()
@@ -235,39 +334,49 @@ impl Root {
                     .gap(px(6.))
                     .child({
                         let ws = w.clone();
-                        Button::new("ws-new-session", "New session")
+                        Button::new("ws-new-session", "新建会话")
                             .icon("square-terminal")
                             .style(ButtonStyle::Primary)
                             .disabled(w.status != "ready")
-                            .on_click(cx.listener(move |this, _, window, cx| this.new_workspace_session(&ws, window, cx)))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.new_workspace_session(&ws, window, cx)
+                            }))
                     })
                     .child({
                         let (mid, path) = (w.machine_id.clone(), w.path.clone());
-                        Button::new("ws-editor", "Open in editor")
+                        Button::new("ws-editor", "在编辑器中打开")
                             .icon("code")
                             .disabled(w.status != "ready")
-                            .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| this.pick_editor(&mid, &path, e.position(), cx)))
+                            .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| {
+                                this.pick_editor(&mid, &path, e.position(), cx)
+                            }))
                     })
                     .child(
-                        Button::new("ws-copy-shell", "Copy shell command")
+                        Button::new("ws-copy-shell", "复制 Shell 命令")
                             .icon("terminal")
-                            .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(shell.clone()))),
+                            .on_click(move |_, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(shell.clone()))
+                            }),
                     )
                     .child({
                         let wid = w.id.clone();
-                        Button::new("ws-changes", "Changes")
+                        Button::new("ws-changes", "更改")
                             .icon("git-branch")
                             .loading(self.ws_ui.loading_changes.contains(&w.id))
-                            .on_click(cx.listener(move |this, _, _, cx| this.load_workspace_changes(&wid, cx)))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.load_workspace_changes(&wid, cx)
+                            }))
                     })
                     .child({
                         let wid = w.id.clone();
                         let name = w.name.clone();
                         Button::icon_only("ws-destroy", "trash-2")
                             .style(ButtonStyle::Danger)
-                            .tooltip("Destroy workspace")
+                            .tooltip("删除工作区")
                             .disabled(w.status == "destroying")
-                            .on_click(cx.listener(move |this, _, window, cx| this.confirm_destroy_workspace(&wid, &name, window, cx)))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.confirm_destroy_workspace(&wid, &name, window, cx)
+                            }))
                     }),
             );
 
@@ -276,7 +385,7 @@ impl Root {
             .py(px(8.))
             .child(kv(
                 &theme,
-                "Machine",
+                "机器",
                 div()
                     .id("ws-machine-link")
                     .flex()
@@ -285,56 +394,92 @@ impl Root {
                     .cursor_pointer()
                     .text_color(theme.text_accent)
                     .child(w.machine_name.clone())
-                    .child(div().font_family(mono_font()).text_color(theme.text_placeholder).child(format!("{} · {}", w.host, w.platform)))
-                    .on_click(cx.listener(move |this, _, window, cx| this.navigate(Route::Machine(machine_id.clone()), window, cx))),
+                    .child(
+                        div()
+                            .font_family(mono_font())
+                            .text_color(theme.text_placeholder)
+                            .child(format!("{} · {}", w.host, w.platform)),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.navigate(Route::Machine(machine_id.clone()), window, cx)
+                    })),
             ))
             .child(kv(
                 &theme,
-                "Folder",
+                "文件夹",
                 div()
                     .flex()
                     .items_center()
                     .gap(px(6.))
                     .child(kit::mono(w.path.clone()))
-                    .child(Button::icon_only("ws-copy-path", "copy").tooltip("Copy path").on_click(move |_, _, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(path.clone()))
-                    })),
+                    .child(
+                        Button::icon_only("ws-copy-path", "copy")
+                            .tooltip("复制路径")
+                            .on_click(move |_, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(path.clone()))
+                            }),
+                    ),
             ))
             .child(kv(
                 &theme,
-                "Environment",
+                "环境",
                 if w.isolation == "docker" {
                     kit::mono(format!(
                         "Docker · {}{}",
                         w.image.clone().unwrap_or_default(),
-                        w.container.as_ref().map(|c| format!(" · {c}")).unwrap_or_default()
+                        w.container
+                            .as_ref()
+                            .map(|c| format!(" · {c}"))
+                            .unwrap_or_default()
                     ))
                     .into_any_element()
                 } else {
-                    div().child("Directly on the machine").into_any_element()
+                    div().child("直接在机器上").into_any_element()
                 },
             ))
-            .children(w.repo.clone().map(|r| kv(&theme, "Repository", kit::mono(r))))
-            .children(w.git_ref.clone().map(|r| kv(&theme, "Checked out", kit::mono(r))))
-            .children(w.branch.clone().map(|b| kv(&theme, "Branch", kit::mono(b))))
-            .children(w.owner.clone().map(|o| kv(&theme, "Created by", o)))
-            .child(kv(&theme, "Created", format!("{} · last used {}", format::ago(Some(w.created_at)), format::ago(Some(w.last_used_at)))));
+            .children(w.repo.clone().map(|r| kv(&theme, "仓库", kit::mono(r))))
+            .children(
+                w.git_ref
+                    .clone()
+                    .map(|r| kv(&theme, "检出状态", kit::mono(r))),
+            )
+            .children(w.branch.clone().map(|b| kv(&theme, "分支", kit::mono(b))))
+            .children(w.owner.clone().map(|o| kv(&theme, "创建者", o)))
+            .child(kv(
+                &theme,
+                "创建时间",
+                format!(
+                    "{} · 最近使用 {}",
+                    format::ago(Some(w.created_at)),
+                    format::ago(Some(w.last_used_at))
+                ),
+            ));
 
         let mut body = page("workspace-page", &self.page_scroll).child(header);
         if let Some(err) = &w.error {
-            body = body.child(callout(&theme, "error", "Workspace error", err.clone(), None));
+            body = body.child(callout(&theme, "error", "工作区错误", err.clone(), None));
         }
         body = body.child(details);
         // Sessions working in this folder.
-        let here: Vec<_> = self.snapshot.sessions.iter().filter(|x| x.machine_id == w.machine_id && x.cwd.starts_with(&w.path)).cloned().collect();
+        let here: Vec<_> = self
+            .snapshot
+            .sessions
+            .iter()
+            .filter(|x| x.machine_id == w.machine_id && x.cwd.starts_with(&w.path))
+            .cloned()
+            .collect();
         if !here.is_empty() {
-            let rows: Vec<AnyElement> = here.iter().enumerate().map(|(i, x)| self.machine_session_row(&theme, x, i, false, cx)).collect();
+            let rows: Vec<AnyElement> = here
+                .iter()
+                .enumerate()
+                .map(|(i, x)| self.machine_session_row(&theme, x, i, false, cx))
+                .collect();
             body = body.child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(10.))
-                    .child(kit::section_title(&theme, "Sessions", Some(here.len())))
+                    .child(kit::section_title(&theme, "会话", Some(here.len())))
                     .child(card(&theme).children(rows)),
             );
         }
@@ -349,7 +494,7 @@ impl Root {
                     .flex()
                     .flex_col()
                     .gap(px(10.))
-                    .child(section_title(&theme, "Changes", None))
+                    .child(section_title(&theme, "更改", None))
                     .child(
                         card(&theme)
                             .p(px(12.))
@@ -361,24 +506,42 @@ impl Root {
             );
         }
 
-        let history: Vec<AnyElement> =
-            w.history.iter().enumerate().rev().map(|(i, c)| self.history_row(&theme, &w.id, i, c, cx)).collect();
+        let history: Vec<AnyElement> = w
+            .history
+            .iter()
+            .enumerate()
+            .rev()
+            .map(|(i, c)| self.history_row(&theme, &w.id, i, c, cx))
+            .collect();
         body.child(
             div()
                 .flex()
                 .flex_col()
                 .gap(px(10.))
-                .child(section_title(&theme, "Commands", Some(w.commands)))
+                .child(section_title(&theme, "命令", Some(w.commands)))
                 .child(
                     card(&theme)
                         .children(history)
-                        .when(w.history.is_empty(), |d| d.child(kit::empty_state(&theme, "terminal", "Nothing has run here yet."))),
+                        .when(w.history.is_empty(), |d| {
+                            d.child(kit::empty_state(
+                                &theme,
+                                "terminal",
+                                "这里还没有运行过命令。",
+                            ))
+                        }),
                 ),
         )
         .into_any_element()
     }
 
-    fn history_row(&self, theme: &Theme, ws: &str, i: usize, c: &WorkspaceCommand, cx: &mut Context<Self>) -> AnyElement {
+    fn history_row(
+        &self,
+        theme: &Theme,
+        ws: &str,
+        i: usize,
+        c: &WorkspaceCommand,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let key = (ws.to_string(), i);
         let open = self.ws_ui.expanded.contains(&key);
         let toggle = key.clone();
@@ -398,15 +561,50 @@ impl Root {
                     .py(px(8.))
                     .cursor_pointer()
                     .hover(|st| st.bg(theme.ghost_hover))
-                    .child(icon(if open { "chevron-down" } else { "chevron-right" }, 12., theme.text_placeholder))
-                    .child(div().flex_1().min_w(px(0.)).truncate().font_family(mono_font()).text_size(px(12.5)).child(c.command.clone()))
-                    .children(c.by.clone().map(|b| div().text_size(px(11.)).text_color(theme.text_placeholder).child(b)))
-                    .child(div().w(px(64.)).flex_none().text_size(px(11.5)).text_color(theme.text_placeholder).child(if c.background {
-                        "background".to_string()
-                    } else {
-                        crate::util::short_duration(c.duration_ms / 1000)
+                    .child(icon(
+                        if open {
+                            "chevron-down"
+                        } else {
+                            "chevron-right"
+                        },
+                        12.,
+                        theme.text_placeholder,
+                    ))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .truncate()
+                            .font_family(mono_font())
+                            .text_size(px(12.5))
+                            .child(c.command.clone()),
+                    )
+                    .children(c.by.clone().map(|b| {
+                        div()
+                            .text_size(px(11.))
+                            .text_color(theme.text_placeholder)
+                            .child(b)
                     }))
-                    .child(div().w(px(70.)).flex_none().text_size(px(11.5)).text_color(theme.text_placeholder).child(format::ago(Some(c.started_at))))
+                    .child(
+                        div()
+                            .w(px(64.))
+                            .flex_none()
+                            .text_size(px(11.5))
+                            .text_color(theme.text_placeholder)
+                            .child(if c.background {
+                                "background".to_string()
+                            } else {
+                                crate::util::short_duration(c.duration_ms / 1000)
+                            }),
+                    )
+                    .child(
+                        div()
+                            .w(px(70.))
+                            .flex_none()
+                            .text_size(px(11.5))
+                            .text_color(theme.text_placeholder)
+                            .child(format::ago(Some(c.started_at))),
+                    )
                     .child(exit_badge(theme, c))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !this.ws_ui.expanded.remove(&toggle) {
@@ -428,7 +626,9 @@ impl Root {
                         .line_height(px(17.))
                         .text_color(theme.text_muted)
                         .children(c.output_tail.iter().map(|l| div().child(l.clone())))
-                        .when(c.output_tail.is_empty(), |d| d.child(div().text_color(theme.text_placeholder).child("(no output)"))),
+                        .when(c.output_tail.is_empty(), |d| {
+                            d.child(div().text_color(theme.text_placeholder).child("（无输出）"))
+                        }),
                 )
             })
             .into_any_element()
@@ -437,8 +637,18 @@ impl Root {
     /// The machine page's list of workspaces, plus the switch that allows them.
     /// Agents' workspaces on all machines, small, below the boxes: the other
     /// way agents work on your machines (an agent you use elsewhere, there).
-    pub(super) fn boxes_page_workspaces(&self, theme: &Theme, s: &crate::fleet::model::Snapshot, cx: &mut Context<Self>) -> AnyElement {
-        let rows: Vec<AnyElement> = s.workspaces.iter().enumerate().map(|(i, w)| self.workspace_row(theme, i, w, true, cx)).collect();
+    pub(super) fn boxes_page_workspaces(
+        &self,
+        theme: &Theme,
+        s: &crate::fleet::model::Snapshot,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let rows: Vec<AnyElement> = s
+            .workspaces
+            .iter()
+            .enumerate()
+            .map(|(i, w)| self.workspace_row(theme, i, w, true, cx))
+            .collect();
         div()
             .flex()
             .flex_col()
@@ -454,11 +664,11 @@ impl Root {
                             .flex()
                             .flex_col()
                             .gap(px(2.))
-                            .child(section_title(theme, "Agents' workspaces", Some(s.workspaces.len())))
-                            .child(div().text_size(px(12.)).text_color(theme.text_placeholder).child("Folders on your machines that AI tools you use elsewhere work in through Muxin.")),
+                            .child(section_title(theme, "智能体工作区", Some(s.workspaces.len())))
+                            .child(div().text_size(px(12.)).text_color(theme.text_placeholder).child("你在其他地方使用的 AI 工具可通过 KStudio 在这些机器文件夹中工作。")),
                     )
                     .child(
-                        Button::new("ws-all", "All workspaces")
+                        Button::new("ws-all", "全部工作区")
                             .icon("arrow-right")
                             .style(ButtonStyle::Ghost)
                             .on_click(cx.listener(|this, _, window, cx| this.navigate(Route::Workspaces, window, cx))),
@@ -466,7 +676,7 @@ impl Root {
             )
             .child(if rows.is_empty() {
                 card(theme)
-                    .child(div().px(px(14.)).py(px(10.)).text_size(px(12.5)).text_color(theme.text_placeholder).child("None yet. An agent makes one with the workspace_create MCP tool."))
+                    .child(div().px(px(14.)).py(px(10.)).text_size(px(12.5)).text_color(theme.text_placeholder).child("暂无工作区。智能体可通过 workspace_create MCP 工具创建。"))
                     .into_any_element()
             } else {
                 card(theme).children(rows).into_any_element()
@@ -475,7 +685,14 @@ impl Root {
     }
 
     /// One workspace in a list: on a machine's page, or with its machine on the Boxes page.
-    fn workspace_row(&self, theme: &Theme, i: usize, w: &WorkspaceInfo, machine: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn workspace_row(
+        &self,
+        theme: &Theme,
+        i: usize,
+        w: &WorkspaceInfo,
+        machine: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let id = w.id.clone();
         let place = machine.then(|| workspace_subtitle(w));
         div()
@@ -488,24 +705,75 @@ impl Root {
             .cursor_pointer()
             .hover(|st| st.bg(theme.ghost_hover))
             .when(i > 0, |d| d.border_t_1().border_color(theme.border_variant))
-            .child(kit::tile("terminal", kit::tiles::WORKSPACES.0, kit::tiles::WORKSPACES.1, 18.))
+            .child(kit::tile(
+                "terminal",
+                kit::tiles::WORKSPACES.0,
+                kit::tiles::WORKSPACES.1,
+                18.,
+            ))
             .child(div().flex_none().text_size(px(13.)).child(w.name.clone()))
-            .child(div().flex_none().font_family(mono_font()).text_size(px(11.)).text_color(theme.text_placeholder).child(w.id.clone()))
-            .child(div().flex_1().min_w(px(0.)).truncate().text_size(px(11.5)).text_color(theme.text_placeholder).children(place))
-            .children(w.owner.clone().map(|o| div().flex_none().text_size(px(11.5)).text_color(theme.text_placeholder).child(o)))
-            .child(div().flex_none().text_size(px(11.5)).text_color(theme.text_placeholder).child(format!("used {}", format::ago(Some(w.last_used_at)))))
+            .child(
+                div()
+                    .flex_none()
+                    .font_family(mono_font())
+                    .text_size(px(11.))
+                    .text_color(theme.text_placeholder)
+                    .child(w.id.clone()),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .truncate()
+                    .text_size(px(11.5))
+                    .text_color(theme.text_placeholder)
+                    .children(place),
+            )
+            .children(w.owner.clone().map(|o| {
+                div()
+                    .flex_none()
+                    .text_size(px(11.5))
+                    .text_color(theme.text_placeholder)
+                    .child(o)
+            }))
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(px(11.5))
+                    .text_color(theme.text_placeholder)
+                    .child(format!("使用于 {}", format::ago(Some(w.last_used_at)))),
+            )
             .child(status_pill(theme, w))
-            .on_click(cx.listener(move |this, _, window, cx| this.navigate(Route::Workspace(id.clone()), window, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.navigate(Route::Workspace(id.clone()), window, cx)
+            }))
             .on_mouse_down(gpui::MouseButton::Right, {
                 let wid = w.id.clone();
-                super::menu::on_right_click(move || super::menu::MenuTarget::Workspace(wid.clone()), cx)
+                super::menu::on_right_click(
+                    move || super::menu::MenuTarget::Workspace(wid.clone()),
+                    cx,
+                )
             })
             .into_any_element()
     }
 
-    pub(super) fn machine_workspaces(&self, theme: &Theme, s: &crate::fleet::model::Snapshot, m: &crate::fleet::model::Machine, cx: &mut Context<Self>) -> AnyElement {
-        let mine: Vec<&WorkspaceInfo> = s.workspaces.iter().filter(|w| w.machine_id == m.id).collect();
-        let rows: Vec<AnyElement> = mine.iter().enumerate().map(|(i, w)| self.workspace_row(theme, i, w, false, cx)).collect();
+    pub(super) fn machine_workspaces(
+        &self,
+        theme: &Theme,
+        s: &crate::fleet::model::Snapshot,
+        m: &crate::fleet::model::Machine,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let mine: Vec<&WorkspaceInfo> = s
+            .workspaces
+            .iter()
+            .filter(|w| w.machine_id == m.id)
+            .collect();
+        let rows: Vec<AnyElement> = mine
+            .iter()
+            .enumerate()
+            .map(|(i, w)| self.workspace_row(theme, i, w, false, cx))
+            .collect();
         let machine_id = m.id.clone();
         let new_on = m.id.clone();
         let allowed = m.workspaces_allowed;
@@ -518,22 +786,32 @@ impl Root {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(section_title(theme, "Agent workspaces", Some(mine.len())))
+                    .child(section_title(theme, "智能体工作区", Some(mine.len())))
                     .child(
                         div()
                             .flex()
                             .items_center()
                             .gap(px(12.))
-                            .child(kit::checkbox(theme, "ws-allow", allowed, "Allow agents to create workspaces here", cx.listener(move |this, value: &bool, _, cx| {
-                                if let Err(e) = this.engine.set_workspaces_allowed(&machine_id, *value) {
-                                    this.notify_user(e, true, cx);
-                                }
-                            })))
+                            .child(kit::checkbox(
+                                theme,
+                                "ws-allow",
+                                allowed,
+                                "允许智能体在此创建工作区",
+                                cx.listener(move |this, value: &bool, _, cx| {
+                                    if let Err(e) =
+                                        this.engine.set_workspaces_allowed(&machine_id, *value)
+                                    {
+                                        this.notify_user(e, true, cx);
+                                    }
+                                }),
+                            ))
                             .child(
-                                Button::new("ws-new-here", "New workspace")
+                                Button::new("ws-new-here", "新建工作区")
                                     .icon("plus")
                                     .disabled(!allowed || m.is_down())
-                                    .on_click(cx.listener(move |this, _, window, cx| this.show_new_workspace(Some(new_on.clone()), window, cx))),
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.show_new_workspace(Some(new_on.clone()), window, cx)
+                                    })),
                             ),
                     ),
             )
@@ -542,7 +820,11 @@ impl Root {
                     .child(kit::empty_state(
                         theme,
                         "terminal",
-                        if allowed { "No workspaces here. Agents create them with workspace_create." } else { "Agents can't create workspaces on this machine." },
+                        if allowed {
+                            "这里没有工作区。智能体可通过 workspace_create 创建。"
+                        } else {
+                            "智能体不能在此机器上创建工作区。"
+                        },
                     ))
                     .into_any_element()
             } else {
@@ -578,11 +860,16 @@ impl Root {
 fn workspace_subtitle(w: &WorkspaceInfo) -> String {
     let mut parts = vec![w.machine_name.clone()];
     if let Some(repo) = &w.repo {
-        let at = w.branch.as_ref().or(w.git_ref.as_ref()).map(|r| format!(" @ {r}")).unwrap_or_default();
+        let at = w
+            .branch
+            .as_ref()
+            .or(w.git_ref.as_ref())
+            .map(|r| format!(" @ {r}"))
+            .unwrap_or_default();
         parts.push(format!("{repo}{at}"));
     }
     if let Some(src) = &w.worktree_of {
-        parts.push(format!("worktree of {src}"));
+        parts.push(format!("{src} 的 worktree"));
     }
     parts.join("  ·  ")
 }
@@ -590,28 +877,37 @@ fn workspace_subtitle(w: &WorkspaceInfo) -> String {
 /// A worktree whose pull request is merged: its work is done, so it can go.
 fn merged_pull(w: &WorkspaceInfo) -> Option<u64> {
     w.worktree_of.as_ref()?;
-    w.git.as_ref()?.pull.as_ref().filter(|p| p.state == "merged").map(|p| p.number)
+    w.git
+        .as_ref()?
+        .pull
+        .as_ref()
+        .filter(|p| p.state == "merged")
+        .map(|p| p.number)
 }
 
 fn status_pill(theme: &Theme, w: &WorkspaceInfo) -> AnyElement {
     match w.status.as_str() {
-        "ready" => kit::pill("ready", theme.success).into_any_element(),
+        "ready" => kit::pill("就绪", theme.success).into_any_element(),
         "creating" => div()
             .flex()
             .items_center()
             .gap(px(5.))
-            .child(kit::spinner(SharedString::from(format!("ws-spin-{}", w.id)), 11., theme.accent))
-            .child(kit::pill("creating", theme.accent))
+            .child(kit::spinner(
+                SharedString::from(format!("ws-spin-{}", w.id)),
+                11.,
+                theme.accent,
+            ))
+            .child(kit::pill("正在创建", theme.accent))
             .into_any_element(),
-        "destroying" => kit::pill("destroying", theme.warning).into_any_element(),
-        _ => kit::pill("failed", theme.error).into_any_element(),
+        "destroying" => kit::pill("正在销毁", theme.warning).into_any_element(),
+        _ => kit::pill("失败", theme.error).into_any_element(),
     }
 }
 
 fn exit_badge(theme: &Theme, c: &WorkspaceCommand) -> AnyElement {
     let (text, color) = match (c.exit_code, c.timed_out, c.background) {
-        (_, true, _) => ("timed out".to_string(), theme.warning),
-        (_, _, true) => ("bg".to_string(), theme.info),
+        (_, true, _) => ("已超时".to_string(), theme.warning),
+        (_, _, true) => ("后台".to_string(), theme.info),
         (Some(0), _, _) => ("0".to_string(), theme.success),
         (Some(code), _, _) => (code.to_string(), theme.error),
         (None, _, _) => ("…".to_string(), theme.text_placeholder),
@@ -645,9 +941,19 @@ fn diff_line(theme: &Theme, line: &str, failed: bool) -> AnyElement {
     } else {
         theme.text_muted
     };
-    div().text_color(color).child(line.to_string()).into_any_element()
+    div()
+        .text_color(color)
+        .child(line.to_string())
+        .into_any_element()
 }
 
 fn docker_pill(theme: &Theme, w: &WorkspaceInfo) -> AnyElement {
-    kit::pill(format!("docker · {}", w.image.clone().unwrap_or_else(|| "container".into())), theme.info).into_any_element()
+    kit::pill(
+        format!(
+            "docker · {}",
+            w.image.clone().unwrap_or_else(|| "container".into())
+        ),
+        theme.info,
+    )
+    .into_any_element()
 }

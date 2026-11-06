@@ -12,15 +12,13 @@ mod instance;
 mod mcp;
 mod ops;
 mod probe;
-#[cfg(feature = "gui")]
-mod renamed;
 #[cfg_attr(not(feature = "gui"), allow(dead_code))]
 mod share;
 mod shell_command;
 mod skill;
-mod update;
 #[cfg(feature = "gui")]
 mod ui;
+mod update;
 mod util;
 
 use std::io::IsTerminal;
@@ -29,18 +27,24 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use anyhow::Context;
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 use serde::Serialize;
 
 use crate::api::{ApiError, ApiResult};
 use crate::config::{Paths, display_path};
 use crate::fleet::Engine;
 
-/// One app for all your machines: agent sessions, desktops, files, GitHub,
-/// workspaces and self-hosted runners. Agents can drive it too (`muxin mcp`,
-/// or any command with --json).
+/// 在一个应用中管理所有机器：智能体会话、桌面、文件、GitHub、
+/// 工作区和自托管 Runner。智能体也可通过 `kstudio mcp` 操作，
+/// 或在任意命令中使用 --json。
 #[derive(Parser)]
-#[command(name = "muxin", version, about, args_conflicts_with_subcommands = true)]
+#[command(
+    name = "kstudio",
+    version,
+    about,
+    args_conflicts_with_subcommands = true,
+    help_template = "{before-help}{about-with-newline}\n用法：{usage}\n\n命令：\n{subcommands}\n选项：\n{options}{after-help}"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
@@ -51,136 +55,136 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Open the dashboard window (the default)
+    /// 打开控制台窗口（默认）
     Open(OpenArgs),
-    /// Overview: your machines, GitHub state, and what needs attention
+    /// 概览机器、GitHub 状态和待处理事项
     Status(StatusArgs),
-    /// List machines with resources and runner summaries
+    /// 列出机器、资源和 Runner 概况
     Machines(AgentArgs),
-    /// Everything about one machine: runners, diagnostics, resources
+    /// 查看机器的 Runner、诊断和资源详情
     Machine(MachineArgs),
-    /// Add a machine to config.toml (and check it)
+    /// 将机器添加到 config.toml 并检查
     AddMachine(AddMachineArgs),
-    /// Remove a machine from config.toml (on the machine, only a direct connection from this app is turned off)
+    /// 从 config.toml 移除机器（机器上仅关闭此应用的直接连接）
     RemoveMachine(MachineArgs),
-    /// Give a machine a new name (its id stays the same)
+    /// 重命名机器（ID 保持不变）
     RenameMachine(RenameMachineArgs),
-    /// Stop connecting to a machine (its sessions go on there) until `muxin connect`
+    /// 停止连接机器（其会话继续运行），直到执行 `kstudio connect`
     Disconnect(MachineArgs),
-    /// Connect to a machine again (and check it)
+    /// 重新连接并检查机器
     Connect(MachineArgs),
-    /// List runners
+    /// 列出 Runner
     Runners(RunnersArgs),
-    /// Queued and running self-hosted jobs
+    /// 查看排队和运行中的自托管任务
     Jobs(AgentArgs),
-    /// Cancel the workflow run a queued or running job belongs to (all its jobs)
+    /// 取消任务所属的工作流运行（包括其中全部任务）
     CancelRun(CancelRunArgs),
-    /// Install runners on a machine and register them with GitHub
+    /// 在机器上安装 Runner 并注册到 GitHub
     Install(InstallArgs),
-    /// Start, stop, restart, show logs for, or remove a runner
+    /// 启动、停止、重启、查看日志或移除 Runner
     Runner(RunnerArgs),
-    /// Watch GitHub orgs or repos (owner/name) for live runner status and jobs
+    /// 关注 GitHub 组织或仓库（owner/name）以获取实时 Runner 状态和任务
     Watch(ScopesArgs),
-    /// Stop watching GitHub orgs or repos
+    /// 停止关注 GitHub 组织或仓库
     Unwatch(ScopesArgs),
-    /// Show or change settings
+    /// 查看或修改设置
     Settings(SettingsArgs),
-    /// Host aliases from ~/.ssh/config, for add-machine
+    /// 列出 ~/.ssh/config 中可用于添加机器的主机别名
     SshHosts(AgentArgs),
-    /// What's in a folder on a machine: `muxin files beelink:~/build`
+    /// 查看机器文件夹内容：`kstudio files beelink:~/build`
     #[command(alias = "ls")]
     Files(FilesArgs),
-    /// Copy files and folders between machines: `muxin cp beelink:~/build/app.tar.gz mac-studio:~/Downloads`
+    /// 在机器间复制文件和文件夹：`kstudio cp beelink:~/build/app.tar.gz mac-studio:~/Downloads`
     Cp(CpArgs),
-    /// Agent workspaces: persistent work environments on your machines
+    /// 智能体工作区：机器上的持久工作环境
     #[command(alias = "ws", subcommand)]
     Workspace(WorkspaceCommand),
-    /// Your GitHub: what needs you, repositories, issues and pull requests
+    /// 你的 GitHub：待办、仓库、议题和拉取请求
     #[command(alias = "gh", subcommand)]
     Github(GithubCommand),
-    /// Git checkouts on your machines, and fetch/pull/push in them
+    /// 查看机器上的 Git 检出，并执行获取、拉取或推送
     Checkouts(CheckoutsArgs),
-    /// Whether git on a machine can commit and push, and setting that up
+    /// 检查机器上的 Git 能否提交和推送，并进行设置
     #[command(subcommand)]
     Git(GitCommand),
-    /// How Muxin reaches a machine (direct, ssh link); --direct on|off to change it
+    /// KStudio 连接机器的方式（直连或 SSH）；用 --direct on|off 修改
     Connection(ConnectionArgs),
-    /// iPads that reach your machines (Muxin for iPad): pair one with a QR code, list them, unpair one
+    /// 管理可连接机器的 iPad（KStudio iPad 版）：二维码配对、列出或取消配对
     #[command(subcommand)]
     Ipad(IpadCommand),
-    /// A machine's desktop: a screenshot, or mouse and keyboard input
+    /// 机器桌面：截图或发送鼠标键盘输入
     #[command(subcommand)]
     Desktop(DesktopCommand),
-    /// A machine's logs: the system log, a service's, a file's or a container's (--list to see them)
+    /// 读取机器的系统、服务、文件或容器日志（--list 查看可用日志）
     Logs(LogsArgs),
-    /// A machine's services and containers; or start, stop, restart, enable or disable one
+    /// 查看机器的服务和容器，或启动、停止、重启、启用、禁用其中一个
     Services(ServicesArgs),
-    /// What's listening on a machine (its servers and ports)
+    /// 查看机器上监听的端口和服务器
     Ports(MachineArgs),
-    /// What the agents (Claude Code, Codex) used, and what it'd cost at API prices
+    /// 查看智能体（Claude Code、Codex）用量及按 API 价格计算的费用
     Usage(UsageArgs),
-    /// Open a machine's folder in your editor (Zed, Cursor or VS Code) over ssh
+    /// 通过 SSH 在编辑器（Zed、Cursor 或 VS Code）中打开机器文件夹
     Edit(OpenFolderArgs),
-    /// A machine's busiest processes and its GPUs
+    /// 查看机器上最忙碌的进程和 GPU
     Ps(PsArgs),
-    /// Stop a process on a machine (--force kills it)
+    /// 停止机器上的进程（--force 强制终止）
     Kill(KillArgs),
-    /// Run a command on several machines at once (--on a,b or --all)
+    /// 在多台机器上同时运行命令（--on a,b 或 --all）
     Run(FleetRunArgs),
-    /// Wake a machine that's asleep or off (Wake on LAN)
+    /// 通过 Wake on LAN 唤醒休眠或关机的机器
     Wake(MachineArgs),
-    /// Power a machine on or off, or restart it. Ordinary machines can shut down and restart, not turn on (see wake)
+    /// 开机、关机或重启机器。普通机器仅支持关机和重启，开机请使用 wake
     Power(PowerArgs),
-    /// VMs on your machines: Windows (Docker with KVM) and Linux containers
+    /// 管理机器上的虚拟机：Windows（Docker + KVM）和 Linux 容器
     #[command(subcommand)]
     Vm(VmCommand),
-    /// Schedules: a command or an agent session that runs on a machine at set times
+    /// 计划任务：按设定时间在机器上运行命令或智能体会话
     #[command(alias = "schedules", subcommand)]
     Schedule(ScheduleCommand),
-    /// Open a machine's port on this computer (localhost) until Ctrl-C
+    /// 将机器端口转发到此电脑（localhost），按 Ctrl-C 停止
     Forward(ForwardArgs),
-    /// Cloud machines: create DigitalOcean droplets to work in, power them, destroy them
+    /// 云机器：创建 DigitalOcean Droplet 或阿里云 ECS、开关机或销毁
     #[command(subcommand)]
     Cloud(CloudCommand),
-    /// Agent sessions: Claude Code, Codex, OpenCode, ... kept running on your machines
+    /// 智能体会话：在机器上持续运行 Claude Code、Codex、OpenCode 等
     #[command(alias = "sessions", subcommand)]
     Session(SessionCommand),
-    /// Boxes: hand a task to an agent that works on it in a container of its own
+    /// 任务箱：将任务交给在独立容器中工作的智能体
     #[command(name = "box", alias = "boxes", subcommand)]
     Boxes(BoxCommand),
-    /// Run the MCP server on stdio for AI agents (Claude Code, Codex, ...)
+    /// 通过 stdio 为 AI 智能体运行 MCP 服务器（Claude Code、Codex 等）
     Mcp(McpArgs),
-    /// The Muxin skill that teaches agents (Claude Code, Codex, Hermes, ...) this CLI: put it in their skills folders
+    /// 安装 KStudio 技能，让智能体（Claude Code、Codex、Hermes 等）学习此 CLI
     #[command(subcommand)]
     Skill(SkillCommand),
-    /// Check every machine once and print a report
+    /// 检查所有机器一次并输出报告
     Check(CheckArgs),
-    /// Write a starter config.toml
+    /// 生成初始 config.toml
     Init(InitArgs),
-    /// Print where Muxin keeps its files
+    /// 显示 KStudio 的文件位置
     Paths(CommonArgs),
-    /// Put `muxin` in your PATH (macOS: /usr/local/bin, Linux: ~/.local/bin,
-    /// Windows: this folder in your user PATH), or take it out
+    /// 将 `kstudio` 加入 PATH（macOS：/usr/local/bin，Linux：~/.local/bin，
+    /// Windows：将此文件夹加入用户 PATH），或将其移除
     ShellCommand(ShellCommandArgs),
-    /// Whether a newer Muxin is out, and how to update this copy
+    /// 检查 KStudio 是否有新版本及更新方法
     Updates(UpdatesArgs),
-    /// Quit the running Muxin app, wherever its window is (sessions keep running on their machines)
+    /// 退出正在运行的 KStudio（机器上的会话会继续运行）
     Quit(CommonArgs),
 }
 
 #[derive(Args)]
 struct UpdatesArgs {
-    /// Print machine-readable JSON
+    /// 输出机器可读的 JSON
     #[arg(long)]
     json: bool,
 }
 
 #[derive(Args)]
 struct ShellCommandArgs {
-    /// status (the default), install or remove
+    /// status（默认）、install 或 remove
     #[arg(value_enum, default_value = "status")]
     action: ShellCommandAction,
-    /// Print machine-readable JSON
+    /// 输出机器可读的 JSON
     #[arg(long)]
     json: bool,
 }
@@ -194,11 +198,11 @@ enum ShellCommandAction {
 
 #[derive(Args, Clone)]
 struct CommonArgs {
-    /// Config directory [default: ~/.config/muxin (%APPDATA%\\muxin on Windows), or $MUXIN_HOME]
+    /// 配置目录 [默认：~/.config/kstudio（Windows 为 %APPDATA%\\kstudio），或 $KSTUDIO_HOME]
     #[arg(long, value_name = "DIR")]
     config_dir: Option<PathBuf>,
 
-    /// Inventory file [default: <config-dir>/config.toml]
+    /// 机器清单文件 [默认：<config-dir>/config.toml]
     #[arg(long, short = 'f', value_name = "FILE")]
     inventory: Option<PathBuf>,
 }
@@ -216,28 +220,28 @@ struct OpenArgs {
     #[command(flatten)]
     common: CommonArgs,
 
-    /// Run against simulated machines instead of your real ones
+    /// 使用模拟机器而非真实机器运行
     #[arg(long)]
     demo: bool,
 
-    /// Open a specific view at launch (for screenshots and debugging), e.g.
-    /// "jobs", "settings", "machine:<id>", "runner:<id>", "install:<machine-id>", "add-machine", "logs:<runner-id>",
-    /// "sidebar:<width>", "activity-filter:<failed|operations|agents>"; comma-separated
+    /// 启动时打开指定视图（用于截图和调试），例如：
+    /// "jobs"、"settings"、"machine:<id>"、"runner:<id>"、"install:<machine-id>"、"add-machine"、"logs:<runner-id>"、
+    /// "sidebar:<width>"、"activity-filter:<failed|operations|agents>"；以逗号分隔
     #[arg(long, hide = true, value_name = "VIEW")]
     view: Option<String>,
 }
 
-/// Flags every agent-facing command takes.
+/// 所有面向智能体命令的通用参数。
 #[derive(Args, Clone)]
 struct AgentArgs {
     #[command(flatten)]
     common: CommonArgs,
 
-    /// Use simulated machines (safe to experiment with; nothing touches real machines or GitHub)
+    /// 使用模拟机器（可安全试验，不接触真实机器或 GitHub）
     #[arg(long)]
     demo: bool,
 
-    /// Print machine-readable JSON on stdout (errors as {"error": {...}})
+    /// 在标准输出中打印 JSON（错误格式为 {"error": {...}}）
     #[arg(long)]
     json: bool,
 }
@@ -247,7 +251,7 @@ struct StatusArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// Re-check every machine over ssh and sync GitHub first
+    /// 先通过 SSH 重新检查所有机器并同步 GitHub
     #[arg(long)]
     refresh: bool,
 }
@@ -257,7 +261,7 @@ struct MachineArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// Machine id (e.g. mac-studio) or name
+    /// 机器 ID（例如 mac-studio）或名称
     machine_id: String,
 }
 
@@ -266,10 +270,10 @@ struct RenameMachineArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// Machine id (e.g. mac-studio) or name
+    /// 机器 ID（例如 mac-studio）或名称
     machine_id: String,
 
-    /// The new name, e.g. "Studio"
+    /// 新名称，例如 "Studio"
     name: String,
 }
 
@@ -278,15 +282,15 @@ struct AddMachineArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// Display name, e.g. "Mac Studio"
+    /// 显示名称，例如 "Mac Studio"
     #[arg(long)]
     name: String,
 
-    /// ssh destination (user@host, an ~/.ssh/config alias) or "local"
+    /// SSH 目标（user@host、~/.ssh/config 别名）或 "local"
     #[arg(long)]
     host: String,
 
-    /// Don't check the machine after adding it
+    /// 添加后不检查机器
     #[arg(long)]
     no_check: bool,
 }
@@ -296,11 +300,11 @@ struct RunnersArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// Only runners on this machine
+    /// 仅显示此机器上的 Runner
     #[arg(long, value_name = "ID")]
     machine: Option<String>,
 
-    /// Only runners in this state
+    /// 仅显示此状态的 Runner
     #[arg(long, value_parser = ["working", "idle", "offline", "unknown"])]
     state: Option<String>,
 }
@@ -310,50 +314,50 @@ struct InstallArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// Machine to install on
+    /// 要安装到的机器
     machine_id: String,
 
-    /// GitHub org or owner/repo to register with (optional when exactly one is watched)
+    /// 要注册到的 GitHub 组织或 owner/repo（仅关注一个时可省略）
     #[arg(long)]
     scope: Option<String>,
 
-    /// How many runners (named <machine-id>-01, -02, ...)
+    /// Runner 数量（命名为 <machine-id>-01、-02…）
     #[arg(long, conflicts_with = "name")]
     count: Option<usize>,
 
-    /// Runner name (repeat for several)
+    /// Runner 名称（可重复使用此参数）
     #[arg(long = "name", value_name = "NAME")]
     name: Vec<String>,
 
-    /// Extra label (repeat for several)
+    /// 额外标签（可重复使用此参数）
     #[arg(long = "label", value_name = "LABEL")]
     label: Vec<String>,
 
-    /// Org runner group
+    /// 组织 Runner 组
     #[arg(long, value_name = "GROUP")]
     group: Option<String>,
 
-    /// How the runners run: auto (service, else docker, else background), service, background, docker
+    /// Runner 运行方式：auto（优先服务，其次 Docker，最后后台）、service、background、docker
     #[arg(long, value_name = "MODE", default_value = "auto")]
     mode: String,
 
-    /// Docker image for --mode docker [default: ghcr.io/actions/actions-runner:<latest runner version>]
+    /// --mode docker 使用的镜像 [默认：ghcr.io/actions/actions-runner:<最新 Runner 版本>]
     #[arg(long, value_name = "IMAGE")]
     image: Option<String>,
 
-    /// With --mode docker: give jobs the host's Docker socket (root-equivalent; trusted workflows only)
+    /// --mode docker：向任务提供宿主机 Docker socket（等同 root 权限，仅限可信工作流）
     #[arg(long)]
     docker_socket: bool,
 
-    /// Same as --mode background (runs run.sh; won't survive a reboot)
+    /// 等同于 --mode background（运行 run.sh，重启后不保留）
     #[arg(long, conflicts_with = "mode")]
     no_service: bool,
 
-    /// Return right away with the operation id
+    /// 立即返回操作 ID
     #[arg(long)]
     no_wait: bool,
 
-    /// Seconds to wait
+    /// 等待秒数
     #[arg(long, default_value_t = 900)]
     timeout: u64,
 }
@@ -363,10 +367,10 @@ struct CancelRunArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// The job's id (from `muxin jobs --json`)
+    /// 任务 ID（来自 `kstudio jobs --json`）
     job_id: u64,
 
-    /// Return right away with the operation id
+    /// 立即返回操作 ID
     #[arg(long)]
     no_wait: bool,
 }
@@ -376,22 +380,22 @@ struct RunnerArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// start, stop, restart, logs, remove or update
+    /// start、stop、restart、logs、remove 或 update
     #[arg(value_parser = ["start", "stop", "restart", "logs", "remove", "update"])]
     action: String,
 
-    /// Runner id (<machine-id>/<name>, github/<name>) or a unique runner name
+    /// Runner ID（<machine-id>/<name>、github/<name>）或唯一名称
     runner_id: String,
 
-    /// With remove: also delete the runner's folder
+    /// remove 时同时删除 Runner 文件夹
     #[arg(long)]
     delete_files: bool,
 
-    /// Return right away with the operation id
+    /// 立即返回操作 ID
     #[arg(long)]
     no_wait: bool,
 
-    /// Seconds to wait
+    /// 等待秒数
     #[arg(long, default_value_t = 180)]
     timeout: u64,
 }
@@ -401,7 +405,7 @@ struct ScopesArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// Orgs (acme) or repos (acme/api)
+    /// 组织（acme）或仓库（acme/api）
     #[arg(required = true)]
     scopes: Vec<String>,
 }
@@ -411,39 +415,39 @@ struct SettingsArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// GitHub poll interval in seconds
+    /// GitHub 轮询间隔（秒）
     #[arg(long, value_name = "SECS")]
     poll: Option<u32>,
 
-    /// Recently pushed repos per org to scan for jobs
+    /// 每个组织扫描任务的最近推送仓库数
     #[arg(long, value_name = "N")]
     scan_repos: Option<u32>,
 
-    /// Automatic machine check interval in minutes (0 = off)
+    /// 自动检查机器的间隔（分钟，0 为关闭）
     #[arg(long, value_name = "MINS")]
     check_interval: Option<u32>,
 
-    /// GitHub REST API base (GitHub Enterprise Server)
+    /// GitHub REST API 地址（GitHub Enterprise Server）
     #[arg(long, value_name = "URL")]
     api_url: Option<String>,
 }
 
 #[derive(Subcommand)]
 enum GithubCommand {
-    /// Review requests, issues assigned to you, your open pull requests
+    /// 审查请求、分配给你的议题和你的开放拉取请求
     Inbox(AgentArgs),
-    /// Your repositories, most recently pushed first
+    /// 你的仓库，按最近推送排序
     Repos(AgentArgs),
-    /// A repository's open issues and PRs, recent runs, and local checkouts
+    /// 仓库的开放议题和拉取请求、最近运行及本地检出
     Repo(GhRepoArgs),
-    /// The GitHub CLI accounts you're signed in to, and which one Muxin uses
+    /// 已登录的 GitHub CLI 账户及 KStudio 当前使用的账户
     Accounts(AgentArgs),
-    /// Switch Muxin to another of the GitHub CLI's accounts
+    /// 切换 KStudio 使用的 GitHub CLI 账户
     Use(GhUseArgs),
-    /// Add a repository to your favorites (listed first), or remove it with --remove
+    /// 收藏仓库（优先显示），或用 --remove 取消收藏
     #[command(alias = "fav")]
     Favorite(GhFavoriteArgs),
-    /// An issue or pull request with its conversation (URL or owner/name#123)
+    /// 查看议题或拉取请求及其对话（URL 或 owner/name#123）
     #[command(alias = "pr")]
     Issue(GhItemArgs),
 }
@@ -452,21 +456,21 @@ enum GithubCommand {
 struct GhRepoArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// owner/name or a GitHub URL
+    /// owner/name 或 GitHub URL
     repo: String,
 }
 
 #[derive(Subcommand)]
 enum ScheduleCommand {
-    /// The schedules on your machines (--on one), with their last runs
+    /// 查看机器上的计划任务（--on 指定一台）及最近运行
     Ls(ScheduleLsArgs),
-    /// Add one, e.g. `muxin schedule add beelink --name Tests --every day --at 09:00 --command "make test"`
+    /// 添加任务，例如 `kstudio schedule add beelink --name Tests --every day --at 09:00 --command "make test"`
     Add(ScheduleAddArgs),
-    /// Delete one
+    /// 删除任务
     Rm(ScheduleRefArgs),
-    /// Run one now
+    /// 立即运行任务
     Run(ScheduleRefArgs),
-    /// Its last runs, and the newest one's output
+    /// 查看最近运行及最新一次输出
     Log(ScheduleRefArgs),
 }
 
@@ -474,7 +478,7 @@ enum ScheduleCommand {
 struct ScheduleLsArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// One machine
+    /// 指定一台机器
     #[arg(long)]
     on: Option<String>,
 }
@@ -483,26 +487,26 @@ struct ScheduleLsArgs {
 struct ScheduleAddArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// The machine it runs on
+    /// 运行任务的机器
     machine: String,
     #[arg(long)]
     name: String,
-    /// 15m (every 15 minutes), 2h, day, weekdays, or days like mon,thu
+    /// 15m（每 15 分钟）、2h、day、weekdays 或 mon,thu 等日期
     #[arg(long)]
     every: String,
-    /// HH:MM in the machine's time (for hours: the minute)
+    /// 机器本地时间 HH:MM（按小时运行时表示分钟）
     #[arg(long)]
     at: Option<String>,
-    /// A shell command to run
+    /// 要运行的 Shell 命令
     #[arg(long)]
     command: Option<String>,
-    /// Or an agent session: claude, codex, opencode, gemini, agy, amp, pi
+    /// 或智能体会话：claude、codex、opencode、gemini、agy、amp、pi
     #[arg(long = "agent")]
     cli: Option<String>,
-    /// What the agent is asked
+    /// 向智能体发送的提示词
     #[arg(long)]
     prompt: Option<String>,
-    /// The folder it runs in (default ~)
+    /// 运行目录（默认 ~）
     #[arg(long)]
     folder: Option<String>,
 }
@@ -512,45 +516,66 @@ struct ScheduleRefArgs {
     #[command(flatten)]
     agent: AgentArgs,
     machine: String,
-    /// The schedule's id (s-...)
+    /// 计划任务 ID（s-…）
     id: String,
 }
 
 /// `--every` and `--at` as a schedule's `when`.
-fn parse_every(every: &str, at: Option<String>) -> Result<muxen_when::When, String> {
+fn parse_every(every: &str, at: Option<String>) -> Result<kstudio_when::When, String> {
     let e = every.trim().to_ascii_lowercase();
-    let num = |s: &str| s.parse::<u32>().map_err(|_| format!("\"{every}\" isn't a schedule Muxin knows."));
-    let (kind, n, days): (&str, Option<u32>, Vec<String>) = if let Some(m) = e.strip_suffix('m').filter(|m| m.chars().all(|c| c.is_ascii_digit())) {
+    let num = |s: &str| {
+        s.parse::<u32>()
+            .map_err(|_| format!("KStudio 不支持计划周期 \"{every}\"。"))
+    };
+    let (kind, n, days): (&str, Option<u32>, Vec<String>) = if let Some(m) = e
+        .strip_suffix('m')
+        .filter(|m| m.chars().all(|c| c.is_ascii_digit()))
+    {
         ("minutes", Some(num(m)?), Vec::new())
-    } else if let Some(h) = e.strip_suffix('h').filter(|h| h.chars().all(|c| c.is_ascii_digit())) {
+    } else if let Some(h) = e
+        .strip_suffix('h')
+        .filter(|h| h.chars().all(|c| c.is_ascii_digit()))
+    {
         ("hours", Some(num(h)?), Vec::new())
     } else if matches!(e.as_str(), "day" | "daily") {
         ("day", None, Vec::new())
     } else if e == "weekdays" {
         ("weekdays", None, Vec::new())
     } else {
-        ("week", None, e.split(',').map(|d| d.trim().to_string()).filter(|d| !d.is_empty()).collect())
+        (
+            "week",
+            None,
+            e.split(',')
+                .map(|d| d.trim().to_string())
+                .filter(|d| !d.is_empty())
+                .collect(),
+        )
     };
     let at = match (kind, at) {
         ("minutes", _) => None,
         ("hours", a) => Some(a.unwrap_or_else(|| "00:00".into())),
         (_, Some(a)) => Some(a),
-        (_, None) => return Err("Say when with --at HH:MM.".into()),
+        (_, None) => return Err("请使用 --at HH:MM 指定时间。".into()),
     };
-    Ok(muxen_when::When { every: kind.into(), n, at, days })
+    Ok(kstudio_when::When {
+        every: kind.into(),
+        n,
+        at,
+        days,
+    })
 }
 
-mod muxen_when {
+mod kstudio_when {
     pub use crate::fleet::schedules::When;
 }
 
 #[derive(Subcommand)]
 enum VmCommand {
-    /// Where VMs can run, what each machine can run, and the systems
+    /// 查看可运行虚拟机的机器及支持的系统
     Options(AgentArgs),
-    /// Create a VM and add it to your machines (Windows installs itself: 15-30 minutes)
+    /// 创建虚拟机并添加到机器列表（Windows 自动安装需 15–30 分钟）
     Create(VmCreateArgs),
-    /// Delete a VM Muxin made: its container, its disk, and the machine in Muxin
+    /// 删除 KStudio 创建的虚拟机及其容器、磁盘和机器记录
     Destroy(CloudMachineArgs),
 }
 
@@ -558,38 +583,38 @@ enum VmCommand {
 struct VmCreateArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Its name in Muxin
+    /// 在 KStudio 中的名称
     name: String,
-    /// windows-11, windows-10, windows-server-2025, windows-server-2022, ubuntu-26.04,
-    /// ubuntu-24.04, debian-13, fedora, alpine or arch
+    /// windows-11、windows-10、windows-server-2025、windows-server-2022、ubuntu-26.04、
+    /// ubuntu-24.04、debian-13、fedora、alpine 或 arch
     #[arg(long)]
     system: String,
-    /// The machine to run it on (default: the one with the most free memory that can)
+    /// 运行虚拟机的机器（默认选择满足条件且可用内存最多的机器）
     #[arg(long)]
     on: Option<String>,
     #[arg(long)]
     cpus: Option<u32>,
-    /// Memory, in GB
+    /// 内存（GB）
     #[arg(long)]
     memory: Option<u32>,
-    /// Windows' disk, in GB
+    /// Windows 磁盘（GB）
     #[arg(long)]
     disk: Option<u32>,
-    /// Agent CLIs to install on a Linux VM, comma-separated: claude, codex, gemini, opencode, amp, pi
+    /// Linux 虚拟机要安装的智能体 CLI，以逗号分隔：claude、codex、gemini、opencode、amp、pi
     #[arg(long)]
     install: Option<String>,
-    /// Return right away with the operation id
+    /// 立即返回操作 ID
     #[arg(long)]
     no_wait: bool,
 }
 
 #[derive(Subcommand)]
 enum IpadCommand {
-    /// Pair an iPad: shows a QR code to scan with Muxin on the iPad
+    /// 配对 iPad：显示二维码，使用 KStudio iPad 版扫描
     Pair(IpadPairArgs),
-    /// The iPads paired from here
+    /// 列出从此处配对的 iPad
     Ls(AgentArgs),
-    /// Unpair an iPad: the machines that trust it forget its key
+    /// 取消 iPad 配对：信任它的机器将删除其密钥
     Rm(IpadRmArgs),
 }
 
@@ -597,10 +622,10 @@ enum IpadCommand {
 struct IpadPairArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// A machine to pair it with (again for more) [default: every machine that's online, but this computer]
+    /// 允许配对的机器（可重复指定）[默认：除本机外的所有在线机器]
     #[arg(long = "machine", value_name = "MACHINE")]
     machines: Vec<String>,
-    /// Let the iPad pair without asking (check that it shows the same code)
+    /// 无需确认直接配对（请核对两端验证码一致）
     #[arg(long)]
     yes: bool,
 }
@@ -609,25 +634,25 @@ struct IpadPairArgs {
 struct IpadRmArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Its name, or its key (`muxin ipad ls --json`)
+    /// iPad 名称或密钥（`kstudio ipad ls --json`）
     ipad: String,
 }
 
 #[derive(Subcommand)]
 enum CloudCommand {
-    /// The account, regions, sizes and defaults for a new machine
+    /// 新云机器的账户、区域、规格和默认值
     Options(AgentArgs),
-    /// What the cloud machines cost: now, this month, by the month's end, and the account's bill
+    /// 云机器费用：当前、本月、月底预估和账户账单
     Usage(AgentArgs),
-    /// Create a droplet, set it up, and add it to your machines (it costs money while it exists)
+    /// 创建并设置云实例，然后添加到机器列表（存在期间持续计费）
     Create(CloudCreateArgs),
-    /// Delete a cloud machine's droplet and remove it from Muxin
+    /// 删除云实例并从 KStudio 移除
     Destroy(CloudMachineArgs),
-    /// Power a cloud machine on or off (DigitalOcean still bills it while off)
+    /// 云机器开机或关机（当前提供商均设置为关机后继续计费）
     Power(CloudPowerArgs),
-    /// Sign in to DigitalOcean: --token - (reads the token from stdin), --doctl, or --browser
+    /// 登录 DigitalOcean 或阿里云（AccessKey 使用 --aliyun）
     Login(CloudLoginArgs),
-    /// Forget the DigitalOcean sign-in
+    /// 退出当前云服务提供商登录
     Logout(AgentArgs),
 }
 
@@ -635,20 +660,47 @@ enum CloudCommand {
 struct CloudCreateArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// The machine's name
+    /// 机器名称
     name: String,
-    /// Region slug, e.g. nyc3 (default: Settings, else the nearest)
+    /// 云服务提供商：digitalocean 或 aliyun（默认使用设置）
+    #[arg(long, value_parser = ["digitalocean", "aliyun"])]
+    provider: Option<String>,
+    /// 区域标识，例如 nyc3 或 cn-hangzhou（默认使用设置）
     #[arg(long)]
     region: Option<String>,
-    /// Size slug, e.g. s-2vcpu-4gb (default: Settings)
+    /// 规格标识，例如 s-2vcpu-4gb 或 ecs.g8i.large（默认使用设置）
     #[arg(long)]
     size: Option<String>,
-    /// What it comes with, comma-separated: docker, gh, node, python, go, rust, php, ruby,
-    /// java, bun, deno, dotnet, claude, codex, gemini, opencode, amp, pi, tailscale
-    /// ("" for nothing; default: Settings)
+    /// 阿里云可用区，例如 cn-hangzhou-j
+    #[arg(long)]
+    zone: Option<String>,
+    /// 阿里云公共镜像 ID
+    #[arg(long)]
+    image: Option<String>,
+    /// 阿里云 VPC ID
+    #[arg(long)]
+    vpc: Option<String>,
+    /// 阿里云 vSwitch ID
+    #[arg(long)]
+    vswitch: Option<String>,
+    /// 阿里云安全组 ID
+    #[arg(long)]
+    security_group: Option<String>,
+    /// 阿里云系统盘类别（默认 cloud_essd）
+    #[arg(long)]
+    system_disk_category: Option<String>,
+    /// 阿里云系统盘大小（GB，20–2048）
+    #[arg(long)]
+    system_disk_size: Option<u32>,
+    /// 阿里云公网出带宽（Mbit/s，1–100）
+    #[arg(long)]
+    internet_max_bandwidth_out: Option<u32>,
+    /// 预装组件，以逗号分隔：docker、gh、node、python、go、rust、php、ruby、
+    /// java、bun、deno、dotnet、claude、codex、gemini、opencode、amp、pi、tailscale
+    /// （"" 表示不预装；默认使用设置）
     #[arg(long)]
     install: Option<String>,
-    /// Return right away with the operation id
+    /// 立即返回操作 ID
     #[arg(long)]
     no_wait: bool,
 }
@@ -657,7 +709,7 @@ struct CloudCreateArgs {
 struct CloudMachineArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
 }
 
@@ -665,9 +717,9 @@ struct CloudMachineArgs {
 struct PowerArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// on, off or restart
+    /// on、off 或 restart
     #[arg(value_parser = ["on", "off", "restart"])]
     state: String,
 }
@@ -676,9 +728,9 @@ struct PowerArgs {
 struct CloudPowerArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// on or off
+    /// on 或 off
     #[arg(value_parser = ["on", "off"])]
     state: String,
 }
@@ -687,38 +739,47 @@ struct CloudPowerArgs {
 struct CloudLoginArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// A DigitalOcean API token (kept in the Keychain). `-` reads it from stdin, which
-    /// keeps it out of your shell's history and the process list:
-    /// `pbpaste | muxin cloud login --token -`
-    #[arg(long, conflicts_with_all = ["doctl", "browser"])]
+    /// DigitalOcean API 令牌（保存在钥匙串中）。`-` 从标准输入读取，
+    /// 避免令牌出现在 Shell 历史记录和进程列表中：
+    /// `pbpaste | kstudio cloud login --token -`
+    #[arg(long, conflicts_with_all = ["doctl", "browser", "aliyun"])]
     token: Option<String>,
-    /// Use doctl's login
-    #[arg(long, conflicts_with = "browser")]
+    /// 使用 doctl 登录
+    #[arg(long, conflicts_with_all = ["browser", "aliyun"])]
     doctl: bool,
-    /// Sign in in the browser
-    #[arg(long)]
+    /// 在浏览器中登录
+    #[arg(long, conflicts_with = "aliyun")]
     browser: bool,
+    /// 使用阿里云 AccessKey 登录（凭据保存在系统钥匙串中）
+    #[arg(long)]
+    aliyun: bool,
+    /// 阿里云 AccessKey ID，也可通过环境变量提供
+    #[arg(long, env = "ALIBABA_CLOUD_ACCESS_KEY_ID", requires = "aliyun")]
+    access_key_id: Option<String>,
+    /// 阿里云 AccessKey Secret，建议通过环境变量提供，避免进入 Shell 历史
+    #[arg(long, env = "ALIBABA_CLOUD_ACCESS_KEY_SECRET", requires = "aliyun")]
+    access_key_secret: Option<String>,
 }
 
 #[derive(Subcommand)]
 enum DesktopCommand {
-    /// Save a screenshot of the machine's screen (JPEG)
+    /// 保存机器屏幕截图（JPEG）
     Shot(DesktopShotArgs),
-    /// Send input: a JSON list like '[{"type":"click","x":100,"y":200},{"type":"text","text":"hi"}]'
+    /// 发送输入：JSON 列表，例如 '[{"type":"click","x":100,"y":200},{"type":"text","text":"hi"}]'
     Input(DesktopInputArgs),
-    /// List the machine's monitors, virtual ones included
+    /// 列出机器的显示器（包括虚拟显示器）
     Displays(MachineArgs),
-    /// List the apps' windows on the machine's desktop (show one with --display window:<id>)
+    /// 列出机器桌面上的应用窗口（用 --display window:<id> 显示指定窗口）
     Windows(MachineArgs),
-    /// Add a virtual monitor (like plugging in another screen)
+    /// 添加虚拟显示器（相当于接入另一块屏幕）
     Add(DesktopAddArgs),
-    /// Remove a virtual monitor Muxin added
+    /// 移除 KStudio 添加的虚拟显示器
     Remove(DesktopRemoveArgs),
-    /// Change a monitor's resolution or scale
+    /// 修改显示器分辨率或缩放
     Set(DesktopSetArgs),
-    /// Open the machine's own Remote Desktop (RDP) in your app for it, through Muxin, until Ctrl-C
+    /// 通过 KStudio 在本机应用中打开机器的远程桌面（RDP），按 Ctrl-C 停止
     Rdp(MachineArgs),
-    /// Open the machine's own VNC (a Mac's Screen Sharing) in your app for it, through Muxin, until Ctrl-C
+    /// 通过 KStudio 在本机应用中打开机器的 VNC（Mac 屏幕共享），按 Ctrl-C 停止
     Vnc(MachineArgs),
 }
 
@@ -726,9 +787,9 @@ enum DesktopCommand {
 struct PsArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// How many to show
+    /// 显示数量
     #[arg(short = 'n', long, default_value_t = 20)]
     lines: usize,
 }
@@ -737,16 +798,16 @@ struct PsArgs {
 struct FleetRunArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine ids or names, comma-separated
+    /// 机器 ID 或名称，以逗号分隔
     #[arg(long, value_delimiter = ',', required_unless_present = "all")]
     on: Vec<String>,
-    /// Every machine that's online
+    /// 所有在线机器
     #[arg(long, conflicts_with = "on")]
     all: bool,
-    /// Seconds each may run
+    /// 每台机器允许运行的秒数
     #[arg(long, default_value_t = 600)]
     timeout: u64,
-    /// The command (quote it, or put it after --)
+    /// 要运行的命令（加引号，或放在 -- 后）
     #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
     command: Vec<String>,
 }
@@ -755,10 +816,10 @@ struct FleetRunArgs {
 struct KillArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
     pid: u32,
-    /// SIGKILL instead of SIGTERM
+    /// 使用 SIGKILL 而非 SIGTERM
     #[arg(long)]
     force: bool,
 }
@@ -767,12 +828,12 @@ struct KillArgs {
 struct OpenFolderArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// <machine>:<folder>, e.g. beelink:~/code/api
+    /// <machine>:<folder>，例如 beelink:~/code/api
     target: String,
-    /// zed, cursor or vscode (default: Settings › General › Editor, or the first installed)
+    /// zed、cursor 或 vscode（默认使用“设置 › 通用 › 编辑器”，或第一个已安装编辑器）
     #[arg(long, default_value = "")]
     editor: String,
-    /// Print the command instead of running it
+    /// 打印命令而不执行
     #[arg(long)]
     print: bool,
 }
@@ -781,10 +842,10 @@ struct OpenFolderArgs {
 struct UsageArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// The last N days
+    /// 最近 N 天
     #[arg(long, default_value_t = 7)]
     days: u32,
-    /// Just this machine
+    /// 仅此机器
     machine: Option<String>,
 }
 
@@ -792,11 +853,11 @@ struct UsageArgs {
 struct ForwardArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// The port there
+    /// 远端端口
     port: u16,
-    /// The port here (default: the same one, or the next free one)
+    /// 本地端口（默认与远端相同，或下一个空闲端口）
     #[arg(long)]
     local: Option<u16>,
 }
@@ -805,13 +866,13 @@ struct ForwardArgs {
 struct ServicesArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// start, stop, restart, enable or disable (none: list them)
+    /// start、stop、restart、enable 或 disable（省略则列出）
     action: Option<String>,
-    /// The service or container
+    /// 服务或容器
     name: Option<String>,
-    /// It's a container (when a service has the same name)
+    /// 指定为容器（服务同名时使用）
     #[arg(long)]
     container: bool,
 }
@@ -820,33 +881,33 @@ struct ServicesArgs {
 struct LogsArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// What there is to read instead
+    /// 列出可读取的日志
     #[arg(long)]
     list: bool,
-    /// The kernel's messages (Linux)
+    /// 内核日志（Linux）
     #[arg(long, conflicts_with_all = ["file", "unit", "container"])]
     kernel: bool,
-    /// A log file
+    /// 日志文件
     #[arg(long, conflicts_with_all = ["unit", "container"])]
     file: Option<String>,
-    /// A systemd unit (nginx, actions.runner...)
+    /// systemd 单元（nginx、actions.runner…）
     #[arg(long, conflicts_with = "container")]
     unit: Option<String>,
-    /// The unit is the user's own (systemctl --user)
+    /// 用户自己的单元（systemctl --user）
     #[arg(long, requires = "unit")]
     user: bool,
-    /// A Docker container (name or id)
+    /// Docker 容器（名称或 ID）
     #[arg(long)]
     container: Option<String>,
-    /// How many lines (default 200)
+    /// 行数（默认 200）
     #[arg(short = 'n', long, default_value_t = 200)]
     lines: u64,
-    /// Only lines holding this (any case)
+    /// 仅显示包含此文本的行（不区分大小写）
     #[arg(long)]
     grep: Option<String>,
-    /// Keep printing new lines (Ctrl-C to stop)
+    /// 持续输出新行（Ctrl-C 停止）
     #[arg(long)]
     follow: bool,
 }
@@ -855,14 +916,14 @@ struct LogsArgs {
 struct DesktopSetArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// The display's id (see `muxin desktop displays`)
+    /// 显示器 ID（见 `kstudio desktop displays`）
     display: String,
-    /// Its resolution, e.g. 3840x2160 (one it offers)
+    /// 分辨率，例如 3840x2160（须为支持的模式）
     #[arg(long)]
     size: Option<String>,
-    /// How much the desktop scales things up: 1, 2, ...
+    /// 桌面缩放倍数：1、2…
     #[arg(long)]
     scale: Option<f64>,
 }
@@ -871,12 +932,12 @@ struct DesktopSetArgs {
 struct DesktopAddArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// Its size, e.g. 2560x1440 (default: the main monitor's)
+    /// 尺寸，例如 2560x1440（默认与主显示器相同）
     #[arg(long)]
     size: Option<String>,
-    /// What to call it
+    /// 显示器名称
     #[arg(long)]
     name: Option<String>,
 }
@@ -885,9 +946,9 @@ struct DesktopAddArgs {
 struct DesktopRemoveArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// The display's id (see `muxin desktop displays`)
+    /// 显示器 ID（见 `kstudio desktop displays`）
     display: String,
 }
 
@@ -895,12 +956,12 @@ struct DesktopRemoveArgs {
 struct DesktopShotArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// Where to save it (default: <machine>-desktop.jpg)
+    /// 保存位置（默认 <machine>-desktop.jpg）
     #[arg(short, long)]
     output: Option<std::path::PathBuf>,
-    /// One of its displays (see `muxin desktop displays`)
+    /// 指定显示器（见 `kstudio desktop displays`）
     #[arg(long)]
     display: Option<String>,
 }
@@ -909,11 +970,11 @@ struct DesktopShotArgs {
 struct DesktopInputArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// The events, as JSON
+    /// 输入事件（JSON）
     events: String,
-    /// One of its displays (see `muxin desktop displays`)
+    /// 指定显示器（见 `kstudio desktop displays`）
     #[arg(long)]
     display: Option<String>,
 }
@@ -922,7 +983,7 @@ struct DesktopInputArgs {
 struct FilesArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// <machine>[:<folder>], e.g. beelink:~/build (default: the home folder)
+    /// <machine>[:<folder>]，例如 beelink:~/build（默认主目录）
     target: String,
 }
 
@@ -930,11 +991,11 @@ struct FilesArgs {
 struct CpArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// <machine>:<path>... <machine>:<folder>: files and folders on one machine,
-    /// then the folder to copy them into (made if missing; same names are replaced)
+    /// <machine>:<path>... <machine>:<folder>：源机器上的文件和文件夹，
+    /// 以及目标文件夹（不存在则创建，同名文件会替换）
     #[arg(required = true, num_args = 2..)]
     paths: Vec<String>,
-    /// Start the copy and return without waiting for it
+    /// 开始复制后立即返回，不等待完成
     #[arg(long)]
     no_wait: bool,
 }
@@ -943,18 +1004,18 @@ struct CpArgs {
 struct ConnectionArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// Connect directly over QUIC (on) or only through ssh (off)
+    /// 使用 QUIC 直连（on）或仅使用 SSH（off）
     #[arg(long, value_name = "on|off")]
     direct: Option<String>,
 }
 
 #[derive(Subcommand)]
 enum GitCommand {
-    /// git's name and email, and how it logs in to GitHub, on a machine
+    /// 查看机器上的 Git 姓名、邮箱和 GitHub 登录方式
     Status(GitMachineArgs),
-    /// Set git's name and email (from your GitHub account) and/or its GitHub login (via gh)
+    /// 设置 Git 姓名和邮箱（来自 GitHub 账户）及 GitHub 登录（通过 gh）
     Setup(GitSetupArgs),
 }
 
@@ -962,7 +1023,7 @@ enum GitCommand {
 struct GitMachineArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
 }
 
@@ -970,16 +1031,16 @@ struct GitMachineArgs {
 struct GitSetupArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// Set git's name and email: your GitHub name and private noreply address, unless given
+    /// 设置 Git 姓名和邮箱：未指定时使用 GitHub 姓名和隐私 noreply 地址
     #[arg(long)]
     identity: bool,
     #[arg(long, requires = "identity")]
     name: Option<String>,
     #[arg(long, requires = "identity")]
     email: Option<String>,
-    /// Make git use the machine's GitHub CLI login for github.com (gh auth setup-git)
+    /// 让 Git 使用机器上的 GitHub CLI 登录访问 github.com（gh auth setup-git）
     #[arg(long)]
     credentials: bool,
 }
@@ -988,10 +1049,10 @@ struct GitSetupArgs {
 struct GhUseArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// A GitHub login (see `muxin github accounts`)
+    /// GitHub 账户（见 `kstudio github accounts`）
     #[arg(required_unless_present = "machine")]
     login: Option<String>,
-    /// Use this machine's GitHub CLI login instead
+    /// 改用此机器上的 GitHub CLI 登录
     #[arg(long, value_name = "MACHINE")]
     machine: Option<String>,
 }
@@ -1000,9 +1061,9 @@ struct GhUseArgs {
 struct GhFavoriteArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// owner/name or a GitHub URL
+    /// owner/name 或 GitHub URL
     repo: String,
-    /// Remove it from the favorites
+    /// 取消收藏
     #[arg(long)]
     remove: bool,
 }
@@ -1011,7 +1072,7 @@ struct GhFavoriteArgs {
 struct GhItemArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Issue or PR URL, or owner/name#123
+    /// 议题或拉取请求 URL，或 owner/name#123
     reference: String,
 }
 
@@ -1019,68 +1080,68 @@ struct GhItemArgs {
 struct CheckoutsArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Only this machine
+    /// 仅此机器
     #[arg(long, value_name = "MACHINE")]
     machine: Option<String>,
-    /// Only checkouts of this repository (owner/name)
+    /// 仅此仓库（owner/name）的检出
     #[arg(long)]
     repo: Option<String>,
-    /// Run git fetch, pull or push in --path on --machine
+    /// 在 --machine 的 --path 检出中执行 git fetch、pull 或 push
     #[arg(long, value_name = "ACTION", requires_all = ["machine", "path"])]
     git: Option<String>,
-    /// The checkout's folder (with --git)
+    /// 检出目录（与 --git 一起使用）
     #[arg(long)]
     path: Option<String>,
 }
 
 #[derive(Subcommand)]
 enum SessionCommand {
-    /// List sessions (and which agents each machine has)
+    /// 列出会话（以及各机器可用的智能体）
     #[command(alias = "list")]
     Ls(SessionLsArgs),
-    /// Start an agent (claude, codex, opencode, gemini, agy, amp, pi) or a shell on a machine
+    /// 在机器上启动智能体（claude、codex、opencode、gemini、agy、amp、pi）或 Shell
     Start(SessionStartArgs),
-    /// Print a session's screen and recent scrollback
+    /// 打印会话屏幕和最近回滚内容
     Read(SessionReadArgs),
-    /// Type text into a session (and press Enter)
+    /// 向会话输入文本（并按回车）
     Send(SessionSendArgs),
-    /// Ask a session's agent to commit, commit_push, pull_request, review, fix_comments, conflicts or recap
+    /// 让会话智能体执行 commit、commit_push、pull_request、review、fix_comments、conflicts 或 recap
     Do(SessionDoArgs),
-    /// What a session's agent is waiting for: a choice and its options, or what it said last
+    /// 查看会话智能体正在等待的选项或其最近输出
     Question(SessionIdArgs),
-    /// Pick one of a waiting session's options (its key from `question`)
+    /// 选择等待中会话的一个选项（使用 question 显示的键）
     Answer(SessionAnswerArgs),
-    /// Open a session in this terminal (detach with the window's close, or kill the ssh)
+    /// 在当前终端接入会话（关闭窗口或结束 SSH 以断开）
     Attach(SessionIdArgs),
-    /// Run a session's agent again
+    /// 重新运行会话的智能体
     Restart(SessionIdArgs),
-    /// Give a session a new title ("" goes back to the one it started with)
+    /// 设置会话标题（"" 恢复初始标题）
     Rename(SessionRenameArgs),
-    /// Hand a session's work (or a box's) to another agent, here or on another machine: `muxin session handoff this-mac/claude-3f9a codex --on beelink`
+    /// 将会话（或任务箱）的工作交给另一个智能体，在本机或其他机器继续：`kstudio session handoff this-mac/claude-3f9a codex --on beelink`
     Handoff(SessionHandoffArgs),
-    /// End a session
+    /// 结束会话
     #[command(alias = "rm")]
     Stop(SessionIdArgs),
 }
 
 #[derive(Subcommand)]
 enum BoxCommand {
-    /// List boxes: running or paused, and what each one changed
+    /// 列出运行或暂停的任务箱及其更改
     #[command(alias = "list")]
     Ls(BoxLsArgs),
-    /// Hand a task to an agent in a new box: `muxin box new acme/api "Fix the login redirect"`
+    /// 在新任务箱中交给智能体一个任务：`kstudio box new acme/api "修复登录重定向"`
     New(BoxNewArgs),
-    /// Ask a box's agent something more (starting the box again when it's paused)
+    /// 向任务箱智能体追加要求（暂停时会重新启动）
     Send(BoxSendArgs),
-    /// Start a paused box again
+    /// 恢复暂停的任务箱
     Resume(BoxIdArgs),
-    /// Pause a box: its agent ends and its container stops; its files stay
+    /// 暂停任务箱：智能体结束、容器停止、文件保留
     Pause(BoxIdArgs),
-    /// Open a box's agent in this terminal (starting the box when it's paused)
+    /// 在当前终端接入任务箱智能体（暂停时会启动）
     Attach(BoxIdArgs),
-    /// Open a shell in a box, beside its agent: in its container and checkout
+    /// 在任务箱中打开 Shell，与智能体共用容器和检出
     Shell(BoxIdArgs),
-    /// Delete a box with any work in it that wasn't pushed (its branch on GitHub stays)
+    /// 删除任务箱及未推送的工作（GitHub 分支保留）
     #[command(alias = "destroy")]
     Rm(BoxIdArgs),
 }
@@ -1089,7 +1150,7 @@ enum BoxCommand {
 struct BoxLsArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Only this machine
+    /// 仅此机器
     #[arg(long, value_name = "MACHINE")]
     on: Option<String>,
 }
@@ -1098,34 +1159,34 @@ struct BoxLsArgs {
 struct BoxNewArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// owner/name on GitHub, a git URL, or a checkout's folder on the --on machine (with its uncommitted work)
+    /// GitHub owner/name、Git URL，或 --on 机器上的检出目录（包含未提交工作）
     repo: String,
-    /// What the agent is asked to do
+    /// 智能体要执行的任务
     #[arg(num_args = 1..)]
     prompt: Vec<String>,
-    /// claude (default), codex, amp, opencode, gemini or pi
+    /// claude（默认）、codex、amp、opencode、gemini 或 pi
     #[arg(long = "agent", value_name = "AGENT")]
     cli: Option<String>,
-    /// The machine it runs on (default: the one with Docker and the most free memory)
+    /// 运行机器（默认选择有 Docker 且可用内存最多的机器）
     #[arg(long, value_name = "MACHINE")]
     on: Option<String>,
     #[arg(long)]
     name: Option<String>,
-    /// The branch it works on (default box/<name>)
+    /// 工作分支（默认 box/<name>）
     #[arg(long)]
     branch: Option<String>,
-    /// What it starts from: a branch, tag, commit or pull/<n>/head (default: the default branch)
+    /// 起始点：分支、标签、提交或 pull/<n>/head（默认默认分支）
     #[arg(long = "ref", value_name = "REF")]
     git_ref: Option<String>,
-    /// Pause after this many minutes without output from its agent (default 15; 0 never)
+    /// 智能体无输出多少分钟后暂停（默认 15，0 表示从不）
     #[arg(long, value_name = "MINUTES")]
     idle: Option<u32>,
     #[arg(long)]
     cpus: Option<u32>,
-    /// Memory limit in GB
+    /// 内存限制（GB）
     #[arg(long, value_name = "GB")]
     memory: Option<u32>,
-    /// Don't wait for it to start
+    /// 不等待启动完成
     #[arg(long)]
     no_wait: bool,
 }
@@ -1134,9 +1195,9 @@ struct BoxNewArgs {
 struct BoxSendArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// A box id from `muxin box ls` (box-ab12cd)
+    /// 任务箱 ID，来自 `kstudio box ls`（box-ab12cd）
     box_id: String,
-    /// What to ask its agent
+    /// 要向智能体发送的内容
     #[arg(num_args = 1..)]
     text: Vec<String>,
 }
@@ -1145,7 +1206,7 @@ struct BoxSendArgs {
 struct BoxIdArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// A box id from `muxin box ls` (box-ab12cd)
+    /// 任务箱 ID，来自 `kstudio box ls`（box-ab12cd）
     box_id: String,
 }
 
@@ -1153,7 +1214,7 @@ struct BoxIdArgs {
 struct SessionLsArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Only this machine
+    /// 仅此机器
     #[arg(long, value_name = "MACHINE")]
     machine: Option<String>,
 }
@@ -1162,17 +1223,17 @@ struct SessionLsArgs {
 struct SessionStartArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Machine id or name
+    /// 机器 ID 或名称
     machine: String,
-    /// claude, codex, opencode, gemini, agy, amp, pi or shell
+    /// claude、codex、opencode、gemini、agy、amp、pi 或 shell
     #[arg(value_name = "AGENT")]
     kind: String,
-    /// Folder on the machine (default: home)
+    /// 机器上的目录（默认主目录）
     #[arg(long)]
     cwd: Option<String>,
     #[arg(long)]
     title: Option<String>,
-    /// First message for the agent
+    /// 发送给智能体的第一条消息
     #[arg(long)]
     prompt: Option<String>,
 }
@@ -1181,7 +1242,7 @@ struct SessionStartArgs {
 struct SessionIdArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Session id (<machine-id>/<name>) or unique name
+    /// 会话 ID（<machine-id>/<name>）或唯一名称
     session_id: String,
 }
 
@@ -1189,9 +1250,9 @@ struct SessionIdArgs {
 struct SessionAnswerArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Session id (<machine-id>/<name>) or unique name
+    /// 会话 ID（<machine-id>/<name>）或唯一名称
     session_id: String,
-    /// The option's key, as `muxin session question` shows it (1, 2, … or #0, #1, …)
+    /// 选项键，如 `kstudio session question` 所示（1、2…或 #0、#1…）
     choice: String,
 }
 
@@ -1199,7 +1260,7 @@ struct SessionAnswerArgs {
 struct SessionRenameArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Session id (<machine-id>/<name>) or unique name
+    /// 会话 ID（<machine-id>/<name>）或唯一名称
     session_id: String,
     /// The new title
     title: String,
@@ -1209,14 +1270,14 @@ struct SessionRenameArgs {
 struct SessionHandoffArgs {
     #[command(flatten)]
     agent: AgentArgs,
-    /// Session id (<machine-id>/<name>), unique name, or a box id
+    /// 会话 ID（<machine-id>/<name>）、唯一名称或任务箱 ID
     session_id: String,
-    /// The agent to hand it to: claude, codex, opencode, gemini, agy, amp or pi
+    /// 接手工作的智能体：claude、codex、opencode、gemini、agy、amp 或 pi
     to: String,
-    /// Keep the old session running too
+    /// 保留旧会话继续运行
     #[arg(long)]
     keep: bool,
-    /// Move the work to this machine and continue there
+    /// 将工作转移到此机器并继续
     #[arg(long)]
     on: Option<String>,
 }
@@ -1226,7 +1287,7 @@ struct SessionReadArgs {
     #[command(flatten)]
     agent: AgentArgs,
     session_id: String,
-    /// Scrollback lines above the screen
+    /// 屏幕上方回滚行数
     #[arg(long, default_value_t = 200)]
     lines: u32,
 }
@@ -1236,9 +1297,9 @@ struct SessionSendArgs {
     #[command(flatten)]
     agent: AgentArgs,
     session_id: String,
-    /// Text to type
+    /// 要输入的文本
     text: String,
-    /// Don't press Enter afterwards
+    /// 输入后不按回车
     #[arg(long)]
     no_enter: bool,
 }
@@ -1248,37 +1309,37 @@ struct SessionDoArgs {
     #[command(flatten)]
     agent: AgentArgs,
     session_id: String,
-    /// commit, commit_push, pull_request, review, fix_comments, conflicts or recap
+    /// commit、commit_push、pull_request、review、fix_comments、conflicts 或 recap
     action: String,
 }
 
 #[derive(Subcommand)]
 enum WorkspaceCommand {
-    /// Create a workspace on a machine (optionally cloning a repo)
+    /// 在机器上创建工作区（可选克隆仓库）
     Create(WsCreateArgs),
-    /// List workspaces
+    /// 列出工作区
     #[command(alias = "list")]
     Ls(AgentArgs),
-    /// One workspace with its recent commands
+    /// 查看工作区及最近命令
     Show(WsIdArgs),
-    /// Run a command in a workspace; exits with the command's exit code
+    /// 在工作区运行命令，以命令退出码退出
     Exec(WsExecArgs),
-    /// Print a file from a workspace
+    /// 打印工作区中的文件
     Cat(WsPathArgs),
-    /// Write stdin to a file in a workspace
+    /// 将标准输入写入工作区文件
     Write(WsWriteArgs),
-    /// List files in a workspace
+    /// 列出工作区文件
     Files(WsFilesArgs),
-    /// git status and diff of a workspace
+    /// 查看工作区的 Git 状态和差异
     Changes(WsIdArgs),
-    /// Copy a local folder to a workspace (--push) or back (--pull) with rsync
+    /// 用 rsync 将本地文件夹复制到工作区（--push）或复制回来（--pull）
     Sync(WsSyncArgs),
-    /// Open an interactive shell in a workspace
+    /// 在工作区打开交互式 Shell
     Shell(WsShellArgs),
-    /// Destroy a workspace (stops its background commands, deletes its folder)
+    /// 删除工作区（停止后台命令并删除目录）
     #[command(alias = "destroy")]
     Rm(WsRmArgs),
-    /// Allow (or with --off, forbid) workspaces on a machine
+    /// 允许机器使用工作区（--off 禁止）
     Allow(WsAllowArgs),
 }
 
@@ -1287,48 +1348,48 @@ struct WsCreateArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// Machine id; omit to pick the least-loaded machine that allows workspaces
+    /// 机器 ID；省略则选择允许工作区且负载最低的机器
     #[arg(long, value_name = "ID")]
     machine: Option<String>,
 
-    /// When picking: platform prefix (linux, linux-x64, darwin-arm64, windows)
+    /// 自动选择时的平台前缀（linux、linux-x64、darwin-arm64、windows）
     #[arg(long)]
     platform: Option<String>,
 
-    /// Short label (defaults to the repo name)
+    /// 简短名称（默认使用仓库名）
     #[arg(long)]
     name: Option<String>,
 
-    /// Git URL or owner/repo to clone
+    /// 要克隆的 Git URL 或 owner/repo
     #[arg(long)]
     repo: Option<String>,
 
-    /// Branch, tag or commit to check out
+    /// 要检出的分支、标签或提交
     #[arg(long = "ref", value_name = "REF")]
     git_ref: Option<String>,
 
-    /// New branch to create after checkout
+    /// 检出后创建的新分支
     #[arg(long)]
     branch: Option<String>,
 
-    /// Run in a fresh Docker container (shorthand for --isolation docker)
+    /// 在新的 Docker 容器中运行（--isolation docker 的简写）
     #[arg(long, conflicts_with = "isolation")]
     docker: bool,
 
-    /// "host" (default) or "docker"
+    /// "host"（默认）或 "docker"
     #[arg(long, value_name = "ISOLATION")]
     isolation: Option<String>,
 
-    /// Docker image for docker workspaces, e.g. node:22
+    /// Docker 工作区镜像，例如 node:22
     #[arg(long, value_name = "IMAGE")]
     image: Option<String>,
 
-    /// Share the machine's Docker socket with the container (docker-in-docker)
+    /// 与容器共享机器 Docker socket（docker-in-docker）
     #[arg(long)]
     docker_socket: bool,
 
-    /// A git worktree of this checkout on the machine (its folder) instead of
-    /// a clone, on --branch, so several agents can work on one repository
+    /// 使用机器上此检出目录的 Git worktree，而不是
+    /// 重新克隆；基于 --branch，便于多个智能体协作同一仓库
     #[arg(long, value_name = "FOLDER", requires = "machine", conflicts_with_all = ["repo", "docker"])]
     worktree_of: Option<String>,
 }
@@ -1338,7 +1399,7 @@ struct WsIdArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// Workspace id (ws-…) or unique name
+    /// 工作区 ID（ws-…）或唯一名称
     workspace_id: String,
 }
 
@@ -1347,26 +1408,26 @@ struct WsExecArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// Workspace id (ws-…) or unique name
+    /// 工作区 ID（ws-…）或唯一名称
     workspace_id: String,
 
-    /// Folder relative to the workspace to run in
+    /// 相对于工作区的运行目录
     #[arg(long)]
     cwd: Option<String>,
 
-    /// Environment variable (repeat for several)
+    /// 环境变量（可重复指定）
     #[arg(long = "env", value_name = "KEY=VALUE")]
     env: Vec<String>,
 
-    /// Kill the command after this many seconds (max 3600)
+    /// 指定秒数后终止命令（最多 3600）
     #[arg(long, default_value_t = 600)]
     timeout: u64,
 
-    /// Start it detached and print its pid and log file
+    /// 在后台启动并打印 PID 和日志文件
     #[arg(long)]
     background: bool,
 
-    /// The command, after `--`. One argument is used as a shell string; several are quoted and joined.
+    /// 放在 `--` 后的命令。单个参数按 Shell 字符串执行，多个参数会转义并拼接。
     #[arg(last = true, required = true, value_name = "COMMAND")]
     command: Vec<String>,
 }
@@ -1378,10 +1439,10 @@ struct WsPathArgs {
 
     workspace_id: String,
 
-    /// Path relative to the workspace
+    /// 相对于工作区的路径
     path: String,
 
-    /// Read at most this many bytes
+    /// 最多读取的字节数
     #[arg(long, value_name = "BYTES")]
     max_bytes: Option<usize>,
 }
@@ -1393,10 +1454,10 @@ struct WsWriteArgs {
 
     workspace_id: String,
 
-    /// Path relative to the workspace
+    /// 相对于工作区的路径
     path: String,
 
-    /// Append instead of replacing
+    /// 追加而非替换
     #[arg(long)]
     append: bool,
 }
@@ -1408,10 +1469,10 @@ struct WsFilesArgs {
 
     workspace_id: String,
 
-    /// Folder relative to the workspace
+    /// 相对于工作区的目录
     path: Option<String>,
 
-    /// How deep to list
+    /// 列出目录的深度
     #[arg(long, default_value_t = 2)]
     depth: u32,
 }
@@ -1424,18 +1485,18 @@ struct WsSyncArgs {
 
     workspace_id: String,
 
-    /// Folder on this computer
+    /// 此电脑上的目录
     local_path: String,
 
-    /// Copy the local folder into the workspace
+    /// 将本地目录复制到工作区
     #[arg(long)]
     push: bool,
 
-    /// Copy the workspace into the local folder
+    /// 将工作区复制到本地目录
     #[arg(long)]
     pull: bool,
 
-    /// Also delete files on the receiving side that the sender doesn't have
+    /// 同时删除接收方有而发送方没有的文件
     #[arg(long)]
     delete: bool,
 }
@@ -1445,7 +1506,7 @@ struct WsShellArgs {
     #[command(flatten)]
     common: CommonArgs,
 
-    /// Use simulated machines (prints the command instead of running it)
+    /// 使用模拟机器（打印命令而不执行）
     #[arg(long)]
     demo: bool,
 
@@ -1459,7 +1520,7 @@ struct WsRmArgs {
 
     workspace_id: String,
 
-    /// Keep the folder on the machine; only forget the workspace
+    /// 保留机器上的目录，仅移除工作区记录
     #[arg(long)]
     keep_files: bool,
 }
@@ -1469,10 +1530,10 @@ struct WsAllowArgs {
     #[command(flatten)]
     agent: AgentArgs,
 
-    /// Machine id
+    /// 机器 ID
     machine_id: String,
 
-    /// Forbid workspaces instead
+    /// 改为禁止工作区
     #[arg(long)]
     off: bool,
 }
@@ -1482,33 +1543,33 @@ struct McpArgs {
     #[command(flatten)]
     common: CommonArgs,
 
-    /// Serve simulated machines
+    /// 提供模拟机器
     #[arg(long)]
     demo: bool,
 
-    /// Print setup snippets for Claude Code, Codex and other MCP clients, then exit
+    /// 打印 Claude Code、Codex 等 MCP 客户端的配置示例后退出
     #[arg(long)]
     print_config: bool,
 }
 
 #[derive(Subcommand)]
 enum SkillCommand {
-    /// Write the skill into agents' skills folders (every agent found here, or --agent)
+    /// 将技能写入智能体技能目录（所有已发现智能体，或 --agent 指定项）
     Install(SkillArgs),
-    /// Take it out of those folders again
+    /// 从这些目录移除技能
     Remove(SkillArgs),
 }
 
 #[derive(Args)]
 struct SkillArgs {
-    /// claude, codex, opencode, gemini, pi, hermes, or agents (~/.agents/skills); repeat for several
-    /// [default: every agent found on this computer]
+    /// claude、codex、opencode、gemini、pi、hermes 或 agents（~/.agents/skills）；可重复指定
+    /// [默认：此电脑上发现的所有智能体]
     #[arg(long = "agent", value_name = "AGENT")]
     agents: Vec<String>,
-    /// Another skills folder instead (the skill goes in <DIR>/muxin)
+    /// 自定义技能目录（技能写入 <DIR>/kstudio）
     #[arg(long, value_name = "DIR", conflicts_with = "agents")]
     dir: Option<PathBuf>,
-    /// Print machine-readable JSON
+    /// 输出机器可读的 JSON
     #[arg(long)]
     json: bool,
 }
@@ -1518,15 +1579,15 @@ struct CheckArgs {
     #[command(flatten)]
     common: CommonArgs,
 
-    /// Use simulated machines
+    /// 使用模拟机器
     #[arg(long)]
     demo: bool,
 
-    /// Print the full snapshot as JSON
+    /// 以 JSON 打印完整快照
     #[arg(long)]
     json: bool,
 
-    /// Skip GitHub; use only what the machines report
+    /// 跳过 GitHub，仅使用机器上报的信息
     #[arg(long)]
     no_github: bool,
 }
@@ -1536,19 +1597,54 @@ struct InitArgs {
     #[command(flatten)]
     common: CommonArgs,
 
-    /// Overwrite an existing config.toml
+    /// 覆盖已有 config.toml
     #[arg(long)]
     force: bool,
+}
+
+fn localize_help(mut command: clap::Command) -> clap::Command {
+    command.build();
+    let has_positionals = command.get_positionals().next().is_some();
+    let has_subcommands = command.get_subcommands().next().is_some();
+    let has_help = command.get_arguments().any(|a| a.get_id() == "help");
+    let has_version = command.get_arguments().any(|a| a.get_id() == "version");
+    let mut template = "{before-help}{about-with-newline}\n用法：{usage}\n\n".to_string();
+    if has_positionals {
+        template.push_str("参数：\n{positionals}\n\n");
+    }
+    if has_subcommands {
+        template.push_str("命令：\n{subcommands}\n\n");
+    }
+    template.push_str("选项：\n{options}{after-help}");
+    let mut command = command.help_template(template);
+    if has_help {
+        command = command.mut_arg("help", |arg| arg.help("显示帮助"));
+    }
+    if has_version {
+        command = command.mut_arg("version", |arg| arg.help("显示版本"));
+    }
+    command.mut_subcommands(|subcommand| {
+        let subcommand = if subcommand.get_name() == "help" {
+            subcommand.about("显示此帮助或指定子命令的帮助")
+        } else {
+            subcommand
+        };
+        localize_help(subcommand)
+    })
 }
 
 fn main() -> ExitCode {
     #[cfg(unix)]
     probe::find_ssh_agent();
-    crash::install(concat!("muxin ", env!("CARGO_PKG_VERSION")), config::dir_from_env().join("crash.log"));
+    crash::install(
+        concat!("kstudio ", env!("CARGO_PKG_VERSION")),
+        config::dir_from_env().join("crash.log"),
+    );
     // Logs always go to stderr: stdout is reserved for --json output and MCP messages.
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_env("MUXEN_LOG").unwrap_or_else(|_| "muxin=info".into()),
+            tracing_subscriber::EnvFilter::try_from_env("KSTUDIO_LOG")
+                .unwrap_or_else(|_| "kstudio=info".into()),
         )
         .with_writer(std::io::stderr)
         .with_ansi(std::io::stderr().is_terminal())
@@ -1556,17 +1652,12 @@ fn main() -> ExitCode {
         .without_time()
         .init();
 
-    // A share link opened with Muxin: Linux and Windows hand it over as the
-    // argument (macOS through the app, see ui::run_app).
-    let mut argv: Vec<std::ffi::OsString> = std::env::args_os().collect();
-    if let Some(url) = argv.get(1).and_then(|a| a.to_str()).filter(|a| a.starts_with("muxin://join")).map(String::from) {
-        argv = vec![argv[0].clone(), "open".into(), "--view".into(), format!("join:{url}").into()];
-    }
-    let cli = Cli::parse_from(argv);
+    let matches = localize_help(Cli::command()).get_matches();
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     let runtime = match tokio::runtime::Runtime::new().context("starting the async runtime") {
         Ok(rt) => rt,
         Err(e) => {
-            eprintln!("error: {e:#}");
+            eprintln!("错误：{e:#}");
             return ExitCode::FAILURE;
         }
     };
@@ -1575,40 +1666,118 @@ fn main() -> ExitCode {
         Some(Command::Open(args)) => open(args, &runtime),
         Some(Command::Status(a)) => {
             let req = api::StatusRequest { refresh: a.refresh };
-            run(&runtime, &a.agent, async move |e| api::status(&e, req, api::Surface::Cli).await, cli::status)
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::status(&e, req, api::Surface::Cli).await,
+                cli::status,
+            )
         }
-        Some(Command::Machines(a)) => run(&runtime, &a, async move |e| api::machines(&e).await, |m| cli::machines(m)),
+        Some(Command::Machines(a)) => run(
+            &runtime,
+            &a,
+            async move |e| api::machines(&e).await,
+            |m| cli::machines(m),
+        ),
         Some(Command::Machine(a)) => {
-            let req = api::MachineRequest { machine_id: a.machine_id };
-            run(&runtime, &a.agent, async move |e| api::machine(&e, req).await, cli::machine)
+            let req = api::MachineRequest {
+                machine_id: a.machine_id,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::machine(&e, req).await,
+                cli::machine,
+            )
         }
         Some(Command::AddMachine(a)) => {
-            let req = api::AddMachineRequest { name: a.name, host: a.host, check: !a.no_check };
-            run(&runtime, &a.agent, async move |e| api::add_machine(&e, req, api::Surface::Cli).await, cli::added_machine)
+            let req = api::AddMachineRequest {
+                name: a.name,
+                host: a.host,
+                check: !a.no_check,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::add_machine(&e, req, api::Surface::Cli).await,
+                cli::added_machine,
+            )
         }
         Some(Command::RemoveMachine(a)) => {
-            let req = api::MachineRequest { machine_id: a.machine_id };
-            run(&runtime, &a.agent, async move |e| api::remove_machine(&e, req).await, |m| {
-                format!("Removed {} ({}) from config.toml. On the machine, only a direct connection from this app (if it had one) is turned off.\n", m.name, m.id)
-            })
+            let req = api::MachineRequest {
+                machine_id: a.machine_id,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::remove_machine(&e, req).await,
+                |m| {
+                    format!(
+                        "已从 config.toml 移除 {}（{}）。机器上仅关闭此应用的直接连接（如果已配置）。\n",
+                        m.name, m.id
+                    )
+                },
+            )
         }
         Some(Command::Connect(a)) => {
-            let req = api::ConnectMachineRequest { machine_id: a.machine_id, connected: true };
-            run(&runtime, &a.agent, async move |e| api::connect_machine(&e, req).await, |m| format!("Connected to {} ({}).\n", m.name, m.status))
+            let req = api::ConnectMachineRequest {
+                machine_id: a.machine_id,
+                connected: true,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::connect_machine(&e, req).await,
+                |m| format!("已连接到 {}（{}）。\n", m.name, m.status),
+            )
         }
         Some(Command::Disconnect(a)) => {
-            let req = api::ConnectMachineRequest { machine_id: a.machine_id, connected: false };
-            run(&runtime, &a.agent, async move |e| api::connect_machine(&e, req).await, |m| format!("Disconnected from {}. Its sessions go on there; `muxin connect {}` connects again.\n", m.name, m.id))
+            let req = api::ConnectMachineRequest {
+                machine_id: a.machine_id,
+                connected: false,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::connect_machine(&e, req).await,
+                |m| {
+                    format!(
+                        "已断开与 {} 的连接，其会话会继续运行；执行 `kstudio connect {}` 可重新连接。\n",
+                        m.name, m.id
+                    )
+                },
+            )
         }
         Some(Command::RenameMachine(a)) => {
-            let req = api::RenameMachineRequest { machine_id: a.machine_id, name: a.name };
-            run(&runtime, &a.agent, async move |e| api::rename_machine(&e, req).await, |m| format!("Renamed {} to {}.\n", m.id, m.name))
+            let req = api::RenameMachineRequest {
+                machine_id: a.machine_id,
+                name: a.name,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::rename_machine(&e, req).await,
+                |m| format!("已将 {} 重命名为 {}。\n", m.id, m.name),
+            )
         }
         Some(Command::Runners(a)) => {
-            let req = api::RunnersRequest { machine_id: a.machine, state: a.state };
-            run(&runtime, &a.agent, async move |e| api::runners(&e, req).await, |r| cli::runners(r))
+            let req = api::RunnersRequest {
+                machine_id: a.machine,
+                state: a.state,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::runners(&e, req).await,
+                |r| cli::runners(r),
+            )
         }
-        Some(Command::Jobs(a)) => run(&runtime, &a, async move |e| api::jobs(&e, api::Surface::Cli).await, cli::jobs),
+        Some(Command::Jobs(a)) => run(
+            &runtime,
+            &a,
+            async move |e| api::jobs(&e, api::Surface::Cli).await,
+            cli::jobs,
+        ),
         Some(Command::Install(a)) => {
             let req = api::InstallRunnersRequest {
                 machine_id: a.machine_id,
@@ -1618,13 +1787,22 @@ fn main() -> ExitCode {
                 labels: a.label,
                 runner_group: a.group,
                 as_service: !a.no_service,
-                mode: Some(if a.no_service { "background".into() } else { a.mode }),
+                mode: Some(if a.no_service {
+                    "background".into()
+                } else {
+                    a.mode
+                }),
                 image: a.image,
                 docker_socket: a.docker_socket,
                 wait: !a.no_wait,
                 timeout_secs: Some(a.timeout),
             };
-            run(&runtime, &a.agent, async move |e| api::install_runners(&e, req, api::Surface::Cli, stream_line).await, cli::action)
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::install_runners(&e, req, api::Surface::Cli, stream_line).await,
+                cli::action,
+            )
         }
         Some(Command::Runner(a)) => {
             let action = match a.action.parse::<api::ActionName>() {
@@ -1638,19 +1816,49 @@ fn main() -> ExitCode {
                 wait: !a.no_wait,
                 timeout_secs: Some(a.timeout),
             };
-            run(&runtime, &a.agent, async move |e| api::runner_action(&e, req, api::Surface::Cli, stream_line).await, cli::action)
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::runner_action(&e, req, api::Surface::Cli, stream_line).await,
+                cli::action,
+            )
         }
         Some(Command::CancelRun(a)) => {
-            let req = api::CancelRunRequest { job_id: a.job_id, wait: !a.no_wait, timeout_secs: None };
-            run(&runtime, &a.agent, async move |e| api::cancel_run(&e, req, api::Surface::Cli, stream_line).await, cli::action)
+            let req = api::CancelRunRequest {
+                job_id: a.job_id,
+                wait: !a.no_wait,
+                timeout_secs: None,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::cancel_run(&e, req, api::Surface::Cli, stream_line).await,
+                cli::action,
+            )
         }
         Some(Command::Watch(a)) => {
-            let req = api::GitHubScopesRequest { add: a.scopes, remove: vec![] };
-            run(&runtime, &a.agent, async move |e| api::github_scopes(&e, req).await, cli::scopes)
+            let req = api::GitHubScopesRequest {
+                add: a.scopes,
+                remove: vec![],
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::github_scopes(&e, req).await,
+                cli::scopes,
+            )
         }
         Some(Command::Unwatch(a)) => {
-            let req = api::GitHubScopesRequest { add: vec![], remove: a.scopes };
-            run(&runtime, &a.agent, async move |e| api::github_scopes(&e, req).await, cli::scopes)
+            let req = api::GitHubScopesRequest {
+                add: vec![],
+                remove: a.scopes,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::github_scopes(&e, req).await,
+                cli::scopes,
+            )
         }
         Some(Command::Settings(a)) => {
             let req = api::UpdateSettingsRequest {
@@ -1666,29 +1874,52 @@ fn main() -> ExitCode {
             run(
                 &runtime,
                 &a.agent,
-                async move |e| if changing { api::update_settings(&e, req) } else { Ok(api::settings(&e)) },
+                async move |e| {
+                    if changing {
+                        api::update_settings(&e, req)
+                    } else {
+                        Ok(api::settings(&e))
+                    }
+                },
                 cli::settings,
             )
         }
-        Some(Command::SshHosts(a)) => run(&runtime, &a, async move |e| Ok(api::ssh_hosts(&e).await), |h| {
-            let mut out = if h.hosts.is_empty() { "No hosts in ~/.ssh/config.\n".to_string() } else { format!("{}\n", h.hosts.join("\n")) };
-            if !h.network.is_empty() {
-                out.push_str("\nOn this network:\n");
-                for n in &h.network {
-                    let note = if n.ssh { "" } else { "  (a Mac with Remote Login off: turn it on in System Settings › General › Sharing)" };
-                    out.push_str(&format!("{}  {}{note}\n", n.host, n.name));
+        Some(Command::SshHosts(a)) => run(
+            &runtime,
+            &a,
+            async move |e| Ok(api::ssh_hosts(&e).await),
+            |h| {
+                let mut out = if h.hosts.is_empty() {
+                    "~/.ssh/config 中没有主机。\n".to_string()
+                } else {
+                    format!("{}\n", h.hosts.join("\n"))
+                };
+                if !h.network.is_empty() {
+                    out.push_str("\nOn this network:\n");
+                    for n in &h.network {
+                        let note = if n.ssh {
+                            ""
+                        } else {
+                            "  (a Mac with Remote Login off: turn it on in System Settings › General › Sharing)"
+                        };
+                        out.push_str(&format!("{}  {}{note}\n", n.host, n.name));
+                    }
                 }
-            }
-            if !h.tailnet.is_empty() {
-                out.push_str("\nOn your tailnet:\n");
-                for t in &h.tailnet {
-                    let state = if t.online { "online" } else { "offline" };
-                    let added = t.machine_id.as_ref().map(|id| format!("  (added as {id})")).unwrap_or_default();
-                    out.push_str(&format!("{}  {}  {}{added}\n", t.host, t.os, state));
+                if !h.tailnet.is_empty() {
+                    out.push_str("\nOn your tailnet:\n");
+                    for t in &h.tailnet {
+                        let state = if t.online { "online" } else { "offline" };
+                        let added = t
+                            .machine_id
+                            .as_ref()
+                            .map(|id| format!("（已添加为 {id}）"))
+                            .unwrap_or_default();
+                        out.push_str(&format!("{}  {}  {}{added}\n", t.host, t.os, state));
+                    }
                 }
-            }
-            out
-        }),
+                out
+            },
+        ),
         Some(Command::Workspace(cmd)) => workspace(cmd, &runtime),
         Some(Command::Session(cmd)) => session(cmd, &runtime),
         Some(Command::Boxes(cmd)) => boxes(cmd, &runtime),
@@ -1699,42 +1930,123 @@ fn main() -> ExitCode {
         Some(Command::Logs(a)) => logs(a, &runtime),
         Some(Command::Services(a)) => services(a, &runtime),
         Some(Command::Ps(a)) => {
-            let (req, n) = (api::ProcessesRequest { machine_id: a.machine }, a.lines);
-            run(&runtime, &a.agent, async move |e| api::machine_processes(&e, req).await, move |l| cli::processes(l, n))
+            let (req, n) = (
+                api::ProcessesRequest {
+                    machine_id: a.machine,
+                },
+                a.lines,
+            );
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::machine_processes(&e, req).await,
+                move |l| cli::processes(l, n),
+            )
         }
         Some(Command::Kill(a)) => {
-            let req = api::ProcessSignalRequest { machine_id: a.machine, pid: a.pid, signal: Some(if a.force { "kill".into() } else { "stop".into() }) };
-            run(&runtime, &a.agent, async move |e| api::process_signal(&e, req).await, |v| format!("{} {}.\n", if v["done"] == "killed" { "Killed" } else { "Stopped" }, v["pid"]))
+            let req = api::ProcessSignalRequest {
+                machine_id: a.machine,
+                pid: a.pid,
+                signal: Some(if a.force {
+                    "kill".into()
+                } else {
+                    "stop".into()
+                }),
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::process_signal(&e, req).await,
+                |v| {
+                    format!(
+                        "{} {}.\n",
+                        if v["done"] == "killed" {
+                            "已强制结束"
+                        } else {
+                            "已停止"
+                        },
+                        v["pid"]
+                    )
+                },
+            )
         }
         Some(Command::Run(a)) => fleet_run(a, &runtime),
         Some(Command::Power(a)) => {
-            let req = api::CloudMachineRequest { machine_id: a.machine, power: Some(a.state), wait: true };
-            run(&runtime, &a.agent, async move |e| api::machine_power(&e, req, api::Surface::Cli, stream_line).await, cli::action)
+            let req = api::CloudMachineRequest {
+                machine_id: a.machine,
+                power: Some(a.state),
+                wait: true,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::machine_power(&e, req, api::Surface::Cli, stream_line).await,
+                cli::action,
+            )
         }
         Some(Command::Wake(a)) => {
-            let req = api::WakeRequest { machine_id: a.machine_id };
-            run(&runtime, &a.agent, async move |e| api::wake_machine(&e, req).await, |v| format!("Sent the wake signal from {}. Muxin checks it again in 20 and 40 seconds.\n", v["sent_from"].as_str().unwrap_or("here")))
+            let req = api::WakeRequest {
+                machine_id: a.machine_id,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::wake_machine(&e, req).await,
+                |v| {
+                    format!(
+                        "已从 {} 发送唤醒信号，KStudio 会在 20 秒和 40 秒后再次检查。\n",
+                        v["sent_from"].as_str().unwrap_or("here")
+                    )
+                },
+            )
         }
         Some(Command::Edit(a)) => {
-            let (machine, path) = a.target.split_once(':').map(|(m, p)| (m.to_string(), p.to_string())).unwrap_or((a.target.clone(), "~".into()));
+            let (machine, path) = a
+                .target
+                .split_once(':')
+                .map(|(m, p)| (m.to_string(), p.to_string()))
+                .unwrap_or((a.target.clone(), "~".into()));
             let (editor, print) = (a.editor.clone(), a.print);
             run(
                 &runtime,
                 &a.agent,
                 async move |e| {
                     let m = api::find_machine(&e.current(), &machine)?.clone();
-                    e.editor_command(&m.id, &path, &editor, !print).await.map_err(api::ApiError::invalid)
+                    e.editor_command(&m.id, &path, &editor, !print)
+                        .await
+                        .map_err(api::ApiError::invalid)
                 },
-                move |(name, line)| if print { format!("{}\n", line.join(" ")) } else { format!("Opening it in {name}.\n") },
+                move |(name, line)| {
+                    if print {
+                        format!("{}\n", line.join(" "))
+                    } else {
+                        format!("正在使用 {name} 打开。\n")
+                    }
+                },
             )
         }
         Some(Command::Usage(a)) => {
-            let req = api::UsageRequest { days: Some(a.days), machine_id: a.machine };
-            run(&runtime, &a.agent, async move |e| api::usage(&e, req).await, cli::usage)
+            let req = api::UsageRequest {
+                days: Some(a.days),
+                machine_id: a.machine,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::usage(&e, req).await,
+                cli::usage,
+            )
         }
         Some(Command::Ports(a)) => {
-            let req = api::PortsRequest { machine_id: a.machine_id };
-            run(&runtime, &a.agent, async move |e| api::machine_ports(&e, req).await, |p| cli::ports(p))
+            let req = api::PortsRequest {
+                machine_id: a.machine_id,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::machine_ports(&e, req).await,
+                |p| cli::ports(p),
+            )
         }
         Some(Command::Forward(a)) => {
             let (machine, port, local) = (a.machine.clone(), a.port, a.local);
@@ -1742,8 +2054,21 @@ fn main() -> ExitCode {
                 &runtime,
                 &a.agent,
                 async move |e| {
-                    let f = api::forward_port(&e, api::ForwardRequest { machine_id: machine, port, local_port: local }).await?;
-                    eprintln!("Port {} of {} is at {} here. Ctrl-C stops.", f.port, f.machine_id, f.url());
+                    let f = api::forward_port(
+                        &e,
+                        api::ForwardRequest {
+                            machine_id: machine,
+                            port,
+                            local_port: local,
+                        },
+                    )
+                    .await?;
+                    eprintln!(
+                        "{} 的端口 {} 已转发到本机 {}。按 Ctrl-C 停止。",
+                        f.port,
+                        f.machine_id,
+                        f.url()
+                    );
                     let _ = tokio::signal::ctrl_c().await;
                     e.stop_forward(&f.machine_id, f.port);
                     Ok(f)
@@ -1754,71 +2079,190 @@ fn main() -> ExitCode {
         Some(Command::Cloud(cmd)) => cloud(cmd, &runtime),
         Some(Command::Ipad(cmd)) => match cmd {
             IpadCommand::Pair(a) => ipad_pair(a, &runtime),
-            IpadCommand::Ls(a) => run(&runtime, &a, async move |e| Ok::<_, api::ApiError>(api::ipads(&e)), cli::ipads),
+            IpadCommand::Ls(a) => run(
+                &runtime,
+                &a,
+                async move |e| Ok::<_, api::ApiError>(api::ipads(&e)),
+                cli::ipads,
+            ),
             IpadCommand::Rm(a) => {
                 let name = a.ipad.clone();
-                run(&runtime, &a.agent, async move |e| api::remove_ipad(&e, &name).await, cli::ipad_removed)
+                run(
+                    &runtime,
+                    &a.agent,
+                    async move |e| api::remove_ipad(&e, &name).await,
+                    cli::ipad_removed,
+                )
             }
         },
         Some(Command::Schedule(cmd)) => match cmd {
             ScheduleCommand::Ls(a) => {
                 let req = api::ScheduleListRequest { machine_id: a.on };
-                run(&runtime, &a.agent, async move |e| api::schedule_list(&e, req).await, cli::schedules)
+                run(
+                    &runtime,
+                    &a.agent,
+                    async move |e| api::schedule_list(&e, req).await,
+                    cli::schedules,
+                )
             }
             ScheduleCommand::Add(a) => {
                 let when = match parse_every(&a.every, a.at) {
                     Ok(w) => w,
                     Err(e) => {
-                        eprintln!("error: {e}");
+                        eprintln!("错误：{e}");
                         return std::process::ExitCode::from(2);
                     }
                 };
-                let req = api::ScheduleSaveRequest { machine_id: a.machine, id: None, name: a.name, when, command: a.command, agent: a.cli, prompt: a.prompt, folder: a.folder, enabled: true };
-                run(&runtime, &a.agent, async move |e| api::schedule_save(&e, req).await, |s| format!("✓ {} ({}): {}\n", s.name, s.id, s.when_text))
+                let req = api::ScheduleSaveRequest {
+                    machine_id: a.machine,
+                    id: None,
+                    name: a.name,
+                    when,
+                    command: a.command,
+                    agent: a.cli,
+                    prompt: a.prompt,
+                    folder: a.folder,
+                    enabled: true,
+                };
+                run(
+                    &runtime,
+                    &a.agent,
+                    async move |e| api::schedule_save(&e, req).await,
+                    |s| format!("✓ {} ({}): {}\n", s.name, s.id, s.when_text),
+                )
             }
             ScheduleCommand::Rm(a) => {
-                let req = api::ScheduleRequest { machine_id: a.machine, schedule_id: a.id, started: None };
-                run(&runtime, &a.agent, async move |e| api::schedule_delete(&e, req).await, |_| "✓ Deleted\n".to_string())
+                let req = api::ScheduleRequest {
+                    machine_id: a.machine,
+                    schedule_id: a.id,
+                    started: None,
+                };
+                run(
+                    &runtime,
+                    &a.agent,
+                    async move |e| api::schedule_delete(&e, req).await,
+                    |_| "✓ Deleted\n".to_string(),
+                )
             }
             ScheduleCommand::Run(a) => {
-                let req = api::ScheduleRequest { machine_id: a.machine, schedule_id: a.id, started: None };
-                run(&runtime, &a.agent, async move |e| api::schedule_run(&e, req).await, |_| "✓ Started. See it with `muxin schedule log`.\n".to_string())
+                let req = api::ScheduleRequest {
+                    machine_id: a.machine,
+                    schedule_id: a.id,
+                    started: None,
+                };
+                run(
+                    &runtime,
+                    &a.agent,
+                    async move |e| api::schedule_run(&e, req).await,
+                    |_| "✓ 已启动。使用 `kstudio schedule log` 查看。\n".to_string(),
+                )
             }
             ScheduleCommand::Log(a) => {
-                let req = api::ScheduleRequest { machine_id: a.machine, schedule_id: a.id, started: None };
-                run(&runtime, &a.agent, async move |e| api::schedule_log(&e, req).await, cli::schedule_log)
+                let req = api::ScheduleRequest {
+                    machine_id: a.machine,
+                    schedule_id: a.id,
+                    started: None,
+                };
+                run(
+                    &runtime,
+                    &a.agent,
+                    async move |e| api::schedule_log(&e, req).await,
+                    cli::schedule_log,
+                )
             }
         },
         Some(Command::Vm(cmd)) => match cmd {
-            VmCommand::Options(a) => run(&runtime, &a, async move |e| Ok::<_, api::ApiError>(api::vm_options(&e).await), cli::vm_options),
+            VmCommand::Options(a) => run(
+                &runtime,
+                &a,
+                async move |e| Ok::<_, api::ApiError>(api::vm_options(&e).await),
+                cli::vm_options,
+            ),
             VmCommand::Create(a) => {
-                let install = a.install.map(|l| l.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
-                let req = api::VmCreateRequest { name: a.name, system: a.system, host: a.on, cpus: a.cpus, memory_gb: a.memory, disk_gb: a.disk, install, wait: !a.no_wait, timeout_secs: Some(100 * 60) };
-                run(&runtime, &a.agent, async move |e| api::vm_create(&e, req, api::Surface::Cli, stream_line).await, cli::action)
+                let install = a
+                    .install
+                    .map(|l| {
+                        l.split(',')
+                            .map(|s| s.trim().to_string())
+                            .filter(|s| !s.is_empty())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let req = api::VmCreateRequest {
+                    name: a.name,
+                    system: a.system,
+                    host: a.on,
+                    cpus: a.cpus,
+                    memory_gb: a.memory,
+                    disk_gb: a.disk,
+                    install,
+                    wait: !a.no_wait,
+                    timeout_secs: Some(100 * 60),
+                };
+                run(
+                    &runtime,
+                    &a.agent,
+                    async move |e| api::vm_create(&e, req, api::Surface::Cli, stream_line).await,
+                    cli::action,
+                )
             }
             VmCommand::Destroy(a) => {
-                let req = api::CloudMachineRequest { machine_id: a.machine, power: None, wait: true };
-                run(&runtime, &a.agent, async move |e| api::vm_destroy(&e, req, api::Surface::Cli, stream_line).await, cli::action)
+                let req = api::CloudMachineRequest {
+                    machine_id: a.machine,
+                    power: None,
+                    wait: true,
+                };
+                run(
+                    &runtime,
+                    &a.agent,
+                    async move |e| api::vm_destroy(&e, req, api::Surface::Cli, stream_line).await,
+                    cli::action,
+                )
             }
         },
         Some(Command::Files(a)) => {
-            let (machine, path) = a.target.split_once(':').map(|(m, p)| (m.to_string(), p.to_string())).unwrap_or((a.target.clone(), String::new()));
-            let req = api::ListFilesRequest { machine_id: machine, path };
-            run(&runtime, &a.agent, async move |e| api::list_files(&e, req).await, cli::listing)
+            let (machine, path) = a
+                .target
+                .split_once(':')
+                .map(|(m, p)| (m.to_string(), p.to_string()))
+                .unwrap_or((a.target.clone(), String::new()));
+            let req = api::ListFilesRequest {
+                machine_id: machine,
+                path,
+            };
+            run(
+                &runtime,
+                &a.agent,
+                async move |e| api::list_files(&e, req).await,
+                cli::listing,
+            )
         }
         Some(Command::Cp(a)) => cp(a, &runtime),
         Some(Command::Connection(a)) => {
             let machine = a.machine.clone();
             match a.direct.as_deref() {
                 Some(v @ ("on" | "off")) => {
-                    let req = api::DirectRequest { machine_id: machine, enabled: v == "on" };
-                    run(&runtime, &a.agent, async move |e| api::set_direct(&e, req).await, cli::connection)
+                    let req = api::DirectRequest {
+                        machine_id: machine,
+                        enabled: v == "on",
+                    };
+                    run(
+                        &runtime,
+                        &a.agent,
+                        async move |e| api::set_direct(&e, req).await,
+                        cli::connection,
+                    )
                 }
                 Some(other) => {
-                    eprintln!("error: --direct takes on or off, not \"{other}\"");
+                    eprintln!("错误：--direct 仅接受 on 或 off，而不是 \"{other}\"");
                     2
                 }
-                None => run(&runtime, &a.agent, async move |e| api::machine_connection(&e, &machine).await, cli::connection),
+                None => run(
+                    &runtime,
+                    &a.agent,
+                    async move |e| api::machine_connection(&e, &machine).await,
+                    cli::connection,
+                ),
             }
         }
         Some(Command::Mcp(a)) => mcp(a, &runtime),
@@ -1828,9 +2272,13 @@ fn main() -> ExitCode {
             let engine = Engine::new(args.common.paths(), args.demo);
             let snapshot = runtime.block_on(engine.check_once(!args.no_github));
             if args.json {
-                println!("{}", serde_json::to_string_pretty(&snapshot).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&snapshot).unwrap_or_default()
+                );
             } else {
-                let color = std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+                let color =
+                    std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none();
                 print!("{}", fleet::report::render(&snapshot, color));
             }
             0
@@ -1838,24 +2286,26 @@ fn main() -> ExitCode {
         Some(Command::Init(args)) => init(args),
         Some(Command::Paths(args)) => {
             let p = args.paths();
-            println!("config dir  {}", display_path(&p.dir));
-            println!("config      {}", display_path(&p.config));
+            println!("配置目录  {}", display_path(&p.dir));
+            println!("配置文件  {}", display_path(&p.config));
             if p.inventory != p.config {
-                println!("machines    {}", display_path(&p.inventory));
+                println!("机器清单  {}", display_path(&p.inventory));
             }
-            println!("state       {}", display_path(&p.state));
+            println!("状态文件  {}", display_path(&p.state));
             0
         }
         Some(Command::Quit(args)) => {
             let dir = args.paths().dir;
             if !instance::is_running(&dir) {
-                println!("Muxin isn't running.");
+                println!("KStudio 未在运行。");
                 0
-            } else if runtime.block_on(instance::tell(&dir, &instance::Request::Quit)) == instance::Told::NoAnswer {
-                eprintln!("error: Muxin didn't answer.");
+            } else if runtime.block_on(instance::tell(&dir, &instance::Request::Quit))
+                == instance::Told::NoAnswer
+            {
+                eprintln!("错误：KStudio 未响应。");
                 1
             } else {
-                println!("Muxin is quitting.");
+                println!("KStudio 正在退出。");
                 0
             }
         }
@@ -1863,29 +2313,38 @@ fn main() -> ExitCode {
             let current = env!("CARGO_PKG_VERSION");
             match (runtime.block_on(update::check()), args.json) {
                 (Ok(latest), true) => {
-                    println!("{}", serde_json::to_string_pretty(&serde_json::json!({ "current": current, "update": latest })).unwrap_or_default());
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(
+                            &serde_json::json!({ "current": current, "update": latest })
+                        )
+                        .unwrap_or_default()
+                    );
                     0
                 }
                 (Ok(None), false) => {
-                    println!("Muxin {current} is the latest version.");
+                    println!("KStudio {current} 已是最新版本。");
                     0
                 }
                 (Ok(Some(u)), false) => {
-                    println!("Muxin {} is out (you have {current}).", u.version);
+                    println!("KStudio {} 已发布（当前版本 {current}）。", u.version);
                     match (&u.command, &u.download) {
-                        (Some(command), _) => println!("Update it with: {command}"),
-                        (None, Some(url)) => println!("Download: {url}"),
+                        (Some(command), _) => println!("更新命令：{command}"),
+                        (None, Some(url)) => println!("下载地址：{url}"),
                         (None, None) => {}
                     }
-                    println!("What's new: {}", u.page);
+                    println!("更新内容：{}", u.page);
                     0
                 }
                 (Err(e), true) => {
-                    println!("{}", serde_json::json!({ "error": { "code": "unreachable", "message": e } }));
+                    println!(
+                        "{}",
+                        serde_json::json!({ "error": { "code": "unreachable", "message": e } })
+                    );
                     1
                 }
                 (Err(e), false) => {
-                    eprintln!("error: {e}");
+                    eprintln!("错误：{e}");
                     1
                 }
             }
@@ -1903,9 +2362,19 @@ fn main() -> ExitCode {
                 }
                 (Ok(s), false) => {
                     let line = match s.state {
-                        "installed" => format!("muxin is installed: {}", s.path),
-                        "missing" => format!("Not installed (it would go in {}). Run `muxin shell-command install`.", s.path),
-                        "other" => format!("{} is something else{}", s.path, s.target.as_deref().map(|t| format!(" (-> {t})")).unwrap_or_default()),
+                        "installed" => format!("kstudio 已安装：{}", s.path),
+                        "missing" => format!(
+                            "尚未安装（将安装到 {}）。请运行 `kstudio shell-command install`。",
+                            s.path
+                        ),
+                        "other" => format!(
+                            "{} 是其他程序{}",
+                            s.path,
+                            s.target
+                                .as_deref()
+                                .map(|t| format!(" (-> {t})"))
+                                .unwrap_or_default()
+                        ),
                         _ => "Not available here.".to_string(),
                     };
                     println!("{line}");
@@ -1915,11 +2384,14 @@ fn main() -> ExitCode {
                     0
                 }
                 (Err(e), true) => {
-                    println!("{}", serde_json::json!({ "error": { "code": "operation_failed", "message": e } }));
+                    println!(
+                        "{}",
+                        serde_json::json!({ "error": { "code": "operation_failed", "message": e } })
+                    );
                     1
                 }
                 (Err(e), false) => {
-                    eprintln!("error: {e}");
+                    eprintln!("错误：{e}");
                     1
                 }
             }
@@ -1930,7 +2402,7 @@ fn main() -> ExitCode {
 
 /// Windows: started from Explorer or the Start menu, the window comes with a
 /// console of its own (a terminal window). Start again without one: a
-/// console that has no window, which every ssh and PowerShell Muxin starts
+/// console that has no window, which every ssh and PowerShell KStudio starts
 /// then shares instead of each opening a window. True when it did (this
 /// process should end).
 #[cfg(windows)]
@@ -1938,7 +2410,7 @@ fn without_console_window() -> bool {
     use std::os::windows::process::CommandExt;
     use windows_sys::Win32::System::Console::GetConsoleProcessList;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    if std::env::var_os("MUXEN_NO_CONSOLE").is_some() {
+    if std::env::var_os("KSTUDIO_NO_CONSOLE").is_some() {
         return false;
     }
     // Someone else on this console: started from a terminal, which stays.
@@ -1946,9 +2418,13 @@ fn without_console_window() -> bool {
     if unsafe { GetConsoleProcessList(ids.as_mut_ptr(), ids.len() as u32) } != 1 {
         return false;
     }
-    let Ok(exe) = std::env::current_exe() else { return false };
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
     let mut cmd = std::process::Command::new(exe);
-    cmd.args(std::env::args_os().skip(1)).env("MUXEN_NO_CONSOLE", "1").creation_flags(CREATE_NO_WINDOW);
+    cmd.args(std::env::args_os().skip(1))
+        .env("KSTUDIO_NO_CONSOLE", "1")
+        .creation_flags(CREATE_NO_WINDOW);
     cmd.spawn().is_ok()
 }
 
@@ -1960,7 +2436,7 @@ fn open(args: OpenArgs, runtime: &tokio::runtime::Runtime) -> u8 {
     // The engine runs on tokio; the window runs on GPUI's main-thread executor.
     let _guard = runtime.enter();
     let paths = args.common.paths();
-    // One window per Muxin home: opening it again brings that one forward.
+    // One window per KStudio home: opening it again brings that one forward.
     #[cfg(feature = "gui")]
     let listener = if args.demo {
         None
@@ -1969,15 +2445,17 @@ fn open(args: OpenArgs, runtime: &tokio::runtime::Runtime) -> u8 {
             instance::Claim::First(listener) => Some(listener),
             instance::Claim::Unknown => None,
             instance::Claim::Taken => {
-                // A test's own `--view` runs beside the app; a share link goes to it.
-                let request = match args.view.as_deref() {
-                    None => Some(instance::Request::Show),
-                    Some(view) => view.strip_prefix("join:").map(|url| instance::Request::Join(url.to_string())),
-                };
-                match request.map(|request| runtime.block_on(instance::tell(&paths.dir, &request))) {
-                    Some(instance::Told::Done) => return 0,
-                    Some(instance::Told::Replacing) => runtime.block_on(instance::claim_when_free(&paths.dir)),
-                    Some(instance::Told::NoAnswer) | None => None,
+                // A test's own `--view` runs beside the app.
+                if args.view.is_none() {
+                    match runtime.block_on(instance::tell(&paths.dir, &instance::Request::Show)) {
+                        instance::Told::Done => return 0,
+                        instance::Told::Replacing => {
+                            runtime.block_on(instance::claim_when_free(&paths.dir))
+                        }
+                        instance::Told::NoAnswer => None,
+                    }
+                } else {
+                    None
                 }
             }
         }
@@ -1999,20 +2477,23 @@ fn open(args: OpenArgs, runtime: &tokio::runtime::Runtime) -> u8 {
     #[cfg(not(feature = "gui"))]
     {
         let _ = (engine, args.view);
-        eprintln!("This build of Muxin has no window (built without the `gui` feature).");
-        eprintln!("Use the commands (`muxin --help`) or the MCP server (`muxin mcp`).");
+        eprintln!("此 KStudio 构建不包含窗口（未启用 `gui` 功能）。");
+        eprintln!("请使用命令（`kstudio --help`）或 MCP 服务器（`kstudio mcp`）。");
         2
     }
 }
 
 /// Runs one agent-facing command: JSON or human output on stdout, errors with a
 /// code (0 ok, 1 failed, 2 bad input / not found).
-/// `muxin cp <machine>:<path>... <machine>:<folder>`
+/// `kstudio cp <machine>:<path>... <machine>:<folder>`
 fn cp(a: CpArgs, runtime: &tokio::runtime::Runtime) -> u8 {
-    let place = |s: &str| s.split_once(':').map(|(m, p)| (m.to_string(), p.to_string()));
+    let place = |s: &str| {
+        s.split_once(':')
+            .map(|(m, p)| (m.to_string(), p.to_string()))
+    };
     let (dest, sources) = a.paths.split_last().expect("clap requires two");
     let Some((to, to_dir)) = place(dest) else {
-        eprintln!("error: the destination is <machine>:<folder>, e.g. mac-studio:~/Downloads");
+        eprintln!("错误：目标格式为 <机器>:<文件夹>，例如 mac-studio:~/Downloads");
         return 2;
     };
     let mut from: Option<String> = None;
@@ -2024,18 +2505,39 @@ fn cp(a: CpArgs, runtime: &tokio::runtime::Runtime) -> u8 {
                 paths.push(p);
             }
             Some(_) => {
-                eprintln!("error: copy from one machine at a time");
+                eprintln!("错误：每次只能从一台机器复制");
                 return 2;
             }
             None => {
-                eprintln!("error: \"{s}\" needs its machine: <machine>:<path>, e.g. beelink:~/build/app.tar.gz");
+                eprintln!(
+                    "错误：\"{s}\" 需要指定机器，格式为 <机器>:<路径>，例如 beelink:~/build/app.tar.gz"
+                );
                 return 2;
             }
         }
     }
-    let req = api::CopyFilesRequest { from: from.unwrap_or_default(), paths, to, to_dir, wait: !a.no_wait, timeout_secs: None };
+    let req = api::CopyFilesRequest {
+        from: from.unwrap_or_default(),
+        paths,
+        to,
+        to_dir,
+        wait: !a.no_wait,
+        timeout_secs: None,
+    };
     let json = a.agent.json;
-    run(runtime, &a.agent, async move |e| api::copy_files(&e, req, api::Surface::Cli, |line| if !json { eprintln!("{line}") }).await, cli::copied)
+    run(
+        runtime,
+        &a.agent,
+        async move |e| {
+            api::copy_files(&e, req, api::Surface::Cli, |line| {
+                if !json {
+                    eprintln!("{line}")
+                }
+            })
+            .await
+        },
+        cli::copied,
+    )
 }
 
 fn run<T: Serialize>(
@@ -2049,7 +2551,10 @@ fn run<T: Serialize>(
     match runtime.block_on(f(engine)) {
         Ok(value) => {
             if args.json {
-                println!("{}", serde_json::to_string_pretty(&value).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&value).unwrap_or_default()
+                );
             } else {
                 print!("{}", human(&value));
             }
@@ -2061,7 +2566,10 @@ fn run<T: Serialize>(
 
 fn report_error(args: &AgentArgs, e: &ApiError) -> u8 {
     if args.json {
-        println!("{}", serde_json::to_string_pretty(&serde_json::json!({ "error": e })).unwrap_or_default());
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({ "error": e })).unwrap_or_default()
+        );
     } else {
         eprint!("{}", cli::error(e));
     }
@@ -2087,91 +2595,207 @@ fn workspace(cmd: WorkspaceCommand, runtime: &tokio::runtime::Runtime) -> u8 {
                 repo: a.repo,
                 git_ref: a.git_ref,
                 branch: a.branch,
-                isolation: if a.docker { Some("docker".into()) } else { a.isolation },
+                isolation: if a.docker {
+                    Some("docker".into())
+                } else {
+                    a.isolation
+                },
                 image: a.image,
                 docker_socket: a.docker_socket,
                 worktree_of: a.worktree_of,
             };
-            run(runtime, &a.agent, async move |e| api::workspace_create(&e, req, CLI_OWNER, CLI).await, cli::workspace_created)
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::workspace_create(&e, req, CLI_OWNER, CLI).await,
+                cli::workspace_created,
+            )
         }
-        WorkspaceCommand::Ls(a) => run(runtime, &a, async move |e| Ok(api::workspaces_list(&e).await), cli::workspaces),
+        WorkspaceCommand::Ls(a) => run(
+            runtime,
+            &a,
+            async move |e| Ok(api::workspaces_list(&e).await),
+            cli::workspaces,
+        ),
         WorkspaceCommand::Show(a) => {
-            let req = api::WorkspaceRequest { workspace_id: a.workspace_id };
-            run(runtime, &a.agent, async move |e| api::workspace_get(&e, req, CLI), cli::workspace)
+            let req = api::WorkspaceRequest {
+                workspace_id: a.workspace_id,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::workspace_get(&e, req, CLI),
+                cli::workspace,
+            )
         }
         WorkspaceCommand::Exec(a) => workspace_exec(a, runtime),
         WorkspaceCommand::Cat(a) => {
-            let req = api::WorkspaceReadRequest { workspace_id: a.workspace_id, path: a.path, max_bytes: a.max_bytes };
-            run(runtime, &a.agent, async move |e| api::workspace_read_file(&e, req, CLI).await, cli::file)
+            let req = api::WorkspaceReadRequest {
+                workspace_id: a.workspace_id,
+                path: a.path,
+                max_bytes: a.max_bytes,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::workspace_read_file(&e, req, CLI).await,
+                cli::file,
+            )
         }
         WorkspaceCommand::Write(a) => {
             let mut content = String::new();
             if let Err(e) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut content) {
-                return report_error(&a.agent, &ApiError::invalid(format!("Couldn't read stdin as UTF-8 text: {e}")));
+                return report_error(
+                    &a.agent,
+                    &ApiError::invalid(format!("无法将标准输入读取为 UTF-8 文本：{e}")),
+                );
             }
-            let req = api::WorkspaceWriteRequest { workspace_id: a.workspace_id, path: a.path, content, append: a.append };
-            run(runtime, &a.agent, async move |e| api::workspace_write_file(&e, req, CLI).await, |w| {
-                format!("Wrote {} ({} bytes) in {}.\n", w.path, w.size, w.workspace_id)
-            })
+            let req = api::WorkspaceWriteRequest {
+                workspace_id: a.workspace_id,
+                path: a.path,
+                content,
+                append: a.append,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::workspace_write_file(&e, req, CLI).await,
+                |w| {
+                    format!(
+                        "已在 {} 中写入 {}（{} 字节）。\n",
+                        w.workspace_id, w.path, w.size
+                    )
+                },
+            )
         }
         WorkspaceCommand::Files(a) => {
-            let req = api::WorkspaceFilesRequest { workspace_id: a.workspace_id, path: a.path, depth: Some(a.depth) };
-            run(runtime, &a.agent, async move |e| api::workspace_list_files(&e, req, CLI).await, cli::files)
+            let req = api::WorkspaceFilesRequest {
+                workspace_id: a.workspace_id,
+                path: a.path,
+                depth: Some(a.depth),
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::workspace_list_files(&e, req, CLI).await,
+                cli::files,
+            )
         }
         WorkspaceCommand::Changes(a) => {
-            let req = api::WorkspaceRequest { workspace_id: a.workspace_id };
-            run(runtime, &a.agent, async move |e| api::workspace_changes(&e, req, CLI).await, |c| {
-                let mut out = c.changes.clone();
-                if !out.ends_with('\n') {
-                    out.push('\n');
-                }
-                out
-            })
+            let req = api::WorkspaceRequest {
+                workspace_id: a.workspace_id,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::workspace_changes(&e, req, CLI).await,
+                |c| {
+                    let mut out = c.changes.clone();
+                    if !out.ends_with('\n') {
+                        out.push('\n');
+                    }
+                    out
+                },
+            )
         }
         WorkspaceCommand::Sync(a) => {
-            let direction = if a.push { fleet::workspaces::SyncDirection::Push } else { fleet::workspaces::SyncDirection::Pull };
-            let req = api::WorkspaceSyncRequest { workspace_id: a.workspace_id, local_path: a.local_path, direction, delete: a.delete };
-            run(runtime, &a.agent, async move |e| api::workspace_sync(&e, req, CLI).await, |r| {
-                let mut out = r.summary.clone();
-                if !out.ends_with('\n') {
-                    out.push('\n');
-                }
-                out
-            })
+            let direction = if a.push {
+                fleet::workspaces::SyncDirection::Push
+            } else {
+                fleet::workspaces::SyncDirection::Pull
+            };
+            let req = api::WorkspaceSyncRequest {
+                workspace_id: a.workspace_id,
+                local_path: a.local_path,
+                direction,
+                delete: a.delete,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::workspace_sync(&e, req, CLI).await,
+                |r| {
+                    let mut out = r.summary.clone();
+                    if !out.ends_with('\n') {
+                        out.push('\n');
+                    }
+                    out
+                },
+            )
         }
         WorkspaceCommand::Shell(a) => workspace_shell(a, runtime),
         WorkspaceCommand::Rm(a) => {
-            let req = api::WorkspaceDestroyRequest { workspace_id: a.workspace_id, keep_files: a.keep_files };
-            run(runtime, &a.agent, async move |e| api::workspace_destroy(&e, req, CLI).await, |d| {
-                if d.kept_files {
-                    format!("Forgot {}; its folder is still on the machine.\n", d.workspace_id)
-                } else {
-                    format!("Destroyed {}.\n", d.workspace_id)
-                }
-            })
+            let req = api::WorkspaceDestroyRequest {
+                workspace_id: a.workspace_id,
+                keep_files: a.keep_files,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::workspace_destroy(&e, req, CLI).await,
+                |d| {
+                    if d.kept_files {
+                        format!(
+                            "已移除 {} 的记录，其文件夹仍保留在机器上。\n",
+                            d.workspace_id
+                        )
+                    } else {
+                        format!("已销毁 {}。\n", d.workspace_id)
+                    }
+                },
+            )
         }
         WorkspaceCommand::Allow(a) => {
-            let req = api::WorkspaceAllowRequest { machine_id: a.machine_id, allowed: !a.off };
-            run(runtime, &a.agent, async move |e| api::workspace_allow(&e, req, CLI), |r| {
-                format!("Workspaces are now {} on {}.\n", if r.workspaces_allowed { "allowed" } else { "off" }, r.machine_id)
-            })
+            let req = api::WorkspaceAllowRequest {
+                machine_id: a.machine_id,
+                allowed: !a.off,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::workspace_allow(&e, req, CLI),
+                |r| {
+                    format!(
+                        "{} 上的工作区现已{}。\n",
+                        r.machine_id,
+                        if r.workspaces_allowed {
+                            "启用"
+                        } else {
+                            "停用"
+                        }
+                    )
+                },
+            )
         }
     }
 }
 
 /// `workspace exec`: passes the command's output through and exits with its exit code
 /// (124 when it timed out, like `timeout(1)`), so it composes in scripts.
-/// `muxin run`: each machine's output under its name; exits 1 when any failed.
+/// `kstudio run`: each machine's output under its name; exits 1 when any failed.
 fn fleet_run(a: FleetRunArgs, runtime: &tokio::runtime::Runtime) -> u8 {
     let _guard = runtime.enter();
     let engine = Engine::new(a.agent.common.paths(), a.agent.demo);
     let machine_ids = if a.all {
-        runtime.block_on(api::status(&engine, api::StatusRequest::default(), CLI)).ok();
-        engine.current().machines.iter().filter(|m| m.status == "online").map(|m| m.id.clone()).collect()
+        runtime
+            .block_on(api::status(&engine, api::StatusRequest::default(), CLI))
+            .ok();
+        engine
+            .current()
+            .machines
+            .iter()
+            .filter(|m| m.status == "online")
+            .map(|m| m.id.clone())
+            .collect()
     } else {
         a.on.clone()
     };
-    let req = api::RunRequest { machine_ids, command: shell_join(&a.command), timeout_secs: Some(a.timeout), wait: Some(true) };
+    let req = api::RunRequest {
+        machine_ids,
+        command: shell_join(&a.command),
+        timeout_secs: Some(a.timeout),
+        wait: Some(true),
+    };
     match runtime.block_on(api::run_on_machines(&engine, req)) {
         Ok(out) => {
             if a.agent.json {
@@ -2182,12 +2806,17 @@ fn fleet_run(a: FleetRunArgs, runtime: &tokio::runtime::Runtime) -> u8 {
                 for r in &out {
                     let how = match (r.exit_code, &r.error) {
                         (Some(0), _) => "ok".to_string(),
-                        (Some(c), _) => format!("exit {c}"),
+                        (Some(c), _) => format!("退出码 {c}"),
                         (None, Some(e)) => e.clone(),
                         (None, None) => "running".into(),
                     };
                     println!("── {} ({how})", r.machine_id);
-                    let log = r.operation.as_ref().and_then(|o| ops.iter().find(|x| x.id == o.id)).map(|o| o.log.clone()).unwrap_or_default();
+                    let log = r
+                        .operation
+                        .as_ref()
+                        .and_then(|o| ops.iter().find(|x| x.id == o.id))
+                        .map(|o| o.log.clone())
+                        .unwrap_or_default();
                     for line in log.iter().filter(|l| !l.starts_with("error: ")) {
                         println!("{line}");
                     }
@@ -2206,7 +2835,12 @@ fn workspace_exec(a: WsExecArgs, runtime: &tokio::runtime::Runtime) -> u8 {
             Some((k, v)) => {
                 env.insert(k.to_string(), v.to_string());
             }
-            None => return report_error(&a.agent, &ApiError::invalid(format!("--env needs KEY=VALUE, got \"{pair}\"."))),
+            None => {
+                return report_error(
+                    &a.agent,
+                    &ApiError::invalid(format!("--env 需要 KEY=VALUE 格式，收到 \"{pair}\"。")),
+                );
+            }
         }
     }
     let req = api::WorkspaceExecRequest {
@@ -2227,15 +2861,26 @@ fn workspace_exec(a: WsExecArgs, runtime: &tokio::runtime::Runtime) -> u8 {
                 use std::io::Write;
                 // Captured output loses its final newline; put it back so the shell prompt
                 // (or the next line) doesn't run into the last line of output.
-                let newline = |s: &str| if s.is_empty() || s.ends_with('\n') { "" } else { "\n" };
+                let newline = |s: &str| {
+                    if s.is_empty() || s.ends_with('\n') {
+                        ""
+                    } else {
+                        "\n"
+                    }
+                };
                 let _ = write!(std::io::stdout(), "{}{}", out.stdout, newline(&out.stdout));
                 let _ = write!(std::io::stderr(), "{}{}", out.stderr, newline(&out.stderr));
                 if let Some(log) = &out.log_path {
-                    eprintln!("started in the background (pid {}), log: {log}", out.background_pid.map(|p| p.to_string()).unwrap_or_else(|| "?".into()));
+                    eprintln!(
+                        "已在后台启动（PID {}），日志：{log}",
+                        out.background_pid
+                            .map(|p| p.to_string())
+                            .unwrap_or_else(|| "?".into())
+                    );
                 } else if out.timed_out {
-                    eprintln!("muxin: timed out after {}s", out.duration_ms / 1000);
+                    eprintln!("kstudio：{} 秒后超时", out.duration_ms / 1000);
                 } else if out.truncated {
-                    eprintln!("muxin: output was truncated (the middle was dropped)");
+                    eprintln!("kstudio：输出已截断（中间部分已省略）");
                 }
             }
             match (out.exit_code, out.timed_out) {
@@ -2256,8 +2901,14 @@ fn shell_join(args: &[String]) -> String {
     }
     args.iter()
         .map(|a| {
-            let safe = !a.is_empty() && a.chars().all(|c| c.is_ascii_alphanumeric() || "-_./=:@%+,".contains(c));
-            if safe { a.clone() } else { format!("'{}'", a.replace('\'', r"'\''")) }
+            let safe = !a.is_empty()
+                && a.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "-_./=:@%+,".contains(c));
+            if safe {
+                a.clone()
+            } else {
+                format!("'{}'", a.replace('\'', r"'\''"))
+            }
         })
         .collect::<Vec<_>>()
         .join(" ")
@@ -2265,31 +2916,50 @@ fn shell_join(args: &[String]) -> String {
 
 /// `workspace shell`: replaces this process with an interactive shell in the workspace.
 fn workspace_shell(a: WsShellArgs, runtime: &tokio::runtime::Runtime) -> u8 {
-    let agent = AgentArgs { common: a.common.clone(), demo: a.demo, json: false };
+    let agent = AgentArgs {
+        common: a.common.clone(),
+        demo: a.demo,
+        json: false,
+    };
     let _guard = runtime.enter();
     let engine = Engine::new(a.common.paths(), a.demo);
-    let w = match api::workspace_get(&engine, api::WorkspaceRequest { workspace_id: a.workspace_id }, CLI) {
+    let w = match api::workspace_get(
+        &engine,
+        api::WorkspaceRequest {
+            workspace_id: a.workspace_id,
+        },
+        CLI,
+    ) {
         Ok(w) => w,
         Err(e) => return report_error(&agent, &e),
     };
     if a.demo {
-        eprintln!("demo: would run: {}", w.shell);
+        eprintln!("演示：将运行：{}", w.shell);
         return 0;
     }
-    eprintln!("{} on {} · {}", w.id, w.machine_name, w.path);
+    eprintln!("{} · {} · {}", w.id, w.machine_name, w.path);
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
-        let err = std::process::Command::new("/bin/sh").arg("-c").arg(&w.shell).exec();
-        eprintln!("error: couldn't start the shell: {err}");
+        let err = std::process::Command::new("/bin/sh")
+            .arg("-c")
+            .arg(&w.shell)
+            .exec();
+        eprintln!("错误：无法启动 shell：{err}");
         1
     }
     #[cfg(not(unix))]
     {
-        match std::process::Command::new("cmd").args(["/C", &w.shell]).status() {
-            Ok(status) => status.code().and_then(|c| u8::try_from(c).ok()).unwrap_or(1),
+        match std::process::Command::new("cmd")
+            .args(["/C", &w.shell])
+            .status()
+        {
+            Ok(status) => status
+                .code()
+                .and_then(|c| u8::try_from(c).ok())
+                .unwrap_or(1),
             Err(err) => {
-                eprintln!("error: couldn't start the shell: {err}");
+                eprintln!("错误：无法启动 shell：{err}");
                 1
             }
         }
@@ -2298,24 +2968,67 @@ fn workspace_shell(a: WsShellArgs, runtime: &tokio::runtime::Runtime) -> u8 {
 
 fn github(cmd: GithubCommand, runtime: &tokio::runtime::Runtime) -> u8 {
     match cmd {
-        GithubCommand::Inbox(a) => run(runtime, &a, async move |e| api::github_inbox(&e).await, cli::github_inbox),
-        GithubCommand::Repos(a) => run(runtime, &a, async move |e| api::github_repos(&e).await, |r| cli::github_repos(r)),
+        GithubCommand::Inbox(a) => run(
+            runtime,
+            &a,
+            async move |e| api::github_inbox(&e).await,
+            cli::github_inbox,
+        ),
+        GithubCommand::Repos(a) => run(
+            runtime,
+            &a,
+            async move |e| api::github_repos(&e).await,
+            |r| cli::github_repos(r),
+        ),
         GithubCommand::Repo(a) => {
             let req = api::RepoRequest { repo: a.repo };
-            run(runtime, &a.agent, async move |e| api::github_repo(&e, req).await, cli::github_repo)
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::github_repo(&e, req).await,
+                cli::github_repo,
+            )
         }
-        GithubCommand::Accounts(a) => run(runtime, &a, async move |e| api::github_accounts(&e).await, cli::github_accounts),
+        GithubCommand::Accounts(a) => run(
+            runtime,
+            &a,
+            async move |e| api::github_accounts(&e).await,
+            cli::github_accounts,
+        ),
         GithubCommand::Use(a) => {
-            let req = api::UseAccountRequest { login: a.login.unwrap_or_default(), machine_id: a.machine };
-            run(runtime, &a.agent, async move |e| api::github_use_account(&e, req).await, cli::github_accounts)
+            let req = api::UseAccountRequest {
+                login: a.login.unwrap_or_default(),
+                machine_id: a.machine,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::github_use_account(&e, req).await,
+                cli::github_accounts,
+            )
         }
         GithubCommand::Favorite(a) => {
-            let req = api::FavoriteRequest { repo: a.repo, favorite: !a.remove };
-            run(runtime, &a.agent, async move |e| api::github_favorite(&e, req), cli::github_favorites)
+            let req = api::FavoriteRequest {
+                repo: a.repo,
+                favorite: !a.remove,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::github_favorite(&e, req),
+                cli::github_favorites,
+            )
         }
         GithubCommand::Issue(a) => {
-            let req = api::ItemRequest { reference: a.reference };
-            run(runtime, &a.agent, async move |e| api::github_item(&e, req).await, cli::github_item)
+            let req = api::ItemRequest {
+                reference: a.reference,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::github_item(&e, req).await,
+                cli::github_item,
+            )
         }
     }
 }
@@ -2344,11 +3057,11 @@ fn ipad_pair(a: IpadPairArgs, runtime: &tokio::runtime::Runtime) -> u8 {
             match v.state.as_str() {
                 "waiting" if !json => {
                     if !asked {
-                        println!("Scan this with Muxin on your iPad, or paste the link there:\n");
+                        println!("请使用 KStudio iPad 版扫描，或在其上粘贴链接：\n");
                         if std::io::stdout().is_terminal() {
                             print!("{}", terminal_qr(&v.link));
                         }
-                        println!("{}\n\nFor {}. The link works for 10 minutes; Ctrl-C stops.", v.link, v.machines.join(", "));
+                        println!("{}\n\n适用机器：{}。链接 10 分钟内有效；按 Ctrl-C 停止。", v.link, v.machines.join(", "));
                     }
                 }
                 "asking" if !asked => {
@@ -2375,16 +3088,16 @@ fn ipad_pair(a: IpadPairArgs, runtime: &tokio::runtime::Runtime) -> u8 {
                     };
                     crate::share::pair::allow(ok);
                 }
-                "pairing" if !json => println!("Pairing it with {}...", v.machines.join(", ")),
+                "pairing" if !json => println!("正在与 {} 配对…", v.machines.join(", ")),
                 "done" | "failed" | "denied" | "ended" => {
                     if !json {
                         match v.state.as_str() {
-                            "done" => println!("Paired {} with {}.", v.device.as_deref().unwrap_or("the iPad"), v.paired.join(", ")),
-                            "denied" => println!("Not paired."),
-                            _ => println!("{}", v.error.as_deref().unwrap_or("Pairing ended.")),
+                            "done" => println!("已将 {} 与 {} 配对。", v.device.as_deref().unwrap_or("iPad"), v.paired.join(", ")),
+                            "denied" => println!("未完成配对。"),
+                            _ => println!("{}", v.error.as_deref().unwrap_or("配对已结束。")),
                         }
                         for f in &v.failed {
-                            println!("Couldn't pair {}: {}", f.name, f.error);
+                            println!("无法配对 {}：{}", f.name, f.error);
                         }
                     }
                     return if v.state == "done" { 0 } else { 1 };
@@ -2405,12 +3118,20 @@ fn ipad_pair(a: IpadPairArgs, runtime: &tokio::runtime::Runtime) -> u8 {
 /// A QR code for a terminal: black on white whatever its colors (two rows
 /// per line, with the quiet zone a scanner needs).
 fn terminal_qr(text: &str) -> String {
-    let Ok(code) = qrcode::QrCode::new(text.as_bytes()) else { return String::new() };
+    let Ok(code) = qrcode::QrCode::new(text.as_bytes()) else {
+        return String::new();
+    };
     let width = code.width();
     let colors = code.to_colors();
     let quiet = 2usize;
     let size = width + quiet * 2;
-    let dark = |x: usize, y: usize| x >= quiet && y >= quiet && x < quiet + width && y < quiet + width && colors[(y - quiet) * width + (x - quiet)] == qrcode::Color::Dark;
+    let dark = |x: usize, y: usize| {
+        x >= quiet
+            && y >= quiet
+            && x < quiet + width
+            && y < quiet + width
+            && colors[(y - quiet) * width + (x - quiet)] == qrcode::Color::Dark
+    };
     let mut out = String::new();
     for y in (0..size).step_by(2) {
         out.push_str("  \x1b[38;5;16;48;5;231m");
@@ -2430,32 +3151,103 @@ fn terminal_qr(text: &str) -> String {
 
 fn cloud(cmd: CloudCommand, runtime: &tokio::runtime::Runtime) -> u8 {
     match cmd {
-        CloudCommand::Options(a) => run(runtime, &a, async move |e| Ok::<_, api::ApiError>(api::cloud_options(&e).await), cli::cloud_options),
-        CloudCommand::Usage(a) => run(runtime, &a, async move |e| Ok::<_, api::ApiError>(api::cloud_usage(&e).await), cli::cloud_usage),
+        CloudCommand::Options(a) => run(
+            runtime,
+            &a,
+            async move |e| Ok::<_, api::ApiError>(api::cloud_options(&e).await),
+            cli::cloud_options,
+        ),
+        CloudCommand::Usage(a) => run(
+            runtime,
+            &a,
+            async move |e| Ok::<_, api::ApiError>(api::cloud_usage(&e).await),
+            cli::cloud_usage,
+        ),
         CloudCommand::Create(a) => {
             let req = api::CloudCreateRequest {
                 name: a.name,
+                provider: a.provider,
                 region: a.region,
                 size: a.size,
-                install: a.install.map(|list| list.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()),
+                zone: a.zone,
+                image: a.image,
+                vpc: a.vpc,
+                vswitch: a.vswitch,
+                security_group: a.security_group,
+                system_disk_category: a.system_disk_category,
+                system_disk_size: a.system_disk_size,
+                internet_max_bandwidth_out: a.internet_max_bandwidth_out,
+                install: a.install.map(|list| {
+                    list.split(',')
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty())
+                        .collect()
+                }),
                 wait: !a.no_wait,
                 timeout_secs: None,
             };
-            run(runtime, &a.agent, async move |e| api::cloud_create(&e, req, api::Surface::Cli, stream_line).await, cli::action)
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::cloud_create(&e, req, api::Surface::Cli, stream_line).await,
+                cli::action,
+            )
         }
         CloudCommand::Destroy(a) => {
-            let req = api::CloudMachineRequest { machine_id: a.machine, power: None, wait: true };
-            run(runtime, &a.agent, async move |e| api::cloud_destroy(&e, req, api::Surface::Cli, stream_line).await, cli::action)
+            let req = api::CloudMachineRequest {
+                machine_id: a.machine,
+                power: None,
+                wait: true,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::cloud_destroy(&e, req, api::Surface::Cli, stream_line).await,
+                cli::action,
+            )
         }
         CloudCommand::Power(a) => {
-            let req = api::CloudMachineRequest { machine_id: a.machine, power: Some(a.state), wait: true };
-            run(runtime, &a.agent, async move |e| api::cloud_power(&e, req, api::Surface::Cli, stream_line).await, cli::action)
+            let req = api::CloudMachineRequest {
+                machine_id: a.machine,
+                power: Some(a.state),
+                wait: true,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::cloud_power(&e, req, api::Surface::Cli, stream_line).await,
+                cli::action,
+            )
         }
         CloudCommand::Login(a) => {
-            let method = if a.doctl { "doctl" } else if a.browser { "oauth" } else { "token" };
+            if a.aliyun {
+                let (Some(id), Some(secret)) = (a.access_key_id, a.access_key_secret) else {
+                    eprintln!(
+                        "错误：阿里云登录需要 --access-key-id 和 --access-key-secret（也可使用对应环境变量）"
+                    );
+                    return 2;
+                };
+                return run(
+                    runtime,
+                    &a.agent,
+                    async move |e| {
+                        e.cloud_sign_in_aliyun(id, secret)
+                            .await
+                            .map_err(api::ApiError::invalid)
+                    },
+                    |account| format!("已以 {account} 登录阿里云。\n"),
+                );
+            }
+            let method = if a.doctl {
+                "doctl"
+            } else if a.browser {
+                "oauth"
+            } else {
+                "token"
+            };
             let mut token = a.token.clone();
             if method == "token" && token.is_none() {
-                eprintln!("error: pass --token - (and the token on stdin), --doctl or --browser");
+                eprintln!("错误：请传入 --token -（并通过标准输入提供令牌）、--doctl 或 --browser");
                 return 2;
             }
             if token.as_deref() == Some("-") {
@@ -2468,11 +3260,23 @@ fn cloud(cmd: CloudCommand, runtime: &tokio::runtime::Runtime) -> u8 {
                     Err(e) => return report_error(&a.agent, &ApiError::invalid(e)),
                 };
             }
-            run(runtime, &a.agent, async move |e| e.cloud_sign_in(method, token, |url| crate::util::open_url(url)).await.map_err(api::ApiError::invalid), |email| {
-                format!("Signed in to DigitalOcean as {email}.\n")
-            })
+            run(
+                runtime,
+                &a.agent,
+                async move |e| {
+                    e.cloud_sign_in(method, token, |url| crate::util::open_url(url))
+                        .await
+                        .map_err(api::ApiError::invalid)
+                },
+                |email| format!("已以 {email} 登录 DigitalOcean。\n"),
+            )
         }
-        CloudCommand::Logout(a) => run(runtime, &a, async move |e| Ok::<_, api::ApiError>(e.cloud_sign_out()), |_| "Signed out of DigitalOcean.\n".to_string()),
+        CloudCommand::Logout(a) => run(
+            runtime,
+            &a,
+            async move |e| Ok::<_, api::ApiError>(e.cloud_sign_out()),
+            |_| "已退出当前云服务账户。\n".to_string(),
+        ),
     }
 }
 
@@ -2480,9 +3284,14 @@ fn cloud(cmd: CloudCommand, runtime: &tokio::runtime::Runtime) -> u8 {
 /// history and the process list.
 fn read_token(input: &mut impl std::io::BufRead) -> Result<String, String> {
     let mut line = String::new();
-    input.read_line(&mut line).map_err(|e| format!("Couldn't read the token from stdin: {e}"))?;
+    input
+        .read_line(&mut line)
+        .map_err(|e| format!("无法从标准输入读取令牌：{e}"))?;
     match line.trim() {
-        "" => Err("No token came in on stdin. Pipe it in, e.g. muxin cloud login --token - < token.txt".into()),
+        "" => Err(
+            "标准输入中没有令牌。请通过管道传入，例如 kstudio cloud login --token - < token.txt"
+                .into(),
+        ),
         token => Ok(token.to_string()),
     }
 }
@@ -2491,92 +3300,214 @@ fn desktop(cmd: DesktopCommand, runtime: &tokio::runtime::Runtime) -> u8 {
     match cmd {
         DesktopCommand::Shot(a) => {
             let machine = a.machine.clone();
-            let path = a.output.clone().unwrap_or_else(|| format!("{machine}-desktop.jpg").into());
+            let path = a
+                .output
+                .clone()
+                .unwrap_or_else(|| format!("{machine}-desktop.jpg").into());
             let display = a.display.clone();
-            run(runtime, &a.agent, async move |e| api::desktop_screenshot(&e, &machine, display.as_deref()).await, move |shot| match std::fs::write(&path, &shot.jpeg) {
-                Ok(()) => format!("Saved {} ({}×{}, screen {}×{}).\n", path.display(), shot.width, shot.height, shot.screen_width, shot.screen_height),
-                Err(e) => format!("Couldn't save {}: {e}\n", path.display()),
-            })
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::desktop_screenshot(&e, &machine, display.as_deref()).await,
+                move |shot| match std::fs::write(&path, &shot.jpeg) {
+                    Ok(()) => format!(
+                        "已保存 {}（图像 {}×{}，屏幕 {}×{}）。\n",
+                        path.display(),
+                        shot.width,
+                        shot.height,
+                        shot.screen_width,
+                        shot.screen_height
+                    ),
+                    Err(e) => format!("无法保存 {}：{e}\n", path.display()),
+                },
+            )
         }
         DesktopCommand::Input(a) => match serde_json::from_str(&a.events) {
             Ok(events) => {
-                let req = api::DesktopInputRequest { machine_id: a.machine, display: a.display, events };
-                run(runtime, &a.agent, async move |e| api::desktop_input(&e, req).await, |v| format!("Sent {} events.\n", v["events"]))
+                let req = api::DesktopInputRequest {
+                    machine_id: a.machine,
+                    display: a.display,
+                    events,
+                };
+                run(
+                    runtime,
+                    &a.agent,
+                    async move |e| api::desktop_input(&e, req).await,
+                    |v| format!("已发送 {} 个输入事件。\n", v["events"]),
+                )
             }
             Err(e) => {
-                eprintln!("error: the events aren't valid: {e}");
+                eprintln!("错误：输入事件无效：{e}");
                 2
             }
         },
         DesktopCommand::Displays(a) => {
-            let req = api::MachineRequest { machine_id: a.machine_id };
-            run(runtime, &a.agent, async move |e| api::desktop_displays(&e, req).await, |displays| {
-                displays
-                    .iter()
-                    .map(|d| {
-                        let tags = [d.main.then_some("main"), d.is_virtual.then_some("virtual")].into_iter().flatten().collect::<Vec<_>>().join(", ");
-                        format!("{:<16} {:<20} {:>5}×{:<5} at {},{}{}\n", d.id, d.name, d.width, d.height, d.x, d.y, if tags.is_empty() { String::new() } else { format!("  ({tags})") })
-                    })
-                    .collect::<String>()
-            })
+            let req = api::MachineRequest {
+                machine_id: a.machine_id,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::desktop_displays(&e, req).await,
+                |displays| {
+                    displays
+                        .iter()
+                        .map(|d| {
+                            let tags =
+                                [d.main.then_some("main"), d.is_virtual.then_some("virtual")]
+                                    .into_iter()
+                                    .flatten()
+                                    .collect::<Vec<_>>()
+                                    .join(", ");
+                            format!(
+                                "{:<16} {:<20} {:>5}×{:<5} at {},{}{}\n",
+                                d.id,
+                                d.name,
+                                d.width,
+                                d.height,
+                                d.x,
+                                d.y,
+                                if tags.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!("  ({tags})")
+                                }
+                            )
+                        })
+                        .collect::<String>()
+                },
+            )
         }
         DesktopCommand::Windows(a) => {
-            let req = api::MachineRequest { machine_id: a.machine_id };
-            run(runtime, &a.agent, async move |e| api::desktop_windows(&e, req).await, |windows| {
-                windows
-                    .iter()
-                    .map(|w| {
-                        let tags = [w.front.then_some("in front"), w.minimized.then_some("minimized")].into_iter().flatten().collect::<Vec<_>>().join(", ");
-                        let size = format!("{}×{}", w.width, w.height);
-                        format!("window:{:<12} {:<11} {:<14} {}{}\n", w.id, size, w.app, w.title, if tags.is_empty() { String::new() } else { format!("  ({tags})") })
-                    })
-                    .collect::<String>()
-            })
+            let req = api::MachineRequest {
+                machine_id: a.machine_id,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::desktop_windows(&e, req).await,
+                |windows| {
+                    windows
+                        .iter()
+                        .map(|w| {
+                            let tags = [
+                                w.front.then_some("in front"),
+                                w.minimized.then_some("minimized"),
+                            ]
+                            .into_iter()
+                            .flatten()
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                            let size = format!("{}×{}", w.width, w.height);
+                            format!(
+                                "window:{:<12} {:<11} {:<14} {}{}\n",
+                                w.id,
+                                size,
+                                w.app,
+                                w.title,
+                                if tags.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!("  ({tags})")
+                                }
+                            )
+                        })
+                        .collect::<String>()
+                },
+            )
         }
         DesktopCommand::Add(a) => {
             let size = match a.size.as_deref().map(parse_size) {
                 Some(Some(size)) => Some(size),
                 Some(None) => {
-                    eprintln!("error: --size looks like 1920x1080");
+                    eprintln!("错误：--size 格式示例：1920x1080");
                     return 2;
                 }
                 None => None,
             };
-            let req = api::AddDisplayRequest { machine_id: a.machine, width: size.map(|s| s.0), height: size.map(|s| s.1), name: a.name };
-            run(runtime, &a.agent, async move |e| api::desktop_add_display(&e, req).await, |d| format!("Added {} ({}×{}) as display {}.\n", d.name, d.width, d.height, d.id))
+            let req = api::AddDisplayRequest {
+                machine_id: a.machine,
+                width: size.map(|s| s.0),
+                height: size.map(|s| s.1),
+                name: a.name,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::desktop_add_display(&e, req).await,
+                |d| {
+                    format!(
+                        "已添加显示器 {}（{}×{}），ID 为 {}。\n",
+                        d.name, d.width, d.height, d.id
+                    )
+                },
+            )
         }
         DesktopCommand::Set(a) => {
             let size = match a.size.as_deref().map(parse_size) {
                 Some(Some(size)) => Some(size),
                 Some(None) => {
-                    eprintln!("error: --size looks like 3840x2160");
+                    eprintln!("错误：--size 格式示例：3840x2160");
                     return 2;
                 }
                 None => None,
             };
-            let req = api::SetDisplayRequest { machine_id: a.machine, display: a.display, width: size.map(|s| s.0), height: size.map(|s| s.1), scale: a.scale };
-            run(runtime, &a.agent, async move |e| api::desktop_set_display(&e, req).await, |d| format!("{} is now {}×{}.\n", d.name, d.width, d.height))
+            let req = api::SetDisplayRequest {
+                machine_id: a.machine,
+                display: a.display,
+                width: size.map(|s| s.0),
+                height: size.map(|s| s.1),
+                scale: a.scale,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::desktop_set_display(&e, req).await,
+                |d| format!("{} 的分辨率现为 {}×{}。\n", d.name, d.width, d.height),
+            )
         }
         DesktopCommand::Remove(a) => {
-            let req = api::RemoveDisplayRequest { machine_id: a.machine, display: a.display };
-            run(runtime, &a.agent, async move |e| api::desktop_remove_display(&e, req).await, |v| format!("Removed display {}.\n", v["removed"].as_str().unwrap_or("")))
+            let req = api::RemoveDisplayRequest {
+                machine_id: a.machine,
+                display: a.display,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::desktop_remove_display(&e, req).await,
+                |v| format!("已移除显示器 {}。\n", v["removed"].as_str().unwrap_or("")),
+            )
         }
-        DesktopCommand::Rdp(a) => remote_desktop(a, crate::fleet::remote_desktop::Protocol::Rdp, runtime),
-        DesktopCommand::Vnc(a) => remote_desktop(a, crate::fleet::remote_desktop::Protocol::Vnc, runtime),
+        DesktopCommand::Rdp(a) => {
+            remote_desktop(a, crate::fleet::remote_desktop::Protocol::Rdp, runtime)
+        }
+        DesktopCommand::Vnc(a) => {
+            remote_desktop(a, crate::fleet::remote_desktop::Protocol::Vnc, runtime)
+        }
     }
 }
 
-/// `muxin desktop rdp|vnc`: the machine's own remote desktop in this
+/// `kstudio desktop rdp|vnc`: the machine's own remote desktop in this
 /// computer's app for it, its port open here until Ctrl-C.
-fn remote_desktop(a: MachineArgs, protocol: crate::fleet::remote_desktop::Protocol, runtime: &tokio::runtime::Runtime) -> u8 {
-    let req = api::RemoteDesktopRequest { machine_id: a.machine_id, protocol: Some(protocol) };
+fn remote_desktop(
+    a: MachineArgs,
+    protocol: crate::fleet::remote_desktop::Protocol,
+    runtime: &tokio::runtime::Runtime,
+) -> u8 {
+    let req = api::RemoteDesktopRequest {
+        machine_id: a.machine_id,
+        protocol: Some(protocol),
+    };
     run(
         runtime,
         &a.agent,
         async move |e| {
             let opened = api::open_remote_desktop(&e, req).await?;
-            let name = e.machine(&opened.machine_id).map(|(spec, _)| spec.name).unwrap_or_else(|| opened.machine_id.clone());
-            eprintln!("{} Ctrl-C closes it.", opened.summary(&name));
+            let name = e
+                .machine(&opened.machine_id)
+                .map(|(spec, _)| spec.name)
+                .unwrap_or_else(|| opened.machine_id.clone());
+            eprintln!("{}按 Ctrl-C 关闭。", opened.summary(&name));
             let _ = tokio::signal::ctrl_c().await;
             e.stop_forward(&opened.machine_id, opened.port);
             Ok(opened)
@@ -2588,13 +3519,42 @@ fn remote_desktop(a: MachineArgs, protocol: crate::fleet::remote_desktop::Protoc
 fn services(a: ServicesArgs, runtime: &tokio::runtime::Runtime) -> u8 {
     let machine = a.machine.clone();
     match (a.action.clone(), a.name.clone()) {
-        (None, _) => run(runtime, &a.agent, async move |e| api::machine_services(&e, api::ServicesRequest { machine_id: machine }).await, cli::services),
+        (None, _) => run(
+            runtime,
+            &a.agent,
+            async move |e| {
+                api::machine_services(
+                    &e,
+                    api::ServicesRequest {
+                        machine_id: machine,
+                    },
+                )
+                .await
+            },
+            cli::services,
+        ),
         (Some(action), Some(name)) => {
-            let req = api::ServiceActionRequest { machine_id: machine, name, action, container: a.container };
-            run(runtime, &a.agent, async move |e| api::service_action(&e, req).await, |v| format!("{} {}.\n", past(v["action"].as_str().unwrap_or("")), v["name"].as_str().unwrap_or("")))
+            let req = api::ServiceActionRequest {
+                machine_id: machine,
+                name,
+                action,
+                container: a.container,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::service_action(&e, req).await,
+                |v| {
+                    format!(
+                        "{} {}.\n",
+                        past(v["action"].as_str().unwrap_or("")),
+                        v["name"].as_str().unwrap_or("")
+                    )
+                },
+            )
         }
         (Some(_), None) => {
-            eprintln!("error: which service or container? muxin services <machine> <action> <name>");
+            eprintln!("错误：请指定服务或容器：kstudio services <machine> <action> <name>");
             2
         }
     }
@@ -2616,23 +3576,68 @@ fn logs(a: LogsArgs, runtime: &tokio::runtime::Runtime) -> u8 {
     use crate::fleet::logs::LogSource;
     let machine = a.machine.clone();
     if a.list {
-        return run(runtime, &a.agent, async move |e| api::log_sources(&e, api::LogSourcesRequest { machine_id: machine }).await, cli::log_sources);
+        return run(
+            runtime,
+            &a.agent,
+            async move |e| {
+                api::log_sources(
+                    &e,
+                    api::LogSourcesRequest {
+                        machine_id: machine,
+                    },
+                )
+                .await
+            },
+            cli::log_sources,
+        );
     }
     let (kind, target) = match (&a.file, &a.unit, &a.container) {
         (Some(f), _, _) => ("file", f.clone()),
-        (_, Some(u), _) => ("service", if u.contains('.') { u.clone() } else { format!("{u}.service") }),
+        (_, Some(u), _) => (
+            "service",
+            if u.contains('.') {
+                u.clone()
+            } else {
+                format!("{u}.service")
+            },
+        ),
         (_, _, Some(c)) => ("docker", c.clone()),
         _ if a.kernel => ("kernel", String::new()),
         _ => ("system", String::new()),
     };
     if !a.follow {
-        let req = api::ReadLogsRequest { machine_id: machine, kind: kind.into(), target, user: a.user, lines: Some(a.lines), filter: a.grep.clone() };
-        return run(runtime, &a.agent, async move |e| api::logs_read(&e, req).await, |v| {
-            v["lines"].as_array().map(|l| l.iter().filter_map(|x| x.as_str()).map(|x| format!("{x}\n")).collect()).unwrap_or_default()
-        });
+        let req = api::ReadLogsRequest {
+            machine_id: machine,
+            kind: kind.into(),
+            target,
+            user: a.user,
+            lines: Some(a.lines),
+            filter: a.grep.clone(),
+        };
+        return run(
+            runtime,
+            &a.agent,
+            async move |e| api::logs_read(&e, req).await,
+            |v| {
+                v["lines"]
+                    .as_array()
+                    .map(|l| {
+                        l.iter()
+                            .filter_map(|x| x.as_str())
+                            .map(|x| format!("{x}\n"))
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            },
+        );
     }
     // Following: the machine's link, printing lines as they come.
-    let source = LogSource { kind: kind.into(), target, user: a.user, ..Default::default() };
+    let source = LogSource {
+        kind: kind.into(),
+        target,
+        user: a.user,
+        ..Default::default()
+    };
     let grep = a.grep.as_deref().map(str::to_lowercase);
     let _guard = runtime.enter();
     let engine = Engine::new(a.agent.common.paths(), a.agent.demo);
@@ -2640,7 +3645,7 @@ fn logs(a: LogsArgs, runtime: &tokio::runtime::Runtime) -> u8 {
         let m = api::find_machine(&engine.current(), &a.machine).map_err(|e| e.message.clone())?.clone();
         let (spec, probe) = engine.machine(&m.id).ok_or("No such machine.")?;
         crate::fleet::sessions::agent::ensure(&spec, probe.as_ref()).await?;
-        let link = crate::fleet::link::get(&spec).await.ok_or_else(|| format!("Can't reach the agent on {}.", spec.name))?;
+        let link = crate::fleet::link::get(&spec).await.ok_or_else(|| format!("无法连接 {} 上的智能体代理。", spec.name))?;
         let (channel, mut frames) = link.open_channel();
         let request = serde_json::json!({ "op": "logs", "channel": channel, "source": source.request(), "lines": a.lines });
         let reply = link.request(request, std::time::Duration::from_secs(20)).await?;
@@ -2665,7 +3670,7 @@ fn logs(a: LogsArgs, runtime: &tokio::runtime::Runtime) -> u8 {
     match result {
         Ok(()) => 0,
         Err(e) => {
-            eprintln!("error: {e}");
+            eprintln!("错误：{e}");
             1
         }
     }
@@ -2681,79 +3686,208 @@ fn git(cmd: GitCommand, runtime: &tokio::runtime::Runtime) -> u8 {
     match cmd {
         GitCommand::Status(a) => {
             let machine = a.machine;
-            run(runtime, &a.agent, async move |e| api::git_status(&e, &machine).await, cli::git_setup)
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::git_status(&e, &machine).await,
+                cli::git_setup,
+            )
         }
         GitCommand::Setup(a) => {
-            let req = api::GitSetupRequest { machine_id: a.machine, identity: a.identity, name: a.name, email: a.email, credentials: a.credentials };
-            run(runtime, &a.agent, async move |e| api::git_setup(&e, req).await, cli::git_setup)
+            let req = api::GitSetupRequest {
+                machine_id: a.machine,
+                identity: a.identity,
+                name: a.name,
+                email: a.email,
+                credentials: a.credentials,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::git_setup(&e, req).await,
+                cli::git_setup,
+            )
         }
     }
 }
 
 fn checkouts(a: CheckoutsArgs, runtime: &tokio::runtime::Runtime) -> u8 {
-    if let (Some(action), Some(machine), Some(path)) = (a.git.clone(), a.machine.clone(), a.path.clone()) {
-        let req = api::GitRequest { machine_id: machine, path, action };
-        return run(runtime, &a.agent, async move |e| api::checkout_git(&e, req).await, |r| format!("{}\n", r.output));
+    if let (Some(action), Some(machine), Some(path)) =
+        (a.git.clone(), a.machine.clone(), a.path.clone())
+    {
+        let req = api::GitRequest {
+            machine_id: machine,
+            path,
+            action,
+        };
+        return run(
+            runtime,
+            &a.agent,
+            async move |e| api::checkout_git(&e, req).await,
+            |r| format!("{}\n", r.output),
+        );
     }
-    let req = api::CheckoutsRequest { machine_id: a.machine, repo: a.repo };
-    run(runtime, &a.agent, async move |e| api::checkouts(&e, req).await, |r| cli::checkouts(r))
+    let req = api::CheckoutsRequest {
+        machine_id: a.machine,
+        repo: a.repo,
+    };
+    run(
+        runtime,
+        &a.agent,
+        async move |e| api::checkouts(&e, req).await,
+        |r| cli::checkouts(r),
+    )
 }
 
 fn session(cmd: SessionCommand, runtime: &tokio::runtime::Runtime) -> u8 {
     match cmd {
         SessionCommand::Ls(a) => {
-            let req = api::SessionListRequest { machine_id: a.machine };
-            run(runtime, &a.agent, async move |e| api::sessions_list(&e, req).await, cli::sessions)
+            let req = api::SessionListRequest {
+                machine_id: a.machine,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::sessions_list(&e, req).await,
+                cli::sessions,
+            )
         }
         SessionCommand::Start(a) => {
-            let req = api::SessionStartRequest { machine_id: a.machine, agent: a.kind, cwd: a.cwd, title: a.title, prompt: a.prompt };
-            run(runtime, &a.agent, async move |e| api::session_start(&e, req).await, cli::session_started)
+            let req = api::SessionStartRequest {
+                machine_id: a.machine,
+                agent: a.kind,
+                cwd: a.cwd,
+                title: a.title,
+                prompt: a.prompt,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::session_start(&e, req).await,
+                cli::session_started,
+            )
         }
         SessionCommand::Read(a) => {
-            let req = api::SessionReadRequest { session_id: a.session_id, lines: Some(a.lines) };
-            run(runtime, &a.agent, async move |e| api::session_read(&e, req).await, |r| format!("{}\n", r.text))
+            let req = api::SessionReadRequest {
+                session_id: a.session_id,
+                lines: Some(a.lines),
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::session_read(&e, req).await,
+                |r| format!("{}\n", r.text),
+            )
         }
         SessionCommand::Question(a) => {
-            let req = api::SessionRequest { session_id: a.session_id };
-            run(runtime, &a.agent, async move |e| api::session_question(&e, req).await, |q| {
-                let mut out: String = q.text.iter().map(|l| format!("{l}\n")).collect();
-                if q.options.is_empty() {
-                    out.push_str("(waiting for a message: muxin session send)\n");
-                }
-                for o in &q.options {
-                    let mark = if q.selected.as_deref() == Some(o.key.as_str()) { "›" } else { " " };
-                    out.push_str(&format!("{mark} {:<3} {}\n", o.key, o.label));
-                }
-                out
-            })
+            let req = api::SessionRequest {
+                session_id: a.session_id,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::session_question(&e, req).await,
+                |q| {
+                    let mut out: String = q.text.iter().map(|l| format!("{l}\n")).collect();
+                    if q.options.is_empty() {
+                        out.push_str("（等待消息：kstudio session send）\n");
+                    }
+                    for o in &q.options {
+                        let mark = if q.selected.as_deref() == Some(o.key.as_str()) {
+                            "›"
+                        } else {
+                            " "
+                        };
+                        out.push_str(&format!("{mark} {:<3} {}\n", o.key, o.label));
+                    }
+                    out
+                },
+            )
         }
         SessionCommand::Answer(a) => {
-            let req = api::SessionAnswerRequest { session_id: a.session_id, choice: a.choice };
-            run(runtime, &a.agent, async move |e| api::session_answer(&e, req).await, |d| format!("Answered {}.\n", d.session_id))
+            let req = api::SessionAnswerRequest {
+                session_id: a.session_id,
+                choice: a.choice,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::session_answer(&e, req).await,
+                |d| format!("已回答 {}。\n", d.session_id),
+            )
         }
         SessionCommand::Do(a) => {
-            let req = api::SessionActionRequest { session_id: a.session_id, action: a.action };
-            run(runtime, &a.agent, async move |e| api::session_action(&e, req).await, |r| format!("Asked {}: {}\n", r.session_id, r.prompt))
+            let req = api::SessionActionRequest {
+                session_id: a.session_id,
+                action: a.action,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::session_action(&e, req).await,
+                |r| format!("已向 {} 发送操作：{}\n", r.session_id, r.prompt),
+            )
         }
         SessionCommand::Send(a) => {
-            let req = api::SessionSendRequest { session_id: a.session_id, text: a.text, enter: !a.no_enter };
-            run(runtime, &a.agent, async move |e| api::session_send(&e, req).await, |r| format!("Sent to {}.\n", r.session_id))
+            let req = api::SessionSendRequest {
+                session_id: a.session_id,
+                text: a.text,
+                enter: !a.no_enter,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::session_send(&e, req).await,
+                |r| format!("已发送到 {}。\n", r.session_id),
+            )
         }
         SessionCommand::Restart(a) => {
-            let req = api::SessionRequest { session_id: a.session_id };
-            run(runtime, &a.agent, async move |e| api::session_restart(&e, req).await, |r| format!("Restarted {}.\n", r.session_id))
+            let req = api::SessionRequest {
+                session_id: a.session_id,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::session_restart(&e, req).await,
+                |r| format!("已重启 {}。\n", r.session_id),
+            )
         }
         SessionCommand::Rename(a) => {
-            let req = api::SessionRenameRequest { session_id: a.session_id, title: a.title };
-            run(runtime, &a.agent, async move |e| api::session_rename(&e, req).await, |s| format!("{} is now \"{}\".\n", s.id, s.title))
+            let req = api::SessionRenameRequest {
+                session_id: a.session_id,
+                title: a.title,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::session_rename(&e, req).await,
+                |s| format!("{} 现名为 \"{}\"。\n", s.id, s.title),
+            )
         }
         SessionCommand::Handoff(a) => {
-            let req = api::SessionHandoffRequest { session_id: a.session_id, agent: a.to, keep: a.keep, machine_id: a.on };
-            run(runtime, &a.agent, async move |e| api::session_handoff(&e, req).await, cli::handed_off)
+            let req = api::SessionHandoffRequest {
+                session_id: a.session_id,
+                agent: a.to,
+                keep: a.keep,
+                machine_id: a.on,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::session_handoff(&e, req).await,
+                cli::handed_off,
+            )
         }
         SessionCommand::Stop(a) => {
-            let req = api::SessionRequest { session_id: a.session_id };
-            run(runtime, &a.agent, async move |e| api::session_stop(&e, req).await, |r| format!("Stopped {}.\n", r.session_id))
+            let req = api::SessionRequest {
+                session_id: a.session_id,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::session_stop(&e, req).await,
+                |r| format!("已停止 {}。\n", r.session_id),
+            )
         }
         SessionCommand::Attach(a) => session_attach(a, runtime),
     }
@@ -2763,7 +3897,12 @@ fn boxes(cmd: BoxCommand, runtime: &tokio::runtime::Runtime) -> u8 {
     match cmd {
         BoxCommand::Ls(a) => {
             let req = api::BoxListRequest { machine_id: a.on };
-            run(runtime, &a.agent, async move |e| api::box_list(&e, req).await, cli::boxes)
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::box_list(&e, req).await,
+                cli::boxes,
+            )
         }
         BoxCommand::New(a) => {
             let req = api::BoxCreateRequest {
@@ -2780,23 +3919,54 @@ fn boxes(cmd: BoxCommand, runtime: &tokio::runtime::Runtime) -> u8 {
                 wait: !a.no_wait,
                 timeout_secs: Some(60 * 60),
             };
-            run(runtime, &a.agent, async move |e| api::box_create(&e, req, api::Surface::Cli, stream_line).await, cli::box_created)
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::box_create(&e, req, api::Surface::Cli, stream_line).await,
+                cli::box_created,
+            )
         }
         BoxCommand::Send(a) => {
-            let req = api::BoxSendRequest { box_id: a.box_id, text: Some(a.text.join(" ")) };
-            run(runtime, &a.agent, async move |e| api::box_send(&e, req).await, cli::box_one)
+            let req = api::BoxSendRequest {
+                box_id: a.box_id,
+                text: Some(a.text.join(" ")),
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::box_send(&e, req).await,
+                cli::box_one,
+            )
         }
         BoxCommand::Resume(a) => {
-            let req = api::BoxSendRequest { box_id: a.box_id, text: None };
-            run(runtime, &a.agent, async move |e| api::box_send(&e, req).await, cli::box_one)
+            let req = api::BoxSendRequest {
+                box_id: a.box_id,
+                text: None,
+            };
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::box_send(&e, req).await,
+                cli::box_one,
+            )
         }
         BoxCommand::Pause(a) => {
             let req = api::BoxRequest { box_id: a.box_id };
-            run(runtime, &a.agent, async move |e| api::box_pause(&e, req).await, cli::box_one)
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::box_pause(&e, req).await,
+                cli::box_one,
+            )
         }
         BoxCommand::Rm(a) => {
             let req = api::BoxRequest { box_id: a.box_id };
-            run(runtime, &a.agent, async move |e| api::box_destroy(&e, req).await, |b| format!("✓ Deleted {} ({})\n", b.id, b.name))
+            run(
+                runtime,
+                &a.agent,
+                async move |e| api::box_destroy(&e, req).await,
+                |b| format!("✓ 已删除 {}（{}）\n", b.id, b.name),
+            )
         }
         BoxCommand::Attach(a) => box_attach(a, runtime, false),
         BoxCommand::Shell(a) => box_attach(a, runtime, true),
@@ -2809,7 +3979,13 @@ fn box_attach(a: BoxIdArgs, runtime: &tokio::runtime::Runtime, shell: bool) -> u
     let _guard = runtime.enter();
     let engine = Engine::new(a.agent.common.paths(), a.agent.demo);
     let req = api::BoxRequest { box_id: a.box_id };
-    let attach = async { if shell { api::box_shell(&engine, req).await } else { api::box_attach(&engine, req).await } };
+    let attach = async {
+        if shell {
+            api::box_shell(&engine, req).await
+        } else {
+            api::box_attach(&engine, req).await
+        }
+    };
     let cmd = match runtime.block_on(attach) {
         Ok(c) => c,
         Err(e) => return report_error(&a.agent, &e),
@@ -2821,13 +3997,15 @@ fn box_attach(a: BoxIdArgs, runtime: &tokio::runtime::Runtime, shell: bool) -> u
 fn session_attach(a: SessionIdArgs, runtime: &tokio::runtime::Runtime) -> u8 {
     let _guard = runtime.enter();
     let engine = Engine::new(a.agent.common.paths(), a.agent.demo);
-    let req = api::SessionRequest { session_id: a.session_id };
+    let req = api::SessionRequest {
+        session_id: a.session_id,
+    };
     let cmd = match runtime.block_on(api::session_attach(&engine, req)) {
         Ok(c) => c,
         Err(e) => return report_error(&a.agent, &e),
     };
     if a.agent.demo {
-        eprintln!("demo: would run: {} {}", cmd.program, cmd.args.join(" "));
+        eprintln!("演示：将运行：{} {}", cmd.program, cmd.args.join(" "));
         return 0;
     }
     exec_attach(cmd)
@@ -2838,16 +4016,24 @@ fn exec_attach(cmd: fleet::sessions::AttachCommand) -> u8 {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
-        let err = std::process::Command::new(&cmd.program).args(&cmd.args).exec();
-        eprintln!("error: couldn't start {}: {err}", cmd.program);
+        let err = std::process::Command::new(&cmd.program)
+            .args(&cmd.args)
+            .exec();
+        eprintln!("错误：无法启动 {}：{err}", cmd.program);
         1
     }
     #[cfg(not(unix))]
     {
-        match std::process::Command::new(&cmd.program).args(&cmd.args).status() {
-            Ok(status) => status.code().and_then(|c| u8::try_from(c).ok()).unwrap_or(1),
+        match std::process::Command::new(&cmd.program)
+            .args(&cmd.args)
+            .status()
+        {
+            Ok(status) => status
+                .code()
+                .and_then(|c| u8::try_from(c).ok())
+                .unwrap_or(1),
             Err(err) => {
-                eprintln!("error: couldn't start {}: {err}", cmd.program);
+                eprintln!("错误：无法启动 {}：{err}", cmd.program);
                 1
             }
         }
@@ -2879,23 +4065,32 @@ fn skill(cmd: SkillCommand) -> u8 {
     let targets = match skill::targets(&args.agents, args.dir, installing) {
         Ok(t) => t,
         Err(e) if args.json => {
-            println!("{}", serde_json::json!({ "error": { "code": "invalid", "message": e } }));
+            println!(
+                "{}",
+                serde_json::json!({ "error": { "code": "invalid", "message": e } })
+            );
             return 2;
         }
         Err(e) => {
-            eprintln!("error: {e}");
+            eprintln!("错误：{e}");
             return 2;
         }
     };
     let results: Vec<skill::Outcome> = targets
         .into_iter()
-        .map(|(agent, dir)| if installing { skill::install(agent, &dir) } else { skill::remove(agent, &dir) })
+        .map(|(agent, dir)| {
+            if installing {
+                skill::install(agent, &dir)
+            } else {
+                skill::remove(agent, &dir)
+            }
+        })
         .collect();
     if args.json {
-        let out = serde_json::json!({ "skill": "muxin", "version": env!("CARGO_PKG_VERSION"), "results": results });
+        let out = serde_json::json!({ "skill": "kstudio", "version": env!("CARGO_PKG_VERSION"), "results": results });
         println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
     } else if results.is_empty() {
-        println!("The Muxin skill isn't in any agent's skills folder here.");
+        println!("此电脑上的智能体技能目录中未安装 KStudio 技能。");
     } else {
         for r in &results {
             println!("{:<9} {:<10} {}", r.agent, r.result, r.path);
@@ -2903,25 +4098,36 @@ fn skill(cmd: SkillCommand) -> u8 {
                 println!("          {note}");
             }
         }
-        if installing && results.iter().any(|r| matches!(r.result, "installed" | "updated")) {
-            println!("New agent sessions have it.");
+        if installing
+            && results
+                .iter()
+                .any(|r| matches!(r.result, "installed" | "updated"))
+        {
+            println!("新启动的智能体会话即可使用此技能。");
         }
     }
-    if results.iter().any(|r| r.result == "failed") { 1 } else { 0 }
+    if results.iter().any(|r| r.result == "failed") {
+        1
+    } else {
+        0
+    }
 }
 
 fn init(args: InitArgs) -> u8 {
     let paths = args.common.paths();
     if paths.inventory.exists() && !args.force {
-        eprintln!("error: {} already exists (use --force to overwrite)", display_path(&paths.inventory));
+        eprintln!(
+            "错误：{} 已存在（使用 --force 覆盖）",
+            display_path(&paths.inventory)
+        );
         return 2;
     }
     if let Err(e) = config::write_atomic(&paths.inventory, config::default_inventory().as_bytes()) {
-        eprintln!("error: {e:#}");
+        eprintln!("错误：{e:#}");
         return 1;
     }
-    println!("Wrote {}", display_path(&paths.inventory));
-    println!("Add your machines, then run `muxin` to open the dashboard.");
+    println!("已写入 {}", display_path(&paths.inventory));
+    println!("添加机器后，运行 `kstudio` 打开控制台。");
     0
 }
 
@@ -2937,9 +4143,13 @@ mod tests {
 
     #[test]
     fn crash_log_goes_in_the_config_dir_asked_for() {
-        let dir = std::env::temp_dir().join(format!("muxen-crash-dir-{}", std::process::id()));
-        let cli = Cli::try_parse_from(["muxin", "machines", "--config-dir", dir.to_str().unwrap()]).unwrap();
-        let Some(Command::Machines(a)) = cli.command else { panic!("not machines") };
+        let dir = std::env::temp_dir().join(format!("kstudio-crash-dir-{}", std::process::id()));
+        let cli =
+            Cli::try_parse_from(["kstudio", "machines", "--config-dir", dir.to_str().unwrap()])
+                .unwrap();
+        let Some(Command::Machines(a)) = cli.command else {
+            panic!("not machines")
+        };
         assert_eq!(a.common.paths().dir, dir);
         assert_eq!(crash::current_log(), Some(dir.join("crash.log")));
     }
@@ -2947,14 +4157,34 @@ mod tests {
     #[test]
     fn joins_exec_commands() {
         let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(shell_join(&v(&["make test && make lint"])), "make test && make lint");
-        assert_eq!(shell_join(&v(&["echo", "hello world", "it's"])), "echo 'hello world' 'it'\\''s'");
-        assert_eq!(shell_join(&v(&["cargo", "test", "--release"])), "cargo test --release");
+        assert_eq!(
+            shell_join(&v(&["make test && make lint"])),
+            "make test && make lint"
+        );
+        assert_eq!(
+            shell_join(&v(&["echo", "hello world", "it's"])),
+            "echo 'hello world' 'it'\\''s'"
+        );
+        assert_eq!(
+            shell_join(&v(&["cargo", "test", "--release"])),
+            "cargo test --release"
+        );
     }
 
     #[test]
     fn parses_workspace_commands() {
-        let cli = Cli::try_parse_from(["muxin", "ws", "exec", "ws-abc123", "--env", "A=1", "--", "npm", "test"]).unwrap();
+        let cli = Cli::try_parse_from([
+            "kstudio",
+            "ws",
+            "exec",
+            "ws-abc123",
+            "--env",
+            "A=1",
+            "--",
+            "npm",
+            "test",
+        ])
+        .unwrap();
         match cli.command {
             Some(Command::Workspace(WorkspaceCommand::Exec(a))) => {
                 assert_eq!(a.workspace_id, "ws-abc123");
@@ -2963,12 +4193,40 @@ mod tests {
             }
             _ => panic!("expected workspace exec"),
         }
-        assert!(Cli::try_parse_from(["muxin", "workspace", "sync", "ws-1", "."]).is_err(), "needs --push or --pull");
-        assert!(Cli::try_parse_from(["muxin", "workspace", "sync", "ws-1", ".", "--push", "--pull"]).is_err());
-        assert!(Cli::try_parse_from(["muxin", "workspace", "create", "--platform", "linux", "--repo", "acme/api", "--ref", "main", "--json"]).is_ok());
+        assert!(
+            Cli::try_parse_from(["kstudio", "workspace", "sync", "ws-1", "."]).is_err(),
+            "needs --push or --pull"
+        );
+        assert!(
+            Cli::try_parse_from([
+                "kstudio",
+                "workspace",
+                "sync",
+                "ws-1",
+                ".",
+                "--push",
+                "--pull"
+            ])
+            .is_err()
+        );
+        assert!(
+            Cli::try_parse_from([
+                "kstudio",
+                "workspace",
+                "create",
+                "--platform",
+                "linux",
+                "--repo",
+                "acme/api",
+                "--ref",
+                "main",
+                "--json"
+            ])
+            .is_ok()
+        );
     }
 
-    /// The skill (skills/muxin) shows only commands and flags that exist:
+    /// The skill (skills/kstudio) shows only commands and flags that exist:
     /// whole commands in code blocks parse, and inline ones name real flags.
     #[test]
     fn skill_uses_real_commands() {
@@ -2980,25 +4238,45 @@ mod tests {
                 if line.trim_start().starts_with("```") {
                     fenced = !fenced;
                 } else if fenced {
-                    if line.starts_with("muxin ") {
+                    if line.starts_with("kstudio ") {
                         let words = shell_words(line);
                         if let Err(e) = Cli::try_parse_from(&words) {
                             panic!("{path}: `{line}` doesn't parse:\n{e}");
                         }
                     }
                 } else {
-                    for span in line.split('`').skip(1).step_by(2).filter(|s| s.starts_with("muxin ")) {
+                    for span in line
+                        .split('`')
+                        .skip(1)
+                        .step_by(2)
+                        .filter(|s| s.starts_with("kstudio "))
+                    {
                         let words = shell_words(span);
                         let (mut cmd, mut rest) = (&root, &words[1..]);
                         while let Some(sub) = rest.first().and_then(|w| cmd.find_subcommand(w)) {
                             (cmd, rest) = (sub, &rest[1..]);
                         }
-                        assert!(!cmd.has_subcommands() || rest.is_empty(), "{path}: `{span}`: no such command");
+                        assert!(
+                            !cmd.has_subcommands() || rest.is_empty(),
+                            "{path}: `{span}`: no such command"
+                        );
                         for word in rest.iter().take_while(|w| *w != "--") {
                             if let Some(long) = word.strip_prefix("--") {
-                                assert!(cmd.get_arguments().any(|a| a.get_long() == Some(long)), "{path}: `{span}`: `{}` has no --{long}", cmd.get_name());
-                            } else if let Some(short) = word.strip_prefix('-').filter(|s| s.len() == 1).and_then(|s| s.chars().next()) {
-                                assert!(cmd.get_arguments().any(|a| a.get_short() == Some(short)), "{path}: `{span}`: `{}` has no -{short}", cmd.get_name());
+                                assert!(
+                                    cmd.get_arguments().any(|a| a.get_long() == Some(long)),
+                                    "{path}: `{span}`: `{}` has no --{long}",
+                                    cmd.get_name()
+                                );
+                            } else if let Some(short) = word
+                                .strip_prefix('-')
+                                .filter(|s| s.len() == 1)
+                                .and_then(|s| s.chars().next())
+                            {
+                                assert!(
+                                    cmd.get_arguments().any(|a| a.get_short() == Some(short)),
+                                    "{path}: `{span}`: `{}` has no -{short}",
+                                    cmd.get_name()
+                                );
                             }
                         }
                     }
@@ -3009,7 +4287,8 @@ mod tests {
 
     /// A shell line's words, with quotes taken off and a `# comment` left out.
     fn shell_words(line: &str) -> Vec<String> {
-        let (mut words, mut word, mut quote, mut in_word, mut after_space) = (Vec::new(), String::new(), None, false, true);
+        let (mut words, mut word, mut quote, mut in_word, mut after_space) =
+            (Vec::new(), String::new(), None, false, true);
         for c in line.chars() {
             match quote {
                 Some(q) if c == q => quote = None,
@@ -3033,8 +4312,30 @@ mod tests {
 
     #[test]
     fn splits_shell_words() {
-        assert_eq!(shell_words(r#"muxin session send a/b "Yes, and add a test" --json   # type it"#), ["muxin", "session", "send", "a/b", "Yes, and add a test", "--json"]);
-        assert_eq!(shell_words("muxin session rename a/b \"\" --cwd '~/x' acme/api#142"), ["muxin", "session", "rename", "a/b", "", "--cwd", "~/x", "acme/api#142"]);
+        assert_eq!(
+            shell_words(r#"kstudio session send a/b "Yes, and add a test" --json   # type it"#),
+            [
+                "kstudio",
+                "session",
+                "send",
+                "a/b",
+                "Yes, and add a test",
+                "--json"
+            ]
+        );
+        assert_eq!(
+            shell_words("kstudio session rename a/b \"\" --cwd '~/x' acme/api#142"),
+            [
+                "kstudio",
+                "session",
+                "rename",
+                "a/b",
+                "",
+                "--cwd",
+                "~/x",
+                "acme/api#142"
+            ]
+        );
     }
 
     #[test]
@@ -3043,13 +4344,25 @@ mod tests {
             Some(Command::Cloud(CloudCommand::Login(a))) => a.token,
             _ => panic!("expected cloud login"),
         };
-        assert_eq!(token(&["muxin", "cloud", "login", "--token", "-"]).as_deref(), Some("-"));
-        assert_eq!(token(&["muxin", "cloud", "login", "--token", "dop_v1_abc"]).as_deref(), Some("dop_v1_abc"));
-        assert!(Cli::try_parse_from(["muxin", "cloud", "login", "--token", "-", "--doctl"]).is_err());
+        assert_eq!(
+            token(&["kstudio", "cloud", "login", "--token", "-"]).as_deref(),
+            Some("-")
+        );
+        assert_eq!(
+            token(&["kstudio", "cloud", "login", "--token", "dop_v1_abc"]).as_deref(),
+            Some("dop_v1_abc")
+        );
+        assert!(
+            Cli::try_parse_from(["kstudio", "cloud", "login", "--token", "-", "--doctl"]).is_err()
+        );
 
         let read = |input: &str| read_token(&mut std::io::Cursor::new(input.as_bytes()));
         assert_eq!(read("dop_v1_abc\n").as_deref(), Ok("dop_v1_abc"));
-        assert_eq!(read("  dop_v1_abc\r\nmore\n").as_deref(), Ok("dop_v1_abc"), "only the first line, trimmed");
+        assert_eq!(
+            read("  dop_v1_abc\r\nmore\n").as_deref(),
+            Ok("dop_v1_abc"),
+            "only the first line, trimmed"
+        );
         assert!(read("").is_err());
         assert!(read("\n").is_err());
     }

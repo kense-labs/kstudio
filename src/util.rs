@@ -9,7 +9,11 @@ pub fn slug(s: &str) -> String {
         }
     }
     let out = out.trim_end_matches('-').to_string();
-    if out.is_empty() { "machine".into() } else { out }
+    if out.is_empty() {
+        "machine".into()
+    } else {
+        out
+    }
 }
 
 /// ("Darwin", "arm64") -> "darwin-arm64", ("Linux", "x86_64") -> "linux-x64", ("windows", "AMD64") -> "windows-x64"
@@ -38,32 +42,40 @@ pub fn bytes(n: u64) -> String {
         v /= 1000.0;
         unit += 1;
     }
-    if v < 10.0 && unit > 0 { format!("{v:.1} {}", UNITS[unit]) } else { format!("{v:.0} {}", UNITS[unit]) }
-}
-
-/// 83_400 -> "23h 10m", 10_022_400 -> "116d 0h", 95 -> "1m"
-pub fn uptime(secs: u64) -> String {
-    let (d, h, m) = (secs / 86_400, (secs % 86_400) / 3600, (secs % 3600) / 60);
-    if d > 0 {
-        format!("{d}d {h}h")
-    } else if h > 0 {
-        format!("{h}h {m}m")
+    if v < 10.0 && unit > 0 {
+        format!("{v:.1} {}", UNITS[unit])
     } else {
-        format!("{m}m")
+        format!("{v:.0} {}", UNITS[unit])
     }
 }
 
-/// 42 -> "42s", 754 -> "12m", 5400 -> "1h 30m"
+/// 83_400 -> "23 小时 10 分钟", 10_022_400 -> "116 天", 95 -> "1 分钟"
+pub fn uptime(secs: u64) -> String {
+    let (d, h, m) = (secs / 86_400, (secs % 86_400) / 3600, (secs % 3600) / 60);
+    if d > 0 {
+        format!("{d} 天 {h} 小时")
+    } else if h > 0 {
+        format!("{h} 小时 {m} 分钟")
+    } else {
+        format!("{m} 分钟")
+    }
+}
+
+/// 42 -> "42 秒", 754 -> "12 分钟", 5400 -> "1 小时 30 分钟"
 pub fn short_duration(secs: u64) -> String {
     if secs < 60 {
-        format!("{secs}s")
+        format!("{secs} 秒")
     } else if secs < 3600 {
-        format!("{}m", secs / 60)
+        format!("{} 分钟", secs / 60)
     } else if secs < 86_400 {
         let (h, m) = (secs / 3600, (secs % 3600) / 60);
-        if m == 0 { format!("{h}h") } else { format!("{h}h {m}m") }
+        if m == 0 {
+            format!("{h} 小时")
+        } else {
+            format!("{h} 小时 {m} 分钟")
+        }
     } else {
-        format!("{}d", secs / 86_400)
+        format!("{} 天", secs / 86_400)
     }
 }
 
@@ -80,9 +92,9 @@ mod tests {
         assert_eq!(platform("windows", "AMD64"), "windows-x64");
         assert_eq!(bytes(381_000_000_000), "381 GB");
         assert_eq!(bytes(6_800_000_000), "6.8 GB");
-        assert_eq!(uptime(83_400), "23h 10m");
-        assert_eq!(uptime(116 * 86_400), "116d 0h");
-        assert_eq!(short_duration(754), "12m");
+        assert_eq!(uptime(83_400), "23 小时 10 分钟");
+        assert_eq!(uptime(116 * 86_400), "116 天 0 小时");
+        assert_eq!(short_duration(754), "12 分钟");
     }
 }
 
@@ -93,7 +105,10 @@ pub fn random_token(len: usize) -> String {
     const DIGITS: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
     let mut bytes = vec![0u8; len];
     let _ = ring::rand::SystemRandom::new().fill(&mut bytes);
-    bytes.iter().map(|b| DIGITS[*b as usize % DIGITS.len()] as char).collect()
+    bytes
+        .iter()
+        .map(|b| DIGITS[*b as usize % DIGITS.len()] as char)
+        .collect()
 }
 
 /// Opens a web page in the user's browser.

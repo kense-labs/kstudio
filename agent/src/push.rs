@@ -1,13 +1,13 @@
-//! Alerts for Muxin for iPad. When an agent session here goes quiet after
+//! Alerts for KStudio for iPad. When an agent session here goes quiet after
 //! working (it's waiting for you), rings the bell, or exits with an error,
 //! `listen` tells each iPad that asked for it, even while that iPad's app is
-//! in the background: the alert goes to a relay (muxin.dev), which hands it to
+//! in the background: the alert goes to a relay (kstudio.dev), which hands it to
 //! Apple's push service. It's encrypted with a key only that iPad has, so the
 //! relay can't read it.
 //!
 //! An iPad asks with `{"op": "push", "set": {...}}` over its direct link. Only
 //! a paired app can: its entry is kept by its certificate's fingerprint, in
-//! ~/.muxen/direct/push.json, and goes once that app is unpaired.
+//! ~/.kstudio/direct/push.json, and goes once that app is unpaired.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{Read, Write};
@@ -52,7 +52,12 @@ struct Entry {
 
 impl Entry {
     fn parse(v: &Value) -> Result<Entry, String> {
-        let text = |k: &str, max: usize| v[k].as_str().map(str::trim).filter(|s| !s.is_empty() && s.len() <= max).map(String::from);
+        let text = |k: &str, max: usize| {
+            v[k].as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && s.len() <= max)
+                .map(String::from)
+        };
         let relay = text("relay", 200).ok_or("alerts need the relay's address")?;
         if !relay_allowed(&relay) {
             return Err(format!("alerts go only to an https address, not {relay}"));
@@ -63,13 +68,26 @@ impl Entry {
             .and_then(|k| base64::engine::general_purpose::STANDARD.decode(k).ok())
             .and_then(|k| k.try_into().ok())
             .ok_or("alerts need a 32-byte key")?;
-        let machine_id = text("machine_id", 200).ok_or("alerts need this machine's id on the iPad")?;
+        let machine_id =
+            text("machine_id", 200).ok_or("alerts need this machine's id on the iPad")?;
         let machine = text("machine", 200).unwrap_or_else(|| machine_id.clone());
         let kinds = match v["kinds"].as_array() {
-            Some(a) => a.iter().filter_map(Value::as_str).filter(|k| KINDS.contains(k)).map(String::from).collect(),
+            Some(a) => a
+                .iter()
+                .filter_map(Value::as_str)
+                .filter(|k| KINDS.contains(k))
+                .map(String::from)
+                .collect(),
             None => KINDS.iter().map(|k| k.to_string()).collect(),
         };
-        Ok(Entry { relay: relay.trim_end_matches('/').to_string(), to, key, machine_id, machine, kinds })
+        Ok(Entry {
+            relay: relay.trim_end_matches('/').to_string(),
+            to,
+            key,
+            machine_id,
+            machine,
+            kinds,
+        })
     }
 
     fn to_json(&self) -> Value {
@@ -108,7 +126,11 @@ fn apps() -> &'static Mutex<HashMap<String, Entry>> {
 fn load() -> HashMap<String, Entry> {
     let text = std::fs::read_to_string(path()).unwrap_or_default();
     let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
-    v.as_object().into_iter().flatten().filter_map(|(app, e)| Entry::parse(e).ok().map(|e| (app.clone(), e))).collect()
+    v.as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(app, e)| Entry::parse(e).ok().map(|e| (app.clone(), e)))
+        .collect()
 }
 
 fn save(apps: &HashMap<String, Entry>) {
@@ -116,9 +138,13 @@ fn save(apps: &HashMap<String, Entry>) {
         let _ = std::fs::remove_file(path());
         return;
     }
-    let all: serde_json::Map<String, Value> = apps.iter().map(|(app, e)| (app.clone(), e.to_json())).collect();
-    if let Err(e) = crate::direct::write_private(&path(), Value::Object(all).to_string().as_bytes()) {
-        eprintln!("muxen-agent: couldn't save alerts: {e}");
+    let all: serde_json::Map<String, Value> = apps
+        .iter()
+        .map(|(app, e)| (app.clone(), e.to_json()))
+        .collect();
+    if let Err(e) = crate::direct::write_private(&path(), Value::Object(all).to_string().as_bytes())
+    {
+        eprintln!("kstudio-agent: couldn't save alerts: {e}");
     }
 }
 
@@ -236,7 +262,11 @@ impl Watch {
         let mut out = Vec::new();
         for e in list["events"].as_array().into_iter().flatten() {
             let at = e["at"].as_i64().unwrap_or(0);
-            let (kind, session, detail) = (e["kind"].as_str().unwrap_or(""), e["session"].as_str().unwrap_or(""), e["detail"].as_str().unwrap_or(""));
+            let (kind, session, detail) = (
+                e["kind"].as_str().unwrap_or(""),
+                e["session"].as_str().unwrap_or(""),
+                e["detail"].as_str().unwrap_or(""),
+            );
             let id = format!("{at}|{kind}|{session}|{detail}");
             if at + 10 < mark || !self.events.insert(id) || first {
                 mark = mark.max(at);
@@ -244,33 +274,65 @@ impl Watch {
             }
             mark = mark.max(at);
             let s = find(session);
-            let (agent, title) = (s.and_then(|s| s["agent"].as_str()).unwrap_or(""), s.and_then(|s| s["title"].as_str()).unwrap_or(session));
+            let (agent, title) = (
+                s.and_then(|s| s["agent"].as_str()).unwrap_or(""),
+                s.and_then(|s| s["title"].as_str()).unwrap_or(session),
+            );
             match kind {
-                "bell" => out.push(Alert { kind: "bell", session: session.into(), agent: agent.into(), title: title.into(), code: None }),
-                "exited" if !matches!(detail, "" | "0") => {
-                    out.push(Alert { kind: "exited", session: session.into(), agent: agent.into(), title: title.into(), code: detail.parse().ok() })
-                }
+                "bell" => out.push(Alert {
+                    kind: "bell",
+                    session: session.into(),
+                    agent: agent.into(),
+                    title: title.into(),
+                    code: None,
+                }),
+                "exited" if !matches!(detail, "" | "0") => out.push(Alert {
+                    kind: "exited",
+                    session: session.into(),
+                    agent: agent.into(),
+                    title: title.into(),
+                    code: detail.parse().ok(),
+                }),
                 _ => {}
             }
         }
         self.mark = Some(mark);
-        self.events.retain(|id| id.split('|').next().and_then(|at| at.parse::<i64>().ok()).is_some_and(|at| at + 10 >= mark));
+        self.events.retain(|id| {
+            id.split('|')
+                .next()
+                .and_then(|at| at.parse::<i64>().ok())
+                .is_some_and(|at| at + 10 >= mark)
+        });
 
         for s in &sessions {
             let name = s["name"].as_str().unwrap_or("");
             let agent = s["agent"].as_str().unwrap_or("");
-            let (last_output, last_input) = (s["last_output"].as_i64().unwrap_or(0), s["last_input"].as_i64().unwrap_or(0));
+            let (last_output, last_input) = (
+                s["last_output"].as_i64().unwrap_or(0),
+                s["last_input"].as_i64().unwrap_or(0),
+            );
             let clients = s["clients"].as_u64().unwrap_or(0);
             let running = s["status"].as_str() == Some("running");
             let is_agent = !agent.is_empty() && agent != "shell";
             // One that started since the first look: what it printed so far counts.
-            let seen = self.sessions.entry(name.to_string()).or_insert_with(|| Seen { last_output: if first { last_output } else { 0 }, clients, new: !first, ..Seen::default() });
+            let seen = self
+                .sessions
+                .entry(name.to_string())
+                .or_insert_with(|| Seen {
+                    last_output: if first { last_output } else { 0 },
+                    clients,
+                    new: !first,
+                    ..Seen::default()
+                });
             if clients != seen.clients {
                 seen.clients = clients;
                 seen.redraw_until = now + ECHO + 1;
             }
             let mut printed = last_output > seen.last_output;
-            if printed && is_agent && let Some(shown) = screen(name) {
+            if printed
+                && is_agent
+                && let Some(shown) = screen(name)
+            {
                 // The first screen of one that was there already is only the baseline.
                 printed = seen.screen.map_or(seen.new, |was| was != shown);
                 seen.screen = Some(shown);
@@ -287,7 +349,13 @@ impl Watch {
                 seen.work = None;
                 if is_agent {
                     let title = s["title"].as_str().unwrap_or(name);
-                    out.push(Alert { kind: "waiting", session: name.into(), agent: agent.into(), title: title.into(), code: None });
+                    out.push(Alert {
+                        kind: "waiting",
+                        session: name.into(),
+                        agent: agent.into(),
+                        title: title.into(),
+                        code: None,
+                    });
                 }
             }
         }
@@ -301,7 +369,12 @@ impl Watch {
         while self.sent.front().is_some_and(|t| now - t >= 3600) {
             self.sent.pop_front();
         }
-        if self.sent.len() >= PER_HOUR || self.last_sent.get(&alert.session).is_some_and(|t| now - t < PER_SESSION) {
+        if self.sent.len() >= PER_HOUR
+            || self
+                .last_sent
+                .get(&alert.session)
+                .is_some_and(|t| now - t < PER_SESSION)
+        {
             return false;
         }
         self.sent.push_back(now);
@@ -332,8 +405,14 @@ pub fn start() {
                 continue;
             }
             // No session server: no sessions. Don't start one just to look.
-            let Ok(mut server) = sys::connect() else { continue };
-            let Ok(list) = proto::write_line(&mut server, &json!({ "op": "list" })).and_then(|_| proto::read_line(&mut server)) else { continue };
+            let Ok(mut server) = sys::connect() else {
+                continue;
+            };
+            let Ok(list) = proto::write_line(&mut server, &json!({ "op": "list" }))
+                .and_then(|_| proto::read_line(&mut server))
+            else {
+                continue;
+            };
             let alerts = watch.observe(&list, screen);
             if alerts.is_empty() {
                 continue;
@@ -343,8 +422,15 @@ pub fn start() {
                 if !watch.allow(&alert, now()) {
                     continue;
                 }
-                let title = titles.get(&alert.session).and_then(Value::as_str).unwrap_or(&alert.title).to_string();
-                for (app, e) in wanted.iter().filter(|(_, e)| e.kinds.iter().any(|k| k == alert.kind)) {
+                let title = titles
+                    .get(&alert.session)
+                    .and_then(Value::as_str)
+                    .unwrap_or(&alert.title)
+                    .to_string();
+                for (app, e) in wanted
+                    .iter()
+                    .filter(|(_, e)| e.kinds.iter().any(|k| k == alert.kind))
+                {
                     let payload = json!({
                         "kind": alert.kind,
                         "agent": alert.agent,
@@ -358,7 +444,10 @@ pub fn start() {
                     let (app, e, collapse) = (app.clone(), e.clone(), alert.session.clone());
                     thread::spawn(move || {
                         if let Err(error) = send(&app, &e, &payload, &collapse) {
-                            eprintln!("muxen-agent: an alert to {} didn't go: {error}", e.machine_id);
+                            eprintln!(
+                                "kstudio-agent: an alert to {} didn't go: {error}",
+                                e.machine_id
+                            );
                         }
                     });
                 }
@@ -371,7 +460,11 @@ pub fn start() {
 /// signature: equal when only animation changed.
 fn screen(name: &str) -> Option<u64> {
     let mut server = sys::connect().ok()?;
-    proto::write_line(&mut server, &json!({ "op": "read", "name": name, "lines": 80 })).ok()?;
+    proto::write_line(
+        &mut server,
+        &json!({ "op": "read", "name": name, "lines": 80 }),
+    )
+    .ok()?;
     let reply = proto::read_line(&mut server).ok()?;
     reply["text"].as_str().map(signature)
 }
@@ -383,8 +476,20 @@ fn signature(text: &str) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     for line in text.lines() {
-        let kept: String = line.chars().map(|c| if ('\u{2800}'..='\u{28ff}').contains(&c) { ' ' } else { c }).collect();
-        kept.split_whitespace().collect::<Vec<_>>().join(" ").hash(&mut h);
+        let kept: String = line
+            .chars()
+            .map(|c| {
+                if ('\u{2800}'..='\u{28ff}').contains(&c) {
+                    ' '
+                } else {
+                    c
+                }
+            })
+            .collect();
+        kept.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .hash(&mut h);
     }
     h.finish()
 }
@@ -401,7 +506,15 @@ fn send(app: &str, e: &Entry, alert: &Value, collapse: &str) -> Result<(), Strin
         "collapse": collapse.chars().take(64).collect::<String>(),
     });
     let (status, reply) = post(&format!("{}/push/v1/send", e.relay), &body)?;
-    let said = || serde_json::from_str::<Value>(reply.get(reply.find('{').unwrap_or(0)..reply.rfind('}').map_or(0, |i| i + 1)).unwrap_or("")).ok().and_then(|v| v["error"].as_str().map(String::from));
+    let said = || {
+        serde_json::from_str::<Value>(
+            reply
+                .get(reply.find('{').unwrap_or(0)..reply.rfind('}').map_or(0, |i| i + 1))
+                .unwrap_or(""),
+        )
+        .ok()
+        .and_then(|v| v["error"].as_str().map(String::from))
+    };
     match status {
         200..=299 => Ok(()),
         410 => {
@@ -420,14 +533,17 @@ fn send(app: &str, e: &Entry, alert: &Value, collapse: &str) -> Result<(), Strin
 /// tag (what CryptoKit's `ChaChaPoly.SealedBox(combined:)` reads).
 fn seal(key: &[u8; 32], plain: &[u8]) -> Result<Vec<u8>, String> {
     let mut nonce = [0u8; 12];
-    SystemRandom::new().fill(&mut nonce).map_err(|_| "no random numbers")?;
+    SystemRandom::new()
+        .fill(&mut nonce)
+        .map_err(|_| "no random numbers")?;
     seal_with(key, nonce, plain)
 }
 
 fn seal_with(key: &[u8; 32], nonce: [u8; 12], plain: &[u8]) -> Result<Vec<u8>, String> {
     let key = LessSafeKey::new(UnboundKey::new(&CHACHA20_POLY1305, key).map_err(|_| "bad key")?);
     let mut data = plain.to_vec();
-    key.seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::empty(), &mut data).map_err(|_| "couldn't seal the alert")?;
+    key.seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::empty(), &mut data)
+        .map_err(|_| "couldn't seal the alert")?;
     let mut out = nonce.to_vec();
     out.extend(data);
     Ok(out)
@@ -440,11 +556,19 @@ fn split_url(url: &str) -> Option<(bool, String, u16, String)> {
         ("http", rest) => (false, rest),
         _ => return None,
     };
-    let (authority, path) = rest.split_once('/').map_or((rest, String::from("/")), |(a, p)| (a, format!("/{p}")));
+    let (authority, path) = rest
+        .split_once('/')
+        .map_or((rest, String::from("/")), |(a, p)| (a, format!("/{p}")));
     let (host, port) = match authority.strip_prefix('[') {
         Some(v6) => {
             let (host, after) = v6.split_once(']')?;
-            (host.to_string(), after.strip_prefix(':').map(|p| p.parse().ok()).unwrap_or(Some(if https { 443 } else { 80 }))?)
+            (
+                host.to_string(),
+                after
+                    .strip_prefix(':')
+                    .map(|p| p.parse().ok())
+                    .unwrap_or(Some(if https { 443 } else { 80 }))?,
+            )
         }
         None => match authority.rsplit_once(':') {
             Some((h, p)) => (h.to_string(), p.parse().ok()?),
@@ -456,32 +580,52 @@ fn split_url(url: &str) -> Option<(bool, String, u16, String)> {
 
 /// An HTTP/1.1 POST of JSON; the status and what came back.
 fn post(url: &str, body: &Value) -> Result<(u16, String), String> {
-    let (https, host, port, path) = split_url(url).ok_or_else(|| format!("{url} isn't an address"))?;
-    let addr = (host.as_str(), port).to_socket_addrs().map_err(|e| format!("can't find {host}: {e}"))?.next().ok_or_else(|| format!("can't find {host}"))?;
-    let tcp = TcpStream::connect_timeout(&addr, TIMEOUT).map_err(|e| format!("can't reach {host}: {e}"))?;
+    let (https, host, port, path) =
+        split_url(url).ok_or_else(|| format!("{url} isn't an address"))?;
+    let addr = (host.as_str(), port)
+        .to_socket_addrs()
+        .map_err(|e| format!("can't find {host}: {e}"))?
+        .next()
+        .ok_or_else(|| format!("can't find {host}"))?;
+    let tcp = TcpStream::connect_timeout(&addr, TIMEOUT)
+        .map_err(|e| format!("can't reach {host}: {e}"))?;
     let _ = tcp.set_read_timeout(Some(TIMEOUT));
     let _ = tcp.set_write_timeout(Some(TIMEOUT));
     let body = body.to_string();
     let request = format!(
-        "POST {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: muxen-agent/{}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "POST {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: kstudio-agent/{}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         crate::VERSION,
         body.len()
     );
     let mut reply = Vec::new();
     if https {
-        let name = rustls::pki_types::ServerName::try_from(host.clone()).map_err(|_| format!("{host} isn't a host name"))?;
+        let name = rustls::pki_types::ServerName::try_from(host.clone())
+            .map_err(|_| format!("{host} isn't a host name"))?;
         let conn = rustls::ClientConnection::new(tls(), name).map_err(|e| e.to_string())?;
         let mut stream = rustls::StreamOwned::new(conn, tcp);
-        stream.write_all(request.as_bytes()).map_err(|e| format!("couldn't send to {host}: {e}"))?;
+        stream
+            .write_all(request.as_bytes())
+            .map_err(|e| format!("couldn't send to {host}: {e}"))?;
         read_reply(&mut stream, &mut reply);
     } else {
         let mut stream = tcp;
-        stream.write_all(request.as_bytes()).map_err(|e| format!("couldn't send to {host}: {e}"))?;
+        stream
+            .write_all(request.as_bytes())
+            .map_err(|e| format!("couldn't send to {host}: {e}"))?;
         read_reply(&mut stream, &mut reply);
     }
     let text = String::from_utf8_lossy(&reply).to_string();
-    let status = text.split_whitespace().nth(1).and_then(|c| c.parse().ok()).ok_or_else(|| format!("{host} didn't answer"))?;
-    Ok((status, text.split_once("\r\n\r\n").map(|(_, b)| b.to_string()).unwrap_or_default()))
+    let status = text
+        .split_whitespace()
+        .nth(1)
+        .and_then(|c| c.parse().ok())
+        .ok_or_else(|| format!("{host} didn't answer"))?;
+    Ok((
+        status,
+        text.split_once("\r\n\r\n")
+            .map(|(_, b)| b.to_string())
+            .unwrap_or_default(),
+    ))
 }
 
 /// Reads until the server closes (or stops early, which only cuts the body short).
@@ -534,7 +678,15 @@ mod tests {
     }
 
     /// Feeds one list a second, from `from` to `to`, with output until `busy_until`.
-    fn run(w: &mut Watch, from: i64, to: i64, busy_from: i64, busy_until: i64, input: i64, clients: u64) -> Vec<Alert> {
+    fn run(
+        w: &mut Watch,
+        from: i64,
+        to: i64,
+        busy_from: i64,
+        busy_until: i64,
+        input: i64,
+        clients: u64,
+    ) -> Vec<Alert> {
         let mut all = Vec::new();
         for t in from..=to {
             let out = if t >= busy_from { t.min(busy_until) } else { 0 };
@@ -548,7 +700,14 @@ mod tests {
         let mut w = Watch::default();
         let alerts = run(&mut w, 100, 120, 101, 108, 0, 0);
         assert_eq!(alerts.len(), 1);
-        assert_eq!((alerts[0].kind, alerts[0].title.as_str(), alerts[0].agent.as_str()), ("waiting", "Checkout fix", "claude"));
+        assert_eq!(
+            (
+                alerts[0].kind,
+                alerts[0].title.as_str(),
+                alerts[0].agent.as_str()
+            ),
+            ("waiting", "Checkout fix", "claude")
+        );
         // It stays quiet: no more alerts.
         assert!(run(&mut w, 121, 140, 0, 0, 0, 0).is_empty());
     }
@@ -557,7 +716,10 @@ mod tests {
     fn a_question_right_away_is_waiting_too() {
         // A second of output (a question as it starts), then quiet.
         let alerts = run(&mut Watch::default(), 100, 120, 101, 102, 0, 0);
-        assert_eq!(alerts.iter().map(|a| a.kind).collect::<Vec<_>>(), vec!["waiting"]);
+        assert_eq!(
+            alerts.iter().map(|a| a.kind).collect::<Vec<_>>(),
+            vec!["waiting"]
+        );
     }
 
     #[test]
@@ -583,14 +745,23 @@ mod tests {
     #[test]
     fn an_idle_screen_that_only_animates_is_quiet() {
         // Working: the screen changes every second until 110; after, only its dots move.
-        let shows = |t: i64| if t <= 110 { format!("Working ({t}s)") } else { format!("› Ask Codex {}", ['⠁', '⠂', '⠄'][t as usize % 3]) };
+        let shows = |t: i64| {
+            if t <= 110 {
+                format!("Working ({t}s)")
+            } else {
+                format!("› Ask Codex {}", ['⠁', '⠂', '⠄'][t as usize % 3])
+            }
+        };
         let mut w = Watch::default();
         let mut alerts = Vec::new();
         for t in 100..=125 {
             let sig = signature(&shows(t));
             alerts.extend(w.observe(&list(t, agent(t, 0, 0), json!([])), |_| Some(sig)));
         }
-        assert_eq!(alerts.iter().map(|a| a.kind).collect::<Vec<_>>(), vec!["waiting"]);
+        assert_eq!(
+            alerts.iter().map(|a| a.kind).collect::<Vec<_>>(),
+            vec!["waiting"]
+        );
         // One that was idle and animating before the first look stays quiet.
         let mut w = Watch::default();
         let mut alerts = Vec::new();
@@ -603,7 +774,10 @@ mod tests {
 
     #[test]
     fn moving_dots_dont_change_the_screen() {
-        assert_eq!(signature("› Ask Codex⡀  ⠈ to do  anything ⠂"), signature("› Ask Codex ⠁⠂  to do⠄anything"));
+        assert_eq!(
+            signature("› Ask Codex⡀  ⠈ to do  anything ⠂"),
+            signature("› Ask Codex ⠁⠂  to do⠄anything")
+        );
         assert_ne!(signature("Working (3s)"), signature("Working (4s)"));
     }
 
@@ -617,7 +791,10 @@ mod tests {
         for t in 101..=110 {
             alerts.extend(w.observe(&list(t, agent(100, 0, 0), json!([])), |_| Some(sig)));
         }
-        assert_eq!(alerts.iter().map(|a| a.kind).collect::<Vec<_>>(), vec!["waiting"]);
+        assert_eq!(
+            alerts.iter().map(|a| a.kind).collect::<Vec<_>>(),
+            vec!["waiting"]
+        );
     }
 
     #[test]
@@ -626,7 +803,11 @@ mod tests {
         let mut alerts = run(&mut w, 100, 110, 101, 110, 0, 1);
         // The work ends at 110; they type at 112.
         for t in 111..=125 {
-            alerts.extend(w.observe_plain(&list(t, agent(110, if t >= 112 { 112 } else { 0 }, 1), json!([]))));
+            alerts.extend(w.observe_plain(&list(
+                t,
+                agent(110, if t >= 112 { 112 } else { 0 }, 1),
+                json!([]),
+            )));
         }
         assert!(alerts.is_empty(), "{alerts:?}");
     }
@@ -642,23 +823,41 @@ mod tests {
         assert!(alerts.is_empty());
         let events = json!([{ "at": 121, "kind": "bell", "session": "claude-1", "detail": "" }, { "at": 121, "kind": "exited", "session": "claude-1", "detail": "2" }, { "at": 121, "kind": "closed", "session": "shell-1", "detail": "0" }]);
         let alerts = w.observe_plain(&list(121, agent(0, 0, 0), events.clone()));
-        assert_eq!(alerts.iter().map(|a| (a.kind, a.code)).collect::<Vec<_>>(), vec![("bell", None), ("exited", Some(2))]);
+        assert_eq!(
+            alerts.iter().map(|a| (a.kind, a.code)).collect::<Vec<_>>(),
+            vec![("bell", None), ("exited", Some(2))]
+        );
         // The same events again aren't new.
-        assert!(w.observe_plain(&list(122, agent(0, 0, 0), events)).is_empty());
+        assert!(
+            w.observe_plain(&list(122, agent(0, 0, 0), events))
+                .is_empty()
+        );
     }
 
     #[test]
     fn the_first_look_only_sets_the_baseline() {
         let mut w = Watch::default();
         let events = json!([{ "at": 99, "kind": "bell", "session": "claude-1", "detail": "" }]);
-        assert!(w.observe_plain(&list(100, agent(99, 0, 0), events.clone())).is_empty());
-        assert!(w.observe_plain(&list(101, agent(99, 0, 0), events)).is_empty());
+        assert!(
+            w.observe_plain(&list(100, agent(99, 0, 0), events.clone()))
+                .is_empty()
+        );
+        assert!(
+            w.observe_plain(&list(101, agent(99, 0, 0), events))
+                .is_empty()
+        );
     }
 
     #[test]
     fn alerts_are_rationed() {
         let mut w = Watch::default();
-        let alert = |s: &str| Alert { kind: "bell", session: s.into(), agent: String::new(), title: String::new(), code: None };
+        let alert = |s: &str| Alert {
+            kind: "bell",
+            session: s.into(),
+            agent: String::new(),
+            title: String::new(),
+            code: None,
+        };
         assert!(w.allow(&alert("a"), 1000));
         assert!(!w.allow(&alert("a"), 1010));
         assert!(w.allow(&alert("a"), 1031));
@@ -677,26 +876,48 @@ mod tests {
         let open = |key: &[u8; 32], sealed: &[u8]| {
             let k = LessSafeKey::new(UnboundKey::new(&CHACHA20_POLY1305, key).unwrap());
             let mut data = sealed[12..].to_vec();
-            k.open_in_place(Nonce::try_assume_unique_for_key(&sealed[..12]).unwrap(), Aad::empty(), &mut data).map(|p| p.to_vec())
+            k.open_in_place(
+                Nonce::try_assume_unique_for_key(&sealed[..12]).unwrap(),
+                Aad::empty(),
+                &mut data,
+            )
+            .map(|p| p.to_vec())
         };
         assert_eq!(open(&key, &sealed).unwrap(), b"{\"kind\":\"test\"}");
         assert!(open(&[8u8; 32], &sealed).is_err());
-        // The vector the iPad's test opens (MuxinFeatureTests).
-        let fixed = seal_with(&[1u8; 32], [2u8; 12], b"{\"kind\":\"test\",\"machine\":\"Forge\"}").unwrap();
-        assert_eq!(base64::engine::general_purpose::STANDARD.encode(&fixed), FIXED_VECTOR);
+        // The vector the iPad's test opens (KStudioFeatureTests).
+        let fixed = seal_with(
+            &[1u8; 32],
+            [2u8; 12],
+            b"{\"kind\":\"test\",\"machine\":\"Forge\"}",
+        )
+        .unwrap();
+        assert_eq!(
+            base64::engine::general_purpose::STANDARD.encode(&fixed),
+            FIXED_VECTOR
+        );
     }
 
     /// `seal_with([1; 32], [2; 12], {"kind":"test","machine":"Forge"})`.
-    const FIXED_VECTOR: &str = "AgICAgICAgICAgICnT6ZR+PHyuBTWYyKp6nIC+HSD2XqxBjxLqZd0ofxIf6ulCLyUDn55TxAVl8zOKYf+Q==";
+    const FIXED_VECTOR: &str =
+        "AgICAgICAgICAgICnT6ZR+PHyuBTWYyKp6nIC+HSD2XqxBjxLqZd0ofxIf6ulCLyUDn55TxAVl8zOKYf+Q==";
 
     #[test]
     fn entries_take_only_what_they_should() {
         let key = base64::engine::general_purpose::STANDARD.encode([3u8; 32]);
-        let good = json!({ "relay": "https://muxin.dev/", "to": "abc", "key": key, "machine_id": "forge", "machine": "Forge", "kinds": ["waiting", "nope"] });
+        let good = json!({ "relay": "https://kstudio.dev/", "to": "abc", "key": key, "machine_id": "forge", "machine": "Forge", "kinds": ["waiting", "nope"] });
         let e = Entry::parse(&good).unwrap();
-        assert_eq!((e.relay.as_str(), e.kinds.clone()), ("https://muxin.dev", vec!["waiting".to_string()]));
+        assert_eq!(
+            (e.relay.as_str(), e.kinds.clone()),
+            ("https://kstudio.dev", vec!["waiting".to_string()])
+        );
         assert_eq!(Entry::parse(&e.to_json()).unwrap(), e);
-        for (k, v) in [("relay", json!("http://muxin.dev")), ("relay", json!("ftp://x")), ("key", json!("c2hvcnQ=")), ("to", json!(""))] {
+        for (k, v) in [
+            ("relay", json!("http://kstudio.dev")),
+            ("relay", json!("ftp://x")),
+            ("key", json!("c2hvcnQ=")),
+            ("to", json!("")),
+        ] {
             let mut bad = good.clone();
             bad[k] = v;
             assert!(Entry::parse(&bad).is_err(), "{k}");
@@ -704,14 +925,29 @@ mod tests {
         let mut local = good.clone();
         local["relay"] = json!("http://127.0.0.1:8787");
         assert!(Entry::parse(&local).is_ok());
-        assert_eq!(split_url("http://[::1]:99/x"), Some((false, "::1".into(), 99, "/x".into())));
+        assert_eq!(
+            split_url("http://[::1]:99/x"),
+            Some((false, "::1".into(), 99, "/x".into()))
+        );
     }
 
     #[test]
     fn unpaired_apps_lose_their_alerts() {
-        let e = Entry { relay: "https://muxin.dev".into(), to: "x".into(), key: [0; 32], machine_id: "m".into(), machine: "M".into(), kinds: vec!["bell".into()] };
-        let mut apps: HashMap<String, Entry> = [("a".to_string(), e.clone()), ("b".to_string(), e)].into_iter().collect();
-        assert!(!prune(&mut apps, &["a".to_string(), "b".to_string()].into_iter().collect()));
+        let e = Entry {
+            relay: "https://kstudio.dev".into(),
+            to: "x".into(),
+            key: [0; 32],
+            machine_id: "m".into(),
+            machine: "M".into(),
+            kinds: vec!["bell".into()],
+        };
+        let mut apps: HashMap<String, Entry> = [("a".to_string(), e.clone()), ("b".to_string(), e)]
+            .into_iter()
+            .collect();
+        assert!(!prune(
+            &mut apps,
+            &["a".to_string(), "b".to_string()].into_iter().collect()
+        ));
         assert!(prune(&mut apps, &["b".to_string()].into_iter().collect()));
         assert_eq!(apps.keys().collect::<Vec<_>>(), vec!["b"]);
     }
@@ -728,13 +964,23 @@ mod tests {
                 let n = c.read(&mut buf).unwrap();
                 req.extend_from_slice(&buf[..n]);
             }
-            c.write_all(b"HTTP/1.1 410 Gone\r\nContent-Type: application/json\r\n\r\n{\"error\":\"gone\"}").unwrap();
+            c.write_all(
+                b"HTTP/1.1 410 Gone\r\nContent-Type: application/json\r\n\r\n{\"error\":\"gone\"}",
+            )
+            .unwrap();
             String::from_utf8_lossy(&req).to_string()
         });
-        let (status, body) = post(&format!("http://{addr}/push/v1/send"), &json!({ "to": "x" })).unwrap();
+        let (status, body) = post(
+            &format!("http://{addr}/push/v1/send"),
+            &json!({ "to": "x" }),
+        )
+        .unwrap();
         assert_eq!((status, body.as_str()), (410, "{\"error\":\"gone\"}"));
         let req = got.join().unwrap();
         assert!(req.starts_with("POST /push/v1/send HTTP/1.1\r\n"), "{req}");
-        assert!(req.contains("Content-Type: application/json\r\n") && req.ends_with("{\"to\":\"x\"}"), "{req}");
+        assert!(
+            req.contains("Content-Type: application/json\r\n") && req.ends_with("{\"to\":\"x\"}"),
+            "{req}"
+        );
     }
 }

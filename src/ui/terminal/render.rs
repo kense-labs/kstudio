@@ -1,15 +1,16 @@
 //! Draws the terminal grid on a canvas: cell backgrounds, then text shaped in
 //! runs pinned to the cell grid (`force_width`), then the cursor.
 
-use std::sync::{Arc, OnceLock};
 use std::ops::Range;
+use std::sync::{Arc, OnceLock};
 
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::vte::ansi::{Color, CursorShape, NamedColor};
 use gpui::{
-    App, Bounds, ContentMask, ElementInputHandler, Entity, Font, FontFeatures, FontStyle, FontWeight, Hsla, Pixels, Point, ShapedLine, SharedString, StrikethroughStyle,
-    TextRun, UnderlineStyle, Window, canvas, fill, point, prelude::*, px, size,
+    App, Bounds, ContentMask, ElementInputHandler, Entity, Font, FontFeatures, FontStyle,
+    FontWeight, Hsla, Pixels, Point, ShapedLine, SharedString, StrikethroughStyle, TextRun,
+    UnderlineStyle, Window, canvas, fill, point, prelude::*, px, size,
 };
 
 use super::boxdraw::{self, Shape};
@@ -91,12 +92,26 @@ pub(super) struct Frame {
 }
 
 /// `cursor`: draw the cursor (false in a blink's off phase).
-pub(super) fn grid(view: Entity<TerminalView>, palette: Palette, focused: bool, cursor: bool, metrics: Metrics) -> impl IntoElement {
+pub(super) fn grid(
+    view: Entity<TerminalView>,
+    palette: Palette,
+    focused: bool,
+    cursor: bool,
+    metrics: Metrics,
+) -> impl IntoElement {
     let entity = view.clone();
     canvas(
         move |bounds, window, cx| {
             let view = entity.read(cx);
-            let mut frame = prepaint(&view.shared, &palette, focused, cursor && view.ime.text.is_empty(), metrics, bounds, window);
+            let mut frame = prepaint(
+                &view.shared,
+                &palette,
+                focused,
+                cursor && view.ime.text.is_empty(),
+                metrics,
+                bounds,
+                window,
+            );
             if focused && !view.ime.text.is_empty() {
                 frame.preedit = Some(input_layout(&view.shared, &view.ime, metrics, window, cx));
             }
@@ -106,10 +121,15 @@ pub(super) fn grid(view: Entity<TerminalView>, palette: Palette, focused: bool, 
             let focus = view.read(cx).focus.clone();
             // Registration must happen during paint, and only the focused
             // terminal receives the platform's text-input callbacks.
-            window.handle_input(&focus, TerminalInputHandler(ElementInputHandler::new(bounds, view)), cx);
+            window.handle_input(
+                &focus,
+                TerminalInputHandler(ElementInputHandler::new(bounds, view)),
+                cx,
+            );
             paint(frame, window, cx);
         },
-    ).size_full()
+    )
+    .size_full()
 }
 
 /// A local preedit overlay, also used to position the native candidate window.
@@ -127,22 +147,42 @@ impl InputLayout {
     pub fn bounds_for_range(&self, range: Range<usize>) -> Bounds<Pixels> {
         let start = self.line.x_for_index(range.start);
         let end = self.line.x_for_index(range.end);
-        Bounds::new(self.origin + point(start, px(0.)), size((end - start).max(px(1.)), self.line_h))
+        Bounds::new(
+            self.origin + point(start, px(0.)),
+            size((end - start).max(px(1.)), self.line_h),
+        )
     }
 }
 
-pub(super) fn input_layout(shared: &Shared, ime: &Composition, metrics: Metrics, window: &Window, cx: &App) -> InputLayout {
+pub(super) fn input_layout(
+    shared: &Shared,
+    ime: &Composition,
+    metrics: Metrics,
+    window: &Window,
+    cx: &App,
+) -> InputLayout {
     let palette = Palette::new(&cx.theme());
     let text = SharedString::from(ime.text.clone());
     let run = TextRun {
-        len: text.len(), font: base_font(window), color: palette.fg, background_color: None,
-        underline: Some(UnderlineStyle { thickness: px(1.), color: None, wavy: false }), strikethrough: None,
+        len: text.len(),
+        font: base_font(window),
+        color: palette.fg,
+        background_color: None,
+        underline: Some(UnderlineStyle {
+            thickness: px(1.),
+            color: None,
+            wavy: false,
+        }),
+        strikethrough: None,
     };
-    let line = window.text_system().shape_line(text, px(metrics.size), &[run], None);
+    let line = window
+        .text_system()
+        .shape_line(text, px(metrics.size), &[run], None);
     let g = *shared.geometry.lock().unwrap();
     let term = shared.term.lock();
     let cursor = term.renderable_content().cursor.point;
-    let row = (cursor.line.0 + term.grid().display_offset() as i32).clamp(0, g.rows.saturating_sub(1) as i32);
+    let row = (cursor.line.0 + term.grid().display_offset() as i32)
+        .clamp(0, g.rows.saturating_sub(1) as i32);
     let col = cursor.column.0.min(g.cols.saturating_sub(1));
     let left = f32::from(g.origin.x);
     let right = left + g.cols as f32 * g.cell_w;
@@ -150,23 +190,42 @@ pub(super) fn input_layout(shared: &Shared, ime: &Composition, metrics: Metrics,
     // candidate anchor outside the terminal. The normal content mask clips it.
     let x = (left + col as f32 * g.cell_w).min((right - f32::from(line.width)).max(left));
     let origin = point(px(x), g.origin.y + px(row as f32 * g.line_h));
-    InputLayout { line, origin, line_h: px(g.line_h.max(1.)), selected: ime.selected.clone(), bg: palette.bg, fg: palette.fg, selection: palette.selection }
+    InputLayout {
+        line,
+        origin,
+        line_h: px(g.line_h.max(1.)),
+        selected: ime.selected.clone(),
+        bg: palette.bg,
+        fg: palette.fg,
+        selection: palette.selection,
+    }
 }
 
 fn base_font(window: &Window) -> Font {
     let installed = installed(window);
     let has = |f: &str| installed.iter().any(|n| n == f);
-    let chosen = CHOSEN.read().ok().and_then(|c| c.clone()).unwrap_or_else(|| DEFAULT_FONT.into());
+    let chosen = CHOSEN
+        .read()
+        .ok()
+        .and_then(|c| c.clone())
+        .unwrap_or_else(|| DEFAULT_FONT.into());
     let family = if has(&chosen) {
         chosen
     } else {
-        FALLBACKS.iter().find(|f| has(f)).map(|f| SharedString::from(*f)).unwrap_or_else(|| mono_font().into())
+        FALLBACKS
+            .iter()
+            .find(|f| has(f))
+            .map(|f| SharedString::from(*f))
+            .unwrap_or_else(|| mono_font().into())
     };
     let mut font = gpui::font(family);
     // Icons the font lacks (Nerd Font glyphs): from the bundled symbols font.
     // On Windows, then its own monochrome symbols, before the system's
     // fallback reaches Segoe UI Emoji (Claude Code's ⏺ as a blue square).
-    let mut fallbacks: Vec<String> = crate::ui::assets::NERD_SYMBOLS_NAMES.iter().map(|n| n.to_string()).collect();
+    let mut fallbacks: Vec<String> = crate::ui::assets::NERD_SYMBOLS_NAMES
+        .iter()
+        .map(|n| n.to_string())
+        .collect();
     if cfg!(windows) {
         fallbacks.extend(["Segoe UI Symbol", "Cascadia Mono", "Consolas"].map(String::from));
     }
@@ -180,7 +239,10 @@ fn base_font(window: &Window) -> Font {
 pub(super) fn cell_size(window: &Window, m: Metrics) -> (f32, f32) {
     let ts = window.text_system();
     let id = ts.resolve_font(&base_font(window));
-    let w = ts.advance(id, px(m.size), 'm').map(|s| f32::from(s.width)).unwrap_or(m.size * 0.6);
+    let w = ts
+        .advance(id, px(m.size), 'm')
+        .map(|s| f32::from(s.width))
+        .unwrap_or(m.size * 0.6);
     (w, (m.size * m.line_height).round())
 }
 
@@ -190,20 +252,31 @@ pub(super) fn family(window: &Window) -> SharedString {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn prepaint(shared: &Shared, palette: &Palette, focused: bool, show_cursor: bool, m: Metrics, bounds: Bounds<Pixels>, window: &mut Window) -> Frame {
+fn prepaint(
+    shared: &Shared,
+    palette: &Palette,
+    focused: bool,
+    show_cursor: bool,
+    m: Metrics,
+    bounds: Bounds<Pixels>,
+    window: &mut Window,
+) -> Frame {
     let (cell_w, line_h) = cell_size(window, m);
-    let fixed = *shared.fixed.lock().unwrap();
-    let (cols, rows) = match fixed {
-        Some(size) => size,
-        None => {
-            let cols = ((f32::from(bounds.size.width) - 2. * PAD_X) / cell_w).floor().max(2.) as usize;
-            let rows = ((f32::from(bounds.size.height) - 2. * PAD_Y) / line_h).floor().max(1.) as usize;
-            shared.resize(cols, rows, cell_w, line_h);
-            (cols, rows)
-        }
-    };
+    let cols = ((f32::from(bounds.size.width) - 2. * PAD_X) / cell_w)
+        .floor()
+        .max(2.) as usize;
+    let rows = ((f32::from(bounds.size.height) - 2. * PAD_Y) / line_h)
+        .floor()
+        .max(1.) as usize;
+    shared.resize(cols, rows, cell_w, line_h);
     let origin = bounds.origin + point(px(PAD_X), px(PAD_Y));
-    *shared.geometry.lock().unwrap() = Geometry { origin, cell_w, line_h, cols, rows };
+    *shared.geometry.lock().unwrap() = Geometry {
+        origin,
+        cell_w,
+        line_h,
+        cols,
+        rows,
+    };
 
     // Copy what's visible out of the grid.
     let (cells, cursor) = {
@@ -227,7 +300,8 @@ fn prepaint(shared: &Shared, palette: &Palette, focused: bool, show_cursor: bool
             }
             let mut fg = palette.resolve(cell.fg, overrides);
             let bg_color = cell.bg;
-            let mut bg = (bg_color != Color::Named(NamedColor::Background)).then(|| palette.resolve(bg_color, overrides));
+            let mut bg = (bg_color != Color::Named(NamedColor::Background))
+                .then(|| palette.resolve(bg_color, overrides));
             if flags.contains(Flags::INVERSE) {
                 let back = bg.unwrap_or(palette.bg);
                 bg = Some(fg);
@@ -268,26 +342,52 @@ fn prepaint(shared: &Shared, palette: &Palette, focused: bool, show_cursor: bool
             });
         }
         let cursor_row = cur.point.line.0 + offset;
-        let cursor = (show_cursor && cur.shape != CursorShape::Hidden && cursor_row >= 0 && cursor_row < screen_rows)
-            .then(|| (cursor_row as usize, cur.point.column.0, cur.shape, term.grid()[cur.point].flags.contains(Flags::WIDE_CHAR)));
+        let cursor = (show_cursor
+            && cur.shape != CursorShape::Hidden
+            && cursor_row >= 0
+            && cursor_row < screen_rows)
+            .then(|| {
+                (
+                    cursor_row as usize,
+                    cur.point.column.0,
+                    cur.shape,
+                    term.grid()[cur.point].flags.contains(Flags::WIDE_CHAR),
+                )
+            });
         (cells, cursor)
     };
 
-    let at = |row: usize, col: usize| origin + point(px(col as f32 * cell_w), px(row as f32 * line_h));
-    let mut frame = Frame { line_h: px(line_h), rects: Vec::new(), lines: Vec::new(), shapes: Vec::new(), cursor: Vec::new(), bounds, preedit: None };
+    let at =
+        |row: usize, col: usize| origin + point(px(col as f32 * cell_w), px(row as f32 * line_h));
+    let mut frame = Frame {
+        line_h: px(line_h),
+        rects: Vec::new(),
+        lines: Vec::new(),
+        shapes: Vec::new(),
+        cursor: Vec::new(),
+        bounds,
+        preedit: None,
+    };
 
     // Backgrounds, merged along each row.
     let mut run: Option<(usize, usize, usize, Hsla)> = None; // row, start col, end col (exclusive), color
     let flush_rect = |run: &mut Option<(usize, usize, usize, Hsla)>, frame: &mut Frame| {
         if let Some((row, start, end, color)) = run.take() {
-            let b = Bounds::new(at(row, start), size(px((end - start) as f32 * cell_w), px(line_h)));
+            let b = Bounds::new(
+                at(row, start),
+                size(px((end - start) as f32 * cell_w), px(line_h)),
+            );
             frame.rects.push((b, color));
         }
     };
     for c in &cells {
         let width = if c.wide { 2 } else { 1 };
         match (c.bg, &mut run) {
-            (Some(bg), Some((row, _, end, color))) if *row == c.row && *end == c.col && *color == bg => *end += width,
+            (Some(bg), Some((row, _, end, color)))
+                if *row == c.row && *end == c.col && *color == bg =>
+            {
+                *end += width
+            }
             (Some(bg), _) => {
                 flush_rect(&mut run, &mut frame);
                 run = Some((c.row, c.col, c.col + width, bg));
@@ -304,7 +404,14 @@ fn prepaint(shared: &Shared, palette: &Palette, focused: bool, show_cursor: bool
     for c in &cells {
         if boxdraw::handles(c.c) {
             seg.flush(&mut frame, window, font_size, cell_w, &at);
-            boxdraw::draw(c.c, at(c.row, c.col), cell_w, line_h, c.fg, &mut frame.shapes);
+            boxdraw::draw(
+                c.c,
+                at(c.row, c.col),
+                cell_w,
+                line_h,
+                c.fg,
+                &mut frame.shapes,
+            );
             continue;
         }
         let blank = c.c == ' ' && c.underline.is_none() && !c.strike;
@@ -333,15 +440,30 @@ fn prepaint(shared: &Shared, palette: &Palette, focused: bool, show_cursor: bool
         let thin = 2.;
         match (shape, focused) {
             (CursorShape::Block, true) => {}
-            (CursorShape::Beam, _) => frame.cursor.push((Bounds::new(o, size(px(thin), px(line_h))), color)),
-            (CursorShape::Underline, _) => frame.cursor.push((Bounds::new(o + point(px(0.), px(line_h - thin)), size(px(w), px(thin))), color)),
+            (CursorShape::Beam, _) => frame
+                .cursor
+                .push((Bounds::new(o, size(px(thin), px(line_h))), color)),
+            (CursorShape::Underline, _) => frame.cursor.push((
+                Bounds::new(o + point(px(0.), px(line_h - thin)), size(px(w), px(thin))),
+                color,
+            )),
             _ => {
                 // Hollow block: four 1px edges.
                 let edge = 1.;
-                frame.cursor.push((Bounds::new(o, size(px(w), px(edge))), color));
-                frame.cursor.push((Bounds::new(o + point(px(0.), px(line_h - edge)), size(px(w), px(edge))), color));
-                frame.cursor.push((Bounds::new(o, size(px(edge), px(line_h))), color));
-                frame.cursor.push((Bounds::new(o + point(px(w - edge), px(0.)), size(px(edge), px(line_h))), color));
+                frame
+                    .cursor
+                    .push((Bounds::new(o, size(px(w), px(edge))), color));
+                frame.cursor.push((
+                    Bounds::new(o + point(px(0.), px(line_h - edge)), size(px(w), px(edge))),
+                    color,
+                ));
+                frame
+                    .cursor
+                    .push((Bounds::new(o, size(px(edge), px(line_h))), color));
+                frame.cursor.push((
+                    Bounds::new(o + point(px(w - edge), px(0.)), size(px(edge), px(line_h))),
+                    color,
+                ));
             }
         }
     }
@@ -367,20 +489,45 @@ impl Segment {
         if c.italic {
             font.style = FontStyle::Italic;
         }
-        let underline = c.underline.map(|wavy| UnderlineStyle { thickness: px(1.), color: Some(c.fg), wavy });
-        let strikethrough = c.strike.then(|| StrikethroughStyle { thickness: px(1.), color: Some(c.fg) });
+        let underline = c.underline.map(|wavy| UnderlineStyle {
+            thickness: px(1.),
+            color: Some(c.fg),
+            wavy,
+        });
+        let strikethrough = c.strike.then(|| StrikethroughStyle {
+            thickness: px(1.),
+            color: Some(c.fg),
+        });
         let len = c.c.len_utf8();
         self.text.push(c.c);
         if let Some(last) = self.runs.last_mut() {
-            if last.font == font && last.color == c.fg && last.underline == underline && last.strikethrough == strikethrough {
+            if last.font == font
+                && last.color == c.fg
+                && last.underline == underline
+                && last.strikethrough == strikethrough
+            {
                 last.len += len;
                 return;
             }
         }
-        self.runs.push(TextRun { len, font, color: c.fg, background_color: None, underline, strikethrough });
+        self.runs.push(TextRun {
+            len,
+            font,
+            color: c.fg,
+            background_color: None,
+            underline,
+            strikethrough,
+        });
     }
 
-    fn flush(&mut self, frame: &mut Frame, window: &mut Window, font_size: Pixels, cell_w: f32, at: &impl Fn(usize, usize) -> Point<Pixels>) {
+    fn flush(
+        &mut self,
+        frame: &mut Frame,
+        window: &mut Window,
+        font_size: Pixels,
+        cell_w: f32,
+        at: &impl Fn(usize, usize) -> Point<Pixels>,
+    ) {
         if self.text.is_empty() {
             return;
         }
@@ -388,40 +535,61 @@ impl Segment {
         let runs = std::mem::take(&mut self.runs);
         // Wide characters (CJK, emoji) get their own segment, so the grid stays aligned.
         let geometry_w = if self.wide { None } else { Some(px(cell_w)) };
-        let shaped = window.text_system().shape_line(text, font_size, &runs, geometry_w);
+        let shaped = window
+            .text_system()
+            .shape_line(text, font_size, &runs, geometry_w);
         frame.lines.push((at(self.row, self.col), shaped));
         self.wide = false;
     }
 }
 
 fn paint(frame: Frame, window: &mut Window, cx: &mut App) {
-    window.with_content_mask(Some(ContentMask { bounds: frame.bounds }), |window| {
-        for (b, color) in frame.rects {
-            window.paint_quad(fill(b, color));
-        }
-        for shape in frame.shapes {
-            match shape {
-                Shape::Rect(b, color) => window.paint_quad(fill(b, color)),
-                Shape::Path(path, color) => window.paint_path(path, color),
+    window.with_content_mask(
+        Some(ContentMask {
+            bounds: frame.bounds,
+        }),
+        |window| {
+            for (b, color) in frame.rects {
+                window.paint_quad(fill(b, color));
             }
-        }
-        for (origin, line) in frame.lines {
-            let _ = line.paint(origin, frame.line_h, window, cx);
-        }
-        for (b, color) in frame.cursor {
-            window.paint_quad(fill(b, color));
-        }
-        if let Some(preedit) = frame.preedit {
-            // Paint after the grid so its contents cannot show through the
-            // marked text. Nothing here is written into alacritty's buffer.
-            window.paint_quad(fill(Bounds::new(preedit.origin, size(preedit.line.width + px(2.), preedit.line_h)), preedit.bg));
-            if !preedit.selected.is_empty() {
-                window.paint_quad(fill(preedit.bounds_for_range(preedit.selected.clone()), preedit.selection));
+            for shape in frame.shapes {
+                match shape {
+                    Shape::Rect(b, color) => window.paint_quad(fill(b, color)),
+                    Shape::Path(path, color) => window.paint_path(path, color),
+                }
             }
-            let _ = preedit.line.paint(preedit.origin, preedit.line_h, window, cx);
-            window.paint_quad(fill(preedit.bounds_for_range(preedit.selected.end..preedit.selected.end), preedit.fg));
-        }
-    });
+            for (origin, line) in frame.lines {
+                let _ = line.paint(origin, frame.line_h, window, cx);
+            }
+            for (b, color) in frame.cursor {
+                window.paint_quad(fill(b, color));
+            }
+            if let Some(preedit) = frame.preedit {
+                // Paint after the grid so its contents cannot show through the
+                // marked text. Nothing here is written into alacritty's buffer.
+                window.paint_quad(fill(
+                    Bounds::new(
+                        preedit.origin,
+                        size(preedit.line.width + px(2.), preedit.line_h),
+                    ),
+                    preedit.bg,
+                ));
+                if !preedit.selected.is_empty() {
+                    window.paint_quad(fill(
+                        preedit.bounds_for_range(preedit.selected.clone()),
+                        preedit.selection,
+                    ));
+                }
+                let _ = preedit
+                    .line
+                    .paint(preedit.origin, preedit.line_h, window, cx);
+                window.paint_quad(fill(
+                    preedit.bounds_for_range(preedit.selected.end..preedit.selected.end),
+                    preedit.fg,
+                ));
+            }
+        },
+    );
 }
 
 /// The grid cell under a window position, and which half of it.

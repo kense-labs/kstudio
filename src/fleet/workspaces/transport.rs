@@ -20,8 +20,7 @@ use crate::ops::remote::{clean_line, clixml_text};
 /// sh-family login shells read the script from stdin as a login shell; anything
 /// else (fish, nushell, xonsh) falls back to a login `sh`. Valid in every one
 /// of those shells, since ssh hands the remote command to the user's shell.
-const LOGIN_WRAPPER: &str =
-    r#"case "$SHELL" in */bash|*/zsh|*/sh|*/ksh|*/dash) exec "$SHELL" -l -s;; *) exec sh -l -s;; esac"#;
+const LOGIN_WRAPPER: &str = r#"case "$SHELL" in */bash|*/zsh|*/sh|*/ksh|*/dash) exec "$SHELL" -l -s;; *) exec sh -l -s;; esac"#;
 /// After the script reports its exit status, give stragglers holding the
 /// output pipes (a server the command left running) this long, then hang up.
 const AFTER_EXIT_GRACE: Duration = Duration::from_secs(2);
@@ -36,8 +35,16 @@ pub struct Limits {
 }
 
 impl Limits {
-    pub const OUTPUT: Limits = Limits { head: 16 * 1024, tail: 48 * 1024, line: 16 * 1024 };
-    pub const DATA: Limits = Limits { head: 8 * 1024 * 1024, tail: 0, line: 8 * 1024 * 1024 };
+    pub const OUTPUT: Limits = Limits {
+        head: 16 * 1024,
+        tail: 48 * 1024,
+        line: 16 * 1024,
+    };
+    pub const DATA: Limits = Limits {
+        head: 8 * 1024 * 1024,
+        tail: 0,
+        line: 8 * 1024 * 1024,
+    };
 }
 
 #[derive(Debug, Default)]
@@ -61,27 +68,34 @@ impl Output {
     pub fn reason(&self) -> String {
         // PowerShell's errors arrive as CLIXML when stderr isn't a terminal: their text.
         let stderr = clixml_text(&self.stderr);
-        let lines: Vec<&str> = stderr.lines().chain(self.preamble.lines()).map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("At line:") && !l.starts_with('+')).collect();
+        let lines: Vec<&str> = stderr
+            .lines()
+            .chain(self.preamble.lines())
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with("At line:") && !l.starts_with('+'))
+            .collect();
         if let Some(e) = lines.iter().find_map(|l| l.strip_prefix("error: ")) {
             return e.to_string();
         }
         let tail: Vec<&str> = lines.iter().rev().take(3).rev().copied().collect();
         match (tail.is_empty(), self.status) {
             (false, _) => tail.join(" "),
-            (true, Some(c)) => format!("The command on the machine exited with status {c}."),
-            (true, None) => "The command on the machine was terminated.".into(),
+            (true, Some(c)) => format!("机器上的命令已退出，状态码为 {c}。"),
+            (true, None) => "机器上的命令已终止。".into(),
         }
     }
 }
 
 pub fn new_marker() -> String {
-    format!("__muxen_{}__", super::random_id(12))
+    format!("__kstudio_{}__", super::random_id(12))
 }
 
 /// Prepends the marker preamble for `windows` (PowerShell) or sh scripts.
 pub fn with_marker(marker: &str, windows: bool, script: &str) -> String {
     if windows {
-        format!("$OR_MARK = '{marker}'\nWrite-Output $OR_MARK\n[Console]::Error.WriteLine($OR_MARK)\n{script}")
+        format!(
+            "$OR_MARK = '{marker}'\nWrite-Output $OR_MARK\n[Console]::Error.WriteLine($OR_MARK)\n{script}"
+        )
     } else {
         // zsh as a login shell: behave like sh for the rest of the script.
         format!(
@@ -104,7 +118,14 @@ async fn start(spec: &MachineSpec, windows: bool) -> Result<Child, String> {
         };
         Child::local(c).map_err(|e| format!("Couldn't start a shell: {e}"))
     } else {
-        let shell = if windows { format!("powershell {}", crate::ops::remote::ps_stdin_args().join(" ")) } else { format!("sh -c '{LOGIN_WRAPPER}'") };
+        let shell = if windows {
+            format!(
+                "powershell {}",
+                crate::ops::remote::ps_stdin_args().join(" ")
+            )
+        } else {
+            format!("sh -c '{LOGIN_WRAPPER}'")
+        };
         crate::fleet::child::ssh(spec, &shell).await
     }
 }
@@ -123,15 +144,28 @@ pub async fn run(
     on_line: Option<&(dyn Fn(&str) + Send + Sync)>,
 ) -> Result<Output, String> {
     spec.refuse_if_disconnected()?;
-    // Muxin on an iPad can't run ssh: a paired machine's scripts go over its
+    // KStudio on an iPad can't run ssh: a paired machine's scripts go over its
     // direct link, and output to stream comes when the script is done. (One
     // it's adding, not paired yet, takes them over its own ssh, as below.)
-    if cfg!(target_os = "ios") && !spec.is_local() && crate::fleet::direct::paired(&spec.id).is_some() {
-        let link = crate::fleet::link::current_or_direct(spec).await.ok_or_else(|| format!("Can't reach {}. It may be off, or not paired with this iPad.", spec.name))?;
+    if cfg!(target_os = "ios")
+        && !spec.is_local()
+        && crate::fleet::direct::paired(&spec.id).is_some()
+    {
+        let link = crate::fleet::link::current_or_direct(spec)
+            .await
+            .ok_or_else(|| {
+                format!(
+                    "无法连接 {}。机器可能已关机，或尚未与这台 iPad 配对。",
+                    spec.name
+                )
+            })?;
         let req = serde_json::json!({ "op": "sh", "script": script, "timeout": timeout.as_secs() });
         let reply = link.request(req, timeout + Duration::from_secs(10)).await?;
         if reply["ok"].as_bool() != Some(true) {
-            return Err(reply["error"].as_str().unwrap_or("The script couldn't start.").to_string());
+            return Err(reply["error"]
+                .as_str()
+                .unwrap_or("脚本无法启动。")
+                .to_string());
         }
         return Ok(from_link(marker, limits, secrets, &reply, on_line));
     }
@@ -139,7 +173,8 @@ pub async fn run(
     // that stream their output (operation logs) and big uploads still use ssh.
     if !windows && !spec.is_local() && on_line.is_none() && script.len() < 8 << 20 {
         if let Some(link) = crate::fleet::link::get(spec).await {
-            let req = serde_json::json!({ "op": "sh", "script": script, "timeout": timeout.as_secs() });
+            let req =
+                serde_json::json!({ "op": "sh", "script": script, "timeout": timeout.as_secs() });
             if let Ok(reply) = link.request(req, timeout + Duration::from_secs(10)).await {
                 if reply["ok"].as_bool() == Some(true) {
                     return Ok(from_link(marker, limits, secrets, &reply, None));
@@ -148,16 +183,20 @@ pub async fn run(
         }
     }
     let mut child = start(spec, windows).await?;
-    let mut stdin = child.take_stdin().ok_or("No stdin for the script")?;
-    let mut stdout = child.take_stdout().ok_or("No stdout for the script")?;
-    let mut stderr = child.take_stderr().ok_or("No stderr for the script")?;
+    let mut stdin = child.take_stdin().ok_or("脚本没有标准输入")?;
+    let mut stdout = child.take_stdout().ok_or("脚本没有标准输出")?;
+    let mut stderr = child.take_stderr().ok_or("脚本没有标准错误输出")?;
 
     let mut out = Collector::new(marker, limits, secrets, false);
     let mut err = Collector::new(marker, Limits::OUTPUT, secrets, true);
 
     let work = async {
         // The script is small (or a bounded file upload); write it whole, then close stdin.
-        let script = if windows { crate::ops::remote::ps_sendable(&script) } else { script };
+        let script = if windows {
+            crate::ops::remote::ps_sendable(&script)
+        } else {
+            script
+        };
         let writer = async {
             let _ = stdin.write_all(script.as_bytes()).await;
             drop(stdin);
@@ -227,7 +266,13 @@ pub async fn run(
 }
 
 /// A script's result from the agent's link, read the same way as ssh output.
-fn from_link(marker: &str, limits: Limits, secrets: &[String], reply: &serde_json::Value, on_line: Option<&(dyn Fn(&str) + Send + Sync)>) -> Output {
+fn from_link(
+    marker: &str,
+    limits: Limits,
+    secrets: &[String],
+    reply: &serde_json::Value,
+    on_line: Option<&(dyn Fn(&str) + Send + Sync)>,
+) -> Output {
     let mut out = Collector::new(marker, limits, secrets, false);
     let mut err = Collector::new(marker, Limits::OUTPUT, secrets, true);
     out.push(reply["stdout"].as_str().unwrap_or("").as_bytes(), on_line);
@@ -318,7 +363,11 @@ impl<'a> Collector<'a> {
     /// Until the marker shows up, lines may be login-profile noise or the marker
     /// itself, so a tiny cap can't be allowed to cut the marker.
     fn line_cap(&self) -> usize {
-        if self.started { self.limits.line } else { self.limits.line.max(4096) }
+        if self.started {
+            self.limits.line
+        } else {
+            self.limits.line.max(4096)
+        }
     }
 
     fn finish(&mut self, on_line: Option<&(dyn Fn(&str) + Send + Sync)>) {
@@ -400,7 +449,10 @@ impl<'a> Collector<'a> {
         let mut lines: Vec<&str> = self.head.iter().map(String::as_str).collect();
         let note;
         if self.dropped_bytes > 0 {
-            note = format!("[… {} of output omitted …]", crate::util::bytes(self.dropped_bytes as u64));
+            note = format!(
+                "[… {} of output omitted …]",
+                crate::util::bytes(self.dropped_bytes as u64)
+            );
             lines.push(&note);
         }
         lines.extend(self.tail.iter().map(String::as_str));
@@ -412,7 +464,12 @@ impl<'a> Collector<'a> {
 mod tests {
     use super::*;
 
-    fn collect(marker: &str, limits: Limits, input: &str, stderr: bool) -> (Collector<'static>, String, bool) {
+    fn collect(
+        marker: &str,
+        limits: Limits,
+        input: &str,
+        stderr: bool,
+    ) -> (Collector<'static>, String, bool) {
         let marker: &'static str = Box::leak(marker.to_string().into_boxed_str());
         let mut c = Collector::new(marker, limits, &[], stderr);
         c.push(input.as_bytes(), None);
@@ -423,14 +480,28 @@ mod tests {
 
     #[test]
     fn drops_profile_noise_and_reads_markers() {
-        let m = "__muxen_test__";
-        let (c, text, _) = collect(m, Limits::OUTPUT, &format!("Welcome!{m}\nreal error\nlast{m}:exit=3\n"), true);
+        let m = "__kstudio_test__";
+        let (c, text, _) = collect(
+            m,
+            Limits::OUTPUT,
+            &format!("Welcome!{m}\nreal error\nlast{m}:exit=3\n"),
+            true,
+        );
         assert!(c.started);
-        assert_eq!(c.preamble, Vec::<String>::new(), "noise on the marker's line is dropped");
+        assert_eq!(
+            c.preamble,
+            Vec::<String>::new(),
+            "noise on the marker's line is dropped"
+        );
         assert_eq!(c.exit, Some(3));
         assert_eq!(text, "real error\nlast");
 
-        let (c, text, _) = collect(m, Limits::OUTPUT, &format!("motd line\n{m}\n\u{1b}[31mred\u{1b}[0m\n{m}:timeout\n"), true);
+        let (c, text, _) = collect(
+            m,
+            Limits::OUTPUT,
+            &format!("motd line\n{m}\n\u{1b}[31mred\u{1b}[0m\n{m}:timeout\n"),
+            true,
+        );
         assert_eq!(c.preamble, vec!["motd line"]);
         assert!(c.timed_out);
         assert_eq!(text, "red");
@@ -438,8 +509,12 @@ mod tests {
 
     #[test]
     fn caps_long_output_keeping_head_and_tail() {
-        let m = "__muxen_cap__";
-        let limits = Limits { head: 20, tail: 20, line: 1000 };
+        let m = "__kstudio_cap__";
+        let limits = Limits {
+            head: 20,
+            tail: 20,
+            line: 1000,
+        };
         let body: String = (0..100).map(|i| format!("line {i:03}\n")).collect();
         let (_, text, truncated) = collect(m, limits, &format!("{m}\n{body}"), false);
         assert!(truncated);
@@ -450,9 +525,14 @@ mod tests {
 
     #[test]
     fn cuts_huge_lines() {
-        let m = "__muxen_line__";
-        let limits = Limits { head: 1 << 20, tail: 0, line: 10 };
-        let (_, text, truncated) = collect(m, limits, &format!("{m}\n{}\nok\n", "x".repeat(50)), false);
+        let m = "__kstudio_line__";
+        let limits = Limits {
+            head: 1 << 20,
+            tail: 0,
+            line: 10,
+        };
+        let (_, text, truncated) =
+            collect(m, limits, &format!("{m}\n{}\nok\n", "x".repeat(50)), false);
         assert!(truncated);
         assert_eq!(text, "xxxxxxxxxx\nok");
     }

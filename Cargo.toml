@@ -1,11 +1,11 @@
 [package]
-name = "muxin"
+name = "kstudio"
 version = "0.9.0"
 edition = "2024"
-description = "All your machines, one app. For you and your AI agents."
+description = "KStudio 机器与智能体控制台"
 license = "Apache-2.0"
 publish = false
-repository = "https://github.com/LumaryLabsLLC/muxin"
+repository = "https://github.com/LumaryLabsLLC/kstudio"
 readme = "README.md"
 keywords = ["github-actions", "self-hosted", "runners", "ci", "dashboard"]
 categories = ["command-line-utilities", "development-tools"]
@@ -17,8 +17,8 @@ chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4", features = ["derive", "env"] }
 dirs = "7"
 futures = "0.3"
-gpui = { version = "0.2.2", optional = true }
-reqwest = { version = "0.13", features = ["json"] }
+gpui = { version = "0.2.2", features = ["runtime_shaders"], optional = true }
+reqwest = { version = "0.13", features = ["json", "form"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }
@@ -40,8 +40,8 @@ ring = "0.17"
 # Bigger UDP buffers for those connections (macOS's defaults choke a copy).
 socket2 = "0.6"
 mdns-sd = "0.21"
-# Sharing a session by link (src/share): WebRTC data channels, peer to peer
-# with the guest's browser or Muxin, introduced through muxin.dev.
+# One-off iPad pairing (src/share): an authenticated WebRTC data channel,
+# peer to peer between the Mac and iPad, introduced through kstudio.dev.
 webrtc = { version = "0.21", default-features = false, features = ["runtime-tokio", "crypto-ring"] }
 rtc = { version = "0.21", default-features = false, features = ["crypto-ring"] }
 async-trait = "0.1"
@@ -71,7 +71,7 @@ tray-icon = { version = "0.26", default-features = false, optional = true }
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-# Muxin's own ssh client (src/fleet/ssh.rs), where no `ssh` program can run:
+# KStudio's own ssh client (src/fleet/ssh.rs), where no `ssh` program can run:
 # an iPad adding a machine. Exact versions: russh pins release candidates.
 # The agent builds ship gzipped in the iPad app (sessions/agent.rs).
 [target.'cfg(target_os = "ios")'.dependencies]

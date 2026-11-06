@@ -1,17 +1,17 @@
-//! muxen-agent: the small program Muxen installs on each machine it
-//! manages (`~/.muxen/bin`). It keeps agent sessions (terminals running
+//! kstudio-agent: the small program KStudio installs on each machine it
+//! manages (`~/.kstudio/bin`). It keeps agent sessions (terminals running
 //! Claude Code, Codex, a shell, ...) alive in a background server, the way tmux
-//! does, so they outlive ssh connections and the app, and lets Muxen
+//! does, so they outlive ssh connections and the app, and lets KStudio
 //! attach to them.
 //!
 //! ```text
-//! muxen-agent version         print the version
-//! muxen-agent hash            a hash of this binary, to tell builds apart
-//! muxen-agent ctl             one JSON request on stdin, one JSON reply on stdout
-//! muxen-agent link            a long-lived, multiplexed connection for the app (stdin/stdout)
-//! muxen-agent listen          the same over QUIC, for paired apps (a user service)
-//! muxen-agent attach <name>   connect this terminal to a session
-//! muxen-agent serve           the session server (started on demand)
+//! kstudio-agent version         print the version
+//! kstudio-agent hash            a hash of this binary, to tell builds apart
+//! kstudio-agent ctl             one JSON request on stdin, one JSON reply on stdout
+//! kstudio-agent link            a long-lived, multiplexed connection for the app (stdin/stdout)
+//! kstudio-agent listen          the same over QUIC, for paired apps (a user service)
+//! kstudio-agent attach <name>   connect this terminal to a session
+//! kstudio-agent serve           the session server (started on demand)
 //! ```
 
 mod boxes;
@@ -20,29 +20,29 @@ mod client;
 mod clipboard;
 mod crash;
 mod daemon;
-mod detect;
-mod handoff;
 mod desktop;
+mod detect;
+mod direct;
 #[cfg(unix)]
 mod displays;
+mod files;
+mod gui;
+mod handoff;
+mod link;
 mod logs;
 mod ports;
 mod power;
 mod procs;
-mod usage;
-mod wake;
-mod root;
-mod services;
-mod direct;
-mod files;
-mod gui;
-mod link;
 mod proto;
 mod push;
 mod repos;
+mod root;
 mod schedules;
 mod screen;
+mod services;
 mod sys;
+mod usage;
+mod wake;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod win;
 #[cfg(windows)]
@@ -54,11 +54,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() {
-    crash::install(concat!("muxen-agent ", env!("CARGO_PKG_VERSION")), sys::user_home().join(".muxen").join("crash.log"));
+    crash::install(
+        concat!("kstudio-agent ", env!("CARGO_PKG_VERSION")),
+        sys::user_home().join(".kstudio").join("crash.log"),
+    );
     let args: Vec<String> = std::env::args().skip(1).collect();
     let code = match args.first().map(String::as_str) {
         Some("version" | "--version") => {
-            println!("muxen-agent {VERSION}");
+            println!("kstudio-agent {VERSION}");
             0
         }
         Some("hash") => {
@@ -101,14 +104,16 @@ fn main() {
 }
 
 fn usage() -> i32 {
-    eprintln!("usage: muxen-agent version | hash | ctl | link | listen | attach <name> | serve");
+    eprintln!("usage: kstudio-agent version | hash | ctl | link | listen | attach <name> | serve");
     2
 }
 
-/// FNV-1a of this executable. Muxen compares it with the build it ships to
+/// FNV-1a of this executable. KStudio compares it with the build it ships to
 /// decide whether to upload a new one.
 pub fn self_hash() -> String {
-    let bytes = std::env::current_exe().and_then(std::fs::read).unwrap_or_default();
+    let bytes = std::env::current_exe()
+        .and_then(std::fs::read)
+        .unwrap_or_default();
     format!("{:016x}", fnv(&bytes))
 }
 
@@ -121,9 +126,9 @@ pub fn fnv(bytes: &[u8]) -> u64 {
     h
 }
 
-/// `~/.muxen`, private to the user.
+/// `~/.kstudio`, private to the user.
 pub fn home_dir() -> PathBuf {
-    let dir = sys::user_home().join(".muxen");
+    let dir = sys::user_home().join(".kstudio");
     let _ = std::fs::create_dir_all(&dir);
     #[cfg(unix)]
     {
@@ -131,7 +136,8 @@ pub fn home_dir() -> PathBuf {
         // chmod rewrites ctime even when the mode is unchanged, and this is
         // resolved on every poll, so only chmod what isn't private yet: a
         // needless ctime change wakes file watchers on $HOME.
-        let private = std::fs::metadata(&dir).is_ok_and(|m| m.permissions().mode() & 0o777 == 0o700);
+        let private =
+            std::fs::metadata(&dir).is_ok_and(|m| m.permissions().mode() & 0o777 == 0o700);
         if !private {
             let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
         }
@@ -139,7 +145,7 @@ pub fn home_dir() -> PathBuf {
     dir
 }
 
-/// The session server's socket: `~/.muxen/agent.sock`, or a private
+/// The session server's socket: `~/.kstudio/agent.sock`, or a private
 /// folder under /tmp when the home path is too long for a Unix socket.
 /// (Windows: see sys.rs.)
 #[cfg(unix)]
@@ -152,7 +158,7 @@ pub fn socket_path() -> PathBuf {
     {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
         let uid = unsafe { libc::getuid() };
-        let dir = PathBuf::from(format!("/tmp/muxen-{uid}"));
+        let dir = PathBuf::from(format!("/tmp/kstudio-{uid}"));
         let _ = std::fs::create_dir(&dir);
         // Only a folder we own and nobody else can enter.
         if std::fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir() && m.uid() == uid) {
@@ -164,5 +170,8 @@ pub fn socket_path() -> PathBuf {
 }
 
 pub fn now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
 }

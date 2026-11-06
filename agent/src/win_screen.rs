@@ -10,8 +10,8 @@ use std::net::{TcpListener, TcpStream};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use serde_json::{Value, json};
 use crate::desktop::WinPress;
+use serde_json::{Value, json};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
@@ -20,7 +20,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 /// Physical pixels, not the scaled ones (a 150% display is its real size).
 fn dpi_aware() {
     unsafe {
-        windows_sys::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows_sys::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        windows_sys::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(
+            windows_sys::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        );
     }
 }
 
@@ -30,25 +32,48 @@ fn monitors() -> Vec<(String, RECT, bool)> {
         let out = unsafe { &mut *(data as *mut Vec<(String, RECT, bool)>) };
         let mut info: MONITORINFOEXW = unsafe { std::mem::zeroed() };
         info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
-        if unsafe { GetMonitorInfoW(m, &mut info as *mut MONITORINFOEXW as *mut MONITORINFO) } != 0 {
-            let name = String::from_utf16_lossy(&info.szDevice).trim_end_matches('\0').trim_start_matches(r"\\.\").to_string();
-            out.push((name, info.monitorInfo.rcMonitor, info.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0));
+        if unsafe { GetMonitorInfoW(m, &mut info as *mut MONITORINFOEXW as *mut MONITORINFO) } != 0
+        {
+            let name = String::from_utf16_lossy(&info.szDevice)
+                .trim_end_matches('\0')
+                .trim_start_matches(r"\\.\")
+                .to_string();
+            out.push((
+                name,
+                info.monitorInfo.rcMonitor,
+                info.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0,
+            ));
         }
         1
     }
     let mut out: Vec<(String, RECT, bool)> = Vec::new();
-    unsafe { EnumDisplayMonitors(std::ptr::null_mut(), std::ptr::null(), Some(each), &mut out as *mut _ as LPARAM) };
+    unsafe {
+        EnumDisplayMonitors(
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            Some(each),
+            &mut out as *mut _ as LPARAM,
+        )
+    };
     out
 }
 
 fn virtual_screen() -> RECT {
     unsafe {
-        let (x, y) = (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN));
-        RECT { left: x, top: y, right: x + GetSystemMetrics(SM_CXVIRTUALSCREEN), bottom: y + GetSystemMetrics(SM_CYVIRTUALSCREEN) }
+        let (x, y) = (
+            GetSystemMetrics(SM_XVIRTUALSCREEN),
+            GetSystemMetrics(SM_YVIRTUALSCREEN),
+        );
+        RECT {
+            left: x,
+            top: y,
+            right: x + GetSystemMetrics(SM_CXVIRTUALSCREEN),
+            bottom: y + GetSystemMetrics(SM_CYVIRTUALSCREEN),
+        }
     }
 }
 
-/// `muxen-agent displays` on Windows: each monitor, and "all" when there are several.
+/// `kstudio-agent displays` on Windows: each monitor, and "all" when there are several.
 pub fn displays() -> Value {
     dpi_aware();
     let ms = monitors();
@@ -114,14 +139,34 @@ impl AppWindow {
         let id = hwnd as usize;
         let size = move || {
             let hwnd = id as HWND;
-            (unsafe { IsWindow(hwnd) } != 0).then(|| window_bounds(hwnd).map_or((0, 0), |(_, r)| (r.right - r.left, r.bottom - r.top)))
+            (unsafe { IsWindow(hwnd) } != 0).then(|| {
+                window_bounds(hwnd).map_or((0, 0), |(_, r)| (r.right - r.left, r.bottom - r.top))
+            })
         };
         let areas = move || {
             let hwnd = id as HWND;
-            (unsafe { IsIconic(hwnd) } == 0).then(|| drag_areas(hwnd)).flatten()
+            (unsafe { IsIconic(hwnd) } == 0)
+                .then(|| drag_areas(hwnd))
+                .flatten()
         };
-        crate::desktop::watch_drag_areas(size, areas, Duration::from_secs(3), drag.clone(), stop.clone());
-        AppWindow { hwnd, whole, cursor: "", minimized: None, drag, stop, held_at: None, restore: None, moved_from: None }
+        crate::desktop::watch_drag_areas(
+            size,
+            areas,
+            Duration::from_secs(3),
+            drag.clone(),
+            stop.clone(),
+        );
+        AppWindow {
+            hwnd,
+            whole,
+            cursor: "",
+            minimized: None,
+            drag,
+            stop,
+            held_at: None,
+            restore: None,
+            moved_from: None,
+        }
     }
 }
 
@@ -129,12 +174,24 @@ impl Drop for AppWindow {
     fn drop(&mut self) {
         self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
         // Resized for its window in the app: back as it was.
-        if let Some((w, h, maximized)) = self.restore.filter(|_| unsafe { IsWindow(self.hwnd) } != 0) {
-            let (x, y, keep) = self.moved_from.map_or((0, 0, SWP_NOMOVE), |(x, y)| (x, y, 0));
+        if let Some((w, h, maximized)) =
+            self.restore.filter(|_| unsafe { IsWindow(self.hwnd) } != 0)
+        {
+            let (x, y, keep) = self
+                .moved_from
+                .map_or((0, 0, SWP_NOMOVE), |(x, y)| (x, y, 0));
             unsafe {
                 match maximized {
                     true => ShowWindow(self.hwnd, SW_MAXIMIZE),
-                    false => SetWindowPos(self.hwnd, std::ptr::null_mut(), x, y, w, h, keep | SWP_NOZORDER | SWP_NOACTIVATE),
+                    false => SetWindowPos(
+                        self.hwnd,
+                        std::ptr::null_mut(),
+                        x,
+                        y,
+                        w,
+                        h,
+                        keep | SWP_NOZORDER | SWP_NOACTIVATE,
+                    ),
                 };
             }
         }
@@ -152,8 +209,20 @@ impl WinScreen {
         let ms = monitors();
         let rect = match display {
             Some("all") => virtual_screen(),
-            Some(n) => ms.get(n.parse::<usize>().map_err(|_| format!("No display called {n}."))?.saturating_sub(1)).map(|m| m.1).ok_or_else(|| format!("No display called {n}."))?,
-            None => ms.iter().find(|m| m.2).or(ms.first()).map(|m| m.1).unwrap_or_else(virtual_screen),
+            Some(n) => ms
+                .get(
+                    n.parse::<usize>()
+                        .map_err(|_| format!("No display called {n}."))?
+                        .saturating_sub(1),
+                )
+                .map(|m| m.1)
+                .ok_or_else(|| format!("No display called {n}."))?,
+            None => ms
+                .iter()
+                .find(|m| m.2)
+                .or(ms.first())
+                .map(|m| m.1)
+                .unwrap_or_else(virtual_screen),
         };
         if rect.right <= rect.left || rect.bottom <= rect.top {
             return Err("Windows has no screen here (nobody signed in?).".into());
@@ -196,12 +265,27 @@ impl WinScreen {
                 return Err("Can't make room for the screen.".into());
             };
             let shown = ((rect.right - rect.left) * (rect.bottom - rect.top) * 4) as usize;
-            Ok(WinScreen { rect, window, screen_dc, mem_dc, bitmap, bits, bits_size: (w, h), frame: vec![0; shown], held: Vec::new(), typed: Vec::new(), buttons: Vec::new() })
+            Ok(WinScreen {
+                rect,
+                window,
+                screen_dc,
+                mem_dc,
+                bitmap,
+                bits,
+                bits_size: (w, h),
+                frame: vec![0; shown],
+                held: Vec::new(),
+                typed: Vec::new(),
+                buttons: Vec::new(),
+            })
         }
     }
 
     pub fn size(&self) -> (usize, usize) {
-        ((self.rect.right - self.rect.left) as usize, (self.rect.bottom - self.rect.top) as usize)
+        (
+            (self.rect.right - self.rect.left) as usize,
+            (self.rect.bottom - self.rect.top) as usize,
+        )
     }
 
     /// An app's window: its title and how much Windows scales it up (1.5 at
@@ -237,17 +321,23 @@ impl WinScreen {
 
     /// Follows an app's window as it moves and changes size; true when its size changed.
     pub fn resized(&mut self) -> bool {
-        let Some(hwnd) = self.window.as_ref().map(|w| w.hwnd) else { return false };
+        let Some(hwnd) = self.window.as_ref().map(|w| w.hwnd) else {
+            return false;
+        };
         if unsafe { IsIconic(hwnd) } != 0 {
             return false;
         }
-        let Some((whole, visible)) = window_bounds(hwnd) else { return false };
+        let Some((whole, visible)) = window_bounds(hwnd) else {
+            return false;
+        };
         let (w, h) = (whole.right - whole.left, whole.bottom - whole.top);
         if visible.right <= visible.left || visible.bottom <= visible.top || w <= 0 || h <= 0 {
             return false;
         }
         if (w, h) != self.bits_size {
-            let Some((bitmap, bits)) = (unsafe { dib(self.mem_dc, w, h) }) else { return false };
+            let Some((bitmap, bits)) = (unsafe { dib(self.mem_dc, w, h) }) else {
+                return false;
+            };
             unsafe { DeleteObject(self.bitmap as HGDIOBJ) };
             (self.bitmap, self.bits, self.bits_size) = (bitmap, bits, (w, h));
         }
@@ -273,7 +363,18 @@ impl WinScreen {
         unsafe {
             // Fails while the secure desktop is up (a UAC prompt, the lock
             // screen): keep showing the last frame.
-            if BitBlt(self.mem_dc, 0, 0, w as i32, h as i32, self.screen_dc, self.rect.left, self.rect.top, SRCCOPY | CAPTUREBLT) == 0 {
+            if BitBlt(
+                self.mem_dc,
+                0,
+                0,
+                w as i32,
+                h as i32,
+                self.screen_dc,
+                self.rect.left,
+                self.rect.top,
+                SRCCOPY | CAPTUREBLT,
+            ) == 0
+            {
                 return Some(None);
             }
             self.draw_pointer(self.rect.left, self.rect.top);
@@ -293,13 +394,30 @@ impl WinScreen {
             return Some(None);
         }
         let (fw, fh) = self.size();
-        let (ix, iy) = ((self.rect.left - whole.left).max(0), (self.rect.top - whole.top).max(0));
+        let (ix, iy) = (
+            (self.rect.left - whole.left).max(0),
+            (self.rect.top - whole.top).max(0),
+        );
         unsafe {
             // (Past a screen's edge the screen has nothing to copy: the window draws itself.)
             let drawn = if on_screen(self.rect) && !covered(hwnd) {
-                BitBlt(self.mem_dc, ix, iy, fw as i32, fh as i32, self.screen_dc, self.rect.left, self.rect.top, SRCCOPY | CAPTUREBLT)
+                BitBlt(
+                    self.mem_dc,
+                    ix,
+                    iy,
+                    fw as i32,
+                    fh as i32,
+                    self.screen_dc,
+                    self.rect.left,
+                    self.rect.top,
+                    SRCCOPY | CAPTUREBLT,
+                )
             } else {
-                windows_sys::Win32::Storage::Xps::PrintWindow(hwnd, self.mem_dc, PW_RENDERFULLCONTENT)
+                windows_sys::Win32::Storage::Xps::PrintWindow(
+                    hwnd,
+                    self.mem_dc,
+                    PW_RENDERFULLCONTENT,
+                )
             };
             if drawn == 0 {
                 return Some(None);
@@ -313,7 +431,8 @@ impl WinScreen {
             let w = fw.min(bw.saturating_sub(ix));
             for row in 0..fh.min(bh.saturating_sub(iy)) {
                 let src = ((iy + row) * bw + ix) * 4;
-                self.frame[row * fw * 4..(row * fw + w) * 4].copy_from_slice(&bits[src..src + w * 4]);
+                self.frame[row * fw * 4..(row * fw + w) * 4]
+                    .copy_from_slice(&bits[src..src + w * 4]);
             }
         }
         Some(Some(&self.frame))
@@ -330,7 +449,17 @@ impl WinScreen {
             let p = ci.ptScreenPos;
             let mut ii: ICONINFO = std::mem::zeroed();
             if GetIconInfo(ci.hCursor, &mut ii) != 0 {
-                DrawIconEx(self.mem_dc, p.x - left - ii.xHotspot as i32, p.y - top - ii.yHotspot as i32, ci.hCursor, 0, 0, 0, std::ptr::null_mut(), DI_NORMAL);
+                DrawIconEx(
+                    self.mem_dc,
+                    p.x - left - ii.xHotspot as i32,
+                    p.y - top - ii.yHotspot as i32,
+                    ci.hCursor,
+                    0,
+                    0,
+                    0,
+                    std::ptr::null_mut(),
+                    DI_NORMAL,
+                );
                 if !ii.hbmMask.is_null() {
                     DeleteObject(ii.hbmMask as HGDIOBJ);
                 }
@@ -344,12 +473,18 @@ impl WinScreen {
     /// The desktop's coordinates, as SendInput wants them (0..65535 across all screens).
     fn absolute(&self, e: &Value, frame: (usize, usize)) -> (i32, i32) {
         let (w, h) = self.size();
-        let (left, top) = self.window.as_ref().and_then(|w| w.held_at).unwrap_or((self.rect.left, self.rect.top));
+        let (left, top) = self
+            .window
+            .as_ref()
+            .and_then(|w| w.held_at)
+            .unwrap_or((self.rect.left, self.rect.top));
         let x = left as f64 + e["x"].as_f64().unwrap_or(0.) * w as f64 / frame.0 as f64;
         let y = top as f64 + e["y"].as_f64().unwrap_or(0.) * h as f64 / frame.1 as f64;
         let v = virtual_screen();
-        let nx = ((x - v.left as f64) * 65535. / ((v.right - v.left - 1).max(1)) as f64).round() as i32;
-        let ny = ((y - v.top as f64) * 65535. / ((v.bottom - v.top - 1).max(1)) as f64).round() as i32;
+        let nx =
+            ((x - v.left as f64) * 65535. / ((v.right - v.left - 1).max(1)) as f64).round() as i32;
+        let ny =
+            ((y - v.top as f64) * 65535. / ((v.bottom - v.top - 1).max(1)) as f64).round() as i32;
         (nx, ny)
     }
 
@@ -381,7 +516,12 @@ impl WinScreen {
         match kind {
             "move" => {
                 let (x, y) = self.absolute(e, frame);
-                send(&[mouse(x, y, 0, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK)]);
+                send(&[mouse(
+                    x,
+                    y,
+                    0,
+                    MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK,
+                )]);
             }
             "button" => {
                 let (x, y) = self.absolute(e, frame);
@@ -398,7 +538,10 @@ impl WinScreen {
                 };
                 let at = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK;
                 // A release from the app's "let go of everything" carries no position.
-                if down || e["x"].as_f64().unwrap_or(0.) != 0. || e["y"].as_f64().unwrap_or(0.) != 0. {
+                if down
+                    || e["x"].as_f64().unwrap_or(0.) != 0.
+                    || e["y"].as_f64().unwrap_or(0.) != 0.
+                {
                     send(&[mouse(x, y, 0, at), mouse(0, 0, 0, flag)]);
                 } else {
                     send(&[mouse(0, 0, 0, flag)]);
@@ -414,14 +557,27 @@ impl WinScreen {
             "scroll" => {
                 let (x, y) = self.absolute(e, frame);
                 let at = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK;
-                let (dy, dx) = (e["dy"].as_i64().unwrap_or(0).clamp(-20, 20), e["dx"].as_i64().unwrap_or(0).clamp(-20, 20));
+                let (dy, dx) = (
+                    e["dy"].as_i64().unwrap_or(0).clamp(-20, 20),
+                    e["dx"].as_i64().unwrap_or(0).clamp(-20, 20),
+                );
                 let mut events = vec![mouse(x, y, 0, at)];
                 // Down is positive here, negative for Windows' wheel.
                 if dy != 0 {
-                    events.push(mouse(0, 0, (-dy * WHEEL_DELTA as i64) as i32, MOUSEEVENTF_WHEEL));
+                    events.push(mouse(
+                        0,
+                        0,
+                        (-dy * WHEEL_DELTA as i64) as i32,
+                        MOUSEEVENTF_WHEEL,
+                    ));
                 }
                 if dx != 0 {
-                    events.push(mouse(0, 0, (dx * WHEEL_DELTA as i64) as i32, MOUSEEVENTF_HWHEEL));
+                    events.push(mouse(
+                        0,
+                        0,
+                        (dx * WHEEL_DELTA as i64) as i32,
+                        MOUSEEVENTF_HWHEEL,
+                    ));
                 }
                 send(&events);
             }
@@ -465,7 +621,9 @@ impl WinScreen {
                 if let Some(unit) = crate::desktop::typed_char(sym) {
                     return self.typed_key(sym, unit, down, e["char"].as_bool().unwrap_or(false));
                 }
-                let Some((vk, extended)) = vk_of(sym) else { return };
+                let Some((vk, extended)) = vk_of(sym) else {
+                    return;
+                };
                 let mut flags = if extended { KEYEVENTF_EXTENDEDKEY } else { 0 };
                 if !down {
                     flags |= KEYEVENTF_KEYUP;
@@ -492,8 +650,18 @@ impl WinScreen {
             return;
         }
         let (scan, dead) = scan_of(unit);
-        let shifts: Vec<u16> = self.held.iter().copied().filter(|vk| matches!(*vk, VK_LSHIFT | VK_RSHIFT)).collect();
-        let shortcut = self.held.iter().any(|vk| matches!(*vk, VK_LCONTROL | VK_RCONTROL | VK_LMENU | VK_RMENU | VK_LWIN | VK_RWIN));
+        let shifts: Vec<u16> = self
+            .held
+            .iter()
+            .copied()
+            .filter(|vk| matches!(*vk, VK_LSHIFT | VK_RSHIFT))
+            .collect();
+        let shortcut = self.held.iter().any(|vk| {
+            matches!(
+                *vk,
+                VK_LCONTROL | VK_RCONTROL | VK_LMENU | VK_RMENU | VK_LWIN | VK_RWIN
+            )
+        });
         match crate::desktop::win_press(scan, dead, !shifts.is_empty(), shortcut, exact) {
             WinPress::Key(vk) => {
                 send(&[key(vk, 0, 0)]);
@@ -504,16 +672,25 @@ impl WinScreen {
             }
             WinPress::Tap(vk, shift) => {
                 // A moment apart: apps read Shift as already up in a burst (see "text").
-                let (change, undo) = if shift { (0, KEYEVENTF_KEYUP) } else { (KEYEVENTF_KEYUP, 0) };
+                let (change, undo) = if shift {
+                    (0, KEYEVENTF_KEYUP)
+                } else {
+                    (KEYEVENTF_KEYUP, 0)
+                };
                 let shifts = if shift { vec![VK_LSHIFT] } else { shifts };
-                let of = |flags: KEYBD_EVENT_FLAGS| -> Vec<INPUT> { shifts.iter().map(|vk| key(*vk, 0, flags)).collect() };
+                let of = |flags: KEYBD_EVENT_FLAGS| -> Vec<INPUT> {
+                    shifts.iter().map(|vk| key(*vk, 0, flags)).collect()
+                };
                 send(&of(change));
                 std::thread::sleep(Duration::from_millis(8));
                 send(&[key(vk, 0, 0), key(vk, 0, KEYEVENTF_KEYUP)]);
                 std::thread::sleep(Duration::from_millis(8));
                 send(&of(undo));
             }
-            WinPress::Char => send(&[key(0, unit, KEYEVENTF_UNICODE), key(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)]),
+            WinPress::Char => send(&[
+                key(0, unit, KEYEVENTF_UNICODE),
+                key(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP),
+            ]),
             WinPress::Nothing => {}
         }
     }
@@ -523,11 +700,24 @@ impl WinScreen {
     fn resize_window(&mut self, hwnd: HWND, e: &Value) {
         let scale = scale_of(hwnd);
         let screen = virtual_screen();
-        let want = |k: &str, min: f64, max: i32| (e[k].as_f64().unwrap_or(0.).max(min) * scale).round().min(max as f64) as i32;
-        let (w, h) = (want("w", 240., screen.right - screen.left), want("h", 160., screen.bottom - screen.top));
-        let Some((whole, visible)) = window_bounds(hwnd) else { return };
+        let want = |k: &str, min: f64, max: i32| {
+            (e[k].as_f64().unwrap_or(0.).max(min) * scale)
+                .round()
+                .min(max as f64) as i32
+        };
+        let (w, h) = (
+            want("w", 240., screen.right - screen.left),
+            want("h", 160., screen.bottom - screen.top),
+        );
+        let Some((whole, visible)) = window_bounds(hwnd) else {
+            return;
+        };
         if let Some(win) = self.window.as_mut().filter(|w| w.restore.is_none()) {
-            win.restore = Some((whole.right - whole.left, whole.bottom - whole.top, unsafe { IsZoomed(hwnd) } != 0));
+            win.restore = Some((
+                whole.right - whole.left,
+                whole.bottom - whole.top,
+                unsafe { IsZoomed(hwnd) } != 0,
+            ));
         }
         // A maximized window keeps its size: make it an ordinary one first.
         if unsafe { IsZoomed(hwnd) } != 0 {
@@ -535,11 +725,16 @@ impl WinScreen {
         }
         let (whole, visible) = window_bounds(hwnd).unwrap_or((whole, visible));
         // The invisible borders come on top of what shows.
-        let (bw, bh) = ((whole.right - whole.left) - (visible.right - visible.left), (whole.bottom - whole.top) - (visible.bottom - visible.top));
+        let (bw, bh) = (
+            (whole.right - whole.left) - (visible.right - visible.left),
+            (whole.bottom - whole.top) - (visible.bottom - visible.top),
+        );
         // Kept on its screen: past its edge the screen has nothing to show
         // (and apps drawn by DirectComposition don't draw themselves there either).
         let at = (visible.left, visible.top);
-        let to = work_area(hwnd).map_or(at, |a| crate::desktop::kept_inside((a.left, a.top, a.right, a.bottom), at, (w, h)));
+        let to = work_area(hwnd).map_or(at, |a| {
+            crate::desktop::kept_inside((a.left, a.top, a.right, a.bottom), at, (w, h))
+        });
         let (dx, dy) = (visible.left - whole.left, visible.top - whole.top);
         let mut flags = SWP_NOZORDER | SWP_NOACTIVATE;
         if to == at {
@@ -547,7 +742,17 @@ impl WinScreen {
         } else if let Some(win) = self.window.as_mut() {
             win.moved_from.get_or_insert((whole.left, whole.top));
         }
-        unsafe { SetWindowPos(hwnd, std::ptr::null_mut(), to.0 - dx, to.1 - dy, w + bw, h + bh, flags) };
+        unsafe {
+            SetWindowPos(
+                hwnd,
+                std::ptr::null_mut(),
+                to.0 - dx,
+                to.1 - dy,
+                w + bw,
+                h + bh,
+                flags,
+            )
+        };
     }
 }
 
@@ -583,7 +788,13 @@ fn window_bounds(hwnd: HWND) -> Option<(RECT, RECT)> {
             return None;
         }
         let mut visible: RECT = std::mem::zeroed();
-        if DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS as u32, &mut visible as *mut RECT as _, std::mem::size_of::<RECT>() as u32) != 0 {
+        if DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_EXTENDED_FRAME_BOUNDS as u32,
+            &mut visible as *mut RECT as _,
+            std::mem::size_of::<RECT>() as u32,
+        ) != 0
+        {
             visible = whole;
         }
         Some((whole, visible))
@@ -602,7 +813,9 @@ fn in_front(hwnd: HWND) -> bool {
 /// Whether another app's window lies over part of this one (its own menus,
 /// dialogs and tooltips don't count, nor click-through overlays).
 fn covered(hwnd: HWND) -> bool {
-    let Some((_, mine)) = window_bounds(hwnd) else { return false };
+    let Some((_, mine)) = window_bounds(hwnd) else {
+        return false;
+    };
     let process = |h: HWND| {
         let mut pid = 0u32;
         unsafe { GetWindowThreadProcessId(h, &mut pid) };
@@ -612,9 +825,15 @@ fn covered(hwnd: HWND) -> bool {
     let mut above = unsafe { GetWindow(hwnd, GW_HWNDPREV) };
     while !above.is_null() {
         let ex = unsafe { GetWindowLongPtrW(above, GWL_EXSTYLE) } as u32;
-        if unsafe { IsWindowVisible(above) } != 0 && ex & WS_EX_TRANSPARENT == 0 && !cloaked(above) && process(above) != own
+        if unsafe { IsWindowVisible(above) } != 0
+            && ex & WS_EX_TRANSPARENT == 0
+            && !cloaked(above)
+            && process(above) != own
             && let Some((_, r)) = window_bounds(above)
-            && r.left < mine.right && mine.left < r.right && r.top < mine.bottom && mine.top < r.bottom
+            && r.left < mine.right
+            && mine.left < r.right
+            && r.top < mine.bottom
+            && mine.top < r.bottom
         {
             return true;
         }
@@ -636,9 +855,14 @@ fn work_area(hwnd: HWND) -> Option<RECT> {
 /// Whether all of `r` lies on the desktop's monitors (each corner on one).
 fn on_screen(r: RECT) -> bool {
     use windows_sys::Win32::Foundation::POINT;
-    [(r.left, r.top), (r.right - 1, r.top), (r.left, r.bottom - 1), (r.right - 1, r.bottom - 1)]
-        .into_iter()
-        .all(|(x, y)| !unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONULL) }.is_null())
+    [
+        (r.left, r.top),
+        (r.right - 1, r.top),
+        (r.left, r.bottom - 1),
+        (r.right - 1, r.bottom - 1),
+    ]
+    .into_iter()
+    .all(|(x, y)| !unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONULL) }.is_null())
 }
 
 /// Whether Windows keeps the window out of sight (suspended Store apps, other
@@ -646,7 +870,10 @@ fn on_screen(r: RECT) -> bool {
 fn cloaked(hwnd: HWND) -> bool {
     use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
     let mut cloaked = 0u32;
-    unsafe { DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED as u32, &mut cloaked as *mut u32 as _, 4) == 0 && cloaked != 0 }
+    unsafe {
+        DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED as u32, &mut cloaked as *mut u32 as _, 4) == 0
+            && cloaked != 0
+    }
 }
 
 /// Brings an app's window to the front, uncovered, so clicks and keys reach it.
@@ -661,8 +888,24 @@ fn raise(hwnd: HWND) {
         }
         // Windows lets only some programs pick the window in front. Above the
         // others it goes anyway, and a click on it then brings it in front.
-        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-        SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        SetWindowPos(
+            hwnd,
+            HWND_TOPMOST,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        );
+        SetWindowPos(
+            hwnd,
+            HWND_NOTOPMOST,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        );
     }
 }
 
@@ -671,7 +914,8 @@ fn raise(hwnd: HWND) {
 fn pointer_over(rect: RECT) -> Option<&'static str> {
     static SHAPES: std::sync::OnceLock<Vec<(usize, &'static str)>> = std::sync::OnceLock::new();
     let shapes = SHAPES.get_or_init(|| {
-        let shape = |id: windows_sys::core::PCWSTR| unsafe { LoadCursorW(std::ptr::null_mut(), id) } as usize;
+        let shape = |id: windows_sys::core::PCWSTR| unsafe { LoadCursorW(std::ptr::null_mut(), id) }
+            as usize;
         vec![
             (shape(IDC_ARROW), "arrow"),
             (shape(IDC_IBEAM), "text"),
@@ -697,7 +941,12 @@ fn pointer_over(rect: RECT) -> Option<&'static str> {
         return None;
     }
     // An app's own pointer: the arrow is the nearest thing.
-    Some(shapes.iter().find(|(h, _)| *h == ci.hCursor as usize).map_or("arrow", |(_, k)| *k))
+    Some(
+        shapes
+            .iter()
+            .find(|(h, _)| *h == ci.hCursor as usize)
+            .map_or("arrow", |(_, k)| *k),
+    )
 }
 
 /// The parts of the window's top that drag it (its title bar, without its
@@ -709,10 +958,18 @@ fn drag_areas(hwnd: HWND) -> Option<Vec<[i32; 4]>> {
     let caption = |x: i32, y: i32| {
         let at = (((r.top + y) as u32 & 0xffff) << 16 | ((r.left + x) as u32 & 0xffff)) as isize;
         let mut what = 0usize;
-        let answered = unsafe { SendMessageTimeoutW(hwnd, WM_NCHITTEST, 0, at, SMTO_ABORTIFHUNG, 100, &mut what) } != 0;
+        let answered = unsafe {
+            SendMessageTimeoutW(hwnd, WM_NCHITTEST, 0, at, SMTO_ABORTIFHUNG, 100, &mut what)
+        } != 0;
         answered.then_some(what as u32 == HTCAPTION)
     };
-    crate::desktop::drag_grid(r.right - r.left, r.bottom - r.top, ((6. * scale).round() as i32).max(4), (60. * scale) as i32, caption)
+    crate::desktop::drag_grid(
+        r.right - r.left,
+        r.bottom - r.top,
+        ((6. * scale).round() as i32).max(4),
+        (60. * scale) as i32,
+        caption,
+    )
 }
 
 fn title_of(hwnd: HWND) -> String {
@@ -763,7 +1020,10 @@ fn program_of(hwnd: HWND) -> String {
 /// A process's program name ("notepad"), or "" when Windows won't say.
 fn process_name(pid: u32) -> String {
     use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+        QueryFullProcessImageNameW,
+    };
     unsafe {
         let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
         if process.is_null() {
@@ -771,13 +1031,17 @@ fn process_name(pid: u32) -> String {
         }
         let mut buf = [0u16; 1024];
         let mut n = buf.len() as u32;
-        let ok = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, buf.as_mut_ptr(), &mut n) != 0;
+        let ok =
+            QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, buf.as_mut_ptr(), &mut n) != 0;
         CloseHandle(process);
         if !ok {
             return String::new();
         }
         let path = String::from_utf16_lossy(&buf[..n as usize]);
-        std::path::Path::new(&path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
+        std::path::Path::new(&path)
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default()
     }
 }
 
@@ -790,14 +1054,16 @@ fn is_app_window(hwnd: HWND) -> bool {
             return false;
         }
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
-        if ex & WS_EX_APPWINDOW == 0 && (ex & WS_EX_TOOLWINDOW != 0 || !GetWindow(hwnd, GW_OWNER).is_null()) {
+        if ex & WS_EX_APPWINDOW == 0
+            && (ex & WS_EX_TOOLWINDOW != 0 || !GetWindow(hwnd, GW_OWNER).is_null())
+        {
             return false;
         }
     }
     !cloaked(hwnd) && !title_of(hwnd).trim().is_empty()
 }
 
-/// `muxen-agent windows` on Windows: the apps' windows on the desktop, front
+/// `kstudio-agent windows` on Windows: the apps' windows on the desktop, front
 /// first, each with the id to show it by (`window:<id>`).
 pub fn windows() -> Value {
     dpi_aware();
@@ -811,7 +1077,15 @@ pub fn windows() -> Value {
         .into_iter()
         .filter(|h| is_app_window(*h))
         .map(|h| {
-            let r = window_bounds(h).map_or(RECT { left: 0, top: 0, right: 0, bottom: 0 }, |(_, visible)| visible);
+            let r = window_bounds(h).map_or(
+                RECT {
+                    left: 0,
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                },
+                |(_, visible)| visible,
+            );
             json!({
                 "id": (h as usize).to_string(),
                 "title": title_of(h),
@@ -829,7 +1103,11 @@ pub fn windows() -> Value {
 impl Drop for WinScreen {
     fn drop(&mut self) {
         // Nothing stays held down when the view goes away.
-        let keys: Vec<INPUT> = self.held.iter().map(|vk| key(*vk, 0, KEYEVENTF_KEYUP)).collect();
+        let keys: Vec<INPUT> = self
+            .held
+            .iter()
+            .map(|vk| key(*vk, 0, KEYEVENTF_KEYUP))
+            .collect();
         send(&keys);
         for b in self.buttons.clone() {
             let flag = match b {
@@ -848,16 +1126,45 @@ impl Drop for WinScreen {
 }
 
 fn mouse(dx: i32, dy: i32, data: i32, flags: MOUSE_EVENT_FLAGS) -> INPUT {
-    INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, mouseData: data as u32, dwFlags: flags, time: 0, dwExtraInfo: 0 } } }
+    INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT {
+                dx,
+                dy,
+                mouseData: data as u32,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    }
 }
 
 fn key(vk: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
-    INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: 0 } } }
+    INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: vk,
+                wScan: scan,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    }
 }
 
 fn send(events: &[INPUT]) {
     if !events.is_empty() {
-        unsafe { SendInput(events.len() as u32, events.as_ptr(), std::mem::size_of::<INPUT>() as i32) };
+        unsafe {
+            SendInput(
+                events.len() as u32,
+                events.as_ptr(),
+                std::mem::size_of::<INPUT>() as i32,
+            )
+        };
     }
 }
 
@@ -901,9 +1208,15 @@ fn vk_of(sym: u32) -> Option<(VIRTUAL_KEY, bool)> {
 /// `VkKeyScanExW`'s answer, and whether its key waits for the next one.
 fn scan_of(unit: u16) -> (i16, bool) {
     unsafe {
-        let layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), std::ptr::null_mut()));
+        let layout = GetKeyboardLayout(GetWindowThreadProcessId(
+            GetForegroundWindow(),
+            std::ptr::null_mut(),
+        ));
         let scan = VkKeyScanExW(unit, layout);
-        let dead = scan != -1 && MapVirtualKeyExW((scan as u16 & 0xff) as u32, MAPVK_VK_TO_CHAR, layout) & 0x8000_0000 != 0;
+        let dead = scan != -1
+            && MapVirtualKeyExW((scan as u16 & 0xff) as u32, MAPVK_VK_TO_CHAR, layout)
+                & 0x8000_0000
+                != 0;
         (scan, dead)
     }
 }
@@ -920,10 +1233,16 @@ fn clipboard_text() -> Option<String> {
     use windows_sys::Win32::System::DataExchange::*;
     use windows_sys::Win32::System::Memory::*;
     unsafe {
-        if IsClipboardFormatAvailable(CF_UNICODETEXT) == 0 || OpenClipboard(std::ptr::null_mut()) == 0 {
+        if IsClipboardFormatAvailable(CF_UNICODETEXT) == 0
+            || OpenClipboard(std::ptr::null_mut()) == 0
+        {
             return None;
         }
-        let h = if private_copy() { std::ptr::null_mut() } else { GetClipboardData(CF_UNICODETEXT) };
+        let h = if private_copy() {
+            std::ptr::null_mut()
+        } else {
+            GetClipboardData(CF_UNICODETEXT)
+        };
         let text = if h.is_null() {
             None
         } else {
@@ -958,22 +1277,28 @@ fn private_copy() -> bool {
         return true;
     }
     // These two hold a DWORD: 0 keeps the copy out.
-    ["CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"].into_iter().any(|name| {
-        let f = format(name);
-        let h = if f == 0 { std::ptr::null_mut() } else { unsafe { GetClipboardData(f) } };
-        if h.is_null() {
-            return false;
-        }
-        unsafe {
-            let p = GlobalLock(h) as *const u32;
-            if p.is_null() {
+    ["CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"]
+        .into_iter()
+        .any(|name| {
+            let f = format(name);
+            let h = if f == 0 {
+                std::ptr::null_mut()
+            } else {
+                unsafe { GetClipboardData(f) }
+            };
+            if h.is_null() {
                 return false;
             }
-            let zero = GlobalSize(h) >= 4 && p.read_unaligned() == 0;
-            GlobalUnlock(h);
-            zero
-        }
-    })
+            unsafe {
+                let p = GlobalLock(h) as *const u32;
+                if p.is_null() {
+                    return false;
+                }
+                let zero = GlobalSize(h) >= 4 && p.read_unaligned() == 0;
+                GlobalUnlock(h);
+                zero
+            }
+        })
 }
 
 fn set_clipboard_text(text: &str) -> bool {
@@ -999,13 +1324,17 @@ fn set_clipboard_text(text: &str) -> bool {
     }
 }
 
-/// Windows' clipboard, for `muxen-agent clip`: Windows numbers its changes.
+/// Windows' clipboard, for `kstudio-agent clip`: Windows numbers its changes.
 struct Clipboard;
 
 impl super::clipboard::Board for Clipboard {
     /// (A password manager's copy shows as no text: see `clipboard_text`.)
     fn state(&mut self) -> (i64, bool) {
-        (unsafe { windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber() } as i64, false)
+        (
+            unsafe { windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber() }
+                as i64,
+            false,
+        )
     }
 
     fn text(&mut self) -> Option<String> {
@@ -1017,7 +1346,7 @@ impl super::clipboard::Board for Clipboard {
     }
 }
 
-/// `muxen-agent clip` on Windows: what's copied here goes out; what the app
+/// `kstudio-agent clip` on Windows: what's copied here goes out; what the app
 /// sends is put on the clipboard (see clipboard.rs). A look every few hundred
 /// milliseconds sees each change.
 pub fn clip(rx: std::sync::mpsc::Receiver<String>, changed: impl Fn(&str) -> bool) {
@@ -1028,9 +1357,15 @@ pub fn clip(rx: std::sync::mpsc::Receiver<String>, changed: impl Fn(&str) -> boo
 
 /// Whether this process runs in the session on the screen (not sshd's session 0).
 pub fn in_desktop_session() -> bool {
-    use windows_sys::Win32::System::RemoteDesktop::{ProcessIdToSessionId, WTSGetActiveConsoleSessionId};
+    use windows_sys::Win32::System::RemoteDesktop::{
+        ProcessIdToSessionId, WTSGetActiveConsoleSessionId,
+    };
     let mut session = 0u32;
-    unsafe { ProcessIdToSessionId(std::process::id(), &mut session) != 0 && session != 0 && session == WTSGetActiveConsoleSessionId() }
+    unsafe {
+        ProcessIdToSessionId(std::process::id(), &mut session) != 0
+            && session != 0
+            && session == WTSGetActiveConsoleSessionId()
+    }
 }
 
 /// A signed-in Windows session: its user's name, and whether it's on a
@@ -1047,7 +1382,11 @@ fn signed_in_users() -> Option<Vec<SignedIn>> {
     let query = |id: u32, class: WTS_INFO_CLASS| -> String {
         let mut buf: windows_sys::core::PWSTR = std::ptr::null_mut();
         let mut bytes = 0u32;
-        if unsafe { WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, id, class, &mut buf, &mut bytes) } == 0 || buf.is_null() {
+        if unsafe {
+            WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, id, class, &mut buf, &mut bytes)
+        } == 0
+            || buf.is_null()
+        {
             return String::new();
         }
         let units = unsafe { std::slice::from_raw_parts(buf, bytes as usize / 2) };
@@ -1057,7 +1396,9 @@ fn signed_in_users() -> Option<Vec<SignedIn>> {
     };
     let mut list: *mut WTS_SESSION_INFOW = std::ptr::null_mut();
     let mut count = 0u32;
-    if unsafe { WTSEnumerateSessionsW(WTS_CURRENT_SERVER_HANDLE, 0, 1, &mut list, &mut count) } == 0 || list.is_null() {
+    if unsafe { WTSEnumerateSessionsW(WTS_CURRENT_SERVER_HANDLE, 0, 1, &mut list, &mut count) } == 0
+        || list.is_null()
+    {
         return None;
     }
     let sessions = unsafe { std::slice::from_raw_parts(list, count as usize) };
@@ -1065,7 +1406,10 @@ fn signed_in_users() -> Option<Vec<SignedIn>> {
     let users: Vec<SignedIn> = sessions
         .iter()
         .filter(|s| s.SessionId != 0 && (s.State == WTSActive || s.State == WTSDisconnected))
-        .map(|s| SignedIn { user: query(s.SessionId, WTSUserName), connected: s.State == WTSActive })
+        .map(|s| SignedIn {
+            user: query(s.SessionId, WTSUserName),
+            connected: s.State == WTSActive,
+        })
         .collect();
     unsafe { WTSFreeMemory(list as _) };
     // A signed-in session whose user Windows won't name: don't guess.
@@ -1084,15 +1428,20 @@ pub fn no_desktop_session() -> Option<String> {
     if me.is_empty() {
         return None;
     }
-    let own: Vec<&SignedIn> = users.iter().filter(|u| u.user.eq_ignore_ascii_case(&me)).collect();
+    let own: Vec<&SignedIn> = users
+        .iter()
+        .filter(|u| u.user.eq_ignore_ascii_case(&me))
+        .collect();
     if own.iter().any(|u| u.connected) {
         return None;
     }
     if !own.is_empty() {
-        return Some(format!("{me} is signed in to Windows here, but that session is disconnected (its Remote Desktop window was closed), so there's no screen to show. Open it with Remote Desktop again."));
+        return Some(format!(
+            "{me} is signed in to Windows here, but that session is disconnected (its Remote Desktop window was closed), so there's no screen to show. Open it with Remote Desktop again."
+        ));
     }
     Some(match users.first() {
-        Some(other) => format!("{} is signed in to Windows here, not {me}. Muxin shows the screen of the account it connects as.", other.user),
+        Some(other) => format!("{} is signed in to Windows here, not {me}. KStudio shows the screen of the account it connects as.", other.user),
         None => "Nobody is signed in to Windows here, so there's no screen to show. Sign in first, at the machine or with Remote Desktop.".into(),
     })
 }
@@ -1102,18 +1451,23 @@ fn gui_port_file() -> std::path::PathBuf {
     crate::home_dir().join("gui.port")
 }
 
-/// Asks the helper in the desktop session to run `muxen-agent <args>`; its
+/// Asks the helper in the desktop session to run `kstudio-agent <args>`; its
 /// stdin and stdout, as the connection.
 fn ask_gui_server(args: &[String]) -> io::Result<TcpStream> {
     let text = std::fs::read_to_string(gui_port_file())?;
-    let (port, token) = text.trim().split_once(' ').ok_or_else(|| io::Error::other("gui.port is damaged"))?;
-    let port: u16 = port.parse().map_err(|_| io::Error::other("gui.port is damaged"))?;
+    let (port, token) = text
+        .trim()
+        .split_once(' ')
+        .ok_or_else(|| io::Error::other("gui.port is damaged"))?;
+    let port: u16 = port
+        .parse()
+        .map_err(|_| io::Error::other("gui.port is damaged"))?;
     let mut s = TcpStream::connect(("127.0.0.1", port))?;
     s.write_all(format!("{token}\n{}\n", json!({ "run": args })).as_bytes())?;
     Ok(s)
 }
 
-/// Starts `muxen-agent <args>` in the signed-in user's desktop session; its
+/// Starts `kstudio-agent <args>` in the signed-in user's desktop session; its
 /// stdin and stdout, as a connection. A helper there (`gui-serve`) runs them;
 /// the first time, a one-off scheduled task starts it (through a windowless
 /// console, so nothing flashes on their screen), and it stays a while.
@@ -1126,7 +1480,7 @@ pub fn start_in_desktop(args: &[String]) -> Result<TcpStream, String> {
         return Err(why);
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let task = format!("Muxen desktop {}", std::process::id());
+    let task = format!("KStudio desktop {}", std::process::id());
     let q = crate::win::quote;
     let script = format!(
         "$action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument {argument}\n\
@@ -1141,23 +1495,28 @@ pub fn start_in_desktop(args: &[String]) -> Result<TcpStream, String> {
     // It's up within a few seconds when someone is signed in.
     let deadline = Instant::now() + Duration::from_secs(12);
     let result = match started {
-        Err(e) => Err(format!("couldn't start a helper in the desktop session: {e}")),
+        Err(e) => Err(format!(
+            "couldn't start a helper in the desktop session: {e}"
+        )),
         Ok(_) => loop {
             match ask_gui_server(args) {
                 Ok(s) => break Ok(s),
                 Err(_) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(150)),
-                Err(_) => break Err("Windows didn't start Muxin's helper in your desktop session, so there's no screen to show.".to_string()),
+                Err(_) => break Err("Windows didn't start KStudio's helper in your desktop session, so there's no screen to show.".to_string()),
             }
         },
     };
-    let _ = crate::win::ps(&format!("Unregister-ScheduledTask -TaskName {} -Confirm:$false -ErrorAction SilentlyContinue", q(&task)));
+    let _ = crate::win::ps(&format!(
+        "Unregister-ScheduledTask -TaskName {} -Confirm:$false -ErrorAction SilentlyContinue",
+        q(&task)
+    ));
     result
 }
 
 /// With nothing running for this long, the helper goes.
 const GUI_IDLE: Duration = Duration::from_secs(30 * 60);
 
-/// `muxen-agent gui-serve`, in the desktop session: runs what links ask for
+/// `kstudio-agent gui-serve`, in the desktop session: runs what links ask for
 /// (`screen`, `clip`, `displays`, `windows`) with each connection as the program's stdin
 /// and stdout. A connection sends the token from gui.port, then
 /// `{"run": [args]}`.
@@ -1168,26 +1527,36 @@ pub fn gui_serve() -> i32 {
     if ask_gui_server(&["version".to_string()]).is_ok() {
         return 0; // one's already here
     }
-    let Ok(listener) = TcpListener::bind(("127.0.0.1", 0)) else { return 1 };
-    let Ok(port) = listener.local_addr().map(|a| a.port()) else { return 1 };
+    let Ok(listener) = TcpListener::bind(("127.0.0.1", 0)) else {
+        return 1;
+    };
+    let Ok(port) = listener.local_addr().map(|a| a.port()) else {
+        return 1;
+    };
     let mut bytes = [0u8; 24];
     if ring::rand::SystemRandom::new().fill(&mut bytes).is_err() {
         return 1;
     }
     let token: Arc<String> = Arc::new(bytes.iter().map(|b| format!("{b:02x}")).collect());
     let tmp = gui_port_file().with_extension(format!("port.{}", std::process::id()));
-    if std::fs::write(&tmp, format!("{port} {token}")).and_then(|_| std::fs::rename(&tmp, gui_port_file())).is_err() {
+    if std::fs::write(&tmp, format!("{port} {token}"))
+        .and_then(|_| std::fs::rename(&tmp, gui_port_file()))
+        .is_err()
+    {
         return 1;
     }
     let active = Arc::new(AtomicUsize::new(0));
     let last = Arc::new(std::sync::Mutex::new(Instant::now()));
     {
         let (active, last) = (active.clone(), last.clone());
-        std::thread::spawn(move || loop {
-            std::thread::sleep(Duration::from_secs(30));
-            if active.load(Ordering::Relaxed) == 0 && last.lock().unwrap().elapsed() > GUI_IDLE {
-                let _ = std::fs::remove_file(gui_port_file());
-                std::process::exit(0);
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(Duration::from_secs(30));
+                if active.load(Ordering::Relaxed) == 0 && last.lock().unwrap().elapsed() > GUI_IDLE
+                {
+                    let _ = std::fs::remove_file(gui_port_file());
+                    std::process::exit(0);
+                }
             }
         });
     }
@@ -1211,10 +1580,23 @@ pub fn gui_serve() -> i32 {
             if line(&mut conn).as_deref() != Some(token.as_str()) {
                 return;
             }
-            let Some(req) = line(&mut conn).and_then(|l| serde_json::from_str::<Value>(&l).ok()) else { return };
-            let args: Vec<String> = req["run"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
+            let Some(req) = line(&mut conn).and_then(|l| serde_json::from_str::<Value>(&l).ok())
+            else {
+                return;
+            };
+            let args: Vec<String> = req["run"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default();
             // Only the programs that need the desktop session.
-            if !matches!(args.first().map(String::as_str), Some("screen" | "clip" | "displays" | "windows" | "version")) {
+            if !matches!(
+                args.first().map(String::as_str),
+                Some("screen" | "clip" | "displays" | "windows" | "version")
+            ) {
                 return;
             }
             let _ = conn.set_read_timeout(None);
@@ -1227,10 +1609,15 @@ pub fn gui_serve() -> i32 {
     0
 }
 
-/// Runs `muxen-agent <args>` with the connection as its stdin and stdout, until either ends.
+/// Runs `kstudio-agent <args>` with the connection as its stdin and stdout, until either ends.
 fn serve_program(mut conn: TcpStream, args: &[String]) {
-    let Ok(exe) = std::env::current_exe() else { return };
-    let log = std::fs::OpenOptions::new().create(true).append(true).open(crate::home_dir().join("screen.log"));
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let log = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(crate::home_dir().join("screen.log"));
     let mut cmd = Command::new(exe);
     cmd.args(args).stdin(Stdio::piped()).stdout(Stdio::piped());
     match log {

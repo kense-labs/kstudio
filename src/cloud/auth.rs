@@ -1,9 +1,9 @@
-//! How Muxin signs in to DigitalOcean, as the user chose in Settings › Cloud:
+//! How KStudio signs in to DigitalOcean, as the user chose in Settings › Cloud:
 //!
 //! - "token": a personal access token the user pasted, kept in the Keychain.
 //! - "doctl": the token DigitalOcean's CLI saved when the user ran `doctl auth init`.
 //! - "oauth": the browser sign-in (OAuth), with its tokens kept in the Keychain.
-//!   Muxin is a public OAuth client: no secret ships in the app. Each sign-in
+//!   KStudio is a public OAuth client: no secret ships in the app. Each sign-in
 //!   proves itself with PKCE, and DigitalOcean sends the browser back to a
 //!   local port. Access tokens last an hour and refresh by themselves; each
 //!   refresh token works once.
@@ -18,20 +18,20 @@ use super::secrets;
 pub const TOKEN: &str = "digitalocean-token";
 const OAUTH: &str = "digitalocean-oauth";
 
-/// Muxin's OAuth client at DigitalOcean: registered by Lumary Labs on
-/// 2026-10-09 as a public client ("Muxen", renamed "Muxin" on 2026-10-15;
-/// https://muxin.dev, loopback callbacks at /digitalocean), so it's no secret.
-/// `MUXEN_DO_CLIENT_ID` at build time overrides it.
+/// KStudio's OAuth client at DigitalOcean: registered by Lumary Labs as a
+/// public client (https://kstudio.dev, loopback callbacks at /digitalocean),
+/// so it's no secret.
+/// `KSTUDIO_DO_CLIENT_ID` at build time overrides it.
 const CLIENT_ID: &str = "df4228c4a87c9e8d950e0a519d5f41796c0131356c188e5dcabe2e152d59f7b7";
 
 /// The callback path; DigitalOcean matches loopback callbacks on any port.
 const CALLBACK_PATH: &str = "/digitalocean";
 
-/// What Muxin asks to do in the account, and nothing more.
+/// What KStudio asks to do in the account, and nothing more.
 const SCOPES: &str = "account:read regions:read sizes:read ssh_key:read ssh_key:create droplet:create droplet:read droplet:update droplet:delete actions:read billing:read";
 
 fn client_id() -> Option<&'static str> {
-    Some(option_env!("MUXEN_DO_CLIENT_ID").unwrap_or(CLIENT_ID)).filter(|id| !id.is_empty())
+    Some(option_env!("KSTUDIO_DO_CLIENT_ID").unwrap_or(CLIENT_ID)).filter(|id| !id.is_empty())
 }
 
 /// Whether this build can sign in with the browser.
@@ -45,12 +45,12 @@ struct OAuthTokens {
     refresh_token: String,
     /// Unix seconds.
     expires_at: i64,
-    /// What DigitalOcean granted, space-separated ("" from before Muxin kept it).
+    /// What DigitalOcean granted, space-separated ("" from before KStudio kept it).
     #[serde(default)]
     scope: String,
 }
 
-/// The permissions the browser sign-in was granted, when Muxin knows them.
+/// The permissions the browser sign-in was granted, when KStudio knows them.
 pub fn granted_scopes(dir: &std::path::Path) -> Option<String> {
     let tokens: OAuthTokens = serde_json::from_str(&secrets::get(dir, OAUTH)?).ok()?;
     Some(tokens.scope).filter(|s| !s.is_empty())
@@ -59,9 +59,9 @@ pub fn granted_scopes(dir: &std::path::Path) -> Option<String> {
 /// A token for the API, by the chosen method.
 pub async fn token(method: &str, dir: &Path) -> Result<String, String> {
     match method {
-        "doctl" => doctl_token().ok_or_else(|| "doctl isn't signed in on this computer. Run `doctl auth init`, or pick another way in Settings › Cloud.".into()),
+        "doctl" => doctl_token().ok_or_else(|| "doctl 尚未在此电脑登录。请运行 `doctl auth init`，或在“设置 › 云服务”中选择其他登录方式。".into()),
         "oauth" => oauth_token(dir).await,
-        _ => secrets::get(dir, TOKEN).ok_or_else(|| "Connect DigitalOcean first: paste an API token in Settings › Cloud.".into()),
+        _ => secrets::get(dir, TOKEN).ok_or_else(|| "请先连接 DigitalOcean：在“设置 › 云服务”中粘贴 API 令牌。".into()),
     }
 }
 
@@ -86,7 +86,7 @@ pub fn sign_out(method: &str, dir: &Path) {
 pub fn save_token(dir: &Path, token: &str) -> Result<(), String> {
     let token = token.trim();
     if token.is_empty() || token.contains(char::is_whitespace) {
-        return Err("That doesn't look like a DigitalOcean token.".into());
+        return Err("这看起来不是有效的 DigitalOcean 令牌。".into());
     }
     secrets::set(dir, TOKEN, token)
 }
@@ -115,7 +115,12 @@ fn doctl_token() -> Option<String> {
 
 fn doctl_token_in(text: &str) -> Option<String> {
     let top = |key: &str| {
-        text.lines().find_map(|l| l.strip_prefix(&format!("{key}:")).map(|v| v.trim().trim_matches('"').trim_matches('\'').to_string())).filter(|v| !v.is_empty())
+        text.lines()
+            .find_map(|l| {
+                l.strip_prefix(&format!("{key}:"))
+                    .map(|v| v.trim().trim_matches('"').trim_matches('\'').to_string())
+            })
+            .filter(|v| !v.is_empty())
     };
     let context = top("context").unwrap_or_else(|| "default".into());
     if context == "default" {
@@ -135,7 +140,8 @@ fn doctl_token_in(text: &str) -> Option<String> {
             }
             if let Some((name, value)) = line.trim().split_once(':') {
                 if name.trim() == context {
-                    return Some(value.trim().trim_matches('"').to_string()).filter(|v| !v.is_empty());
+                    return Some(value.trim().trim_matches('"').to_string())
+                        .filter(|v| !v.is_empty());
                 }
             }
         }
@@ -147,8 +153,9 @@ fn doctl_token_in(text: &str) -> Option<String> {
 // OAuth
 
 fn saved_tokens(dir: &Path) -> Result<OAuthTokens, String> {
-    let saved = secrets::get(dir, OAUTH).ok_or("Sign in with DigitalOcean first (Settings › Cloud).")?;
-    serde_json::from_str(&saved).map_err(|_| "The DigitalOcean sign-in is damaged; sign in again.".to_string())
+    let saved = secrets::get(dir, OAUTH).ok_or("请先登录 DigitalOcean（设置 › 云服务）。")?;
+    serde_json::from_str(&saved)
+        .map_err(|_| "DigitalOcean 登录信息已损坏，请重新登录。".to_string())
 }
 
 async fn oauth_token(dir: &Path) -> Result<String, String> {
@@ -165,11 +172,19 @@ async fn oauth_token(dir: &Path) -> Result<String, String> {
     if fresh_enough(&tokens) {
         return Ok(tokens.access_token);
     }
-    let id = client_id().ok_or("This build of Muxin can't sign in with DigitalOcean.")?;
-    let fresh = exchange(&[("grant_type", "refresh_token"), ("refresh_token", &tokens.refresh_token), ("client_id", id)])
-        .await
-        .map_err(|_| "The DigitalOcean sign-in expired. Sign in again in Settings › Cloud.".to_string())?;
-    secrets::set(dir, OAUTH, &serde_json::to_string(&fresh).unwrap_or_default())?;
+    let id = client_id().ok_or("此 KStudio 构建无法登录 DigitalOcean。")?;
+    let fresh = exchange(&[
+        ("grant_type", "refresh_token"),
+        ("refresh_token", &tokens.refresh_token),
+        ("client_id", id),
+    ])
+    .await
+    .map_err(|_| "DigitalOcean 登录已过期，请在“设置 › 云服务”中重新登录。".to_string())?;
+    secrets::set(
+        dir,
+        OAUTH,
+        &serde_json::to_string(&fresh).unwrap_or_default(),
+    )?;
     Ok(fresh.access_token)
 }
 
@@ -197,23 +212,46 @@ async fn exchange(params: &[(&str, &str)]) -> Result<OAuthTokens, String> {
         #[serde(default)]
         scope: String,
     }
-    let http = reqwest::Client::builder().timeout(Duration::from_secs(30)).build().map_err(|e| e.to_string())?;
-    let url = reqwest::Url::parse_with_params("https://cloud.digitalocean.com/v1/oauth/token", params).map_err(|e| e.to_string())?;
-    let resp = http.post(url).send().await.map_err(|e| format!("Couldn't reach DigitalOcean: {e}"))?;
+    let http = reqwest::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let url =
+        reqwest::Url::parse_with_params("https://cloud.digitalocean.com/v1/oauth/token", params)
+            .map_err(|e| e.to_string())?;
+    let resp = http
+        .post(url)
+        .send()
+        .await
+        .map_err(|e| format!("无法连接 DigitalOcean：{e}"))?;
     if !resp.status().is_success() {
-        return Err(format!("DigitalOcean didn't accept the sign-in ({}). Sign in again.", resp.status()));
+        return Err(format!(
+            "DigitalOcean 未接受登录（{}），请重新登录。",
+            resp.status()
+        ));
     }
-    let a: Answer = resp.json().await.map_err(|e| format!("Unexpected answer from DigitalOcean: {e}"))?;
-    Ok(OAuthTokens { access_token: a.access_token, refresh_token: a.refresh_token, expires_at: chrono::Utc::now().timestamp() + a.expires_in.max(60), scope: a.scope })
+    let a: Answer = resp
+        .json()
+        .await
+        .map_err(|e| format!("DigitalOcean 返回了意外响应：{e}"))?;
+    Ok(OAuthTokens {
+        access_token: a.access_token,
+        refresh_token: a.refresh_token,
+        expires_at: chrono::Utc::now().timestamp() + a.expires_in.max(60),
+        scope: a.scope,
+    })
 }
 
 /// The browser sign-in: opens DigitalOcean's consent page (`open`), waits up
 /// to five minutes for it to send the browser back here, and keeps the tokens.
 pub async fn oauth_sign_in(dir: &Path, open: impl FnOnce(&str)) -> Result<(), String> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let id = client_id().ok_or("This build of Muxin can't sign in with DigitalOcean yet. Use an API token or doctl.")?;
+    let id =
+        client_id().ok_or("此 KStudio 构建尚无法登录 DigitalOcean，请使用 API 令牌或 doctl。")?;
     // Any free port: DigitalOcean matches loopback callbacks on any port.
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.map_err(|e| format!("Couldn't wait for DigitalOcean's answer: {e}"))?;
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .map_err(|e| format!("等待 DigitalOcean 响应时出错：{e}"))?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let callback = format!("http://127.0.0.1:{port}{CALLBACK_PATH}");
     let state = crate::util::random_token(24);
@@ -240,21 +278,38 @@ pub async fn oauth_sign_in(dir: &Path, open: impl FnOnce(&str)) -> Result<(), St
             let request = String::from_utf8_lossy(&buf[..n]).to_string();
             let target = request.split_whitespace().nth(1).unwrap_or("").to_string();
             let parsed = reqwest::Url::parse(&format!("http://127.0.0.1{target}")).ok();
-            let query = |k: &str| parsed.as_ref().and_then(|u| u.query_pairs().find(|(key, _)| key == k).map(|(_, v)| v.to_string()));
+            let query = |k: &str| {
+                parsed.as_ref().and_then(|u| {
+                    u.query_pairs()
+                        .find(|(key, _)| key == k)
+                        .map(|(_, v)| v.to_string())
+                })
+            };
             if parsed.as_ref().is_none_or(|u| u.path() != CALLBACK_PATH) {
-                let _ = sock.write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\n\r\n").await;
+                let _ = sock
+                    .write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\n\r\n")
+                    .await;
                 continue;
             }
             let (ok, body) = match (query("code"), query("state")) {
-                (Some(code), Some(s)) if s == state => (Ok(code), "Signed in. You can close this tab and go back to Muxin."),
-                _ => (Err(query("error_description").unwrap_or_else(|| "The sign-in was cancelled.".into())), "The sign-in didn't finish. Go back to Muxin and try again."),
+                (Some(code), Some(s)) if s == state => {
+                    (Ok(code), "已登录。你可以关闭此标签页并返回 KStudio。")
+                }
+                _ => (
+                    Err(query("error_description").unwrap_or_else(|| "登录已取消。".into())),
+                    "登录未完成，请返回 KStudio 重试。",
+                ),
             };
-            let page = format!("<!doctype html><meta charset=utf-8><title>Muxin</title><body style=\"font:15px -apple-system,system-ui;padding:40px\">{body}</body>");
+            let page = format!(
+                "<!doctype html><meta charset=utf-8><title>KStudio</title><body style=\"font:15px -apple-system,system-ui;padding:40px\">{body}</body>"
+            );
             let _ = sock.write_all(format!("HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{page}", page.len()).as_bytes()).await;
             return ok;
         }
     };
-    let code = tokio::time::timeout(Duration::from_secs(300), accept).await.map_err(|_| "The sign-in timed out.".to_string())??;
+    let code = tokio::time::timeout(Duration::from_secs(300), accept)
+        .await
+        .map_err(|_| "登录超时。".to_string())??;
     let tokens = exchange(&[
         ("grant_type", "authorization_code"),
         ("code", &code),
@@ -263,7 +318,11 @@ pub async fn oauth_sign_in(dir: &Path, open: impl FnOnce(&str)) -> Result<(), St
         ("redirect_uri", &callback),
     ])
     .await?;
-    secrets::set(dir, OAUTH, &serde_json::to_string(&tokens).unwrap_or_default())
+    secrets::set(
+        dir,
+        OAUTH,
+        &serde_json::to_string(&tokens).unwrap_or_default(),
+    )
 }
 
 #[cfg(test)]
@@ -273,7 +332,10 @@ mod tests {
     #[test]
     fn pkce_matches_the_rfc() {
         // RFC 7636, appendix B.
-        assert_eq!(challenge_for("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+        assert_eq!(
+            challenge_for("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+        );
         let (v, c) = pkce();
         assert_eq!(v.len(), 64);
         assert_eq!(c, challenge_for(&v));
@@ -281,7 +343,10 @@ mod tests {
 
     #[test]
     fn reads_doctl_contexts() {
-        assert_eq!(doctl_token_in("access-token: dop_v1_a\ncontext: default\n").as_deref(), Some("dop_v1_a"));
+        assert_eq!(
+            doctl_token_in("access-token: dop_v1_a\ncontext: default\n").as_deref(),
+            Some("dop_v1_a")
+        );
         let multi = "access-token: dop_v1_a\nauth-contexts:\n  work: dop_v1_w\n  home: dop_v1_h\ncontext: home\n";
         assert_eq!(doctl_token_in(multi).as_deref(), Some("dop_v1_h"));
         assert_eq!(doctl_token_in("context: default\n"), None);

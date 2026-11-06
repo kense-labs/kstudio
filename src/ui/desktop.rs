@@ -1,6 +1,5 @@
 //! A machine's desktop, live: frames from its agent over the machine's link
-//! (see agent/src/desktop.rs), and the mouse and keyboard sent back. Or a
-//! desktop someone shared with you, the same way over the share.
+//! (see agent/src/desktop.rs), and the mouse and keyboard sent back.
 
 use std::cell::Cell;
 use std::ops::Range;
@@ -10,8 +9,10 @@ use std::time::{Duration, Instant};
 
 use futures::StreamExt;
 use gpui::{
-    AnyElement, App, Bounds, Context, Entity, InputHandler, SharedString, Corners, FocusHandle, Focusable, KeyBinding, KeyDownEvent, KeyUpEvent, Modifiers, ModifiersChangedEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, NoAction, Pixels, Point, RenderImage, ScrollDelta, ScrollWheelEvent, Task, UTF16Selection, Window, canvas, div,
+    AnyElement, App, Bounds, Context, Corners, Entity, FocusHandle, Focusable, InputHandler,
+    KeyBinding, KeyDownEvent, KeyUpEvent, Modifiers, ModifiersChangedEvent, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, NoAction, Pixels, Point, RenderImage,
+    ScrollDelta, ScrollWheelEvent, SharedString, Task, UTF16Selection, Window, canvas, div,
     prelude::*, px,
 };
 use serde_json::{Value, json};
@@ -22,19 +23,23 @@ use super::theme::ActiveTheme;
 use crate::fleet::Engine;
 use crate::fleet::desktop::{FRAME, INPUT, META, TILES, keysym};
 use crate::fleet::link::Link;
-use crate::share::guest;
 
-const CONTEXT: &str = "Desktop";
+const CONTEXT: &str = "桌面";
 
-/// Keys that would otherwise run Muxin's own shortcuts go to the machine.
+/// Keys that would otherwise run KStudio's own shortcuts go to the machine.
 pub fn bind_keys(cx: &mut App) {
-    let mut keys: Vec<String> = ["escape", "/", "tab", "shift-tab"].map(String::from).to_vec();
+    let mut keys: Vec<String> = ["escape", "/", "tab", "shift-tab"]
+        .map(String::from)
+        .to_vec();
     if cfg!(target_os = "macos") {
         keys.extend(["cmd-r", "cmd-t", "cmd-n", "cmd-f"].map(String::from));
     } else {
         keys.extend(super::shortcuts::ctrl_keys(cx));
     }
-    cx.bind_keys(keys.iter().map(|k| KeyBinding::new(k, NoAction, Some(CONTEXT))));
+    cx.bind_keys(
+        keys.iter()
+            .map(|k| KeyBinding::new(k, NoAction, Some(CONTEXT))),
+    );
 }
 
 enum State {
@@ -79,7 +84,12 @@ const RETRIES: u32 = 6;
 pub const NATIVE: u32 = 16384;
 
 /// Monitor sizes with a short name, offered when the monitor has them.
-const SIZES: [((u32, u32), &str); 4] = [((1280, 720), "720p"), ((1920, 1080), "1080p"), ((2560, 1440), "1440p"), ((3840, 2160), "4K")];
+const SIZES: [((u32, u32), &str); 4] = [
+    ((1280, 720), "720p"),
+    ((1920, 1080), "1080p"),
+    ((2560, 1440), "1440p"),
+    ((3840, 2160), "4K"),
+];
 
 /// An app's window shown on its own (a `window:<id>` display), as its stream
 /// describes it.
@@ -91,40 +101,28 @@ pub struct AppShown {
     pub scale: f32,
 }
 
-/// The desktop's channel: on the machine's link, or on a share.
-enum Remote {
-    Link(Arc<Link>, u32),
-    Shared(Arc<guest::Joined>, u32),
+/// The desktop's channel on the machine's link.
+struct Remote {
+    link: Arc<Link>,
+    channel: u32,
 }
 
 impl Remote {
     fn input(&self, event: Value) {
         let bytes = serde_json::to_vec(&event).unwrap_or_default();
-        match self {
-            Remote::Link(link, channel) => link.send(*channel, INPUT, &bytes),
-            Remote::Shared(joined, channel) => joined.send(*channel, INPUT, &bytes),
-        }
+        self.link.send(self.channel, INPUT, &bytes);
     }
 }
 
 impl Drop for Remote {
     fn drop(&mut self) {
-        match self {
-            Remote::Link(link, channel) => link.close_channel(*channel),
-            Remote::Shared(joined, channel) => joined.close(*channel),
-        }
+        self.link.close_channel(self.channel);
     }
 }
 
 pub struct DesktopView {
     engine: Arc<Engine>,
     machine: String,
-    /// Someone's shared desktop (no machine of ours), and whether we may use
-    /// its mouse and keyboard.
-    shared: Option<Arc<guest::Joined>>,
-    can_control: bool,
-    /// A shared desktop's quality ("low" to "max", see share::host).
-    quality: &'static str,
     /// One of the machine's displays (None: the whole desktop, or a Mac's
     /// main display), or an app's window (`window:<id>`).
     display: Option<String>,
@@ -145,7 +143,7 @@ pub struct DesktopView {
     hint: Option<Instant>,
     /// The frame width asked for (None: native on a local network, else 1080p).
     width: Option<u32>,
-    /// How the stream travels ("Direct · Local network").
+    /// How the stream travels ("直连 · 本地网络").
     via: String,
     canvas: Arc<std::sync::Mutex<Canvas>>,
     /// A Changed message is on its way (so patches don't queue up draws).
@@ -174,7 +172,7 @@ pub struct DesktopView {
     last_move: Instant,
     scroll_rest: f32,
     frames: u64,
-    /// Why the machine can't be reached ("Beelink is offline"), while it can't.
+    /// Why the machine can't be reached ("Beelink 离线"), while it can't.
     offline: Option<String>,
     /// The machine is a Mac (⌘ stays ⌘).
     mac: bool,
@@ -208,33 +206,38 @@ impl Focusable for DesktopView {
 }
 
 impl DesktopView {
-    pub fn new(engine: Arc<Engine>, machine_id: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::make(engine, machine_id, None, None, "medium", window, cx)
+    pub fn new(
+        engine: Arc<Engine>,
+        machine_id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::make(engine, machine_id, None, window, cx)
     }
 
     /// Showing one of the machine's displays, or an app's window
     /// (`window:<id>`), from the start (not the default one first: two
     /// captures starting at once on a Mac can leave one never starting).
-    pub fn showing(engine: Arc<Engine>, machine_id: String, display: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::make(engine, machine_id, None, display, "medium", window, cx)
+    pub fn showing(
+        engine: Arc<Engine>,
+        machine_id: String,
+        display: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::make(engine, machine_id, display, window, cx)
     }
 
-    /// A desktop someone shared with you: input goes there only while they
-    /// let you control it (`set_control`).
-    pub fn shared(engine: Arc<Engine>, joined: Arc<guest::Joined>, mac: bool, quality: &'static str, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut view = Self::make(engine, String::new(), Some(joined), None, quality, window, cx);
-        view.mac = mac;
-        view
-    }
-
-    fn make(engine: Arc<Engine>, machine_id: String, shared: Option<Arc<guest::Joined>>, display: Option<String>, quality: &'static str, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let can_control = shared.as_ref().is_none_or(|j| j.can_control());
+    fn make(
+        engine: Arc<Engine>,
+        machine_id: String,
+        display: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let mut view = DesktopView {
             engine,
             machine: machine_id,
-            shared,
-            can_control,
-            quality,
             display: None,
             app: None,
             asked: None,
@@ -280,15 +283,17 @@ impl DesktopView {
             _tasks: Vec::new(),
             _subscriptions: Vec::new(),
         };
-        view.platform = view.engine.current().machines.iter().find(|m| m.id == view.machine).map(|m| m.platform.clone()).unwrap_or_default();
+        view.platform = view
+            .engine
+            .current()
+            .machines
+            .iter()
+            .find(|m| m.id == view.machine)
+            .map(|m| m.platform.clone())
+            .unwrap_or_default();
         view.mac = view.platform.starts_with("darwin");
         view.display = display;
         view.start(window, cx);
-        if view.shared.is_some() {
-            let blur = cx.on_focus_out(&view.focus, window, |this, _, _, _| this.let_go());
-            view._subscriptions = vec![blur];
-            return view;
-        }
         // Keys and buttons held when the view loses the keyboard (another
         // app, ⌘Q, a click elsewhere): let go on the machine too.
         let blur = cx.on_focus_out(&view.focus, window, |this, _, _, _| this.let_go());
@@ -312,15 +317,23 @@ impl DesktopView {
                     let snap = rx.borrow_and_update();
                     snap.machines.iter().find(|m| m.id == id).and_then(|m| {
                         if m.is_disconnected() {
-                            Some(format!("Disconnected from {}: connect to it to see its desktop", m.name))
+                            Some(format!("已断开与 {} 的连接：重新连接后可查看桌面", m.name))
                         } else {
-                            (m.status == "offline").then(|| m.unreachable.as_ref().map(|u| u.title.clone()).unwrap_or_else(|| format!("Can't reach {}", m.name)))
+                            (m.status == "offline").then(|| {
+                                m.unreachable
+                                    .as_ref()
+                                    .map(|u| u.title.clone())
+                                    .unwrap_or_else(|| format!("无法连接 {}", m.name))
+                            })
                         }
                     })
                 };
                 if last.as_ref() != Some(&offline) {
                     last = Some(offline.clone());
-                    if this.update_in(cx, |this, window, cx| this.set_offline(offline, window, cx)).is_err() {
+                    if this
+                        .update_in(cx, |this, window, cx| this.set_offline(offline, window, cx))
+                        .is_err()
+                    {
                         break;
                     }
                 }
@@ -333,7 +346,12 @@ impl DesktopView {
         view
     }
 
-    fn set_offline(&mut self, offline: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    fn set_offline(
+        &mut self,
+        offline: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let back = self.offline.is_some() && offline.is_none();
         self.offline = offline;
         if back && !matches!(self.state, State::Live) {
@@ -341,31 +359,6 @@ impl DesktopView {
             self.start(window, cx);
         }
         cx.notify();
-    }
-
-    /// Lets the mouse and keyboard through, or not (a shared desktop).
-    pub fn set_control(&mut self, allowed: bool, cx: &mut Context<Self>) {
-        if !allowed {
-            self.let_go();
-        }
-        self.can_control = allowed;
-        cx.notify();
-    }
-
-    /// A shared desktop's quality.
-    pub fn quality(&self) -> &'static str {
-        self.quality
-    }
-
-    /// Asks a shared desktop for another quality: a new stream, the picture
-    /// kept until it comes.
-    pub fn set_quality(&mut self, quality: &'static str, window: &mut Window, cx: &mut Context<Self>) {
-        if quality != self.quality && self.shared.is_some() {
-            self.quality = quality;
-            self.retries = 0;
-            self.start(window, cx);
-            cx.notify();
-        }
     }
 
     /// Stops the stream while its window is closed, keeping the picture.
@@ -390,7 +383,7 @@ impl DesktopView {
         }
     }
 
-    /// How the stream travels, e.g. "Direct · Local network".
+    /// How the stream travels, e.g. "直连 · 本地网络".
     pub fn via(&self) -> &str {
         &self.via
     }
@@ -402,7 +395,9 @@ impl DesktopView {
 
     /// Whether it shows an app's window rather than a display.
     pub fn shows_window(&self) -> bool {
-        self.display.as_deref().is_some_and(|d| d.starts_with("window:"))
+        self.display
+            .as_deref()
+            .is_some_and(|d| d.starts_with("window:"))
     }
 
     /// The app's window shown, once its stream has started.
@@ -453,17 +448,24 @@ impl DesktopView {
     /// own title bar.
     fn drags_window(&self, p: Point<Pixels>) -> bool {
         self.shows_window()
-            && self.can_control
             && self.at(p).is_some_and(|(x, y)| {
                 let (x, y) = (x as f32, y as f32);
-                self.drag.iter().any(|r| x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3])
+                self.drag
+                    .iter()
+                    .any(|r| x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3])
             })
     }
 
     /// The app's window's size in points (as big as it looks there).
     pub fn app_size(&self) -> Option<(f32, f32)> {
-        let app = self.app.as_ref().filter(|_| self.size.0 > 0 && self.size.1 > 0)?;
-        Some((self.size.0 as f32 / app.scale, self.size.1 as f32 / app.scale))
+        let app = self
+            .app
+            .as_ref()
+            .filter(|_| self.size.0 > 0 && self.size.1 > 0)?;
+        Some((
+            self.size.0 as f32 / app.scale,
+            self.size.1 as f32 / app.scale,
+        ))
     }
 
     /// An app's window has nothing of ours around it: its first few times, a
@@ -497,8 +499,13 @@ impl DesktopView {
     /// Resizes the app's window there to fill the space it's drawn in here
     /// (after this window was resized).
     pub fn fit_app(&mut self) {
-        let (Some(have), Some(area)) = (self.app_size(), self.area.get()) else { return };
-        let want = (f32::from(area.size.width).round(), f32::from(area.size.height).round());
+        let (Some(have), Some(area)) = (self.app_size(), self.area.get()) else {
+            return;
+        };
+        let want = (
+            f32::from(area.size.width).round(),
+            f32::from(area.size.height).round(),
+        );
         let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 4. && (a.1 - b.1).abs() < 4.;
         if near(want, have) || self.asked.is_some_and(|a| near(a, want)) {
             return;
@@ -508,7 +515,12 @@ impl DesktopView {
     }
 
     /// Shows another of the machine's displays: a new stream.
-    pub fn set_display(&mut self, display: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn set_display(
+        &mut self,
+        display: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if display != self.display {
             self.display = display;
             (self.app, self.asked) = (None, None);
@@ -524,7 +536,14 @@ impl DesktopView {
 
     /// Sets a monitor's size or scale on the machine; a new stream at its new
     /// size once it has one.
-    pub fn change_display(&mut self, display: String, size: Option<(u32, u32)>, scale: Option<f64>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn change_display(
+        &mut self,
+        display: String,
+        size: Option<(u32, u32)>,
+        scale: Option<f64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.changing {
             return;
         }
@@ -563,7 +582,13 @@ impl DesktopView {
         self.opening = true;
         self.opened = None;
         let (engine, id) = (self.engine.clone(), self.machine.clone());
-        let name = engine.current().machines.iter().find(|m| m.id == id).map(|m| m.name.clone()).unwrap_or_else(|| id.clone());
+        let name = engine
+            .current()
+            .machines
+            .iter()
+            .find(|m| m.id == id)
+            .map(|m| m.name.clone())
+            .unwrap_or_else(|| id.clone());
         let job = engine.runtime().spawn({
             let engine = engine.clone();
             async move { engine.open_remote_desktop(&id, None).await }
@@ -597,41 +622,21 @@ impl DesktopView {
         // mustn't hold up the new one.
         self.pending = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<Msg>();
-        let (engine, machine_id, wanted, mut display) = (self.engine.clone(), self.machine.clone(), self.width, self.display.clone().unwrap_or_default());
+        let (engine, machine_id, wanted, mut display) = (
+            self.engine.clone(),
+            self.machine.clone(),
+            self.width,
+            self.display.clone().unwrap_or_default(),
+        );
         let (canvas, pending) = (self.canvas.clone(), self.pending.clone());
         let rt = engine.runtime().clone();
-        if let Some(joined) = self.shared.clone() {
-            let (tx, quality) = (tx.clone(), self.quality);
-            rt.spawn(async move {
-                let (channel, reply, mut frames) = match joined.open(json!({ "op": "desktop", "quality": quality })).await {
-                    Ok(opened) => opened,
-                    Err(e) => {
-                        let _ = tx.unbounded_send(Msg::Ended(e, false));
-                        return;
-                    }
-                };
-                let (w, h) = (reply["width"].as_u64().unwrap_or(0) as u32, reply["height"].as_u64().unwrap_or(0) as u32);
-                let _ = tx.unbounded_send(Msg::Ready(Arc::new(Remote::Shared(joined, channel)), w, h, "Shared".into(), None, reply));
-                while let Some((kind, bytes)) = frames.recv().await {
-                    if kind != TILES && kind != FRAME {
-                        continue;
-                    }
-                    let canvas = canvas.clone();
-                    let changed = tokio::task::spawn_blocking(move || if kind == TILES { paint_tiles(&canvas, &bytes) } else { paint_frame(&canvas, &bytes) }).await.unwrap_or(false);
-                    if changed && !pending.swap(true, std::sync::atomic::Ordering::AcqRel) && tx.unbounded_send(Msg::Changed).is_err() {
-                        return;
-                    }
-                }
-                let _ = tx.unbounded_send(Msg::Ended("They stopped sharing the desktop.".into(), false));
-            });
-        } else {
-            rt.spawn(async move {
+        rt.spawn(async move {
                 let Some((spec, _)) = engine.machine(&machine_id) else {
-                    let _ = tx.unbounded_send(Msg::Ended("That machine is gone.".into(), false));
+                    let _ = tx.unbounded_send(Msg::Ended("该机器已不存在。".into(), false));
                     return;
                 };
                 if engine.is_demo() {
-                    let _ = tx.unbounded_send(Msg::Ended("The demo has no desktops to show.".into(), false));
+                    let _ = tx.unbounded_send(Msg::Ended("演示模式没有可显示的桌面。".into(), false));
                     return;
                 }
                 // Its monitors as they are now (one may have been added, removed
@@ -656,15 +661,20 @@ impl DesktopView {
                     }
                 }
                 let Some(link) = crate::fleet::link::get(&spec).await else {
-                    let _ = tx.unbounded_send(Msg::Ended(format!("Can't reach the agent on {}.", spec.name), true));
+                    let _ = tx.unbounded_send(Msg::Ended(format!("无法连接 {} 上的代理。", spec.name), true));
                     return;
                 };
                 let network = link.network();
                 // Full resolution on a local network; further away, 1080p (an app's
                 // window: up to 4K wide, as a big one on a Retina Mac is).
                 let far = if display.starts_with("window:") { 3840 } else { 1920 };
-                let width = wanted.unwrap_or(if matches!(network, Some("Local network" | "This computer")) { NATIVE } else { far });
-                let via = [Some(if link.transport() == "direct" { "Direct" } else { "Over ssh" }), network].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+                let width = wanted.unwrap_or(if matches!(network, Some("本地网络" | "此电脑")) { NATIVE } else { far });
+                let network_label = network.map(|n| match n {
+                    "本地网络" => "本地网络",
+                    "此电脑" => "此电脑",
+                    other => other,
+                });
+                let via = [Some(if link.transport() == "direct" { "直连" } else { "通过 SSH" }), network_label].into_iter().flatten().collect::<Vec<_>>().join(" · ");
                 let (channel, mut frames) = link.open_channel();
                 let request = json!({ "op": "desktop", "channel": channel, "fps": 30, "quality": 78, "max_width": width, "tiles": true, "display": display });
                 let (asked, what) = (Instant::now(), format!("{} {} (channel {channel}, {via})", spec.name, if display.is_empty() { "desktop" } else { display.as_str() }));
@@ -680,11 +690,11 @@ impl DesktopView {
                     Ok(r) if r["ok"].as_bool() == Some(true) => {
                         let (w, h) = (r["width"].as_u64().unwrap_or(0) as u32, r["height"].as_u64().unwrap_or(0) as u32);
                         let note = r["note"].as_str().map(str::to_string);
-                        let _ = tx.unbounded_send(Msg::Ready(Arc::new(Remote::Link(link.clone(), channel)), w, h, format!("{via}|{width}"), note, r));
+                        let _ = tx.unbounded_send(Msg::Ready(Arc::new(Remote { link: link.clone(), channel }), w, h, format!("{via}|{width}"), note, r));
                     }
                     Ok(r) => {
                         link.close_channel(channel);
-                        let why = r["error"].as_str().unwrap_or("The machine can't show its desktop.").to_string();
+                        let why = r["error"].as_str().unwrap_or("机器无法显示其桌面。").to_string();
                         let _ = tx.unbounded_send(match (r["no_session"].as_bool(), r["gone"].as_bool()) {
                             (Some(true), _) => Msg::NoScreen(why),
                             (_, Some(true)) => Msg::Closed(why),
@@ -727,9 +737,8 @@ impl DesktopView {
                     }
                 }
                 tracing::info!("desktop {what}: the machine ended it after {:?}", asked.elapsed());
-                let _ = tx.unbounded_send(Msg::Ended("The desktop stream stopped.".into(), true));
+                let _ = tx.unbounded_send(Msg::Ended("桌面流已停止。".into(), true));
             });
-        }
 
         let feed = cx.spawn_in(window, async move |this, cx| {
             while let Some(first) = rx.next().await {
@@ -743,19 +752,34 @@ impl DesktopView {
                             Msg::Ready(remote, w, h, via, note, info) => {
                                 this.note = note;
                                 if this.shows_window() {
-                                    let scale = info["scale"].as_f64().filter(|s| *s > 0.).unwrap_or(1.);
-                                    let shrunk = w as f64 / info["screen_width"].as_f64().filter(|s| *s > 0.).unwrap_or(w as f64);
-                                    this.app = Some(AppShown { title: info["title"].as_str().unwrap_or_default().to_string(), scale: (scale * shrunk) as f32 });
+                                    let scale =
+                                        info["scale"].as_f64().filter(|s| *s > 0.).unwrap_or(1.);
+                                    let shrunk = w as f64
+                                        / info["screen_width"]
+                                            .as_f64()
+                                            .filter(|s| *s > 0.)
+                                            .unwrap_or(w as f64);
+                                    this.app = Some(AppShown {
+                                        title: info["title"]
+                                            .as_str()
+                                            .unwrap_or_default()
+                                            .to_string(),
+                                        scale: (scale * shrunk) as f32,
+                                    });
                                 }
                                 this.remote = Some(remote);
                                 this.size = (w, h);
                                 this.state = State::Live;
                                 this.retries = 0;
                                 this.resuming = false;
-                                this.via = via.split_once('|').map_or(via.as_str(), |(v, _)| v).to_string();
+                                this.via = via
+                                    .split_once('|')
+                                    .map_or(via.as_str(), |(v, _)| v)
+                                    .to_string();
                             }
                             Msg::Changed => {
-                                this.pending.store(false, std::sync::atomic::Ordering::Release);
+                                this.pending
+                                    .store(false, std::sync::atomic::Ordering::Release);
                                 let picture = {
                                     let c = this.canvas.lock().unwrap();
                                     image::RgbaImage::from_raw(c.w, c.h, c.data.clone())
@@ -770,7 +794,9 @@ impl DesktopView {
                                     if let Some(m) = this.crisp(window) {
                                         picture = enlarge(picture, m);
                                     }
-                                    let image = Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(picture)]));
+                                    let image = Arc::new(RenderImage::new(smallvec::smallvec![
+                                        image::Frame::new(picture)
+                                    ]));
                                     // Only the newest picture matters; free the one it replaces.
                                     if let Some(old) = this.frame.replace(image) {
                                         cx.drop_image(old, Some(window));
@@ -799,15 +825,17 @@ impl DesktopView {
                                     this.retries += 1;
                                     this.resuming = true;
                                     this.state = State::Connecting;
-                                    let delay = Duration::from_millis(500 * this.retries as u64).min(Duration::from_secs(3));
-                                    this.retry = Some(cx.spawn_in(window, async move |this, cx| {
-                                        cx.background_executor().timer(delay).await;
-                                        let _ = this.update_in(cx, |this, window, cx| {
-                                            if this.resuming && this.offline.is_none() {
-                                                this.start(window, cx);
-                                            }
-                                        });
-                                    }));
+                                    let delay = Duration::from_millis(500 * this.retries as u64)
+                                        .min(Duration::from_secs(3));
+                                    this.retry =
+                                        Some(cx.spawn_in(window, async move |this, cx| {
+                                            cx.background_executor().timer(delay).await;
+                                            let _ = this.update_in(cx, |this, window, cx| {
+                                                if this.resuming && this.offline.is_none() {
+                                                    this.start(window, cx);
+                                                }
+                                            });
+                                        }));
                                 } else {
                                     this.resuming = false;
                                     this.state = State::Ended(why);
@@ -832,15 +860,29 @@ impl DesktopView {
         if self.display.as_deref() != Some("all") || self.frame.is_none() {
             return Vec::new();
         }
-        let displays = self.engine.current().machines.iter().find(|m| m.id == self.machine).map(|m| m.displays.clone()).unwrap_or_default();
-        let Some(all) = displays.iter().find(|d| d.id == "all") else { return Vec::new() };
-        let (Some(rect), Some(area)) = (self.shown.get(), self.area.get()) else { return Vec::new() };
+        let displays = self
+            .engine
+            .current()
+            .machines
+            .iter()
+            .find(|m| m.id == self.machine)
+            .map(|m| m.displays.clone())
+            .unwrap_or_default();
+        let Some(all) = displays.iter().find(|d| d.id == "all") else {
+            return Vec::new();
+        };
+        let (Some(rect), Some(area)) = (self.shown.get(), self.area.get()) else {
+            return Vec::new();
+        };
         if all.width <= 0. {
             return Vec::new();
         }
         let theme = cx.theme();
         let scale = f32::from(rect.size.width) / all.width as f32;
-        let (ox, oy) = (f32::from(rect.origin.x - area.origin.x), f32::from(rect.origin.y - area.origin.y));
+        let (ox, oy) = (
+            f32::from(rect.origin.x - area.origin.x),
+            f32::from(rect.origin.y - area.origin.y),
+        );
         displays
             .iter()
             .filter(|d| d.id != "all")
@@ -870,30 +912,32 @@ impl DesktopView {
                     // The click is for the label, not the machine.
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(cx.listener(move |this, _, window, cx| this.set_display(Some(id.clone()), window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.set_display(Some(id.clone()), window, cx)
+                    }))
                     .into_any_element()
             })
             .collect()
     }
 
-    /// "Live", "Connecting…" or why it ended, for the page header.
+    /// "Live", "正在连接…" or why it ended, for the page header.
     pub fn status(&self) -> String {
         if let (Some(why), false) = (&self.offline, matches!(self.state, State::Live)) {
             return why.clone();
         }
         if self.changing {
-            return "Changing the monitor…".into();
+            return "正在切换显示器…".into();
         }
         if let Some(e) = &self.change_error {
             return e.clone();
         }
         match &self.state {
-            State::Connecting if self.resuming => "Reconnecting…".into(),
-            State::Connecting => "Connecting…".into(),
-            State::Live if self.frame.is_none() => "Waiting for the first frame…".into(),
+            State::Connecting if self.resuming => "正在重新连接…".into(),
+            State::Connecting => "正在连接…".into(),
+            State::Live if self.frame.is_none() => "正在等待第一帧…".into(),
             State::Live => match &self.note {
-                Some(n) => format!("Live · {}×{} · {n}", self.size.0, self.size.1),
-                None => format!("Live · {}×{}", self.size.0, self.size.1),
+                Some(n) => format!("实时 · {}×{} · {n}", self.size.0, self.size.1),
+                None => format!("实时 · {}×{}", self.size.0, self.size.1),
             },
             State::Ended(why) => why.clone(),
         }
@@ -907,11 +951,14 @@ impl DesktopView {
         if x < 0. || y < 0. || x >= w || y >= h || w <= 0. || h <= 0. {
             return None;
         }
-        Some(((x / w * self.size.0 as f32) as f64, (y / h * self.size.1 as f32) as f64))
+        Some((
+            (x / w * self.size.0 as f32) as f64,
+            (y / h * self.size.1 as f32) as f64,
+        ))
     }
 
     fn send(&self, event: Value) {
-        if let Some(r) = self.remote.as_ref().filter(|_| self.can_control) {
+        if let Some(r) = self.remote.as_ref() {
             r.input(event);
         }
     }
@@ -927,10 +974,14 @@ impl DesktopView {
         }
     }
 
-    fn mouse_button(&mut self, button: MouseButton, position: Point<Pixels>, down: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.can_control {
-            return;
-        }
+    fn mouse_button(
+        &mut self,
+        button: MouseButton,
+        position: Point<Pixels>,
+        down: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let b = match button {
             MouseButton::Left => 1,
             MouseButton::Middle => 2,
@@ -955,7 +1006,9 @@ impl DesktopView {
     }
 
     fn scroll(&mut self, e: &ScrollWheelEvent, _: &mut Window, _: &mut Context<Self>) {
-        let Some((x, y)) = self.at(e.position) else { return };
+        let Some((x, y)) = self.at(e.position) else {
+            return;
+        };
         let lines = match e.delta {
             ScrollDelta::Lines(l) => l.y,
             ScrollDelta::Pixels(p) => f32::from(p.y) / 40.,
@@ -975,10 +1028,18 @@ impl DesktopView {
     fn modifiers(&mut self, m: Modifiers, may_type: bool) {
         // On a Mac ⌘ is ⌘; elsewhere it works as Ctrl (copy, paste, ... as on a Mac).
         let keys: [(bool, bool, u32); 3] = if self.mac {
-            [(m.shift, self.held.shift, 0xffe1), (m.control, self.held.control, 0xffe3), (m.platform, self.held.platform, 0xffeb)]
+            [
+                (m.shift, self.held.shift, 0xffe1),
+                (m.control, self.held.control, 0xffe3),
+                (m.platform, self.held.platform, 0xffeb),
+            ]
         } else {
             let ctrl = |m: &Modifiers| m.control || m.platform;
-            [(m.shift, self.held.shift, 0xffe1), (ctrl(&m), ctrl(&self.held), 0xffe3), (false, false, 0)]
+            [
+                (m.shift, self.held.shift, 0xffe1),
+                (ctrl(&m), ctrl(&self.held), 0xffe3),
+                (false, false, 0),
+            ]
         };
         for (now, before, sym) in keys {
             if now != before && sym != 0 {
@@ -1010,14 +1071,17 @@ impl DesktopView {
     /// Nothing stays held there that would change them.
     fn type_text(&mut self, text: &str) {
         self.alt_for_typing();
-        self.modifiers(Modifiers { shift: false, ..self.held }, false);
+        self.modifiers(
+            Modifiers {
+                shift: false,
+                ..self.held
+            },
+            false,
+        );
         self.send(json!({ "t": "text", "s": text }));
     }
 
     fn key(&mut self, key: &str, down: bool, cx: &mut Context<Self>) {
-        if !self.can_control {
-            return;
-        }
         if let Some(sym) = keysym(key) {
             // A key let go that's not down there: its character went as text, or
             // it was let go when Shift changed (see `let_go_characters`).
@@ -1035,7 +1099,9 @@ impl DesktopView {
     /// Shift changed. A key down that's a character has another name now (`@`
     /// pressed, `2` let go), so its key-up couldn't be matched: it's let go now.
     fn let_go_characters(&mut self) {
-        let (characters, rest): (Vec<u32>, Vec<u32>) = std::mem::take(&mut self.keys_down).into_iter().partition(|sym| is_character(*sym));
+        let (characters, rest): (Vec<u32>, Vec<u32>) = std::mem::take(&mut self.keys_down)
+            .into_iter()
+            .partition(|sym| is_character(*sym));
         self.keys_down = rest;
         for sym in characters {
             self.send(key_event(sym, false));
@@ -1124,9 +1190,17 @@ impl OptionKey {
 struct DesktopInput(Entity<DesktopView>);
 
 impl InputHandler for DesktopInput {
-    fn selected_text_range(&mut self, _: bool, _: &mut Window, cx: &mut App) -> Option<UTF16Selection> {
+    fn selected_text_range(
+        &mut self,
+        _: bool,
+        _: &mut Window,
+        cx: &mut App,
+    ) -> Option<UTF16Selection> {
         let composing = &self.0.read(cx).composing;
-        Some(UTF16Selection { range: composing.range_to_utf16(composing.selected.clone()), reversed: false })
+        Some(UTF16Selection {
+            range: composing.range_to_utf16(composing.selected.clone()),
+            reversed: false,
+        })
     }
 
     fn marked_text_range(&mut self, _: &mut Window, cx: &mut App) -> Option<Range<usize>> {
@@ -1134,33 +1208,63 @@ impl InputHandler for DesktopInput {
         (!text.is_empty()).then(|| 0..text.encode_utf16().count())
     }
 
-    fn text_for_range(&mut self, range: Range<usize>, adjusted: &mut Option<Range<usize>>, _: &mut Window, cx: &mut App) -> Option<String> {
+    fn text_for_range(
+        &mut self,
+        range: Range<usize>,
+        adjusted: &mut Option<Range<usize>>,
+        _: &mut Window,
+        cx: &mut App,
+    ) -> Option<String> {
         let composing = &self.0.read(cx).composing;
         let range = composing.range_from_utf16(range);
         *adjusted = Some(composing.range_to_utf16(range.clone()));
         Some(composing.text[range].to_string())
     }
 
-    fn replace_text_in_range(&mut self, _: Option<Range<usize>>, text: &str, _: &mut Window, cx: &mut App) {
+    fn replace_text_in_range(
+        &mut self,
+        _: Option<Range<usize>>,
+        text: &str,
+        _: &mut Window,
+        cx: &mut App,
+    ) {
         self.0.update(cx, |view, _| {
             view.composing.clear();
             view.type_text(text);
         });
     }
 
-    fn replace_and_mark_text_in_range(&mut self, range: Option<Range<usize>>, text: &str, selected: Option<Range<usize>>, _: &mut Window, cx: &mut App) {
-        self.0.update(cx, |view, _| view.composing.update(range, text, selected));
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        range: Option<Range<usize>>,
+        text: &str,
+        selected: Option<Range<usize>>,
+        _: &mut Window,
+        cx: &mut App,
+    ) {
+        self.0
+            .update(cx, |view, _| view.composing.update(range, text, selected));
     }
 
     fn unmark_text(&mut self, _: &mut Window, cx: &mut App) {
         self.0.update(cx, |view, _| view.composing.clear());
     }
 
-    fn bounds_for_range(&mut self, _: Range<usize>, _: &mut Window, cx: &mut App) -> Option<Bounds<Pixels>> {
+    fn bounds_for_range(
+        &mut self,
+        _: Range<usize>,
+        _: &mut Window,
+        cx: &mut App,
+    ) -> Option<Bounds<Pixels>> {
         self.0.read(cx).area.get()
     }
 
-    fn character_index_for_point(&mut self, _: Point<Pixels>, _: &mut Window, _: &mut App) -> Option<usize> {
+    fn character_index_for_point(
+        &mut self,
+        _: Point<Pixels>,
+        _: &mut Window,
+        _: &mut App,
+    ) -> Option<usize> {
         None
     }
 
@@ -1178,7 +1282,10 @@ fn enlarge(picture: image::RgbaImage, m: u32) -> image::RgbaImage {
     let mut row = Vec::with_capacity((w * m * 4) as usize);
     for y in 0..h as usize {
         row.clear();
-        for px in src[y * w as usize * 4..(y + 1) * w as usize * 4].as_chunks::<4>().0 {
+        for px in src[y * w as usize * 4..(y + 1) * w as usize * 4]
+            .as_chunks::<4>()
+            .0
+        {
             for _ in 0..m {
                 row.extend_from_slice(px);
             }
@@ -1210,18 +1317,38 @@ fn pointer_style(kind: &str) -> gpui::CursorStyle {
 /// Paints a TILES message into the canvas: `[w][h][count]`, then each
 /// `[x][y][w][h][len: u32][jpeg]`. Patches decode side by side.
 fn paint_tiles(canvas: &std::sync::Mutex<Canvas>, msg: &[u8]) -> bool {
-    let u16_at = |o: usize| msg.get(o..o + 2).map(|b| u16::from_be_bytes([b[0], b[1]]) as usize);
-    let (Some(fw), Some(fh), Some(n)) = (u16_at(0), u16_at(2), u16_at(4)) else { return false };
+    let u16_at = |o: usize| {
+        msg.get(o..o + 2)
+            .map(|b| u16::from_be_bytes([b[0], b[1]]) as usize)
+    };
+    let (Some(fw), Some(fh), Some(n)) = (u16_at(0), u16_at(2), u16_at(4)) else {
+        return false;
+    };
     let mut patches = Vec::with_capacity(n);
     let mut o = 6;
     for _ in 0..n {
-        let (Some(x), Some(y), Some(w), Some(h)) = (u16_at(o), u16_at(o + 2), u16_at(o + 4), u16_at(o + 6)) else { return false };
-        let Some(len) = msg.get(o + 8..o + 12).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize) else { return false };
-        let Some(jpeg) = msg.get(o + 12..o + 12 + len) else { return false };
+        let (Some(x), Some(y), Some(w), Some(h)) =
+            (u16_at(o), u16_at(o + 2), u16_at(o + 4), u16_at(o + 6))
+        else {
+            return false;
+        };
+        let Some(len) = msg
+            .get(o + 8..o + 12)
+            .map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize)
+        else {
+            return false;
+        };
+        let Some(jpeg) = msg.get(o + 12..o + 12 + len) else {
+            return false;
+        };
         patches.push((x, y, w, h, jpeg));
         o += 12 + len;
     }
-    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 8).min(patches.len().max(1));
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4)
+        .clamp(1, 8)
+        .min(patches.len().max(1));
     let per = patches.len().div_ceil(workers).max(1);
     let decoded: Vec<(usize, usize, image::RgbaImage)> = std::thread::scope(|s| {
         let handles: Vec<_> = patches
@@ -1231,18 +1358,28 @@ fn paint_tiles(canvas: &std::sync::Mutex<Canvas>, msg: &[u8]) -> bool {
                     chunk
                         .iter()
                         .filter_map(|(x, y, _, _, jpeg)| {
-                            let img = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg).ok()?.into_rgba8();
+                            let img =
+                                image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
+                                    .ok()?
+                                    .into_rgba8();
                             Some((*x, *y, img))
                         })
                         .collect::<Vec<_>>()
                 })
             })
             .collect();
-        handles.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect()
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().unwrap_or_default())
+            .collect()
     });
     let mut c = canvas.lock().unwrap();
     if (c.w as usize, c.h as usize) != (fw, fh) {
-        *c = Canvas { w: fw as u32, h: fh as u32, data: vec![0; fw * fh * 4] };
+        *c = Canvas {
+            w: fw as u32,
+            h: fh as u32,
+            data: vec![0; fw * fh * 4],
+        };
     }
     for (x, y, img) in decoded {
         let (w, h) = (img.width() as usize, img.height() as usize);
@@ -1251,7 +1388,10 @@ fn paint_tiles(canvas: &std::sync::Mutex<Canvas>, msg: &[u8]) -> bool {
             let width = w.min(fw.saturating_sub(x));
             let dst = ((y + row) * fw + x) * 4;
             let src = row * w * 4;
-            for (d, s) in c.data[dst..dst + width * 4].chunks_exact_mut(4).zip(rgba[src..src + width * 4].chunks_exact(4)) {
+            for (d, s) in c.data[dst..dst + width * 4]
+                .chunks_exact_mut(4)
+                .zip(rgba[src..src + width * 4].chunks_exact(4))
+            {
                 d.copy_from_slice(&[s[2], s[1], s[0], 255]);
             }
         }
@@ -1261,13 +1401,22 @@ fn paint_tiles(canvas: &std::sync::Mutex<Canvas>, msg: &[u8]) -> bool {
 
 /// Paints a whole-frame JPEG (`[w][h][jpeg]`) into the canvas.
 fn paint_frame(canvas: &std::sync::Mutex<Canvas>, msg: &[u8]) -> bool {
-    let Some(img) = msg.get(4..).and_then(|j| image::load_from_memory_with_format(j, image::ImageFormat::Jpeg).ok()) else { return false };
+    let Some(img) = msg
+        .get(4..)
+        .and_then(|j| image::load_from_memory_with_format(j, image::ImageFormat::Jpeg).ok())
+    else {
+        return false;
+    };
     let mut data = img.into_rgba8();
     let (w, h) = data.dimensions();
     for px in data.chunks_exact_mut(4) {
         px.swap(0, 2);
     }
-    *canvas.lock().unwrap() = Canvas { w, h, data: data.into_raw() };
+    *canvas.lock().unwrap() = Canvas {
+        w,
+        h,
+        data: data.into_raw(),
+    };
     true
 }
 
@@ -1293,7 +1442,10 @@ impl Render for DesktopView {
                 let s = (bw / w).min(bh / h);
                 let (dw, dh) = (w * s, h * s);
                 let rect = Bounds::new(
-                    gpui::point(bounds.origin.x + px((bw - dw) / 2.), bounds.origin.y + px((bh - dh) / 2.)),
+                    gpui::point(
+                        bounds.origin.x + px((bw - dw) / 2.),
+                        bounds.origin.y + px((bh - dh) / 2.),
+                    ),
                     gpui::size(px(dw), px(dh)),
                 );
                 shown.set(Some(rect));
@@ -1301,7 +1453,10 @@ impl Render for DesktopView {
             },
         )
         .size_full();
-        let offline = self.offline.clone().filter(|_| !matches!(self.state, State::Live));
+        let offline = self
+            .offline
+            .clone()
+            .filter(|_| !matches!(self.state, State::Live));
         let waiting = match (&self.state, offline) {
             (_, Some(why)) => Some(
                 div()
@@ -1311,7 +1466,12 @@ impl Render for DesktopView {
                     .gap(px(10.))
                     .child(kit::color_tile("power", 44.))
                     .child(div().text_size(px(14.)).text_color(theme.text).child(why))
-                    .child(div().text_size(px(12.5)).text_color(theme.text_muted).child("Comes back when it does.")),
+                    .child(
+                        div()
+                            .text_size(px(12.5))
+                            .text_color(theme.text_muted)
+                            .child("机器恢复后会自动显示。"),
+                    ),
             ),
             (State::Ended(why), None) => Some(
                 div()
@@ -1320,7 +1480,14 @@ impl Render for DesktopView {
                     .items_center()
                     .gap(px(10.))
                     .child(kit::color_tile("monitor", 44.))
-                    .child(div().max_w(px(460.)).text_center().text_size(px(13.)).text_color(theme.text_muted).child(why.clone()))
+                    .child(
+                        div()
+                            .max_w(px(460.))
+                            .text_center()
+                            .text_size(px(13.))
+                            .text_color(theme.text_muted)
+                            .child(why.clone()),
+                    )
                     .child(
                         div()
                             .flex()
@@ -1328,58 +1495,114 @@ impl Render for DesktopView {
                             // Nobody's screen: the machine's own remote desktop can sign someone in.
                             .when(self.no_screen, |d| {
                                 d.child(
-                                    Button::new("desktop-remote", crate::fleet::remote_desktop::open_label(&self.platform))
-                                        .icon("external-link")
-                                        .style(ButtonStyle::Primary)
-                                        .disabled(self.opening)
-                                        .on_click(cx.listener(|this, _, _, cx| this.open_remote(cx))),
+                                    Button::new(
+                                        "desktop-remote",
+                                        crate::fleet::remote_desktop::open_label(&self.platform),
+                                    )
+                                    .icon("external-link")
+                                    .style(ButtonStyle::Primary)
+                                    .disabled(self.opening)
+                                    .on_click(cx.listener(|this, _, _, cx| this.open_remote(cx))),
                                 )
                             })
-                            .child(Button::new("desktop-retry", "Try again").icon("refresh-cw").on_click(cx.listener(|this, _, window, cx| {
-                                this.retries = 0;
-                                this.start(window, cx);
-                                cx.notify();
-                            })))
+                            .child(
+                                Button::new("desktop-retry", "重试")
+                                    .icon("refresh-cw")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.retries = 0;
+                                        this.start(window, cx);
+                                        cx.notify();
+                                    })),
+                            )
                             // An app's window has no title bar of its own until it shows.
-                            .when(self.shows_window(), |d| d.child(Button::new("desktop-close-app", "Close").icon("x").on_click(|_, window, _| window.remove_window()))),
+                            .when(self.shows_window(), |d| {
+                                d.child(
+                                    Button::new("desktop-close-app", "关闭")
+                                        .icon("x")
+                                        .on_click(|_, window, _| window.remove_window()),
+                                )
+                            }),
                     )
                     .children(self.opened.clone().map(|(text, failed)| {
-                        div().max_w(px(460.)).text_center().text_size(px(12.5)).text_color(if failed { theme.error } else { theme.text_muted }).child(text)
+                        div()
+                            .max_w(px(460.))
+                            .text_center()
+                            .text_size(px(12.5))
+                            .text_color(if failed {
+                                theme.error
+                            } else {
+                                theme.text_muted
+                            })
+                            .child(text)
                     })),
             ),
             (State::Connecting, None) if self.resuming && self.frame.is_some() => Some(
-                div().flex().items_center().gap(px(10.)).child(spinner("desktop-resume", 16., theme.text_muted)).child(
-                    div().text_size(px(13.)).text_color(theme.text_muted).child("Reconnecting…"),
-                ),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(spinner("desktop-resume", 16., theme.text_muted))
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .text_color(theme.text_muted)
+                            .child("正在重新连接…"),
+                    ),
             ),
             _ if self.frame.is_none() => Some(
-                div().flex().items_center().gap(px(10.)).child(spinner("desktop-wait", 16., theme.text_muted)).child(
-                    div().text_size(px(13.)).text_color(theme.text_muted).child(self.status()),
-                ),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(spinner("desktop-wait", 16., theme.text_muted))
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .text_color(theme.text_muted)
+                            .child(self.status()),
+                    ),
             ),
             _ => None,
         };
         // Showing every screen: each monitor's name over its corner opens it.
         let labels = self.monitor_labels(cx);
-        let hint = self.hint.filter(|until| Instant::now() < *until && self.frame.is_some()).map(|_| {
-            let keys = if cfg!(target_os = "macos") { "⌘W" } else { "Ctrl+Shift+W" };
-            div().absolute().bottom(px(18.)).left_0().right_0().flex().justify_center().child(
+        let hint = self
+            .hint
+            .filter(|until| Instant::now() < *until && self.frame.is_some())
+            .map(|_| {
+                let keys = if cfg!(target_os = "macos") {
+                    "⌘W"
+                } else {
+                    "Ctrl+Shift+W"
+                };
                 div()
+                    .absolute()
+                    .bottom(px(18.))
+                    .left_0()
+                    .right_0()
                     .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .h(px(30.))
-                    .px(px(14.))
-                    .rounded(crate::ui::kit::corner(15.))
-                    .bg(gpui::black().opacity(0.72))
-                    .border_1()
-                    .border_color(gpui::white().opacity(0.14))
-                    .text_size(px(12.5))
-                    .text_color(gpui::white())
-                    .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(keys))
-                    .child(div().text_color(gpui::white().opacity(0.8)).child("closes this window")),
-            )
-        });
+                    .justify_center()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .h(px(30.))
+                            .px(px(14.))
+                            .rounded(crate::ui::kit::corner(15.))
+                            .bg(gpui::black().opacity(0.72))
+                            .border_1()
+                            .border_color(gpui::white().opacity(0.14))
+                            .text_size(px(12.5))
+                            .text_color(gpui::white())
+                            .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(keys))
+                            .child(
+                                div()
+                                    .text_color(gpui::white().opacity(0.8))
+                                    .child("关闭此窗口"),
+                            ),
+                    )
+            });
         div()
             .id("desktop")
             .key_context(CONTEXT)
@@ -1388,12 +1611,25 @@ impl Render for DesktopView {
             .relative()
             .bg(gpui::black())
             // An app's window: the pointer shaped as it is there.
-            .cursor(if self.shows_window() { self.pointer } else { gpui::CursorStyle::Arrow })
+            .cursor(if self.shows_window() {
+                self.pointer
+            } else {
+                gpui::CursorStyle::Arrow
+            })
             .child(picture)
             .children(labels)
             .children(hint)
             // Over the last picture, dimmed: it's no longer live.
-            .children(waiting.map(|w| div().absolute().inset_0().flex().items_center().justify_center().when(self.frame.is_some(), |d| d.bg(gpui::black().opacity(0.72))).child(w)))
+            .children(waiting.map(|w| {
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .when(self.frame.is_some(), |d| d.bg(gpui::black().opacity(0.72)))
+                    .child(w)
+            }))
             .on_mouse_move(cx.listener(Self::mouse_move))
             .on_mouse_down(
                 MouseButton::Left,
@@ -1408,8 +1644,18 @@ impl Render for DesktopView {
                     this.mouse_button(e.button, e.position, true, w, cx)
                 }),
             )
-            .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, w, cx| this.mouse_button(e.button, e.position, true, w, cx)))
-            .on_mouse_down(MouseButton::Middle, cx.listener(|this, e: &MouseDownEvent, w, cx| this.mouse_button(e.button, e.position, true, w, cx)))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, e: &MouseDownEvent, w, cx| {
+                    this.mouse_button(e.button, e.position, true, w, cx)
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(|this, e: &MouseDownEvent, w, cx| {
+                    this.mouse_button(e.button, e.position, true, w, cx)
+                }),
+            )
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|this, e: &MouseUpEvent, w, cx| {
@@ -1418,8 +1664,18 @@ impl Render for DesktopView {
                     }
                 }),
             )
-            .on_mouse_up(MouseButton::Right, cx.listener(|this, e: &MouseUpEvent, w, cx| this.mouse_button(e.button, e.position, false, w, cx)))
-            .on_mouse_up(MouseButton::Middle, cx.listener(|this, e: &MouseUpEvent, w, cx| this.mouse_button(e.button, e.position, false, w, cx)))
+            .on_mouse_up(
+                MouseButton::Right,
+                cx.listener(|this, e: &MouseUpEvent, w, cx| {
+                    this.mouse_button(e.button, e.position, false, w, cx)
+                }),
+            )
+            .on_mouse_up(
+                MouseButton::Middle,
+                cx.listener(|this, e: &MouseUpEvent, w, cx| {
+                    this.mouse_button(e.button, e.position, false, w, cx)
+                }),
+            )
             .on_scroll_wheel(cx.listener(Self::scroll))
             .on_modifiers_changed(cx.listener(|this, e: &ModifiersChangedEvent, _, cx| {
                 if e.modifiers.shift != this.held.shift {
@@ -1431,7 +1687,11 @@ impl Render for DesktopView {
                 // ⌘W closes an app's window here, as any window here (Ctrl+Shift+W
                 // off a Mac: Ctrl+W is the app's); the app goes on there.
                 let m = e.keystroke.modifiers;
-                let close = if cfg!(target_os = "macos") { m.platform && !m.shift } else { m.control && m.shift };
+                let close = if cfg!(target_os = "macos") {
+                    m.platform && !m.shift
+                } else {
+                    m.control && m.shift
+                };
                 if this.shows_window() && close && e.keystroke.key.eq_ignore_ascii_case("w") {
                     cx.stop_propagation();
                     // The machine was told those keys are down: not left so.
@@ -1442,12 +1702,19 @@ impl Render for DesktopView {
                 // What this keyboard types with Option goes to the input method,
                 // then `type_text`: the character itself, not the key, as the
                 // machine's own layout may have it elsewhere or not at all.
-                if cfg!(target_os = "macos") && keys::option_types_text(&e.keystroke, cx.keyboard_layout().id()) {
+                if cfg!(target_os = "macos")
+                    && keys::option_types_text(&e.keystroke, cx.keyboard_layout().id())
+                {
                     // Now, not when it's typed: a dead key types nothing yet,
                     // and Option let go after it isn't Alt pressed and let go.
                     this.alt_for_typing();
                     // A dead key held down has nothing to repeat.
-                    if e.is_held && e.keystroke.key_char.as_ref().is_some_and(|c| c.ends_with('\u{a0}')) {
+                    if e.is_held
+                        && e.keystroke
+                            .key_char
+                            .as_ref()
+                            .is_some_and(|c| c.ends_with('\u{a0}'))
+                    {
                         cx.stop_propagation();
                     }
                     return;
@@ -1457,10 +1724,15 @@ impl Render for DesktopView {
                     return;
                 }
                 this.alt_needed();
-                this.modifiers(modifiers_for_key(&e.keystroke, this.held.shift), option_may_type(cx));
+                this.modifiers(
+                    modifiers_for_key(&e.keystroke, this.held.shift),
+                    option_may_type(cx),
+                );
                 this.key(&e.keystroke.key, true, cx)
             }))
-            .on_key_up(cx.listener(|this, e: &KeyUpEvent, _, cx| this.key(&e.keystroke.key, false, cx)))
+            .on_key_up(
+                cx.listener(|this, e: &KeyUpEvent, _, cx| this.key(&e.keystroke.key, false, cx)),
+            )
     }
 }
 
@@ -1486,7 +1758,14 @@ fn key_event(sym: u32, down: bool) -> Value {
 /// looks like Shift tapped (it switches some input methods).
 fn modifiers_for_key(stroke: &gpui::Keystroke, shift_told: bool) -> Modifiers {
     let character = keysym(&stroke.key).is_some_and(is_character);
-    Modifiers { shift: if character { shift_told } else { stroke.modifiers.shift }, ..stroke.modifiers }
+    Modifiers {
+        shift: if character {
+            shift_told
+        } else {
+            stroke.modifiers.shift
+        },
+        ..stroke.modifiers
+    }
 }
 
 /// A character that's a dead key on some Mac layouts, and an ordinary key on
@@ -1495,7 +1774,11 @@ fn modifiers_for_key(stroke: &gpui::Keystroke, shift_told: bool) -> Modifiers {
 /// or what they make (`è`) through `DesktopInput`.
 fn may_wait_for_next_key(stroke: &gpui::Keystroke) -> bool {
     let m = &stroke.modifiers;
-    !m.control && !m.platform && !m.alt && !m.function && matches!(stroke.key.as_str(), "`" | "´" | "^" | "¨" | "~")
+    !m.control
+        && !m.platform
+        && !m.alt
+        && !m.function
+        && matches!(stroke.key.as_str(), "`" | "´" | "^" | "¨" | "~")
 }
 
 fn option_may_type(cx: &App) -> bool {
@@ -1512,52 +1795,102 @@ pub fn toolbar(view: &Entity<DesktopView>, extra: Vec<AnyElement>, cx: &App) -> 
 }
 
 /// The toolbar, with `menu` opening a monitor's menu on right-click.
-pub fn toolbar_with_menu(view: &Entity<DesktopView>, extra: Vec<AnyElement>, menu: Option<DisplayMenu>, cx: &App) -> AnyElement {
+pub fn toolbar_with_menu(
+    view: &Entity<DesktopView>,
+    extra: Vec<AnyElement>,
+    menu: Option<DisplayMenu>,
+    cx: &App,
+) -> AnyElement {
     let theme = cx.theme();
     let (status, via, machine, shown, engine) = {
         let v = view.read(cx);
-        (v.status(), v.via().to_string(), v.machine.clone(), v.display.clone(), v.engine.clone())
+        (
+            v.status(),
+            v.via().to_string(),
+            v.machine.clone(),
+            v.display.clone(),
+            v.engine.clone(),
+        )
     };
     // Its monitors, when it has more than one: pick the one to show (none
     // for an app's window).
     let app_window = shown.as_deref().is_some_and(|d| d.starts_with("window:"));
     let displays = match app_window {
         true => Vec::new(),
-        false => engine.current().machines.iter().find(|m| m.id == machine).map(|m| m.displays.clone()).unwrap_or_default(),
+        false => engine
+            .current()
+            .machines
+            .iter()
+            .find(|m| m.id == machine)
+            .map(|m| m.displays.clone())
+            .unwrap_or_default(),
     };
     // Shown unless another is picked: the main monitor.
-    let default = displays.iter().find(|d| d.main && d.id != "all").or_else(|| displays.iter().find(|d| d.id != "all")).map(|d| d.id.clone());
+    let default = displays
+        .iter()
+        .find(|d| d.main && d.id != "all")
+        .or_else(|| displays.iter().find(|d| d.id != "all"))
+        .map(|d| d.id.clone());
     let showing = shown.or(default);
     let monitors = (displays.len() > 1).then(|| {
-        div().flex().gap(px(2.)).p(px(2.)).rounded(crate::ui::kit::corner(7.)).bg(theme.element).children(displays.iter().map(|d| {
-            let (on, id, view) = (showing.as_deref() == Some(d.id.as_str()), d.id.clone(), view.clone());
-            let right_click = menu.clone().filter(|_| d.id != "all").map(|menu| {
-                let (machine, display) = (machine.clone(), d.id.clone());
-                move |e: &MouseDownEvent, window: &mut Window, cx: &mut App| menu(&machine, &display, e.position, window, cx)
-            });
-            let name = if d.name.chars().count() > 18 { format!("{}…", d.name.chars().take(17).collect::<String>()) } else { d.name.clone() };
-            div()
-                .id(SharedString::from(format!("disp-{}", d.id)))
-                .px(px(8.))
-                .h(px(22.))
-                .flex()
-                .items_center()
-                .gap(px(5.))
-                .rounded(crate::ui::kit::corner(5.))
-                .cursor_pointer()
-                .text_size(px(11.5))
-                .text_color(if on { theme.text } else { theme.text_placeholder })
-                .when(on, |d| d.bg(theme.element_selected))
-                .when(!on, |d| d.hover(|st| st.bg(theme.ghost_hover)))
-                .when(d.is_virtual, |el| el.child(kit::dot(theme.accent, 5.)).tooltip(|window, cx| kit::Tooltip::view("Virtual monitor".into(), window, cx)))
-                .child(name)
-                .when_some(right_click, |el, f| el.on_mouse_down(MouseButton::Right, f))
-                .on_click(move |_, window, cx| view.update(cx, |v, cx| v.set_display(Some(id.clone()), window, cx)))
-        }))
+        div()
+            .flex()
+            .gap(px(2.))
+            .p(px(2.))
+            .rounded(crate::ui::kit::corner(7.))
+            .bg(theme.element)
+            .children(displays.iter().map(|d| {
+                let (on, id, view) = (
+                    showing.as_deref() == Some(d.id.as_str()),
+                    d.id.clone(),
+                    view.clone(),
+                );
+                let right_click = menu.clone().filter(|_| d.id != "all").map(|menu| {
+                    let (machine, display) = (machine.clone(), d.id.clone());
+                    move |e: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                        menu(&machine, &display, e.position, window, cx)
+                    }
+                });
+                let name = if d.name.chars().count() > 18 {
+                    format!("{}…", d.name.chars().take(17).collect::<String>())
+                } else {
+                    d.name.clone()
+                };
+                div()
+                    .id(SharedString::from(format!("disp-{}", d.id)))
+                    .px(px(8.))
+                    .h(px(22.))
+                    .flex()
+                    .items_center()
+                    .gap(px(5.))
+                    .rounded(crate::ui::kit::corner(5.))
+                    .cursor_pointer()
+                    .text_size(px(11.5))
+                    .text_color(if on {
+                        theme.text
+                    } else {
+                        theme.text_placeholder
+                    })
+                    .when(on, |d| d.bg(theme.element_selected))
+                    .when(!on, |d| d.hover(|st| st.bg(theme.ghost_hover)))
+                    .when(d.is_virtual, |el| {
+                        el.child(kit::dot(theme.accent, 5.)).tooltip(|window, cx| {
+                            kit::Tooltip::view("虚拟显示器".into(), window, cx)
+                        })
+                    })
+                    .child(name)
+                    .when_some(right_click, |el, f| el.on_mouse_down(MouseButton::Right, f))
+                    .on_click(move |_, window, cx| {
+                        view.update(cx, |v, cx| v.set_display(Some(id.clone()), window, cx))
+                    })
+            }))
     });
     // The monitor shown: its size (720p · 1080p · 1440p · 4K, the ones it
     // has) and scale (100% · 200%), set on the machine.
-    let screen = showing.as_deref().filter(|id| *id != "all").and_then(|id| displays.iter().find(|d| d.id == id));
+    let screen = showing
+        .as_deref()
+        .filter(|id| *id != "all")
+        .and_then(|id| displays.iter().find(|d| d.id == id));
     let chip = |id: String, label: String, on: bool, tip: &'static str| {
         div()
             .id(SharedString::from(id))
@@ -1568,16 +1901,33 @@ pub fn toolbar_with_menu(view: &Entity<DesktopView>, extra: Vec<AnyElement>, men
             .rounded(crate::ui::kit::corner(5.))
             .cursor_pointer()
             .text_size(px(11.5))
-            .text_color(if on { theme.text } else { theme.text_placeholder })
+            .text_color(if on {
+                theme.text
+            } else {
+                theme.text_placeholder
+            })
             .when(on, |d| d.bg(theme.element_selected))
             .when(!on, |d| d.hover(|st| st.bg(theme.ghost_hover)))
             .tooltip(move |window, cx| kit::Tooltip::view(tip.into(), window, cx))
             .child(label)
     };
-    let group = |chips: Vec<gpui::Stateful<gpui::Div>>| div().flex_none().flex().gap(px(2.)).p(px(2.)).rounded(crate::ui::kit::corner(7.)).bg(theme.element).children(chips);
+    let group = |chips: Vec<gpui::Stateful<gpui::Div>>| {
+        div()
+            .flex_none()
+            .flex()
+            .gap(px(2.))
+            .p(px(2.))
+            .rounded(crate::ui::kit::corner(7.))
+            .bg(theme.element)
+            .children(chips)
+    };
     let sizes = screen.and_then(|d| {
         let current = (d.width.round() as u32, d.height.round() as u32);
-        let mut choices: Vec<((u32, u32), String)> = SIZES.iter().filter(|(size, _)| d.any_size || d.modes.contains(size)).map(|(size, label)| (*size, label.to_string())).collect();
+        let mut choices: Vec<((u32, u32), String)> = SIZES
+            .iter()
+            .filter(|(size, _)| d.any_size || d.modes.contains(size))
+            .map(|(size, label)| (*size, label.to_string()))
+            .collect();
         if !choices.iter().any(|(size, _)| *size == current) {
             choices.push((current, format!("{}×{}", current.0, current.1)));
             choices.sort_by_key(|((w, h), _)| w * h);
@@ -1588,25 +1938,49 @@ pub fn toolbar_with_menu(view: &Entity<DesktopView>, extra: Vec<AnyElement>, men
                     .into_iter()
                     .map(|(size, label)| {
                         let (view, id) = (view.clone(), d.id.clone());
-                        chip(format!("size-{}x{}", size.0, size.1), label, size == current, "The monitor's resolution")
-                            .on_click(move |_, window, cx| view.update(cx, |v, cx| v.change_display(id.clone(), Some(size), None, window, cx)))
+                        chip(
+                            format!("size-{}x{}", size.0, size.1),
+                            label,
+                            size == current,
+                            "显示器分辨率",
+                        )
+                        .on_click(move |_, window, cx| {
+                            view.update(cx, |v, cx| {
+                                v.change_display(id.clone(), Some(size), None, window, cx)
+                            })
+                        })
                     })
                     .collect(),
             )
         })
     });
-    let scales = screen.filter(|d| [1., 2.].iter().all(|s| d.scales.iter().any(|x| (x - s).abs() < 0.01))).map(|d| {
-        group(
-            [(1., "100%"), (2., "200%")]
-                .into_iter()
-                .map(|(scale, label)| {
-                    let (view, id) = (view.clone(), d.id.clone());
-                    chip(format!("scale-{label}"), label.to_string(), (d.scale - scale).abs() < 0.01, "How big things are (200%: twice as big, just as sharp)")
-                        .on_click(move |_, window, cx| view.update(cx, |v, cx| v.change_display(id.clone(), None, Some(scale), window, cx)))
-                })
-                .collect(),
-        )
-    });
+    let scales = screen
+        .filter(|d| {
+            [1., 2.]
+                .iter()
+                .all(|s| d.scales.iter().any(|x| (x - s).abs() < 0.01))
+        })
+        .map(|d| {
+            group(
+                [(1., "100%"), (2., "200%")]
+                    .into_iter()
+                    .map(|(scale, label)| {
+                        let (view, id) = (view.clone(), d.id.clone());
+                        chip(
+                            format!("scale-{label}"),
+                            label.to_string(),
+                            (d.scale - scale).abs() < 0.01,
+                            "界面缩放（200%：尺寸翻倍，保持清晰）",
+                        )
+                        .on_click(move |_, window, cx| {
+                            view.update(cx, |v, cx| {
+                                v.change_display(id.clone(), None, Some(scale), window, cx)
+                            })
+                        })
+                    })
+                    .collect(),
+            )
+        });
     div()
         .flex()
         .flex_none()
@@ -1627,9 +2001,30 @@ pub fn toolbar_with_menu(view: &Entity<DesktopView>, extra: Vec<AnyElement>, men
                 .items_center()
                 .gap(px(10.))
                 .child(kit::color_icon(&theme, "monitor", 14., theme.text_muted))
-                .child(div().flex_none().text_size(px(12.5)).text_color(theme.text_muted).child(status))
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(12.5))
+                        .text_color(theme.text_muted)
+                        .child(status),
+                )
                 .when(!via.is_empty(), |d| {
-                    d.child(div().flex_none().flex().items_center().gap(px(5.)).text_size(px(12.)).text_color(theme.text_placeholder).child(kit::color_icon(&theme, "network", 12., theme.text_placeholder)).child(via))
+                    d.child(
+                        div()
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .gap(px(5.))
+                            .text_size(px(12.))
+                            .text_color(theme.text_placeholder)
+                            .child(kit::color_icon(
+                                &theme,
+                                "network",
+                                12.,
+                                theme.text_placeholder,
+                            ))
+                            .child(via),
+                    )
                 }),
         )
         .children(monitors.map(|m| m.flex_none()))
@@ -1666,10 +2061,16 @@ pub struct DesktopWindow {
 impl Render for DesktopWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.app {
-            return div().relative().size_full().bg(gpui::black()).child(self.view.clone()).children(super::frame::resize_edges(window)).into_any_element();
+            return div()
+                .relative()
+                .size_full()
+                .bg(gpui::black())
+                .child(self.view.clone())
+                .children(super::frame::resize_edges(window))
+                .into_any_element();
         }
         let full = window.is_fullscreen();
-        let button = Button::new("desktop-fullscreen", if full { "Exit full screen" } else { "Full screen" })
+        let button = Button::new("desktop-fullscreen", if full { "退出全屏" } else { "全屏" })
             .style(ButtonStyle::Ghost)
             .icon(if full { "minimize" } else { "maximize" })
             .on_click(|_, window, _| window.toggle_fullscreen())
@@ -1685,14 +2086,20 @@ impl Render for DesktopWindow {
             .flex()
             .flex_col()
             .bg(cx.theme().canvas)
-            .when(super::frame::bordered(window), |d| d.border_1().border_color(cx.theme().border))
+            .when(super::frame::bordered(window), |d| {
+                d.border_1().border_color(cx.theme().border)
+            })
             // Room for the traffic lights on macOS.
             .when(cfg!(target_os = "macos") && !full, |d| d.pt(px(28.)))
             .child(
                 div()
                     .when(title_bar, |d| {
-                        d.on_mouse_down(MouseButton::Left, |e: &MouseDownEvent, window, _| super::title_bar_press(e, window))
-                            .on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, window, _| super::frame::title_bar_menu(e, window))
+                        d.on_mouse_down(MouseButton::Left, |e: &MouseDownEvent, window, _| {
+                            super::title_bar_press(e, window)
+                        })
+                        .on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, window, _| {
+                            super::frame::title_bar_menu(e, window)
+                        })
                     })
                     .child(toolbar(&self.view, extra, cx)),
             )
@@ -1703,14 +2110,24 @@ impl Render for DesktopWindow {
 }
 
 /// Opens a machine's desktop in its own window.
-pub fn open_window(engine: Arc<Engine>, machine_id: String, display: Option<String>, name: String, cx: &mut App) {
+pub fn open_window(
+    engine: Arc<Engine>,
+    machine_id: String,
+    display: Option<String>,
+    name: String,
+    cx: &mut App,
+) {
     let bounds = Bounds::centered(None, gpui::size(px(1440.), px(900.)), cx);
     let title = format!("{name} · Desktop");
     let options = gpui::WindowOptions {
         window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-        titlebar: Some(gpui::TitlebarOptions { title: Some(title.clone().into()), appears_transparent: cfg!(target_os = "macos"), traffic_light_position: None }),
+        titlebar: Some(gpui::TitlebarOptions {
+            title: Some(title.clone().into()),
+            appears_transparent: cfg!(target_os = "macos"),
+            traffic_light_position: None,
+        }),
         window_min_size: Some(gpui::size(px(480.), px(320.))),
-        app_id: Some("muxin".into()),
+        app_id: Some("kstudio".into()),
         window_decorations: super::frame::requested(),
         ..Default::default()
     };
@@ -1720,10 +2137,20 @@ pub fn open_window(engine: Arc<Engine>, machine_id: String, display: Option<Stri
         super::theme::apply(window, cx);
         let view = cx.new(|cx| DesktopView::showing(engine, machine_id, display, window, cx));
         window.focus(&view.focus_handle(cx));
-        cx.new(|_| DesktopWindow { view, app: false, sized: false, shown: None, buttons_hidden: false, settling: None, last_size: None, fit: None, _subscriptions: Vec::new() })
+        cx.new(|_| DesktopWindow {
+            view,
+            app: false,
+            sized: false,
+            shown: None,
+            buttons_hidden: false,
+            settling: None,
+            last_size: None,
+            fit: None,
+            _subscriptions: Vec::new(),
+        })
     });
     if let Err(e) = opened {
-        tracing::warn!("couldn't open the desktop window: {e:#}");
+        tracing::warn!("无法打开桌面窗口：{e:#}");
     }
 }
 
@@ -1737,8 +2164,12 @@ fn hide_window_buttons(window: &Window, hidden: bool) {
         use objc::runtime::{NO, Object, YES};
         use objc::{msg_send, sel, sel_impl};
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        let Ok(handle) = HasWindowHandle::window_handle(window) else { return };
-        let RawWindowHandle::AppKit(h) = handle.as_raw() else { return };
+        let Ok(handle) = HasWindowHandle::window_handle(window) else {
+            return;
+        };
+        let RawWindowHandle::AppKit(h) = handle.as_raw() else {
+            return;
+        };
         let view = h.ns_view.as_ptr() as *mut Object;
         let ns_window: *mut Object = msg_send![view, window];
         if ns_window.is_null() {
@@ -1760,8 +2191,13 @@ fn hide_window_buttons(window: &Window, hidden: bool) {
 /// app's window bigger than the screen here shows smaller, rather than cut off
 /// with bars beside it. (The screen less room for the menu bar and Dock.)
 fn fit_on_screen(window: &Window, cx: &App, (w, h): (f32, f32)) -> (f32, f32) {
-    let Some(screen) = window.display(cx).map(|d| d.bounds()) else { return (w.round(), h.round()) };
-    let (room_w, room_h) = (f32::from(screen.size.width) * 0.95, f32::from(screen.size.height) - 90.);
+    let Some(screen) = window.display(cx).map(|d| d.bounds()) else {
+        return (w.round(), h.round());
+    };
+    let (room_w, room_h) = (
+        f32::from(screen.size.width) * 0.95,
+        f32::from(screen.size.height) - 90.,
+    );
     let k = (room_w / w.max(1.)).min(room_h / h.max(1.)).min(1.);
     ((w * k).round(), (h * k).round())
 }
@@ -1769,77 +2205,121 @@ fn fit_on_screen(window: &Window, cx: &App, (w, h): (f32, f32)) -> (f32, f32) {
 /// Opens an app's window from a machine as a window of its own here, as big
 /// as it is there, with nothing around it but its own title bar: dragging
 /// that moves this window, and resizing either one resizes the other.
-pub fn open_app_window(engine: Arc<Engine>, machine_id: String, app: crate::fleet::desktop::AppWindowInfo, machine_name: String, cx: &mut App) {
+pub fn open_app_window(
+    engine: Arc<Engine>,
+    machine_id: String,
+    app: crate::fleet::desktop::AppWindowInfo,
+    machine_name: String,
+    cx: &mut App,
+) {
     // Its size there (until its stream says how much Windows scales it up).
-    let guess = gpui::size(px((app.width as f32).clamp(480., 1600.)), px((app.height as f32).clamp(320., 1000.)));
+    let guess = gpui::size(
+        px((app.width as f32).clamp(480., 1600.)),
+        px((app.height as f32).clamp(320., 1000.)),
+    );
     let bounds = Bounds::centered(None, guess, cx);
     let title = format!("{} · {machine_name}", app.title);
     let options = gpui::WindowOptions {
         window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-        titlebar: Some(gpui::TitlebarOptions { title: Some(title.clone().into()), appears_transparent: cfg!(target_os = "macos"), traffic_light_position: None }),
+        titlebar: Some(gpui::TitlebarOptions {
+            title: Some(title.clone().into()),
+            appears_transparent: cfg!(target_os = "macos"),
+            traffic_light_position: None,
+        }),
         window_min_size: Some(gpui::size(px(320.), px(240.))),
-        app_id: Some("muxin".into()),
+        app_id: Some("kstudio".into()),
         window_decorations: super::frame::requested(),
         ..Default::default()
     };
     let opened = cx.open_window(options, |window, cx| {
         window.set_window_title(&title);
         super::theme::apply(window, cx);
-        let view = cx.new(|cx| DesktopView::showing(engine, machine_id, Some(app.display()), window, cx));
+        let view =
+            cx.new(|cx| DesktopView::showing(engine, machine_id, Some(app.display()), window, cx));
         window.focus(&view.focus_handle(cx));
         cx.new(|cx| {
             // Once its stream says how big it is and what it's called now: that,
             // here. Later, when it changes size there by itself (maximized, or
             // kept from getting as small as asked): the same here.
-            let started = cx.observe_in(&view, window, move |this: &mut DesktopWindow, view, window, cx| {
-                let v = view.read(cx);
-                // Closed there: closed here.
-                if v.closed() {
-                    window.remove_window();
-                    return;
-                }
-                // macOS's own buttons only while the app isn't showing (connecting, failed).
-                if this.buttons_hidden != v.live() {
-                    this.buttons_hidden = v.live();
-                    hide_window_buttons(window, this.buttons_hidden);
-                }
-                let (Some((w, h)), Some(app)) = (v.app_size(), v.app()) else { return };
-                let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).abs() < 4. && (a.1 - b.1).abs() < 4.;
-                let follow = match (this.sized, this.shown) {
-                    (false, _) => {
-                        if !app.title.is_empty() {
-                            window.set_window_title(&format!("{} · {machine_name}", app.title));
-                        }
-                        true
+            let started = cx.observe_in(
+                &view,
+                window,
+                move |this: &mut DesktopWindow, view, window, cx| {
+                    let v = view.read(cx);
+                    // Closed there: closed here.
+                    if v.closed() {
+                        window.remove_window();
+                        return;
                     }
-                    (true, Some(shown)) => !near(shown, (w, h)) && !v.asked().is_some_and(|a| near(a, (w, h))) && !window.is_fullscreen(),
-                    (true, None) => false,
-                };
-                (this.sized, this.shown) = (true, Some((w, h)));
-                if follow {
-                    this.settling = Some(std::time::Instant::now() + Duration::from_millis(800));
-                    let (w, h) = fit_on_screen(window, cx, (w, h));
-                    window.resize(gpui::size(px(w), px(h)));
-                }
-            });
+                    // macOS's own buttons only while the app isn't showing (connecting, failed).
+                    if this.buttons_hidden != v.live() {
+                        this.buttons_hidden = v.live();
+                        hide_window_buttons(window, this.buttons_hidden);
+                    }
+                    let (Some((w, h)), Some(app)) = (v.app_size(), v.app()) else {
+                        return;
+                    };
+                    let near = |a: (f32, f32), b: (f32, f32)| {
+                        (a.0 - b.0).abs() < 4. && (a.1 - b.1).abs() < 4.
+                    };
+                    let follow = match (this.sized, this.shown) {
+                        (false, _) => {
+                            if !app.title.is_empty() {
+                                window.set_window_title(&format!("{} · {machine_name}", app.title));
+                            }
+                            true
+                        }
+                        (true, Some(shown)) => {
+                            !near(shown, (w, h))
+                                && !v.asked().is_some_and(|a| near(a, (w, h)))
+                                && !window.is_fullscreen()
+                        }
+                        (true, None) => false,
+                    };
+                    (this.sized, this.shown) = (true, Some((w, h)));
+                    if follow {
+                        this.settling =
+                            Some(std::time::Instant::now() + Duration::from_millis(800));
+                        let (w, h) = fit_on_screen(window, cx, (w, h));
+                        window.resize(gpui::size(px(w), px(h)));
+                    }
+                },
+            );
             // Resized here: the same there, once the resizing stops.
-            let resized = cx.observe_window_bounds(window, |this: &mut DesktopWindow, window, cx| {
-                let size = window.bounds().size;
-                let moved = this.last_size.replace(size) == Some(size);
-                if moved || !this.sized || window.is_fullscreen() || this.settling.is_some_and(|t| std::time::Instant::now() < t) {
-                    return;
-                }
-                let view = this.view.clone();
-                this.fit = Some(cx.spawn_in(window, async move |_, cx| {
-                    cx.background_executor().timer(Duration::from_millis(250)).await;
-                    let _ = view.update(cx, |v, _| v.fit_app());
-                }));
-            });
-            DesktopWindow { view, app: true, sized: false, shown: None, buttons_hidden: false, settling: None, last_size: None, fit: None, _subscriptions: vec![started, resized] }
+            let resized =
+                cx.observe_window_bounds(window, |this: &mut DesktopWindow, window, cx| {
+                    let size = window.bounds().size;
+                    let moved = this.last_size.replace(size) == Some(size);
+                    if moved
+                        || !this.sized
+                        || window.is_fullscreen()
+                        || this.settling.is_some_and(|t| std::time::Instant::now() < t)
+                    {
+                        return;
+                    }
+                    let view = this.view.clone();
+                    this.fit = Some(cx.spawn_in(window, async move |_, cx| {
+                        cx.background_executor()
+                            .timer(Duration::from_millis(250))
+                            .await;
+                        let _ = view.update(cx, |v, _| v.fit_app());
+                    }));
+                });
+            DesktopWindow {
+                view,
+                app: true,
+                sized: false,
+                shown: None,
+                buttons_hidden: false,
+                settling: None,
+                last_size: None,
+                fit: None,
+                _subscriptions: vec![started, resized],
+            }
         })
     });
     if let Err(e) = opened {
-        tracing::warn!("couldn't open the app's window: {e:#}");
+        tracing::warn!("无法打开应用窗口：{e:#}");
     }
 }
 
@@ -1852,7 +2332,15 @@ mod tests {
 
     /// As GPUI reports it on a Mac: Shift taken off, the key named what it types.
     fn stroke(key: &str, control: bool, platform: bool) -> gpui::Keystroke {
-        gpui::Keystroke { modifiers: Modifiers { control, platform, ..Default::default() }, key: key.into(), key_char: None }
+        gpui::Keystroke {
+            modifiers: Modifiers {
+                control,
+                platform,
+                ..Default::default()
+            },
+            key: key.into(),
+            key_char: None,
+        }
     }
 
     #[test]
@@ -1860,25 +2348,53 @@ mod tests {
         for key in ["@", "/", "2", "#", "+", "ö", "Ö", "§", "ß", "\\", "}"] {
             assert!(is_character(keysym(key).unwrap()), "{key}");
         }
-        for key in ["a", "z", "space", "enter", "tab", "left", "f4", "shift", "backspace"] {
+        for key in [
+            "a",
+            "z",
+            "space",
+            "enter",
+            "tab",
+            "left",
+            "f4",
+            "shift",
+            "backspace",
+        ] {
             assert!(!is_character(keysym(key).unwrap()), "{key}");
         }
     }
 
     #[test]
     fn a_characters_key_says_so_only_when_it_goes_down() {
-        assert_eq!(key_event(0x40, true), json!({ "t": "key", "keysym": 0x40, "down": true, "char": true }));
-        assert_eq!(key_event(0x40, false), json!({ "t": "key", "keysym": 0x40, "down": false }));
-        assert_eq!(key_event('a' as u32, true), json!({ "t": "key", "keysym": 'a' as u32, "down": true }));
-        assert_eq!(key_event(0xff0d, true), json!({ "t": "key", "keysym": 0xff0d, "down": true }));
+        assert_eq!(
+            key_event(0x40, true),
+            json!({ "t": "key", "keysym": 0x40, "down": true, "char": true })
+        );
+        assert_eq!(
+            key_event(0x40, false),
+            json!({ "t": "key", "keysym": 0x40, "down": false })
+        );
+        assert_eq!(
+            key_event('a' as u32, true),
+            json!({ "t": "key", "keysym": 'a' as u32, "down": true })
+        );
+        assert_eq!(
+            key_event(0xff0d, true),
+            json!({ "t": "key", "keysym": 0xff0d, "down": true })
+        );
     }
 
     #[test]
     fn shift_stays_as_the_machine_knows_it_for_a_character() {
         // Shift+2 on a US keyboard, Shift+7 on a German one: GPUI says `@` and `/`, no Shift.
         for key in ["@", "/"] {
-            assert!(modifiers_for_key(&stroke(key, false, false), true).shift, "{key}");
-            assert!(!modifiers_for_key(&stroke(key, false, false), false).shift, "{key}");
+            assert!(
+                modifiers_for_key(&stroke(key, false, false), true).shift,
+                "{key}"
+            );
+            assert!(
+                !modifiers_for_key(&stroke(key, false, false), false).shift,
+                "{key}"
+            );
         }
         // With a shortcut too: ⌃⇧2, ⌘⇧3. The rest stays.
         let m = modifiers_for_key(&stroke("@", true, false), true);
@@ -1918,15 +2434,34 @@ mod tests {
     #[test]
     fn characters_on_option_go_as_text_and_the_rest_as_keys() {
         // As GPUI reports them on a Mac: key_char is what the layout types.
-        for (key, text) in [("l", "@"), ("5", "["), ("6", "]"), ("8", "{"), ("9", "}"), ("7", "|"), ("/", "\\"), ("e", "€"), ("n", "~\u{a0}")] {
-            assert!(keys::option_types_text(&option(key, Some(text)), GERMAN), "{key}");
+        for (key, text) in [
+            ("l", "@"),
+            ("5", "["),
+            ("6", "]"),
+            ("8", "{"),
+            ("9", "}"),
+            ("7", "|"),
+            ("/", "\\"),
+            ("e", "€"),
+            ("n", "~\u{a0}"),
+        ] {
+            assert!(
+                keys::option_types_text(&option(key, Some(text)), GERMAN),
+                "{key}"
+            );
         }
         // Alt's own shortcuts on a German keyboard: these have no character.
         for key in ["tab", "f4", "left", "backspace", "escape"] {
-            assert!(!keys::option_types_text(&option(key, None), GERMAN), "{key}");
+            assert!(
+                !keys::option_types_text(&option(key, None), GERMAN),
+                "{key}"
+            );
         }
         for (key, text) in [("enter", "\n"), ("space", " ")] {
-            assert!(!keys::option_types_text(&option(key, Some(text)), GERMAN), "{key}");
+            assert!(
+                !keys::option_types_text(&option(key, Some(text)), GERMAN),
+                "{key}"
+            );
         }
         // Fn+Option+letter stays Alt+letter there, which GPUI reports with no key_char.
         let mut with_fn = gpui::Keystroke::parse("fn-alt-f").unwrap();
@@ -1934,7 +2469,10 @@ mod tests {
         assert!(!keys::option_types_text(&with_fn, GERMAN));
         // On a US keyboard Option+letter is Alt+letter, whatever macOS has on it.
         for (key, text) in [("f", "ƒ"), ("l", "¬"), ("d", "∂"), ("5", "∞")] {
-            assert!(!keys::option_types_text(&option(key, Some(text)), US), "{key}");
+            assert!(
+                !keys::option_types_text(&option(key, Some(text)), US),
+                "{key}"
+            );
         }
     }
 

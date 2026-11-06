@@ -1,5 +1,5 @@
-//! A command running on a machine, the way Muxin starts it there: `ssh`
-//! on most computers, Muxin's own ssh client where no program can be started
+//! A command running on a machine, the way KStudio starts it there: `ssh`
+//! on most computers, KStudio's own ssh client where no program can be started
 //! (an iPad, see `ssh.rs`). Either one is read and written as a child process.
 
 use std::pin::Pin;
@@ -24,7 +24,10 @@ pub enum Child {
 impl Child {
     /// Starts a program here, with its stdin, stdout and stderr piped.
     pub fn local(mut cmd: Command) -> std::io::Result<Child> {
-        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+        cmd.stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
         cmd.spawn().map(Child::Process)
     }
 
@@ -91,7 +94,7 @@ impl Child {
 }
 
 /// Starts `command` on a machine, as `ssh <machine> <command>`: with the
-/// `ssh` program, or on an iPad with Muxin's own client. Errors say "ssh"
+/// `ssh` program, or on an iPad with KStudio's own client. Errors say "ssh"
 /// and why, in ssh's words where there are some.
 pub async fn ssh(spec: &MachineSpec, command: &str) -> Result<Child, String> {
     #[cfg(target_os = "ios")]
@@ -102,6 +105,6 @@ pub async fn ssh(spec: &MachineSpec, command: &str) -> Result<Child, String> {
     {
         let mut cmd = Command::new("ssh");
         cmd.args(crate::probe::ssh_args(spec)).arg(command);
-        Child::local(cmd).map_err(|e| format!("Couldn't run ssh: {e}"))
+        Child::local(cmd).map_err(|e| format!("无法运行 SSH：{e}"))
     }
 }

@@ -1,4 +1,4 @@
-//! `muxen-agent clip`: this machine's clipboard, shared with the app. Frames
+//! `kstudio-agent clip`: this machine's clipboard, shared with the app. Frames
 //! on stdin set it (text); frames on stdout say it changed (text copied here).
 //! Linux: owns and watches the X clipboard (needs a desktop session). macOS:
 //! pbcopy and pbpaste. A password manager's copies aren't sent (each system
@@ -29,14 +29,20 @@ pub fn run() -> i32 {
     thread::spawn(move || {
         let mut stdin = io::stdin().lock();
         while let Ok((kind, payload)) = crate::proto::read_frame(&mut stdin) {
-            if kind == CLIP && tx.send(String::from_utf8_lossy(&payload).into_owned()).is_err() {
+            if kind == CLIP
+                && tx
+                    .send(String::from_utf8_lossy(&payload).into_owned())
+                    .is_err()
+            {
                 break;
             }
         }
     });
     let changed = |text: &str| -> bool {
         let mut out = io::stdout().lock();
-        crate::proto::write_frame(&mut out, CLIP, text.as_bytes()).and_then(|_| out.flush()).is_ok()
+        crate::proto::write_frame(&mut out, CLIP, text.as_bytes())
+            .and_then(|_| out.flush())
+            .is_ok()
     };
     #[cfg(target_os = "linux")]
     {
@@ -76,7 +82,12 @@ pub trait Board {
 /// the app sends something) it looks for a copy made here, and pastes what
 /// the app sent unless a newer copy was made here or it's there already.
 #[cfg(any(target_os = "macos", windows, test))]
-pub fn share(board: &mut impl Board, rx: mpsc::Receiver<String>, every: Duration, changed: impl Fn(&str) -> bool) {
+pub fn share(
+    board: &mut impl Board,
+    rx: mpsc::Receiver<String>,
+    every: Duration,
+    changed: impl Fn(&str) -> bool,
+) {
     let mut sharing = Sharing::new(board);
     loop {
         let from_app = match rx.recv_timeout(every) {
@@ -108,7 +119,11 @@ impl Sharing {
     fn new(board: &mut impl Board) -> Sharing {
         // What's there now is old news; only copies from here on count.
         let (seen, private) = board.state();
-        Sharing { seen, holds: if private { None } else { board.text() }, last: String::new() }
+        Sharing {
+            seen,
+            holds: if private { None } else { board.text() },
+            last: String::new(),
+        }
     }
 
     /// A look at the clipboard, with the text the app sent meanwhile: that's
@@ -166,14 +181,18 @@ mod mac {
     use std::process::{Command, Stdio};
 
     unsafe extern "C" {
-        fn muxen_pasteboard(concealed: *mut i32) -> i64;
+        fn kstudio_pasteboard(concealed: *mut i32) -> i64;
     }
 
     /// pbcopy or pbpaste, reading and writing UTF-8. Without a locale (as
     /// under launchd, for direct connections) they'd take it for Mac Roman.
     pub(super) fn pb(program: &str) -> Command {
         let mut cmd = Command::new(program);
-        cmd.env_remove("LC_ALL").env("LC_CTYPE", "UTF-8").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        cmd.env_remove("LC_ALL")
+            .env("LC_CTYPE", "UTF-8")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
         cmd
     }
 
@@ -184,18 +203,25 @@ mod mac {
         /// there private (see mac_screen.m).
         fn state(&mut self) -> (i64, bool) {
             let mut concealed = 0;
-            let count = unsafe { muxen_pasteboard(&mut concealed) };
+            let count = unsafe { kstudio_pasteboard(&mut concealed) };
             (count, concealed != 0)
         }
 
         fn text(&mut self) -> Option<String> {
             let out = pb("pbpaste").stdout(Stdio::piped()).output().ok()?;
-            out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+            out.status
+                .success()
+                .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
         }
 
         fn set(&mut self, text: &str) -> bool {
-            let Ok(mut child) = pb("pbcopy").stdin(Stdio::piped()).spawn() else { return false };
-            let wrote = child.stdin.take().is_some_and(|mut stdin| stdin.write_all(text.as_bytes()).is_ok());
+            let Ok(mut child) = pb("pbcopy").stdin(Stdio::piped()).spawn() else {
+                return false;
+            };
+            let wrote = child
+                .stdin
+                .take()
+                .is_some_and(|mut stdin| stdin.write_all(text.as_bytes()).is_ok());
             child.wait().is_ok_and(|s| s.success()) && wrote
         }
     }
@@ -221,14 +247,49 @@ mod x11 {
         let (conn, screen_num) = x11rb::connect(None).map_err(|e| e.to_string())?;
         let root = conn.setup().roots[screen_num].root;
         let win = conn.generate_id().map_err(|e| e.to_string())?;
-        conn.create_window(0, win, root, 0, 0, 1, 1, 0, WindowClass::INPUT_ONLY, 0, &CreateWindowAux::new()).map_err(|e| e.to_string())?;
-        let atom = |name: &str| -> Result<u32, String> { Ok(conn.intern_atom(false, name.as_bytes()).map_err(|e| e.to_string())?.reply().map_err(|e| e.to_string())?.atom) };
-        let (clipboard, utf8, targets, text_atom, plain, prop, incr) =
-            (atom("CLIPBOARD")?, atom("UTF8_STRING")?, atom("TARGETS")?, atom("TEXT")?, atom("text/plain;charset=utf-8")?, atom("MUXEN_CLIP")?, atom("INCR")?);
+        conn.create_window(
+            0,
+            win,
+            root,
+            0,
+            0,
+            1,
+            1,
+            0,
+            WindowClass::INPUT_ONLY,
+            0,
+            &CreateWindowAux::new(),
+        )
+        .map_err(|e| e.to_string())?;
+        let atom = |name: &str| -> Result<u32, String> {
+            Ok(conn
+                .intern_atom(false, name.as_bytes())
+                .map_err(|e| e.to_string())?
+                .reply()
+                .map_err(|e| e.to_string())?
+                .atom)
+        };
+        let (clipboard, utf8, targets, text_atom, plain, prop, incr) = (
+            atom("CLIPBOARD")?,
+            atom("UTF8_STRING")?,
+            atom("TARGETS")?,
+            atom("TEXT")?,
+            atom("text/plain;charset=utf-8")?,
+            atom("KSTUDIO_CLIP")?,
+            atom("INCR")?,
+        );
         let hint = atom("x-kde-passwordManagerHint")?;
         let string: u32 = AtomEnum::STRING.into();
-        conn.xfixes_query_version(5, 0).map_err(|e| e.to_string())?.reply().map_err(|e| format!("no XFixes: {e}"))?;
-        conn.xfixes_select_selection_input(win, clipboard, xfixes::SelectionEventMask::SET_SELECTION_OWNER).map_err(|e| e.to_string())?;
+        conn.xfixes_query_version(5, 0)
+            .map_err(|e| e.to_string())?
+            .reply()
+            .map_err(|e| format!("no XFixes: {e}"))?;
+        conn.xfixes_select_selection_input(
+            win,
+            clipboard,
+            xfixes::SelectionEventMask::SET_SELECTION_OWNER,
+        )
+        .map_err(|e| e.to_string())?;
         conn.flush().map_err(|e| e.to_string())?;
 
         // Text this window offers while it owns the clipboard, and the last
@@ -261,7 +322,11 @@ mod x11 {
                             ask(targets, asked_at);
                         }
                     }
-                    Event::SelectionNotify(e) if reading.is_some() && e.requestor == win && (e.time == asked_at || e.time == x11rb::CURRENT_TIME) => {
+                    Event::SelectionNotify(e)
+                        if reading.is_some()
+                            && e.requestor == win
+                            && (e.time == asked_at || e.time == x11rb::CURRENT_TIME) =>
+                    {
                         if e.property == NONE {
                             // It doesn't list what it offers: just the text.
                             if e.target == targets {
@@ -271,13 +336,19 @@ mod x11 {
                             }
                             continue;
                         }
-                        let reply = conn.get_property(true, win, prop, AtomEnum::ANY, 0, (MAX / 4) as u32 + 1).ok().and_then(|cookie| cookie.reply().ok());
+                        let reply = conn
+                            .get_property(true, win, prop, AtomEnum::ANY, 0, (MAX / 4) as u32 + 1)
+                            .ok()
+                            .and_then(|cookie| cookie.reply().ok());
                         let Some(reply) = reply else {
                             reading = None;
                             continue;
                         };
                         if e.target == targets {
-                            let offered: Vec<u32> = reply.value32().map(|atoms| atoms.collect()).unwrap_or_default();
+                            let offered: Vec<u32> = reply
+                                .value32()
+                                .map(|atoms| atoms.collect())
+                                .unwrap_or_default();
                             ask(if offered.contains(&hint) { hint } else { utf8 }, asked_at);
                             continue;
                         }
@@ -305,14 +376,30 @@ mod x11 {
                     }
                     // A program pastes what this window offers.
                     Event::SelectionRequest(e) => {
-                        let mut property = if e.property == NONE { e.target } else { e.property };
+                        let mut property = if e.property == NONE {
+                            e.target
+                        } else {
+                            e.property
+                        };
                         match &owned {
                             _ if e.target == targets => {
-                                let _ = conn.change_property32(PropMode::REPLACE, e.requestor, property, AtomEnum::ATOM, &[targets, utf8, string, text_atom, plain]);
+                                let _ = conn.change_property32(
+                                    PropMode::REPLACE,
+                                    e.requestor,
+                                    property,
+                                    AtomEnum::ATOM,
+                                    &[targets, utf8, string, text_atom, plain],
+                                );
                             }
                             Some(bytes) if [utf8, string, text_atom, plain].contains(&e.target) => {
                                 let ty = if e.target == string { string } else { utf8 };
-                                let _ = conn.change_property8(PropMode::REPLACE, e.requestor, property, ty, bytes);
+                                let _ = conn.change_property8(
+                                    PropMode::REPLACE,
+                                    e.requestor,
+                                    property,
+                                    ty,
+                                    bytes,
+                                );
                             }
                             _ => property = NONE,
                         }
@@ -419,7 +506,10 @@ mod tests {
         // Copied here after that, before the app's next text arrived: the
         // copy goes out and stays here.
         board.copy(Some("copied here"), false);
-        assert_eq!(turn(&mut sharing, &mut board, "from the app, later"), Some("copied here".into()));
+        assert_eq!(
+            turn(&mut sharing, &mut board, "from the app, later"),
+            Some("copied here".into())
+        );
         assert_eq!(board.text.as_deref(), Some("copied here"));
         // The app's text after that is pasted as usual.
         assert_eq!(turn(&mut sharing, &mut board, "newest"), None);
@@ -503,7 +593,9 @@ mod tests {
             to_agent.send(text.to_string()).unwrap();
         }
         drop(to_agent);
-        share(&mut board, from_app, Duration::from_secs(5), |_| panic!("nothing was copied here"));
+        share(&mut board, from_app, Duration::from_secs(5), |_| {
+            panic!("nothing was copied here")
+        });
         assert_eq!(board.pasted, ["one", "two"]);
     }
 
@@ -511,7 +603,15 @@ mod tests {
     #[test]
     fn pbcopy_and_pbpaste_use_utf8() {
         let cmd = mac::pb("pbcopy");
-        let envs: Vec<_> = cmd.get_envs().map(|(k, v)| (k.to_string_lossy().into_owned(), v.map(|v| v.to_string_lossy().into_owned()))).collect();
+        let envs: Vec<_> = cmd
+            .get_envs()
+            .map(|(k, v)| {
+                (
+                    k.to_string_lossy().into_owned(),
+                    v.map(|v| v.to_string_lossy().into_owned()),
+                )
+            })
+            .collect();
         assert!(envs.contains(&("LC_CTYPE".into(), Some("UTF-8".into()))));
         assert!(envs.contains(&("LC_ALL".into(), None)));
     }

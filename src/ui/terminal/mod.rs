@@ -1,7 +1,7 @@
 //! An embedded terminal. alacritty_terminal does the emulation (and the PTY);
 //! GPUI draws the grid. Agent sessions show here either over the machine's
 //! live link (`remote`: bytes in and out, no local process) or by running
-//! `ssh -tt <host> muxen-agent attach …` in a local PTY.
+//! `ssh -tt <host> kstudio-agent attach …` in a local PTY.
 
 mod boxdraw;
 mod colors;
@@ -26,9 +26,9 @@ use alacritty_terminal::vte::ansi::Processor;
 use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::{
-    App, ClipboardItem, Context, CursorStyle, EventEmitter, actions, FocusHandle, Focusable, KeyBinding, KeyDownEvent, Modifiers,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, NoAction, Pixels, Point, Render, ScrollDelta, ScrollWheelEvent,
-    Task, Window, div, prelude::*,
+    App, ClipboardItem, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, KeyBinding,
+    KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, NoAction,
+    Pixels, Point, Render, ScrollDelta, ScrollWheelEvent, Task, Window, actions, div, prelude::*,
 };
 
 use super::theme::{self as theme_mod, ActiveTheme, Appearance};
@@ -45,7 +45,11 @@ pub struct Metrics {
 impl Metrics {
     pub fn current(cx: &App) -> Metrics {
         let a = cx.global::<Appearance>();
-        Metrics { size: a.terminal_font_size, line_height: a.terminal_line_height, blink: a.terminal_cursor_blink }
+        Metrics {
+            size: a.terminal_font_size,
+            line_height: a.terminal_line_height,
+            blink: a.terminal_cursor_blink,
+        }
     }
 }
 
@@ -54,7 +58,10 @@ impl Metrics {
 const BLINK: Duration = Duration::from_millis(530);
 const BLINK_REST: Duration = Duration::from_millis(600);
 
-actions!(terminal, [IncreaseFontSize, DecreaseFontSize, ResetFontSize]);
+actions!(
+    terminal,
+    [IncreaseFontSize, DecreaseFontSize, ResetFontSize]
+);
 const PAD_X: f32 = 12.;
 const PAD_Y: f32 = 8.;
 const CONTEXT: &str = "Terminal";
@@ -68,7 +75,10 @@ pub fn bind_keys(cx: &mut App) {
         keys.extend(super::shortcuts::ctrl_keys(cx));
         keys.push("ctrl-q".into());
     }
-    cx.bind_keys(keys.iter().map(|k| KeyBinding::new(k, NoAction, Some(CONTEXT))));
+    cx.bind_keys(
+        keys.iter()
+            .map(|k| KeyBinding::new(k, NoAction, Some(CONTEXT))),
+    );
     cx.bind_keys([
         KeyBinding::new("secondary-=", IncreaseFontSize, Some(CONTEXT)),
         KeyBinding::new("secondary-+", IncreaseFontSize, Some(CONTEXT)),
@@ -133,8 +143,6 @@ pub trait RemoteIo: Send + Sync {
 /// What arrives for a remote terminal.
 pub enum RemoteOutput {
     Bytes(Vec<u8>),
-    /// Draw at this size (cols, rows): someone else's session, shown as they size it.
-    Resize(u16, u16),
     /// The session ended (with its code), or the connection did (None).
     Ended(Option<i32>),
 }
@@ -153,8 +161,6 @@ struct Shared {
     term: Arc<FairMutex<Term<Listener>>>,
     backend: Backend,
     geometry: Mutex<Geometry>,
-    /// A size set from elsewhere (a shared session's), instead of the space it has.
-    fixed: Mutex<Option<(usize, usize)>>,
 }
 
 impl Shared {
@@ -168,15 +174,6 @@ impl Shared {
         }
     }
 
-    /// Draws at a size set from elsewhere from now on.
-    fn fix_size(&self, cols: usize, rows: usize) {
-        *self.fixed.lock().unwrap() = Some((cols, rows));
-        let mut term = self.term.lock();
-        if term.columns() != cols || term.screen_lines() != rows {
-            term.resize(TermDims { cols, rows });
-        }
-    }
-
     /// Resizes the grid and tells the PTY, when the visible area changed.
     fn resize(&self, cols: usize, rows: usize, cell_w: f32, line_h: f32) {
         let mut term = self.term.lock();
@@ -187,7 +184,12 @@ impl Shared {
         drop(term);
         match &self.backend {
             Backend::Pty(tx) => {
-                let size = WindowSize { num_lines: rows as u16, num_cols: cols as u16, cell_width: cell_w as u16, cell_height: line_h as u16 };
+                let size = WindowSize {
+                    num_lines: rows as u16,
+                    num_cols: cols as u16,
+                    cell_width: cell_w as u16,
+                    cell_height: line_h as u16,
+                };
                 let _ = tx.send(Msg::Resize(size));
             }
             Backend::Remote(io) => io.resize(cols as u16, rows as u16),
@@ -217,9 +219,6 @@ pub struct TerminalView {
     shared: Arc<Shared>,
     focus: FocusHandle,
     exited: bool,
-    /// Someone else's session, joined through a share: what this terminal
-    /// would answer (queries) or take (a program's copy) stays here.
-    guest: bool,
     /// Dragging a local text selection.
     selecting: bool,
     /// The button held in mouse-reporting mode, and the last cell reported.
@@ -241,26 +240,56 @@ impl Focusable for TerminalView {
     }
 }
 
-fn new_term(cols: usize, rows: usize) -> (Arc<FairMutex<Term<Listener>>>, Listener, futures::channel::mpsc::UnboundedReceiver<TermEvent>) {
+fn new_term(
+    cols: usize,
+    rows: usize,
+) -> (
+    Arc<FairMutex<Term<Listener>>>,
+    Listener,
+    futures::channel::mpsc::UnboundedReceiver<TermEvent>,
+) {
     let (tx, rx) = unbounded();
     let listener = Listener(tx);
-    let config = Config { scrolling_history: 10_000, ..Config::default() };
+    let config = Config {
+        scrolling_history: 10_000,
+        ..Config::default()
+    };
     let term = Term::new(config, &TermDims { cols, rows }, listener.clone());
     (Arc::new(FairMutex::new(term)), listener, rx)
 }
 
 impl TerminalView {
     /// Runs `program` in a new PTY.
-    pub fn spawn(program: String, args: Vec<String>, window: &mut Window, cx: &mut Context<Self>) -> Result<Self, String> {
+    pub fn spawn(
+        program: String,
+        args: Vec<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<Self, String> {
         let (cols, rows) = (100, 30);
         let (term, listener, rx) = new_term(cols, rows);
-        let env = HashMap::from([("TERM".to_string(), "xterm-256color".to_string()), ("COLORTERM".to_string(), "truecolor".to_string())]);
+        let env = HashMap::from([
+            ("TERM".to_string(), "xterm-256color".to_string()),
+            ("COLORTERM".to_string(), "truecolor".to_string()),
+        ]);
         // `..Default::default()` fills Windows-only fields.
         #[allow(clippy::needless_update)]
-        let options = tty::Options { shell: Some(tty::Shell::new(program, args)), working_directory: None, drain_on_exit: true, env, ..Default::default() };
-        let size = WindowSize { num_lines: rows as u16, num_cols: cols as u16, cell_width: 8, cell_height: 17 };
-        let pty = tty::new(&options, size, 0).map_err(|e| format!("couldn't open a terminal: {e}"))?;
-        let event_loop = EventLoop::new(term.clone(), listener, pty, true, false).map_err(|e| format!("couldn't start the terminal: {e}"))?;
+        let options = tty::Options {
+            shell: Some(tty::Shell::new(program, args)),
+            working_directory: None,
+            drain_on_exit: true,
+            env,
+            ..Default::default()
+        };
+        let size = WindowSize {
+            num_lines: rows as u16,
+            num_cols: cols as u16,
+            cell_width: 8,
+            cell_height: 17,
+        };
+        let pty = tty::new(&options, size, 0).map_err(|e| format!("无法打开终端：{e}"))?;
+        let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)
+            .map_err(|e| format!("无法启动终端：{e}"))?;
         let sender = event_loop.channel();
         event_loop.spawn();
         Ok(Self::with_term(term, Backend::Pty(sender), rx, window, cx))
@@ -288,7 +317,6 @@ impl TerminalView {
                     batch.push(more);
                 }
                 let mut ended = None;
-                let mut size = None;
                 let mut asked_version = false;
                 {
                     let mut t = term.lock();
@@ -300,23 +328,16 @@ impl TerminalView {
                                 parser.advance(&mut *t, &b)
                             }
                             RemoteOutput::Ended(code) => ended = Some(code),
-                            RemoteOutput::Resize(cols, rows) => {
-                                let dims = TermDims { cols: (cols as usize).clamp(2, 1000), rows: (rows as usize).clamp(1, 500) };
-                                t.resize(dims);
-                                size = Some((dims.cols, dims.rows));
-                            }
                         }
                     }
                 }
-                if let Some((cols, rows)) = size {
-                    let _ = this.update(cx, |this, _| this.shared.fix_size(cols, rows));
-                }
-                // XTVERSION, which the terminal's parser leaves unanswered (a guest's answers nothing).
+                // XTVERSION, which the terminal's parser leaves unanswered.
                 if asked_version {
                     let _ = this.update(cx, |this, _| {
-                        if !this.guest {
-                            this.shared.write(format!("\x1bP>|Muxin {}\x1b\\", env!("CARGO_PKG_VERSION")).into_bytes());
-                        }
+                        this.shared.write(
+                            format!("\x1bP>|KStudio {}\x1b\\", env!("CARGO_PKG_VERSION"))
+                                .into_bytes(),
+                        );
                     });
                 }
                 let alive = this.update(cx, |this, cx| match ended {
@@ -330,16 +351,6 @@ impl TerminalView {
             let _ = this.update(cx, |this, cx| this.finish(None, cx));
         });
         view._tasks.push(feed);
-        view
-    }
-
-    /// Someone else's session, joined through a share: drawn at their size
-    /// (`Resize` updates), keys to `io` (which drops them unless the host
-    /// lets this guest type).
-    pub fn guest(io: Arc<dyn RemoteIo>, output: futures::channel::mpsc::UnboundedReceiver<RemoteOutput>, (cols, rows): (u16, u16), window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut view = Self::remote(io, output, (cols, rows), window, cx);
-        view.guest = true;
-        view.shared.fix_size(cols as usize, rows as usize);
         view
     }
 
@@ -381,14 +392,18 @@ impl TerminalView {
         });
         let subscriptions = vec![
             cx.on_focus_in(&focus, window, |this, _, cx| this.report_focus(true, cx)),
-            cx.on_focus_out(&focus, window, |this, _, _, cx| this.report_focus(false, cx)),
+            cx.on_focus_out(&focus, window, |this, _, _, cx| {
+                this.report_focus(false, cx)
+            }),
         ];
         // Blinks while focused in the active window; steady otherwise.
         let blink = cx.spawn_in(window, async move |this, cx| {
             loop {
                 cx.background_executor().timer(BLINK).await;
                 let alive = this.update_in(cx, |this: &mut Self, window, cx| {
-                    let blinking = Metrics::current(cx).blink && window.is_window_active() && this.focus.is_focused(window);
+                    let blinking = Metrics::current(cx).blink
+                        && window.is_window_active()
+                        && this.focus.is_focused(window);
                     let on = !blinking || this.typed_at.elapsed() < BLINK_REST || !this.cursor_on;
                     if on != this.cursor_on {
                         this.cursor_on = on;
@@ -401,10 +416,13 @@ impl TerminalView {
             }
         });
         TerminalView {
-            shared: Arc::new(Shared { term, backend, geometry: Mutex::new(Geometry::default()), fixed: Mutex::new(None) }),
+            shared: Arc::new(Shared {
+                term,
+                backend,
+                geometry: Mutex::new(Geometry::default()),
+            }),
             focus,
             exited: false,
-            guest: false,
             selecting: false,
             pressed: None,
             scroll_rest: 0.,
@@ -423,7 +441,10 @@ impl TerminalView {
     /// Columns and rows that fit `width`×`height` pixels, for sizing a new session.
     pub fn fit(width: f32, height: f32, window: &Window, cx: &App) -> (u16, u16) {
         let (w, h) = render::cell_size(window, Metrics::current(cx));
-        (((width - 2. * PAD_X) / w).floor().clamp(40., 500.) as u16, ((height - 2. * PAD_Y) / h).floor().clamp(10., 200.) as u16)
+        (
+            ((width - 2. * PAD_X) / w).floor().clamp(40., 500.) as u16,
+            ((height - 2. * PAD_Y) / h).floor().clamp(10., 200.) as u16,
+        )
     }
 
     fn mode(&self) -> TermMode {
@@ -432,15 +453,16 @@ impl TerminalView {
 
     fn on_term_event(&mut self, event: TermEvent, window: &Window, cx: &mut Context<Self>) {
         match event {
-            TermEvent::Wakeup | TermEvent::MouseCursorDirty | TermEvent::CursorBlinkingChange => cx.notify(),
-            // A guest's terminal answers nothing (the host's does) and takes
-            // nothing a program there puts on the clipboard.
-            TermEvent::PtyWrite(_) | TermEvent::ColorRequest(..) | TermEvent::TextAreaSizeRequest(_) | TermEvent::ClipboardStore(..) if self.guest => {}
+            TermEvent::Wakeup | TermEvent::MouseCursorDirty | TermEvent::CursorBlinkingChange => {
+                cx.notify()
+            }
             TermEvent::PtyWrite(text) => self.shared.write(text.into_bytes()),
             // A program's copy (OSC 52) only while you're in its terminal, not
             // from a session in the background; and it stays on this computer:
             // the shared clipboard doesn't pass it on to the machines.
-            TermEvent::ClipboardStore(_, text) if window.is_window_active() && self.focus.is_focused(window) => {
+            TermEvent::ClipboardStore(_, text)
+                if window.is_window_active() && self.focus.is_focused(window) =>
+            {
                 crate::fleet::clipboard::keep_here(&text);
                 cx.write_to_clipboard(ClipboardItem::new_string(text));
             }
@@ -450,14 +472,23 @@ impl TerminalView {
             }
             TermEvent::TextAreaSizeRequest(format) => {
                 let g = *self.shared.geometry.lock().unwrap();
-                let size = WindowSize { num_lines: g.rows as u16, num_cols: g.cols as u16, cell_width: g.cell_w as u16, cell_height: g.line_h as u16 };
+                let size = WindowSize {
+                    num_lines: g.rows as u16,
+                    num_cols: g.cols as u16,
+                    cell_width: g.cell_w as u16,
+                    cell_height: g.line_h as u16,
+                };
                 self.shared.write(format(size).into_bytes());
             }
             TermEvent::ChildExit(status) => self.finish(status.code(), cx),
             TermEvent::Exit => self.finish(None, cx),
             // Never hand the clipboard to the program unasked (nor let one in
             // the background set it).
-            TermEvent::ClipboardStore(..) | TermEvent::ClipboardLoad(..) | TermEvent::Title(_) | TermEvent::ResetTitle | TermEvent::Bell => {}
+            TermEvent::ClipboardStore(..)
+            | TermEvent::ClipboardLoad(..)
+            | TermEvent::Title(_)
+            | TermEvent::ResetTitle
+            | TermEvent::Bell => {}
         }
     }
 
@@ -474,7 +505,11 @@ impl TerminalView {
             self.ime.clear();
         }
         if self.mode().contains(TermMode::FOCUS_IN_OUT) {
-            self.shared.write(if focused { b"\x1b[I".as_slice() } else { b"\x1b[O".as_slice() });
+            self.shared.write(if focused {
+                b"\x1b[I".as_slice()
+            } else {
+                b"\x1b[O".as_slice()
+            });
         }
         cx.notify();
     }
@@ -508,7 +543,9 @@ impl TerminalView {
             cx.notify();
         }
         let ks = &e.keystroke;
-        if ks.modifiers.platform || (!cfg!(target_os = "macos") && ks.modifiers.control && ks.modifiers.shift) {
+        if ks.modifiers.platform
+            || (!cfg!(target_os = "macos") && ks.modifiers.control && ks.modifiers.shift)
+        {
             let handled = match ks.key.as_str() {
                 "c" => self.copy(cx),
                 "v" => self.paste(cx),
@@ -524,7 +561,9 @@ impl TerminalView {
         }
         // Let the platform input method compose/commit printable text. Raw
         // key bytes here would swallow the first pinyin key or send it twice.
-        if keys::is_text_input(ks) || (cfg!(target_os = "macos") && keys::option_types_text(ks, cx.keyboard_layout().id())) {
+        if keys::is_text_input(ks)
+            || (cfg!(target_os = "macos") && keys::option_types_text(ks, cx.keyboard_layout().id()))
+        {
             return;
         }
         if let Some(bytes) = keys::to_bytes(ks, self.mode()) {
@@ -546,7 +585,9 @@ impl TerminalView {
     }
 
     fn paste(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) else { return false };
+        let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) else {
+            return false;
+        };
         if !self.exited {
             self.write_input(keys::paste(&text, self.mode()), cx);
         }
@@ -567,10 +608,26 @@ impl TerminalView {
         (mode.intersects(TermMode::MOUSE_MODE) && !mods.shift && !self.exited).then_some(mode)
     }
 
-    fn send_mouse(&self, mode: TermMode, code: u8, press: bool, (col, row): (usize, usize), mods: &Modifiers) {
-        let code = code + if mods.shift { 4 } else { 0 } + if mods.alt { 8 } else { 0 } + if mods.control { 16 } else { 0 };
+    fn send_mouse(
+        &self,
+        mode: TermMode,
+        code: u8,
+        press: bool,
+        (col, row): (usize, usize),
+        mods: &Modifiers,
+    ) {
+        let code = code
+            + if mods.shift { 4 } else { 0 }
+            + if mods.alt { 8 } else { 0 }
+            + if mods.control { 16 } else { 0 };
         let bytes = if mode.contains(TermMode::SGR_MOUSE) {
-            format!("\x1b[<{code};{};{}{}", col + 1, row + 1, if press { 'M' } else { 'm' }).into_bytes()
+            format!(
+                "\x1b[<{code};{};{}{}",
+                col + 1,
+                row + 1,
+                if press { 'M' } else { 'm' }
+            )
+            .into_bytes()
         } else {
             let code = if press { code } else { 3 };
             let clamp = |v: usize| (32 + 1 + v).min(255) as u8;
@@ -579,9 +636,17 @@ impl TerminalView {
         self.shared.write(bytes);
     }
 
-    fn mouse_down(&mut self, button: MouseButton, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn mouse_down(
+        &mut self,
+        button: MouseButton,
+        e: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         window.focus(&self.focus);
-        let Some((col, row, right)) = self.cell(e.position) else { return };
+        let Some((col, row, right)) = self.cell(e.position) else {
+            return;
+        };
         if let Some(mode) = self.reporting(&e.modifiers) {
             let code = match button {
                 MouseButton::Left => 0,
@@ -597,22 +662,32 @@ impl TerminalView {
             return;
         }
         let mut term = self.shared.term.lock();
-        let point = GridPoint::new(Line(row as i32 - term.grid().display_offset() as i32), Column(col));
+        let point = GridPoint::new(
+            Line(row as i32 - term.grid().display_offset() as i32),
+            Column(col),
+        );
         let kind = match e.click_count {
             2 => SelectionType::Semantic,
             3 => SelectionType::Lines,
             _ => SelectionType::Simple,
         };
-        term.selection = Some(Selection::new(kind, point, if right { Side::Right } else { Side::Left }));
+        term.selection = Some(Selection::new(
+            kind,
+            point,
+            if right { Side::Right } else { Side::Left },
+        ));
         drop(term);
         self.selecting = true;
         cx.notify();
     }
 
     fn mouse_move(&mut self, e: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let Some((col, row, right)) = self.cell(e.position) else { return };
+        let Some((col, row, right)) = self.cell(e.position) else {
+            return;
+        };
         if let (Some((code, last)), Some(mode)) = (self.pressed, self.reporting(&e.modifiers)) {
-            if last != (col, row) && mode.intersects(TermMode::MOUSE_DRAG | TermMode::MOUSE_MOTION) {
+            if last != (col, row) && mode.intersects(TermMode::MOUSE_DRAG | TermMode::MOUSE_MOTION)
+            {
                 self.pressed = Some((code, (col, row)));
                 self.send_mouse(mode, code + 32, true, (col, row), &e.modifiers);
             }
@@ -620,7 +695,10 @@ impl TerminalView {
         }
         if self.selecting && e.pressed_button == Some(MouseButton::Left) {
             let mut term = self.shared.term.lock();
-            let point = GridPoint::new(Line(row as i32 - term.grid().display_offset() as i32), Column(col));
+            let point = GridPoint::new(
+                Line(row as i32 - term.grid().display_offset() as i32),
+                Column(col),
+            );
             if let Some(sel) = term.selection.as_mut() {
                 sel.update(point, if right { Side::Right } else { Side::Left });
             }
@@ -632,7 +710,10 @@ impl TerminalView {
     fn mouse_up(&mut self, e: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
         if let Some((code, cell)) = self.pressed.take() {
             if let Some(mode) = self.reporting(&e.modifiers) {
-                let cell = self.cell(e.position).map(|(c, r, _)| (c, r)).unwrap_or(cell);
+                let cell = self
+                    .cell(e.position)
+                    .map(|(c, r, _)| (c, r))
+                    .unwrap_or(cell);
                 self.send_mouse(mode, code, false, cell, &e.modifiers);
             }
             return;
@@ -664,7 +745,13 @@ impl TerminalView {
         if let Some(mode) = self.reporting(&e.modifiers) {
             if let Some((col, row, _)) = self.cell(e.position) {
                 for _ in 0..lines.unsigned_abs().min(10) {
-                    self.send_mouse(mode, if up { 64 } else { 65 }, true, (col, row), &e.modifiers);
+                    self.send_mouse(
+                        mode,
+                        if up { 64 } else { 65 },
+                        true,
+                        (col, row),
+                        &e.modifiers,
+                    );
                 }
             }
             return;
@@ -697,24 +784,55 @@ impl Render for TerminalView {
             .bg(palette.bg)
             .cursor(CursorStyle::IBeam)
             .on_key_down(cx.listener(Self::key_down))
-            .on_mouse_down(MouseButton::Left, cx.listener(|this, e, window, cx| this.mouse_down(MouseButton::Left, e, window, cx)))
-            .on_mouse_down(MouseButton::Middle, cx.listener(|this, e, window, cx| this.mouse_down(MouseButton::Middle, e, window, cx)))
-            .on_mouse_down(MouseButton::Right, cx.listener(|this, e, window, cx| this.mouse_down(MouseButton::Right, e, window, cx)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, e, window, cx| {
+                    this.mouse_down(MouseButton::Left, e, window, cx)
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(|this, e, window, cx| {
+                    this.mouse_down(MouseButton::Middle, e, window, cx)
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, e, window, cx| {
+                    this.mouse_down(MouseButton::Right, e, window, cx)
+                }),
+            )
             .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_up(MouseButton::Middle, cx.listener(Self::mouse_up))
             .on_mouse_up(MouseButton::Right, cx.listener(Self::mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_move(cx.listener(Self::mouse_move))
             .on_scroll_wheel(cx.listener(Self::scroll))
-            .on_action(cx.listener(|_, _: &IncreaseFontSize, _, cx| theme_mod::update_terminal(cx, |a| a.terminal_font_size += 1.)))
-            .on_action(cx.listener(|_, _: &DecreaseFontSize, _, cx| theme_mod::update_terminal(cx, |a| a.terminal_font_size -= 1.)))
-            .on_action(cx.listener(|_, _: &ResetFontSize, _, cx| theme_mod::update_terminal(cx, |a| a.terminal_font_size = theme_mod::TERMINAL_FONT_SIZE)))
-            .child(render::grid(cx.entity(), palette, focused, self.cursor_on || !focused, Metrics::current(cx)))
+            .on_action(cx.listener(|_, _: &IncreaseFontSize, _, cx| {
+                theme_mod::update_terminal(cx, |a| a.terminal_font_size += 1.)
+            }))
+            .on_action(cx.listener(|_, _: &DecreaseFontSize, _, cx| {
+                theme_mod::update_terminal(cx, |a| a.terminal_font_size -= 1.)
+            }))
+            .on_action(cx.listener(|_, _: &ResetFontSize, _, cx| {
+                theme_mod::update_terminal(cx, |a| {
+                    a.terminal_font_size = theme_mod::TERMINAL_FONT_SIZE
+                })
+            }))
+            .child(render::grid(
+                cx.entity(),
+                palette,
+                focused,
+                self.cursor_on || !focused,
+                Metrics::current(cx),
+            ))
     }
 }
 
 /// XTVERSION (`CSI > q` or `CSI > 0 q`) in this output, or across its start.
 fn asks_version(tail: &[u8], bytes: &[u8]) -> bool {
     let seen: Vec<u8> = tail.iter().chain(bytes.iter().take(5)).copied().collect();
-    [&b"\x1b[>q"[..], &b"\x1b[>0q"[..]].iter().any(|q| bytes.windows(q.len()).any(|w| w == *q) || seen.windows(q.len()).any(|w| w == *q))
+    [&b"\x1b[>q"[..], &b"\x1b[>0q"[..]]
+        .iter()
+        .any(|q| bytes.windows(q.len()).any(|w| w == *q) || seen.windows(q.len()).any(|w| w == *q))
 }

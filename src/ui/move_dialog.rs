@@ -4,7 +4,10 @@
 
 use std::sync::Arc;
 
-use gpui::{AnyElement, App, Context, EventEmitter, FocusHandle, Focusable, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, Context, EventEmitter, FocusHandle, Focusable, SharedString, Window, div,
+    prelude::*, px,
+};
 
 use super::dialogs::{DialogEvent, field, footer, frame};
 use super::kit::{self, Button, ButtonStyle};
@@ -25,11 +28,30 @@ pub struct MoveDialog {
 impl EventEmitter<DialogEvent> for MoveDialog {}
 
 impl MoveDialog {
-    pub fn new(engine: Arc<Engine>, session: SessionInfo, machine: String, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        engine: Arc<Engine>,
+        session: SessionInfo,
+        machine: String,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let there = agents_on(&engine, &machine);
         // The same agent when it's there too.
-        let agent = if there.contains(&session.agent.as_str()) { session.agent.clone() } else { there.first().map(|a| a.to_string()).unwrap_or_else(|| session.agent.clone()) };
-        MoveDialog { engine, session, machine, agent, keep: false, focus: cx.focus_handle() }
+        let agent = if there.contains(&session.agent.as_str()) {
+            session.agent.clone()
+        } else {
+            there
+                .first()
+                .map(|a| a.to_string())
+                .unwrap_or_else(|| session.agent.clone())
+        };
+        MoveDialog {
+            engine,
+            session,
+            machine,
+            agent,
+            keep: false,
+            focus: cx.focus_handle(),
+        }
     }
 
     pub fn first_focus(&self, _: &App) -> FocusHandle {
@@ -43,20 +65,44 @@ impl Focusable for MoveDialog {
     }
 }
 
-/// The agent CLIs Muxin found on a machine.
+/// The agent CLIs KStudio found on a machine.
 fn agents_on(engine: &Engine, machine: &str) -> Vec<&'static str> {
     let s = engine.current();
-    let found: Vec<String> = s.machines.iter().find(|m| m.id == machine).map(|m| m.agents.clone()).unwrap_or_default();
-    AGENTS.iter().filter(|a| !a.command.is_empty() && found.iter().any(|f| f == a.id)).map(|a| a.id).collect()
+    let found: Vec<String> = s
+        .machines
+        .iter()
+        .find(|m| m.id == machine)
+        .map(|m| m.agents.clone())
+        .unwrap_or_default();
+    AGENTS
+        .iter()
+        .filter(|a| !a.command.is_empty() && found.iter().any(|f| f == a.id))
+        .map(|a| a.id)
+        .collect()
 }
 
 impl Render for MoveDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let s = self.engine.current();
-        let there = s.machines.iter().find(|m| m.id == self.machine).map(|m| m.name.clone()).unwrap_or_else(|| self.machine.clone());
-        let here = s.machines.iter().find(|m| m.id == self.session.machine_id).map(|m| m.name.clone()).unwrap_or_default();
-        let quiet = |text: String| div().text_size(px(11.5)).text_color(theme.text_placeholder).child(text);
+        let there = s
+            .machines
+            .iter()
+            .find(|m| m.id == self.machine)
+            .map(|m| m.name.clone())
+            .unwrap_or_else(|| self.machine.clone());
+        let here = s
+            .machines
+            .iter()
+            .find(|m| m.id == self.session.machine_id)
+            .map(|m| m.name.clone())
+            .unwrap_or_default();
+        let quiet = |text: String| {
+            div()
+                .text_size(px(11.5))
+                .text_color(theme.text_placeholder)
+                .child(text)
+        };
         let chip = |id: SharedString, selected: bool| {
             div()
                 .id(id)
@@ -70,9 +116,21 @@ impl Render for MoveDialog {
                 .border_1()
                 .text_size(px(12.5))
                 .cursor_pointer()
-                .border_color(if selected { theme.accent } else { theme.border_variant })
-                .bg(if selected { theme.accent.opacity(0.10) } else { theme.element })
-                .text_color(if selected { theme.text } else { theme.text_muted })
+                .border_color(if selected {
+                    theme.accent
+                } else {
+                    theme.border_variant
+                })
+                .bg(if selected {
+                    theme.accent.opacity(0.10)
+                } else {
+                    theme.element
+                })
+                .text_color(if selected {
+                    theme.text
+                } else {
+                    theme.text_muted
+                })
         };
 
         let agents: Vec<AnyElement> = agents_on(&self.engine, &self.machine)
@@ -97,50 +155,102 @@ impl Render for MoveDialog {
             .flex_col()
             .gap(px(8.))
             .child(div().flex().flex_wrap().gap(px(6.)).children(agents))
-            .when(none, |d| d.child(quiet(format!("Muxin hasn't found an agent CLI on {there} yet: install one there (Claude Code, Codex, …).")))) ;
+            .when(none, |d| {
+                d.child(quiet(format!(
+                    "KStudio 尚未在{there}发现智能体 CLI：请先安装一个（Claude Code、Codex 等）。"
+                )))
+            });
 
         // What goes along, and where it lands: the session as it is now (its git may come in after the dialog opens).
         let current = s.sessions.iter().find(|x| x.id == self.session.id);
-        let git = current.and_then(|x| x.git.as_ref()).or(self.session.git.as_ref());
+        let git = current
+            .and_then(|x| x.git.as_ref())
+            .or(self.session.git.as_ref());
         let what = match git {
             Some(g) => {
-                let mut parts = vec![if g.branch.is_empty() { "its commits".to_string() } else { format!("branch {}", g.branch) }];
+                let mut parts = vec![if g.branch.is_empty() {
+                    "其提交".to_string()
+                } else {
+                    format!("分支 {}", g.branch)
+                }];
                 if g.uncommitted > 0 {
-                    parts.push(format!("{} uncommitted file{}", g.uncommitted, if g.uncommitted == 1 { "" } else { "s" }));
+                    parts.push(format!(
+                        "{} 个未提交文件{}",
+                        g.uncommitted,
+                        if g.uncommitted == 1 { "" } else { "" }
+                    ));
                 }
-                format!("{}, with its commits that aren't on GitHub yet and its new files.", parts.join(", "))
+                format!(
+                    "{}，以及尚未推送到 GitHub 的提交和新文件。",
+                    parts.join(", ")
+                )
             }
-            None => "Its commits that aren't on its remote yet, uncommitted changes and new files (a git checkout's).".to_string(),
+            None => "尚未推送到远端的提交、未提交更改和新文件（来自 Git 检出）。".to_string(),
         };
-        let checkout = git.and_then(|g| g.repo.as_ref()).and_then(|r| s.checkouts.iter().find(|c| c.machine_id == self.machine && c.repo.as_deref().is_some_and(|x| x.eq_ignore_ascii_case(r))));
+        let checkout = git.and_then(|g| g.repo.as_ref()).and_then(|r| {
+            s.checkouts.iter().find(|c| {
+                c.machine_id == self.machine
+                    && c.repo.as_deref().is_some_and(|x| x.eq_ignore_ascii_case(r))
+            })
+        });
         let lands = match (checkout, git.and_then(|g| g.repo.as_ref())) {
-            (Some(c), _) => format!("A new worktree of {} on {there}, a folder of its own on the same branch.", c.path),
-            (None, Some(r)) => format!("A fresh clone of {r} on {there} (with your GitHub login), on the same branch."),
-            (None, None) => format!("A copy of this repository on {there}: from its remote, or its whole history when it has none."),
+            (Some(c), _) => format!(
+                "在{there}创建 {} 的新 worktree，使用同一分支的独立文件夹。",
+                c.path
+            ),
+            (None, Some(r)) => {
+                format!("在{there}全新克隆 {r}（使用你的 GitHub 登录），并检出同一分支。")
+            }
+            (None, None) => format!("在{there}复制此仓库：有远端时从远端克隆，否则复制完整历史。"),
         };
-        let name = crate::fleet::sessions::agent(&self.agent).map(|k| k.name).unwrap_or("The agent");
+        let name = crate::fleet::sessions::agent(&self.agent)
+            .map(|k| k.name)
+            .unwrap_or("智能体");
         let keep = self.keep;
 
         frame(
             &theme,
-            format!("Move to {there}"),
-            Some(format!("{name} takes over on {there}, with a note of the conversation so far. The folder on {here} stays as it is.").into()),
+            format!("移动到{there}"),
+            Some(
+                format!(
+                    "{name} 将在 {there} 接手，并附带当前对话记录。{here} 上的文件夹保持不变。"
+                )
+                .into(),
+            ),
         )
-        .child(field(&theme, "Agent", agent, None))
-        .child(field(&theme, "What goes along", quiet(what), None))
-        .child(field(&theme, "Where it lands", quiet(lands), Some("It shows under Boxes › Agents' workspaces, to clean up when the work's done.")))
-        .child(kit::checkbox(&theme, "mv-keep", keep, format!("Keep this session running on {here} too"), cx.listener(|this, value: &bool, _, cx| {
-            this.keep = *value;
-            cx.notify()
-        })))
+        .child(field(&theme, "智能体", agent, None))
+        .child(field(&theme, "随会话转移的内容", quiet(what), None))
+        .child(field(
+            &theme,
+            "目标位置",
+            quiet(lands),
+            Some("会显示在“任务箱 › 智能体工作区”中，工作完成后可清理。"),
+        ))
+        .child(kit::checkbox(
+            &theme,
+            "mv-keep",
+            keep,
+            format!("同时保留{here}上的当前会话"),
+            cx.listener(|this, value: &bool, _, cx| {
+                this.keep = *value;
+                cx.notify()
+            }),
+        ))
         .child(footer(vec![
-            Button::new("mv-cancel", "Cancel").on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Dismissed))).into_any_element(),
-            Button::new("mv-go", "Move")
+            Button::new("mv-cancel", "取消")
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Dismissed)))
+                .into_any_element(),
+            Button::new("mv-go", "移动")
                 .icon("arrow-right-left")
                 .style(ButtonStyle::Primary)
                 .disabled(none)
                 .on_click(cx.listener(|this, _, _, cx| {
-                    cx.emit(DialogEvent::Handoff { session: this.session.id.clone(), agent: this.agent.clone(), machine: Some(this.machine.clone()), keep: this.keep })
+                    cx.emit(DialogEvent::Handoff {
+                        session: this.session.id.clone(),
+                        agent: this.agent.clone(),
+                        machine: Some(this.machine.clone()),
+                        keep: this.keep,
+                    })
                 }))
                 .into_any_element(),
         ]))

@@ -1,8 +1,8 @@
 //! Pairing an iPad with this computer's machines, by a one-off link that
-//! Muxin shows as a QR code: `muxin://pair?server=<server>#1.<ticket>`.
+//! KStudio shows as a QR code: `kstudio://pair?server=<server>#1.<ticket>`.
 //!
-//! The iPad reaches this app the way a share's guest does (mod.rs): through
-//! the share server, then straight over WebRTC. It proves it has the link's
+//! The iPad reaches this app through the pairing server, then straight over
+//! WebRTC (mod.rs). It proves it has the link's
 //! secret, and both screens show the same 6-digit code. Once the user allows
 //! it here, each chosen machine's agent is asked to trust the iPad's own key
 //! (its `pair` op, as when this app pairs), and the iPad gets what it needs
@@ -26,7 +26,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot, watch};
 use webrtc::data_channel::DataChannel;
-use webrtc::peer_connection::{PeerConnection, RTCCertificate, RTCPeerConnectionState, RTCSessionDescription};
+use webrtc::peer_connection::{
+    PeerConnection, RTCCertificate, RTCPeerConnectionState, RTCSessionDescription,
+};
 
 use super::rtc::{self, Event};
 use super::signal;
@@ -62,7 +64,8 @@ pub struct Failed {
 
 /// Has a machine's agent (by id) trust the iPad's key (its fingerprint):
 /// the machine, for the iPad.
-pub type Trust = Box<dyn Fn(String, String) -> BoxFuture<'static, Result<Machine, String>> + Send + Sync>;
+pub type Trust =
+    Box<dyn Fn(String, String) -> BoxFuture<'static, Result<Machine, String>> + Send + Sync>;
 /// The iPad paired: its name, key, and the machines that trust it (ids).
 pub type Paired = Box<dyn Fn(String, String, Vec<String>) + Send + Sync>;
 
@@ -128,18 +131,29 @@ fn current() -> &'static Mutex<Option<Arc<Pairing>>> {
 
 /// Starts pairing an iPad with `machines` (id and name), ending one that's
 /// going on: what to show, as it changes.
-pub async fn start(server: &str, machines: Vec<(String, String)>, hooks: Hooks) -> Result<watch::Receiver<View>, String> {
+pub async fn start(
+    server: &str,
+    machines: Vec<(String, String)>,
+    hooks: Hooks,
+) -> Result<watch::Receiver<View>, String> {
     stop();
     if machines.is_empty() {
-        return Err("There's no machine to pair an iPad with yet. Add one first (this computer itself doesn't count).".into());
+        return Err("还没有可与 iPad 配对的机器，请先添加一台（此电脑本身不计入）。".into());
     }
     let (cert, fingerprint) = rtc::certificate()?;
     let ticket = Ticket::new(server, fingerprint)?;
     let server = signal::Server::new(&ticket.server);
     let key = signal::host_key();
     // The first check-in: the server keeps the room for us.
-    server.check_in(&ticket.room(), &key).await.map_err(|e| e.to_string())?;
-    let expires_at = SystemTime::now().checked_add(TTL).and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0);
+    server
+        .check_in(&ticket.room(), &key)
+        .await
+        .map_err(|e| e.to_string())?;
+    let expires_at = SystemTime::now()
+        .checked_add(TTL)
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
     let view = View {
         link: ticket.pair_link(),
         state: "waiting".into(),
@@ -172,7 +186,11 @@ pub async fn start(server: &str, machines: Vec<(String, String)>, hooks: Hooks) 
 
 /// The pairing going on, to watch.
 pub fn watch() -> Option<watch::Receiver<View>> {
-    current().lock().unwrap().as_ref().map(|p| p.view.subscribe())
+    current()
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|p| p.view.subscribe())
 }
 
 /// Lets the iPad that's waiting pair, or not.
@@ -202,10 +220,10 @@ async fn serve(p: Arc<Pairing>) {
             _ = tokio::time::sleep_until((tokio::time::Instant::now() + wait).min(deadline)) => {}
         }
         if tokio::time::Instant::now() >= deadline {
-            break Some("The link expired. Make a new one to pair an iPad.");
+            break Some("链接已过期，请创建新链接以配对 iPad。");
         }
         if p.bad_proofs.load(Ordering::Relaxed) >= MAX_BAD_PROOFS {
-            break Some("Someone kept trying a wrong link, so this one stopped working. Make a new one.");
+            break Some("有人多次尝试错误链接，此链接已停用，请创建新链接。");
         }
         match p.server.check_in(&room, &p.key).await {
             Ok((ice, offers)) => {
@@ -260,15 +278,31 @@ async fn connect(p: Arc<Pairing>, id: String, offer: String, ice: Value) {
 }
 
 /// The connection to an iPad, once its data channel is there.
-async fn answer(p: &Pairing, id: &str, offer: String, ice: &Value) -> Option<(Arc<dyn PeerConnection>, Arc<dyn DataChannel>, mpsc::UnboundedReceiver<Event>)> {
+async fn answer(
+    p: &Pairing,
+    id: &str,
+    offer: String,
+    ice: &Value,
+) -> Option<(
+    Arc<dyn PeerConnection>,
+    Arc<dyn DataChannel>,
+    mpsc::UnboundedReceiver<Event>,
+)> {
     let (pc, mut events) = rtc::peer(ice, Some(p.cert.clone())).await.ok()?;
     let answered = async {
-        pc.set_remote_description(RTCSessionDescription::offer(offer).map_err(|e| e.to_string())?).await.map_err(|e| e.to_string())?;
+        pc.set_remote_description(RTCSessionDescription::offer(offer).map_err(|e| e.to_string())?)
+            .await
+            .map_err(|e| e.to_string())?;
         let answer = pc.create_answer(None).await.map_err(|e| e.to_string())?;
-        pc.set_local_description(answer).await.map_err(|e| e.to_string())?;
+        pc.set_local_description(answer)
+            .await
+            .map_err(|e| e.to_string())?;
         rtc::gathered(&pc, &mut events, ice).await;
         let sdp = pc.local_description().await.ok_or("no answer")?.sdp;
-        p.server.answer(&p.ticket.room(), &p.key, id, &sdp).await.map_err(|e| e.to_string())
+        p.server
+            .answer(&p.ticket.room(), &p.key, id, &sdp)
+            .await
+            .map_err(|e| e.to_string())
     }
     .await;
     let dc = match answered {
@@ -276,13 +310,18 @@ async fn answer(p: &Pairing, id: &str, offer: String, ice: &Value) -> Option<(Ar
             let channel = async {
                 loop {
                     match events.recv().await? {
-                        Event::State(RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed) => return None,
+                        Event::State(
+                            RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed,
+                        ) => return None,
                         Event::Channel(dc) => return Some(dc),
                         _ => {}
                     }
                 }
             };
-            tokio::time::timeout(Duration::from_secs(30), channel).await.ok().flatten()
+            tokio::time::timeout(Duration::from_secs(30), channel)
+                .await
+                .ok()
+                .flatten()
         }
         Err(_) => None,
     };
@@ -296,20 +335,38 @@ async fn answer(p: &Pairing, id: &str, offer: String, ice: &Value) -> Option<(Ar
 }
 
 /// The iPad's hello, the user's answer, the machines.
-async fn talk(p: &Arc<Pairing>, dc: &Arc<dyn DataChannel>, host_fp: &str, guest_fp: &str, mut events: mpsc::UnboundedReceiver<Event>) {
+async fn talk(
+    p: &Arc<Pairing>,
+    dc: &Arc<dyn DataChannel>,
+    host_fp: &str,
+    guest_fp: &str,
+    mut events: mpsc::UnboundedReceiver<Event>,
+) {
     let mut from_ipad = messages(dc);
     let hello = match tokio::time::timeout(HELLO_TIMEOUT, from_ipad.recv()).await {
         Ok(Some(v)) => v,
         _ => return,
     };
-    if hello["op"] != "pair" || !p.ticket.check_proof(host_fp, guest_fp, hello["proof"].as_str().unwrap_or("")) {
+    if hello["op"] != "pair"
+        || !p
+            .ticket
+            .check_proof(host_fp, guest_fp, hello["proof"].as_str().unwrap_or(""))
+    {
         p.bad_proofs.fetch_add(1, Ordering::Relaxed);
-        let _ = rtc::send(dc, rtc::error_frame("That pairing link doesn't work anymore. Make a new one on your Mac.")).await;
+        let _ = rtc::send(
+            dc,
+            rtc::error_frame("此配对链接已失效，请在你的 Mac 上创建新链接。"),
+        )
+        .await;
         return;
     }
-    let key = hello["fingerprint"].as_str().unwrap_or("").trim().to_lowercase();
+    let key = hello["fingerprint"]
+        .as_str()
+        .unwrap_or("")
+        .trim()
+        .to_lowercase();
     if key.len() != 64 || !key.chars().all(|c| c.is_ascii_hexdigit()) {
-        let _ = rtc::send(dc, rtc::error_frame("The iPad didn't send its key.")).await;
+        let _ = rtc::send(dc, rtc::error_frame("iPad 未发送其密钥。")).await;
         return;
     }
     let name = clean_name(hello["name"].as_str().unwrap_or(""));
@@ -347,7 +404,11 @@ async fn talk(p: &Arc<Pairing>, dc: &Arc<dyn DataChannel>, host_fp: &str, guest_
 
     p.update(|v| v.state = "pairing".into());
     let names: Vec<&String> = p.machines.iter().map(|(_, n)| n).collect();
-    let _ = rtc::send(dc, rtc::json_frame(&json!({ "event": "pairing", "machines": names }))).await;
+    let _ = rtc::send(
+        dc,
+        rtc::json_frame(&json!({ "event": "pairing", "machines": names })),
+    )
+    .await;
     let tries = p.machines.iter().map(|(id, name)| {
         let trust = (p.hooks.trust)(id.clone(), key.clone());
         async move { (id.clone(), name.clone(), trust.await) }
@@ -366,11 +427,15 @@ async fn talk(p: &Arc<Pairing>, dc: &Arc<dyn DataChannel>, host_fp: &str, guest_
         (p.hooks.paired)(name, key, ids);
     }
     let paired: Vec<String> = machines.iter().map(|m| m.name.clone()).collect();
-    let _ = rtc::send(dc, rtc::json_frame(&json!({ "event": "paired", "machines": machines, "failed": failed }))).await;
+    let _ = rtc::send(
+        dc,
+        rtc::json_frame(&json!({ "event": "paired", "machines": machines, "failed": failed })),
+    )
+    .await;
     p.update(|v| {
         v.state = if paired.is_empty() { "failed" } else { "done" }.into();
         if paired.is_empty() {
-            v.error = Some("None of the machines could pair with the iPad.".into());
+            v.error = Some("所有机器都无法与 iPad 配对。".into());
         }
         v.paired = paired;
         v.failed = failed;
@@ -399,7 +464,10 @@ fn messages(dc: &Arc<dyn DataChannel>) -> mpsc::UnboundedReceiver<Value> {
 }
 
 /// Resolves when the other side says it's done, or its connection goes.
-async fn left(from: &mut mpsc::UnboundedReceiver<Value>, events: &mut mpsc::UnboundedReceiver<Event>) {
+async fn left(
+    from: &mut mpsc::UnboundedReceiver<Value>,
+    events: &mut mpsc::UnboundedReceiver<Event>,
+) {
     loop {
         tokio::select! {
             m = from.recv() => match m {
@@ -418,7 +486,11 @@ async fn left(from: &mut mpsc::UnboundedReceiver<Value>, events: &mut mpsc::Unbo
 fn clean_name(name: &str) -> String {
     let name: String = name.chars().filter(|c| !c.is_control()).take(60).collect();
     let name = name.trim();
-    if name.is_empty() { "iPad".into() } else { name.into() }
+    if name.is_empty() {
+        "iPad".into()
+    } else {
+        name.into()
+    }
 }
 
 /// What the iPad hears while it pairs.
@@ -435,19 +507,34 @@ pub enum Update {
 
 /// Pairs with the Mac behind `link`, as `name`, for this app's key: the
 /// machines that trust it now, and those that couldn't. (The iPad's side;
-/// muxinipad's core calls it.)
+/// kstudioipad's core calls it.)
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
-pub async fn join(link: &str, name: &str, updates: impl Fn(Update)) -> Result<(Vec<Machine>, Vec<Failed>), String> {
+pub async fn join(
+    link: &str,
+    name: &str,
+    updates: impl Fn(Update),
+) -> Result<(Vec<Machine>, Vec<Failed>), String> {
     let key = direct::app_fingerprint()?;
     let ticket = Ticket::parse(link)?;
     let server = signal::Server::new(&ticket.server);
     let room = ticket.room();
     let (open, ice) = server.room(&room).await.map_err(|e| e.to_string())?;
     if !open {
-        return Err("That pairing link isn't open anymore. Make a new one on your Mac.".into());
+        return Err("此配对链接已关闭，请在你的 Mac 上创建新链接。".into());
     }
     let (pc, mut events) = rtc::peer(&ice, None).await?;
-    let result = paired_with(&ticket, &server, &room, &ice, &pc, &mut events, &key, name, &updates).await;
+    let result = paired_with(
+        &ticket,
+        &server,
+        &room,
+        &ice,
+        &pc,
+        &mut events,
+        &key,
+        name,
+        &updates,
+    )
+    .await;
     let _ = pc.close().await;
     result
 }
@@ -465,10 +552,15 @@ async fn paired_with(
     name: &str,
     updates: &impl Fn(Update),
 ) -> Result<(Vec<Machine>, Vec<Failed>), String> {
-    const NO_MAC: &str = "Couldn't connect to your Mac. Check that Muxin is open there, then try again.";
-    let dc = pc.create_data_channel(rtc::LABEL, None).await.map_err(|e| e.to_string())?;
+    const NO_MAC: &str = "无法连接你的 Mac。请确认 KStudio 已在那里打开，然后重试。";
+    let dc = pc
+        .create_data_channel(rtc::LABEL, None)
+        .await
+        .map_err(|e| e.to_string())?;
     let offer = pc.create_offer(None).await.map_err(|e| e.to_string())?;
-    pc.set_local_description(offer).await.map_err(|e| e.to_string())?;
+    pc.set_local_description(offer)
+        .await
+        .map_err(|e| e.to_string())?;
     rtc::gathered(pc, events, ice).await;
     let sdp = pc.local_description().await.ok_or("no offer")?.sdp;
     let my_fp = rtc::fingerprint(&sdp).ok_or("no certificate in the offer")?;
@@ -481,24 +573,36 @@ async fn paired_with(
             match server.answer_to(room, &id).await {
                 Ok((Some(answer), _)) => break answer,
                 Ok((None, true)) => {}
-                Ok((None, false)) | Err(signal::Error::Gone(_)) => return Err("That pairing link isn't open anymore. Make a new one on your Mac.".to_string()),
+                Ok((None, false)) | Err(signal::Error::Gone(_)) => {
+                    return Err("此配对链接已关闭，请在你的 Mac 上创建新链接。".to_string());
+                }
                 Err(e) => return Err(e.to_string()),
             }
         };
         // Only the Mac's own certificate: the server can't stand in.
         if rtc::fingerprint(&answer).as_deref() != Some(host_fp.as_str()) {
-            return Err("The connection to your Mac couldn't be verified.".to_string());
+            return Err("无法验证与你的 Mac 的连接。".to_string());
         }
-        pc.set_remote_description(RTCSessionDescription::answer(answer).map_err(|e| e.to_string())?).await.map_err(|e| e.to_string())?;
-        if rtc::opened(&dc).await { Ok(()) } else { Err(NO_MAC.to_string()) }
+        pc.set_remote_description(
+            RTCSessionDescription::answer(answer).map_err(|e| e.to_string())?,
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+        if rtc::opened(&dc).await {
+            Ok(())
+        } else {
+            Err(NO_MAC.to_string())
+        }
     };
-    tokio::time::timeout(Duration::from_secs(45), connecting).await.map_err(|_| NO_MAC.to_string())??;
+    tokio::time::timeout(Duration::from_secs(45), connecting)
+        .await
+        .map_err(|_| NO_MAC.to_string())??;
 
     updates(Update::Code(ticket.code(&my_fp)));
     let hello = json!({ "op": "pair", "v": 1, "name": name, "fingerprint": key, "proof": ticket.proof(&host_fp, &my_fp) });
     rtc::send(&dc, rtc::json_frame(&hello)).await?;
     let mut from_mac = messages(&dc);
-    let ended = "The connection to your Mac ended before it paired.";
+    let ended = "与你的 Mac 的连接在配对完成前断开。";
     loop {
         let msg = tokio::select! {
             m = from_mac.recv() => m.ok_or(ended)?,
@@ -511,15 +615,19 @@ async fn paired_with(
             "waiting" => updates(Update::Waiting),
             "pairing" => updates(Update::Pairing(strings(&msg["machines"]))),
             "paired" => {
-                let machines: Vec<Machine> = serde_json::from_value(msg["machines"].clone()).map_err(|e| format!("Your Mac sent machines this app can't read: {e}"))?;
-                let failed: Vec<Failed> = serde_json::from_value(msg["failed"].clone()).unwrap_or_default();
+                let machines: Vec<Machine> = serde_json::from_value(msg["machines"].clone())
+                    .map_err(|e| format!("你的 Mac 发送了此应用无法读取的机器列表：{e}"))?;
+                let failed: Vec<Failed> =
+                    serde_json::from_value(msg["failed"].clone()).unwrap_or_default();
                 let _ = rtc::send(&dc, rtc::json_frame(&json!({ "op": "done" }))).await;
                 rtc::flush(&dc).await;
                 rtc::forget(&dc);
                 return Ok((machines, failed));
             }
-            "denied" => return Err("Your Mac didn't allow this iPad.".into()),
-            "error" => return Err(msg["error"].as_str().unwrap_or("Pairing didn't work.").to_string()),
+            "denied" => return Err("你的 Mac 未允许这台 iPad。".into()),
+            "error" => {
+                return Err(msg["error"].as_str().unwrap_or("配对失败。").to_string());
+            }
             "ended" => return Err(msg["why"].as_str().unwrap_or(ended).to_string()),
             _ => {}
         }
@@ -528,7 +636,13 @@ async fn paired_with(
 
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
 fn strings(v: &Value) -> Vec<String> {
-    v.as_array().map(|a| a.iter().filter_map(|s| s.as_str().map(str::to_string)).collect()).unwrap_or_default()
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|s| s.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Adds paired machines to config.toml, and how to reach each one to
@@ -537,13 +651,16 @@ fn strings(v: &Value) -> Vec<String> {
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
 pub fn save(inventory: &Path, machines: &[Machine]) -> Result<Vec<String>, String> {
     let mut text = std::fs::read_to_string(inventory).unwrap_or_default();
-    let have = crate::config::Inventory::parse(&text).map(|i| i.machines).unwrap_or_default();
+    let have = crate::config::Inventory::parse(&text)
+        .map(|i| i.machines)
+        .unwrap_or_default();
     let mut ids = Vec::new();
     for m in machines {
         let id = match have.iter().find(|h| h.name.eq_ignore_ascii_case(&m.name)) {
             Some(h) => h.id.clone(),
             None => {
-                let (updated, id) = crate::ops::inventory_edit::add_machine(&text, &m.name, &m.host)?;
+                let (updated, id) =
+                    crate::ops::inventory_edit::add_machine(&text, &m.name, &m.host)?;
                 text = updated;
                 id
             }
@@ -551,6 +668,7 @@ pub fn save(inventory: &Path, machines: &[Machine]) -> Result<Vec<String>, Strin
         direct::save(&id, Some(m.direct.clone()))?;
         ids.push(id);
     }
-    crate::config::write_atomic(inventory, text.as_bytes()).map_err(|e| format!("Couldn't save the machines: {e:#}"))?;
+    crate::config::write_atomic(inventory, text.as_bytes())
+        .map_err(|e| format!("无法保存机器：{e:#}"))?;
     Ok(ids)
 }

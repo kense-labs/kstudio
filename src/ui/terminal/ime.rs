@@ -3,7 +3,10 @@
 
 use std::ops::Range;
 
-use gpui::{App, Bounds, Context, ElementInputHandler, EntityInputHandler, InputHandler, Pixels, Point, UTF16Selection, Window};
+use gpui::{
+    App, Bounds, Context, ElementInputHandler, EntityInputHandler, InputHandler, Pixels, Point,
+    UTF16Selection, Window,
+};
 
 use super::{Metrics, TerminalView, render};
 
@@ -25,14 +28,24 @@ impl Composition {
     }
 
     pub fn range_to_utf16(&self, range: Range<usize>) -> Range<usize> {
-        self.text[..range.start].encode_utf16().count()..self.text[..range.end].encode_utf16().count()
+        self.text[..range.start].encode_utf16().count()
+            ..self.text[..range.end].encode_utf16().count()
     }
 
-    pub fn update(&mut self, range: Option<Range<usize>>, text: &str, selected: Option<Range<usize>>) {
-        let range = range.map(|r| self.range_from_utf16(r)).unwrap_or(0..self.text.len());
+    pub fn update(
+        &mut self,
+        range: Option<Range<usize>>,
+        text: &str,
+        selected: Option<Range<usize>>,
+    ) {
+        let range = range
+            .map(|r| self.range_from_utf16(r))
+            .unwrap_or(0..self.text.len());
         // The selected range is relative to the newly inserted text, not the
         // old buffer (whose UTF-16/UTF-8 lengths can be entirely different).
-        let selected = selected.map(|r| byte_range(text, r)).unwrap_or(text.len()..text.len());
+        let selected = selected
+            .map(|r| byte_range(text, r))
+            .unwrap_or(text.len()..text.len());
         self.text.replace_range(range.clone(), text);
         self.selected = range.start + selected.start..range.start + selected.end;
     }
@@ -59,19 +72,37 @@ fn byte_range(text: &str, range: Range<usize>) -> Range<usize> {
 pub(super) struct TerminalInputHandler(pub ElementInputHandler<TerminalView>);
 
 impl InputHandler for TerminalInputHandler {
-    fn selected_text_range(&mut self, ignore_disabled_input: bool, window: &mut Window, cx: &mut App) -> Option<UTF16Selection> {
-        self.0.selected_text_range(ignore_disabled_input, window, cx)
+    fn selected_text_range(
+        &mut self,
+        ignore_disabled_input: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<UTF16Selection> {
+        self.0
+            .selected_text_range(ignore_disabled_input, window, cx)
     }
 
     fn marked_text_range(&mut self, window: &mut Window, cx: &mut App) -> Option<Range<usize>> {
         self.0.marked_text_range(window, cx)
     }
 
-    fn text_for_range(&mut self, range: Range<usize>, adjusted_range: &mut Option<Range<usize>>, window: &mut Window, cx: &mut App) -> Option<String> {
+    fn text_for_range(
+        &mut self,
+        range: Range<usize>,
+        adjusted_range: &mut Option<Range<usize>>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<String> {
         self.0.text_for_range(range, adjusted_range, window, cx)
     }
 
-    fn replace_text_in_range(&mut self, range: Option<Range<usize>>, text: &str, window: &mut Window, cx: &mut App) {
+    fn replace_text_in_range(
+        &mut self,
+        range: Option<Range<usize>>,
+        text: &str,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         self.0.replace_text_in_range(range, text, window, cx);
     }
 
@@ -83,18 +114,29 @@ impl InputHandler for TerminalInputHandler {
         window: &mut Window,
         cx: &mut App,
     ) {
-        self.0.replace_and_mark_text_in_range(range, text, selected, window, cx);
+        self.0
+            .replace_and_mark_text_in_range(range, text, selected, window, cx);
     }
 
     fn unmark_text(&mut self, window: &mut Window, cx: &mut App) {
         self.0.unmark_text(window, cx);
     }
 
-    fn bounds_for_range(&mut self, range: Range<usize>, window: &mut Window, cx: &mut App) -> Option<Bounds<Pixels>> {
+    fn bounds_for_range(
+        &mut self,
+        range: Range<usize>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Bounds<Pixels>> {
         self.0.bounds_for_range(range, window, cx)
     }
 
-    fn character_index_for_point(&mut self, point: Point<Pixels>, window: &mut Window, cx: &mut App) -> Option<usize> {
+    fn character_index_for_point(
+        &mut self,
+        point: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<usize> {
         self.0.character_index_for_point(point, window, cx)
     }
 
@@ -116,8 +158,16 @@ impl EntityInputHandler for TerminalView {
         Some(self.ime.text[range].to_string())
     }
 
-    fn selected_text_range(&mut self, _: bool, _: &mut Window, _: &mut Context<Self>) -> Option<UTF16Selection> {
-        (!self.exited).then(|| UTF16Selection { range: self.ime.range_to_utf16(self.ime.selected.clone()), reversed: false })
+    fn selected_text_range(
+        &mut self,
+        _: bool,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<UTF16Selection> {
+        (!self.exited).then(|| UTF16Selection {
+            range: self.ime.range_to_utf16(self.ime.selected.clone()),
+            reversed: false,
+        })
     }
 
     fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
@@ -129,7 +179,13 @@ impl EntityInputHandler for TerminalView {
         cx.notify();
     }
 
-    fn replace_text_in_range(&mut self, _: Option<Range<usize>>, text: &str, _: &mut Window, cx: &mut Context<Self>) {
+    fn replace_text_in_range(
+        &mut self,
+        _: Option<Range<usize>>,
+        text: &str,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // The range belongs to our local preedit, never to the PTY's screen.
         // Inserting text is ordinary typing, not a bracketed clipboard paste.
         self.ime.clear();
@@ -151,13 +207,26 @@ impl EntityInputHandler for TerminalView {
         }
     }
 
-    fn bounds_for_range(&mut self, range: Range<usize>, _: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> Option<Bounds<Pixels>> {
-        let layout = render::input_layout(&self.shared, &self.ime, Metrics::current(cx), window, cx);
+    fn bounds_for_range(
+        &mut self,
+        range: Range<usize>,
+        _: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Bounds<Pixels>> {
+        let layout =
+            render::input_layout(&self.shared, &self.ime, Metrics::current(cx), window, cx);
         Some(layout.bounds_for_range(self.ime.range_from_utf16(range)))
     }
 
-    fn character_index_for_point(&mut self, point: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> Option<usize> {
-        let layout = render::input_layout(&self.shared, &self.ime, Metrics::current(cx), window, cx);
+    fn character_index_for_point(
+        &mut self,
+        point: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<usize> {
+        let layout =
+            render::input_layout(&self.shared, &self.ime, Metrics::current(cx), window, cx);
         let byte = layout.line.index_for_x(point.x - layout.origin.x)?;
         Some(self.ime.range_to_utf16(byte..byte).start)
     }
@@ -206,7 +275,10 @@ mod tests {
     #[test]
     #[allow(clippy::reversed_empty_ranges)] // Deliberately exercise an invalid IME range.
     fn input_method_ranges_never_split_utf8_or_panic() {
-        let ime = Composition { text: "a😀中".into(), selected: 0..0 };
+        let ime = Composition {
+            text: "a😀中".into(),
+            selected: 0..0,
+        };
         assert_eq!(&ime.text[ime.range_from_utf16(1..3)], "😀");
         assert_eq!(&ime.text[ime.range_from_utf16(3..4)], "中");
         assert_eq!(ime.range_from_utf16(2..2), 1..1);

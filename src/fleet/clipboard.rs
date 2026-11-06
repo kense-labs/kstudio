@@ -1,8 +1,8 @@
 //! The shared clipboard, once it's turned on in Settings: text copied on this
 //! computer can be pasted on the machines (Linux desktops, Macs), and text
 //! copied on one of them lands here and on the others. Each machine's agent
-//! runs `muxen-agent clip` on a link channel (see agent/src/clipboard.rs); the
-//! window watches this computer's clipboard and calls `local_changed`.
+//! runs `kstudio-agent clip` on a link channel (see agent/src/clipboard.rs); the
+//! window watches 此电脑's clipboard and calls `local_changed`.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -27,13 +27,18 @@ struct Shared {
     kept: Mutex<Option<String>>,
     /// Machines sharing the clipboard: their link and channel.
     peers: Mutex<HashMap<String, (Arc<Link>, u32)>>,
-    /// Text copied on a machine, for this computer's clipboard.
+    /// Text copied on a machine, for 此电脑's clipboard.
     incoming: broadcast::Sender<String>,
 }
 
 fn shared() -> &'static Shared {
     static SHARED: OnceLock<Shared> = OnceLock::new();
-    SHARED.get_or_init(|| Shared { history: Mutex::new(History::default()), kept: Mutex::new(None), peers: Mutex::new(HashMap::new()), incoming: broadcast::channel(16).0 })
+    SHARED.get_or_init(|| Shared {
+        history: Mutex::new(History::default()),
+        kept: Mutex::new(None),
+        peers: Mutex::new(HashMap::new()),
+        incoming: broadcast::channel(16).0,
+    })
 }
 
 /// The text last copied anywhere, and the texts it replaced moments ago.
@@ -46,14 +51,20 @@ struct History {
 }
 
 impl History {
-    /// Whether text copied `from` this computer (None) or a machine is a new
+    /// Whether text copied `from` 此电脑 (None) or a machine is a new
     /// copy; it then becomes the last one. Not when it's the last one again,
     /// nor when a copy made elsewhere replaced it moments ago: that's a
     /// clipboard that hadn't caught up, offering its old text (#20: Wayland
     /// doesn't let an unfocused window set or read the clipboard).
     fn copied(&mut self, from: Option<&str>, text: &str, now: Instant) -> bool {
-        self.replaced.retain(|(_, _, at)| now.duration_since(*at) < BOUNCE);
-        if self.last == text || self.replaced.iter().any(|(old, by, _)| old == text && by.as_deref() != from) {
+        self.replaced
+            .retain(|(_, _, at)| now.duration_since(*at) < BOUNCE);
+        if self.last == text
+            || self
+                .replaced
+                .iter()
+                .any(|(old, by, _)| old == text && by.as_deref() != from)
+        {
             return false;
         }
         // It's the last one now: when it was replaced before no longer matters.
@@ -69,16 +80,24 @@ impl History {
     }
 }
 
-/// Text copied on a machine, to put on this computer's clipboard.
+/// Text copied on a machine, to put on 此电脑's clipboard.
 #[cfg_attr(not(feature = "gui"), allow(dead_code))]
 pub fn subscribe() -> broadcast::Receiver<String> {
     shared().incoming.subscribe()
 }
 
-/// Something new was copied on this computer: offer it to every machine.
+/// Something new was copied on 此电脑: offer it to every machine.
 #[cfg_attr(not(feature = "gui"), allow(dead_code))]
 pub fn local_changed(text: &str) {
-    if text.is_empty() || text.len() > MAX || kept(text) || !shared().history.lock().unwrap().copied(None, text, Instant::now()) {
+    if text.is_empty()
+        || text.len() > MAX
+        || kept(text)
+        || !shared()
+            .history
+            .lock()
+            .unwrap()
+            .copied(None, text, Instant::now())
+    {
         return;
     }
     for (link, channel) in shared().peers.lock().unwrap().values() {
@@ -87,7 +106,7 @@ pub fn local_changed(text: &str) {
 }
 
 /// A program in one of the terminals here put this on the clipboard (OSC 52):
-/// it stays on this computer, so `local_changed` doesn't offer it to the machines.
+/// it stays on 此电脑, so `local_changed` doesn't offer it to the machines.
 #[cfg_attr(not(feature = "gui"), allow(dead_code))]
 pub fn keep_here(text: &str) {
     *shared().kept.lock().unwrap() = Some(text.to_string());
@@ -106,7 +125,14 @@ fn kept(text: &str) -> bool {
 
 /// Something new was copied on a machine: here, and the other machines.
 fn remote_changed(from: &str, text: String) {
-    if text.is_empty() || text.len() > MAX || !shared().history.lock().unwrap().copied(Some(from), &text, Instant::now()) {
+    if text.is_empty()
+        || text.len() > MAX
+        || !shared()
+            .history
+            .lock()
+            .unwrap()
+            .copied(Some(from), &text, Instant::now())
+    {
         return;
     }
     for (id, (link, channel)) in shared().peers.lock().unwrap().iter() {
@@ -120,16 +146,32 @@ fn remote_changed(from: &str, text: String) {
 /// Shares the clipboard with a machine for as long as its link lasts.
 pub async fn share(link: Arc<Link>) {
     // Agents before 0.2.4 can't.
-    let v: Vec<u32> = link.version().split('.').map(|p| p.parse().unwrap_or(0)).collect();
-    if v.as_slice() < [0, 2, 4].as_slice() || shared().peers.lock().unwrap().contains_key(&link.machine) {
+    let v: Vec<u32> = link
+        .version()
+        .split('.')
+        .map(|p| p.parse().unwrap_or(0))
+        .collect();
+    if v.as_slice() < [0, 2, 4].as_slice()
+        || shared().peers.lock().unwrap().contains_key(&link.machine)
+    {
         return;
     }
     let (channel, mut rx) = link.open_channel();
-    match link.request(json!({ "op": "clipboard", "channel": channel }), Duration::from_secs(15)).await {
+    match link
+        .request(
+            json!({ "op": "clipboard", "channel": channel }),
+            Duration::from_secs(15),
+        )
+        .await
+    {
         Ok(r) if r["ok"].as_bool() == Some(true) => {}
         Ok(r) => {
             // A machine without a desktop has no clipboard: that's fine.
-            tracing::debug!("no shared clipboard with {}: {}", link.machine, r["error"].as_str().unwrap_or("?"));
+            tracing::debug!(
+                "no shared clipboard with {}: {}",
+                link.machine,
+                r["error"].as_str().unwrap_or("?")
+            );
             link.close_channel(channel);
             return;
         }
@@ -140,7 +182,11 @@ pub async fn share(link: Arc<Link>) {
         }
     }
     tracing::debug!("sharing the clipboard with {}", link.machine);
-    shared().peers.lock().unwrap().insert(link.machine.clone(), (link.clone(), channel));
+    shared()
+        .peers
+        .lock()
+        .unwrap()
+        .insert(link.machine.clone(), (link.clone(), channel));
     while let Some((kind, text)) = rx.recv().await {
         if kind == CLIP {
             remote_changed(&link.machine, String::from_utf8_lossy(&text).into_owned());

@@ -1,4 +1,4 @@
-//! How Muxin reaches each machine: directly (QUIC, once paired), over a
+//! How KStudio reaches each machine: directly (QUIC, once paired), over a
 //! live ssh link, or one ssh call at a time; and turning direct connections on
 //! and off.
 
@@ -24,7 +24,7 @@ pub struct Connection {
     pub address: Option<String>,
     /// A round trip to the agent just now, in milliseconds.
     pub latency_ms: Option<f64>,
-    /// "Local network", "Tailscale", "Internet" or "This computer".
+    /// "本地网络", "Tailscale", "Internet" or "此电脑".
     pub network: Option<String>,
     /// The machine's address, as connected to.
     pub peer: Option<String>,
@@ -34,24 +34,31 @@ pub struct Connection {
     /// The machine on the user's tailnet, when it is (with how Tailscale
     /// reaches it from here: "direct" peer-to-peer, "relay", or "idle").
     pub tailnet: Option<super::model::TailnetDevice>,
-    /// Tailscale on this computer, when it's installed.
+    /// Tailscale on 此电脑, when it's installed.
     pub tailscale: Option<super::model::TailscaleStatus>,
 }
 
 impl Engine {
     /// Disconnects from a machine or connects to it again. Disconnected,
-    /// Muxin closes its link and stops checking it and looking at its
+    /// KStudio closes its link and stops checking it and looking at its
     /// sessions (they go on there) until it's connected again; it's saved in
     /// config.toml (`disconnected = true`), so it lasts. Connecting checks it.
-    pub fn set_connected(self: &Arc<Self>, machine_id: &str, connected: bool) -> Result<(), String> {
-        let (spec, _) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    pub fn set_connected(
+        self: &Arc<Self>,
+        machine_id: &str,
+        connected: bool,
+    ) -> Result<(), String> {
+        let (spec, _) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if !spec.is_checkable() {
-            return Err(format!("{} has no host to connect to.", spec.name));
+            return Err(format!("{} 未配置可连接的主机。", spec.name));
         }
         if spec.disconnected != connected {
             return Ok(());
         }
-        let edit = |text: &str| crate::ops::inventory_edit::set_disconnected(text, &spec.id, !connected);
+        let edit =
+            |text: &str| crate::ops::inventory_edit::set_disconnected(text, &spec.id, !connected);
         match self.demo_world() {
             Some(w) => w.edit_inventory(edit)?,
             None => crate::ops::inventory_edit::edit_file(self.inventory_path(), edit)?,
@@ -66,17 +73,25 @@ impl Engine {
         Ok(())
     }
 
-    /// How Muxin reaches the machine right now (measured, connecting if needed).
+    /// How KStudio reaches the machine right now (measured, connecting if needed).
     pub async fn connection(self: &Arc<Self>, machine_id: &str) -> Result<Connection, String> {
-        let (spec, _) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+        let (spec, _) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         let paired = direct::paired(&spec.id);
         let mut out = Connection {
             machine_id: spec.id.clone(),
             via: "none".into(),
             direct: paired.is_some(),
-            address: paired.as_ref().map(|p| match spec.direct_address.as_deref().filter(|a| !a.trim().is_empty()) {
-                Some(a) => format!("{} (UDP, forwarded)", a.trim()),
-                None => format!("{}:{} (UDP)", p.host, p.port),
+            address: paired.as_ref().map(|p| {
+                match spec
+                    .direct_address
+                    .as_deref()
+                    .filter(|a| !a.trim().is_empty())
+                {
+                    Some(a) => format!("{} (UDP, forwarded)", a.trim()),
+                    None => format!("{}:{} (UDP)", p.host, p.port),
+                }
             }),
             latency_ms: None,
             network: None,
@@ -97,7 +112,10 @@ impl Engine {
         out.tailscale = self.current().tailscale.clone();
         if let Some(l) = link::get(&spec).await {
             let started = Instant::now();
-            if l.request(json!({ "op": "ping" }), Duration::from_secs(10)).await.is_ok() {
+            if l.request(json!({ "op": "ping" }), Duration::from_secs(10))
+                .await
+                .is_ok()
+            {
                 out.latency_ms = Some((started.elapsed().as_secs_f64() * 10_000.).round() / 10.);
                 out.via = l.transport().into();
                 out.network = l.network().map(str::to_string);
@@ -105,59 +123,103 @@ impl Engine {
             }
         }
         // Through another machine (ProxyJump to its own loopback): ssh's last
-        // hop is "this computer" to that one; the network that counts is the
+        // hop is "此电脑" to that one; the network that counts is the
         // one to it.
-        let parent = self.current().machines.iter().find(|m| m.id == spec.id).and_then(|m| m.parent.clone());
-        if let Some(p) = parent.clone().filter(|_| out.network.as_deref() == Some("This computer") && !spec.is_local()) {
-            out.network = link::current(&p.machine_id).and_then(|l| l.network().map(str::to_string));
+        let parent = self
+            .current()
+            .machines
+            .iter()
+            .find(|m| m.id == spec.id)
+            .and_then(|m| m.parent.clone());
+        if let Some(p) = parent
+            .clone()
+            .filter(|_| out.network.as_deref() == Some("此电脑") && !spec.is_local())
+        {
+            out.network =
+                link::current(&p.machine_id).and_then(|l| l.network().map(str::to_string));
             out.peer = None;
         }
         // Inside another machine with no port forwarded to it: direct can't get in.
-        let shut_in = parent.as_ref().is_some_and(|p| p.inside()) && spec.direct_address.as_deref().is_none_or(|a| a.trim().is_empty());
+        let shut_in = parent.as_ref().is_some_and(|p| p.inside())
+            && spec
+                .direct_address
+                .as_deref()
+                .is_none_or(|a| a.trim().is_empty());
         if out.direct && out.via == "ssh" && shut_in {
             let host = parent.map(|p| p.name).unwrap_or_default();
-            out.note = Some(format!("{host} doesn't forward a UDP port to it, so it's ssh. VMs Muxin makes now get one."));
+            out.note = Some(format!(
+                "{host} 未向其转发 UDP 端口，因此使用 SSH。KStudio 现在创建的虚拟机会自动配置转发。"
+            ));
         } else if out.direct && out.via == "ssh" {
             // A Mac blocks the agent's network until Local Network access is allowed there.
-            let mac = self.current().machines.iter().any(|m| m.id == spec.id && m.platform.starts_with("darwin"));
+            let mac = self
+                .current()
+                .machines
+                .iter()
+                .any(|m| m.id == spec.id && m.platform.starts_with("darwin"));
             out.note = Some(if mac {
-                format!("On {}, allow muxen-agent under Privacy & Security › Local Network.", spec.name)
+                format!(
+                    "在 {} 上，请在“隐私与安全性 › 本地网络”中允许 kstudio-agent。",
+                    spec.name
+                )
             } else {
-                "Direct didn't connect (UDP 47821 blocked?), so it's ssh.".into()
+                "直接连接失败（UDP 47821 可能被阻止），已改用 SSH。".into()
             });
         }
         // Its local-network address didn't answer, so the connection took the
         // long way. Away from home that's expected; but when Tailscale itself
         // reaches the machine on this network, something here blocked us.
         // (A machine reached at an address of its own has no local way to look for.)
-        let lan = if spec.direct_address.is_some() { Vec::new() } else { paired.as_ref().map(|p| p.lan.clone()).unwrap_or_default() };
-        let long_way = out.via == "direct" && !lan.is_empty() && out.network.as_deref().is_some_and(|n| n != "Local network");
-        let here = out.tailnet.as_ref().is_some_and(|d| d.path == "direct" && same_network(d, &lan));
+        let lan = if spec.direct_address.is_some() {
+            Vec::new()
+        } else {
+            paired.as_ref().map(|p| p.lan.clone()).unwrap_or_default()
+        };
+        let long_way = out.via == "direct"
+            && !lan.is_empty()
+            && out.network.as_deref().is_some_and(|n| n != "本地网络");
+        let here = out
+            .tailnet
+            .as_ref()
+            .is_some_and(|d| d.path == "direct" && same_network(d, &lan));
         if long_way && (here || out.tailnet.is_none()) {
             // Try the short way now (on a fresh socket if need be), then say
             // what's what.
             self.move_home(machine_id).await;
-            if let Some(l) = link::current(machine_id).filter(|l| l.network() == Some("Local network")) {
+            if let Some(l) = link::current(machine_id).filter(|l| l.network() == Some("本地网络"))
+            {
                 out.network = l.network().map(str::to_string);
                 out.peer = l.peer().map(|a| a.ip().to_string());
             } else {
-                out.note = Some("Not reachable on this network: allow Muxin in Privacy & Security › Local Network, then reopen it.".into());
+                out.note = Some("无法通过此网络连接：请在“隐私与安全性 › 本地网络”中允许 KStudio，然后重新打开。".into());
             }
         }
         if out.via == "direct" && out.network.as_deref() == Some("Tailscale") {
             if let Some(d) = out.tailnet.as_ref().filter(|d| d.path == "relay") {
-                out.note = Some(format!("Relayed by Tailscale{}: slower.", d.relay.as_ref().map(|r| format!(" ({r})")).unwrap_or_default()));
+                out.note = Some(format!(
+                    "通过 Tailscale{} 中继，速度较慢。",
+                    d.relay
+                        .as_ref()
+                        .map(|r| format!(" ({r})"))
+                        .unwrap_or_default()
+                ));
             }
         }
         Ok(out)
     }
 
-    /// Pairs with the machine's agent so Muxin connects to it directly
+    /// Pairs with the machine's agent so KStudio connects to it directly
     /// (QUIC) instead of through ssh; or undoes that.
-    pub async fn set_direct(self: &Arc<Self>, machine_id: &str, enabled: bool) -> Result<Connection, String> {
-        let (spec, probe) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    pub async fn set_direct(
+        self: &Arc<Self>,
+        machine_id: &str,
+        enabled: bool,
+    ) -> Result<Connection, String> {
+        let (spec, probe) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if spec.is_local() {
-            return Err("This computer is reached without a network; it doesn't need a direct connection.".into());
+            return Err("此电脑无需网络即可访问，不需要直接连接。".into());
         }
         if self.demo_world().is_some() {
             return self.connection(&spec.id).await;
@@ -166,7 +228,12 @@ impl Engine {
         if !enabled {
             // Only this app: others paired with the machine keep their direct connections.
             if let (Ok(app), Some(l)) = (direct::app_fingerprint(), link::get(&spec).await) {
-                let _ = l.request(json!({ "op": "unpair", "client": app }), Duration::from_secs(30)).await;
+                let _ = l
+                    .request(
+                        json!({ "op": "unpair", "client": app }),
+                        Duration::from_secs(30),
+                    )
+                    .await;
             }
             direct::save(&spec.id, None)?;
             link::reset(&spec.id);
@@ -177,21 +244,58 @@ impl Engine {
         let app = direct::app_fingerprint()?;
         direct::save(&spec.id, None)?;
         link::reset(&spec.id);
-        let l = link::get(&spec).await.ok_or_else(|| format!("Couldn't reach the agent on {}.", spec.name))?;
-        let reply = l.request(json!({ "op": "pair", "client": app }), Duration::from_secs(60)).await?;
+        let l = link::get(&spec)
+            .await
+            .ok_or_else(|| format!("无法连接 {} 上的代理。", spec.name))?;
+        let reply = l
+            .request(
+                json!({ "op": "pair", "client": app }),
+                Duration::from_secs(60),
+            )
+            .await?;
         if reply["ok"].as_bool() != Some(true) {
-            return Err(reply["error"].as_str().unwrap_or("The agent couldn't set up direct connections.").to_string());
+            return Err(reply["error"]
+                .as_str()
+                .unwrap_or("代理无法设置直接连接。")
+                .to_string());
         }
         let fingerprint = reply["fingerprint"].as_str().unwrap_or("").to_string();
         let port = reply["port"].as_u64().unwrap_or(0) as u16;
-        let host = direct::resolve_host(&spec).await.unwrap_or_else(|| spec.host.rsplit('@').next().unwrap_or(&spec.host).to_string());
-        let list = |k: &str| -> Vec<String> { reply[k].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default() };
+        let host = direct::resolve_host(&spec).await.unwrap_or_else(|| {
+            spec.host
+                .rsplit('@')
+                .next()
+                .unwrap_or(&spec.host)
+                .to_string()
+        });
+        let list = |k: &str| -> Vec<String> {
+            reply[k]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
         let (lan, tailnet) = (list("addresses"), list("tailnet"));
-        direct::save(&spec.id, Some(direct::Paired { fingerprint, host, port, lan, tailnet }))?;
+        direct::save(
+            &spec.id,
+            Some(direct::Paired {
+                fingerprint,
+                host,
+                port,
+                lan,
+                tailnet,
+            }),
+        )?;
         // The listener may take a moment to start.
         for _ in 0..6 {
             link::reset(&spec.id);
-            if link::get(&spec).await.is_some_and(|l| l.transport() == "direct") {
+            if link::get(&spec)
+                .await
+                .is_some_and(|l| l.transport() == "direct")
+            {
                 break;
             }
             direct::save(&spec.id, direct::paired(&spec.id))?;
@@ -205,7 +309,7 @@ impl Engine {
         Ok(out)
     }
 
-    /// A machine that was paired left Muxin: its agent forgets this app too
+    /// A machine that was paired left KStudio: its agent forgets this app too
     /// (only this one). In the background and best-effort: a machine that
     /// can't be reached is removed all the same. `unpaired` waits for it.
     pub(crate) fn unpair_removed(self: &Arc<Self>, spec: MachineSpec) {
@@ -217,9 +321,19 @@ impl Engine {
             let ask = async {
                 let app = direct::app_fingerprint().ok()?;
                 let l = link::get(&spec).await?;
-                l.request(json!({ "op": "unpair", "client": app }), Duration::from_secs(15)).await.ok()
+                l.request(
+                    json!({ "op": "unpair", "client": app }),
+                    Duration::from_secs(15),
+                )
+                .await
+                .ok()
             };
-            if tokio::time::timeout(Duration::from_secs(20), ask).await.ok().flatten().is_none() {
+            if tokio::time::timeout(Duration::from_secs(20), ask)
+                .await
+                .ok()
+                .flatten()
+                .is_none()
+            {
                 tracing::debug!("couldn't unpair {} on its way out", spec.name);
             }
             link::reset(&spec.id);
@@ -238,15 +352,17 @@ impl Engine {
 
 /// Removed machines being unpaired, by id.
 fn unpairing() -> &'static Mutex<HashMap<String, tokio::task::JoinHandle<()>>> {
-    static UNPAIRING: OnceLock<Mutex<HashMap<String, tokio::task::JoinHandle<()>>>> = OnceLock::new();
+    static UNPAIRING: OnceLock<Mutex<HashMap<String, tokio::task::JoinHandle<()>>>> =
+        OnceLock::new();
     UNPAIRING.get_or_init(Default::default)
 }
 
 /// Tailscale reaches the machine at one of its local-network addresses: it's
-/// on the same network as this computer.
+/// on the same network as 此电脑.
 fn same_network(d: &super::model::TailnetDevice, lan: &[String]) -> bool {
     // Tailscale's own direct address isn't in what we keep; it's read fresh.
-    super::tailscale::cached_direct_addr(&d.dns_name).is_some_and(|a| lan.iter().any(|l| a.starts_with(&format!("{l}:"))))
+    super::tailscale::cached_direct_addr(&d.dns_name)
+        .is_some_and(|a| lan.iter().any(|l| a.starts_with(&format!("{l}:"))))
 }
 
 #[cfg(test)]
@@ -256,13 +372,23 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_removed_machine_leaves_no_pairing_behind() {
-        let tmp = std::env::temp_dir().join(format!("muxin-unpair-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("kstudio-unpair-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
         // Disconnected, so nothing reaches out to it.
-        std::fs::write(tmp.join("config.toml"), "[[machine]]\nname = \"Paired\"\nhost = \"paired.invalid\"\ndisconnected = true\n").unwrap();
+        std::fs::write(
+            tmp.join("config.toml"),
+            "[[machine]]\nname = \"Paired\"\nhost = \"paired.invalid\"\ndisconnected = true\n",
+        )
+        .unwrap();
         let engine = Engine::new(Paths::resolve(Some(tmp.clone()), None), false);
-        let pairing = direct::Paired { fingerprint: "f".repeat(64), host: "paired.invalid".into(), port: 47821, lan: Vec::new(), tailnet: Vec::new() };
+        let pairing = direct::Paired {
+            fingerprint: "f".repeat(64),
+            host: "paired.invalid".into(),
+            port: 47821,
+            lan: Vec::new(),
+            tailnet: Vec::new(),
+        };
         direct::save("paired", Some(pairing)).unwrap();
         engine.remove_machine("paired").unwrap();
         engine.unpaired("paired").await;

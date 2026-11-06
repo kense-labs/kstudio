@@ -17,7 +17,7 @@ impl Engine {
     pub fn docker_run(self: &Arc<Self>, machine_id: &str, run: DockerRun) -> Result<u64, String> {
         let image = run.image.trim();
         if image.is_empty() || image.starts_with('-') {
-            return Err("Which image?".into());
+            return Err("要使用哪个镜像？".into());
         }
         let mut args = vec!["docker run -d".to_string()];
         if !run.name.trim().is_empty() {
@@ -48,64 +48,135 @@ impl Engine {
     pub fn docker_pull(self: &Arc<Self>, machine_id: &str, image: &str) -> Result<u64, String> {
         let image = image.trim();
         if image.is_empty() || image.starts_with('-') {
-            return Err("Which image?".into());
+            return Err("要使用哪个镜像？".into());
         }
         let script = format!("{PATH}set -e\ndocker pull {}\n", sh_quote(image));
         self.docker_op(machine_id, &format!("Pull {image}"), script)
     }
 
     /// up (detached), down, restart or pull for a Compose project.
-    pub fn compose_action(self: &Arc<Self>, machine_id: &str, project: &ComposeProject, action: &str) -> Result<u64, String> {
+    pub fn compose_action(
+        self: &Arc<Self>,
+        machine_id: &str,
+        project: &ComposeProject,
+        action: &str,
+    ) -> Result<u64, String> {
         let verb = match action {
             "up" => "up -d",
             "down" => "down",
             "restart" => "restart",
             "pull" => "pull",
-            other => return Err(format!("Can't {other} a Compose project.")),
+            other => return Err(format!("无法对 Compose 项目执行 {other}。")),
         };
-        let files: Vec<String> = project.files.split(',').map(str::trim).filter(|f| !f.is_empty()).map(|f| format!("-f {}", sh_quote(f))).collect();
+        let files: Vec<String> = project
+            .files
+            .split(',')
+            .map(str::trim)
+            .filter(|f| !f.is_empty())
+            .map(|f| format!("-f {}", sh_quote(f)))
+            .collect();
         if files.is_empty() {
-            return Err(format!("Muxin doesn't know where {}'s compose file is.", project.name));
+            return Err(format!(
+                "KStudio 不知道 {} 的 Compose 文件位置。",
+                project.name
+            ));
         }
-        let script = format!("{PATH}set -e\ndocker compose -p {} {} {verb}\n", sh_quote(&project.name), files.join(" "));
-        let title = format!("{} {}", match action {
-            "up" => "Up",
-            "down" => "Down",
-            "restart" => "Restart",
-            _ => "Pull",
-        }, project.name);
+        let script = format!(
+            "{PATH}set -e\ndocker compose -p {} {} {verb}\n",
+            sh_quote(&project.name),
+            files.join(" ")
+        );
+        let title = format!(
+            "{} {}",
+            match action {
+                "up" => "Up",
+                "down" => "Down",
+                "restart" => "Restart",
+                _ => "Pull",
+            },
+            project.name
+        );
         self.docker_op(machine_id, &title, script)
     }
 
     /// Starts (up -d, with what it waits for), stops or restarts one of a
     /// Compose project's services.
-    pub fn compose_service_action(self: &Arc<Self>, machine_id: &str, project: &ComposeProject, service: &str, action: &str) -> Result<u64, String> {
-        if service.is_empty() || !service.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
-            return Err(format!("{} has no service called \"{service}\".", project.name));
+    pub fn compose_service_action(
+        self: &Arc<Self>,
+        machine_id: &str,
+        project: &ComposeProject,
+        service: &str,
+        action: &str,
+    ) -> Result<u64, String> {
+        if service.is_empty()
+            || !service
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+        {
+            return Err(format!("{} 中没有名为“{service}”的服务。", project.name));
         }
         let (verb, title) = match action {
             "start" | "up" => ("up -d", "Start"),
             "stop" => ("stop", "Stop"),
             "restart" => ("restart", "Restart"),
-            other => return Err(format!("Can't {other} a Compose service.")),
+            other => return Err(format!("无法对 Compose 服务执行 {other}。")),
         };
-        let files: Vec<String> = project.files.split(',').map(str::trim).filter(|f| !f.is_empty()).map(|f| format!("-f {}", sh_quote(f))).collect();
+        let files: Vec<String> = project
+            .files
+            .split(',')
+            .map(str::trim)
+            .filter(|f| !f.is_empty())
+            .map(|f| format!("-f {}", sh_quote(f)))
+            .collect();
         if files.is_empty() {
-            return Err(format!("Muxin doesn't know where {}'s compose file is.", project.name));
+            return Err(format!(
+                "KStudio 不知道 {} 的 Compose 文件位置。",
+                project.name
+            ));
         }
-        let script = format!("{PATH}set -e\ndocker compose -p {} {} {verb} {}\n", sh_quote(&project.name), files.join(" "), sh_quote(service));
-        self.docker_op(machine_id, &format!("{title} {service} ({})", project.name), script)
+        let script = format!(
+            "{PATH}set -e\ndocker compose -p {} {} {verb} {}\n",
+            sh_quote(&project.name),
+            files.join(" "),
+            sh_quote(service)
+        );
+        self.docker_op(
+            machine_id,
+            &format!("{title} {service} ({})", project.name),
+            script,
+        )
     }
 
-    fn docker_op(self: &Arc<Self>, machine_id: &str, title: &str, script: String) -> Result<u64, String> {
-        let (spec, _) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    fn docker_op(
+        self: &Arc<Self>,
+        machine_id: &str,
+        title: &str,
+        script: String,
+    ) -> Result<u64, String> {
+        let (spec, _) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if self.demo_world().is_some() {
-            return Err("The demo doesn't run Docker.".into());
+            return Err("演示模式不能运行 Docker。".into());
         }
-        let op = self.begin_op("docker", format!("{title} on {}", spec.name), Some(spec.id.clone()), None);
+        let op = self.begin_op(
+            "docker",
+            format!("{title} on {}", spec.name),
+            Some(spec.id.clone()),
+            None,
+        );
         let me = self.clone();
         self.runtime().spawn(async move {
-            let result = remote::run(&me, op, &spec, Shell::Sh, script, &[], Duration::from_secs(30 * 60)).await;
+            let result = remote::run(
+                &me,
+                op,
+                &spec,
+                Shell::Sh,
+                script,
+                &[],
+                Duration::from_secs(30 * 60),
+            )
+            .await;
             if let Err(e) = &result {
                 me.op_log(op, format!("error: {e}"));
             }

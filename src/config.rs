@@ -1,4 +1,4 @@
-//! On-disk configuration, in one folder (`~/.config/muxin`, `%APPDATA%\muxin`):
+//! On-disk configuration, in one folder (`~/.config/kstudio`, `%APPDATA%\kstudio`):
 //!
 //! - `config.toml` — everything the user sets: `[settings]` (GitHub, checks,
 //!   cloud), `[ui]` (the app's look, fonts, shortcuts) and the `[[machine]]`
@@ -26,7 +26,7 @@ pub struct Paths {
     /// Where settings are kept: config.toml.
     pub settings: PathBuf,
     pub state: PathBuf,
-    /// Agent workspaces, shared by every Muxin process (see fleet::workspaces).
+    /// Agent workspaces, shared by every KStudio process (see fleet::workspaces).
     pub workspaces: PathBuf,
     /// Cloud machines destroyed lately (see DestroyedCloud). Its own file, so
     /// the processes that write state.json don't save over each other's.
@@ -34,15 +34,12 @@ pub struct Paths {
 }
 
 impl Paths {
-    /// `$MUXIN_HOME` (or `$MUXEN_HOME`), else the platform's config folder:
-    /// `~/.config/muxin` ($XDG_CONFIG_HOME on Linux), `%APPDATA%\muxin` on Windows.
+    /// `$KSTUDIO_HOME`, else the platform's config folder:
+    /// `~/.config/kstudio` ($XDG_CONFIG_HOME on Linux), `%APPDATA%\kstudio` on Windows.
     pub fn resolve(dir: Option<PathBuf>, inventory: Option<PathBuf>) -> Paths {
-        let base = config_base();
-        let chosen = dir.or_else(home_from_env);
-        // Only the default folder takes over the old default folder's files; a
-        // folder that was asked for keeps to itself.
-        let dir = chosen.clone().unwrap_or_else(|| default_dir(base.as_deref()));
-        migrate(&dir, if chosen.is_some() { None } else { base.as_deref() });
+        let dir = dir
+            .or_else(home_from_env)
+            .unwrap_or_else(|| default_dir(config_base().as_deref()));
         let config = dir.join("config.toml");
         Paths {
             inventory: inventory.unwrap_or_else(|| config.clone()),
@@ -63,11 +60,12 @@ pub fn dir_from_env() -> PathBuf {
 }
 
 fn home_from_env() -> Option<PathBuf> {
-    std::env::var_os("MUXIN_HOME").map(PathBuf::from).or_else(|| std::env::var_os("MUXEN_HOME").map(PathBuf::from))
+    std::env::var_os("KSTUDIO_HOME").map(PathBuf::from)
 }
 
 fn default_dir(base: Option<&Path>) -> PathBuf {
-    base.map(|b| b.join("muxin")).unwrap_or_else(|| PathBuf::from(".muxin"))
+    base.map(|b| b.join("kstudio"))
+        .unwrap_or_else(|| PathBuf::from(".kstudio"))
 }
 
 /// Where per-user config folders go on this platform.
@@ -75,99 +73,23 @@ fn config_base() -> Option<PathBuf> {
     if cfg!(windows) {
         dirs::config_dir()
     } else {
-        std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| dirs::home_dir().map(|h| h.join(".config")))
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .or_else(|| dirs::home_dir().map(|h| h.join(".config")))
     }
-}
-
-/// Muxin used to keep `fleet.toml`, `settings.json` and `ui.json` in
-/// `~/.config/muxen` (and before that `~/.config/openrunner`). The first time,
-/// they become one config.toml in `dir`, and the rest of the old folder (pairing
-/// keys, workspaces) is copied along. The old folder is left as it was.
-fn migrate(dir: &Path, base: Option<&Path>) {
-    let config = dir.join("config.toml");
-    if config.exists() {
-        return;
-    }
-    const OLD_FILES: [&str; 3] = ["fleet.toml", "settings.json", "ui.json"];
-    let candidates = [Some(dir.to_path_buf()), base.map(|b| b.join("muxen")), base.map(|b| b.join("openrunner"))];
-    let Some(old) = candidates.into_iter().flatten().find(|d| OLD_FILES.iter().any(|f| d.join(f).exists())) else { return };
-    if create_private_dir(dir).is_err() {
-        return;
-    }
-    if old != dir {
-        copy_dir(&old, dir, &OLD_FILES);
-    }
-    let mut text = std::fs::read_to_string(old.join("fleet.toml")).unwrap_or_default();
-    for (file, key, camel) in [("settings.json", "settings", true), ("ui.json", "ui", false)] {
-        let Some(value) = std::fs::read_to_string(old.join(file)).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { continue };
-        let value = json_for_toml(value, camel);
-        match toml::Value::try_from(&value).map_err(|e| e.to_string()).and_then(|v| set_section(&text, key, &v)) {
-            Ok(t) => text = t,
-            Err(e) => tracing::warn!("couldn't bring {} into config.toml: {e}", display_path(&old.join(file))),
-        }
-    }
-    match write_atomic(&config, text.as_bytes()) {
-        Ok(()) => tracing::info!("moved Muxin's settings from {} into {}", display_path(&old), display_path(&config)),
-        Err(e) => tracing::warn!("couldn't write {}: {e:#}", display_path(&config)),
-    }
-}
-
-/// Copies a folder's contents (but `skip`) into another, recursively.
-fn copy_dir(from: &Path, to: &Path, skip: &[&str]) {
-    let Ok(entries) = std::fs::read_dir(from) else { return };
-    for e in entries.flatten() {
-        let name = e.file_name();
-        if skip.iter().any(|s| name == *s) {
-            continue;
-        }
-        let (src, dst) = (e.path(), to.join(&name));
-        if src.is_dir() {
-            if std::fs::create_dir_all(&dst).is_ok() {
-                copy_dir(&src, &dst, &[]);
-            }
-        } else if !dst.exists() {
-            let _ = std::fs::copy(&src, &dst);
-        }
-    }
-}
-
-/// JSON settings as TOML can hold them: no nulls, and (`camel`) keys in snake_case.
-fn json_for_toml(v: serde_json::Value, camel: bool) -> serde_json::Value {
-    use serde_json::Value;
-    match v {
-        Value::Object(map) => Value::Object(
-            map.into_iter()
-                .filter(|(_, v)| !v.is_null())
-                .map(|(k, v)| (if camel { snake_case(&k) } else { k }, json_for_toml(v, camel)))
-                .collect(),
-        ),
-        Value::Array(items) => Value::Array(items.into_iter().filter(|v| !v.is_null()).map(|v| json_for_toml(v, camel)).collect()),
-        other => other,
-    }
-}
-
-fn snake_case(s: &str) -> String {
-    let mut out = String::new();
-    for c in s.chars() {
-        if c.is_ascii_uppercase() {
-            out.push('_');
-            out.push(c.to_ascii_lowercase());
-        } else {
-            out.push(c);
-        }
-    }
-    out
 }
 
 // ---------------------------------------------------------------------------
 // config.toml sections
 
-const CONFIG_HEADER: &str = "# Muxin: settings, look and machines. The app writes [settings] and [ui];\n# change them here or in Settings. Comments on machines are kept.\n\n";
+const CONFIG_HEADER: &str = "# KStudio: settings, look and machines. The app writes [settings] and [ui];\n# change them here or in Settings. Comments on machines are kept.\n\n";
 
 /// Reads one section of config.toml (`[settings]`, `[ui]`), defaults if it's
 /// missing or doesn't read.
 pub fn read_section<T: serde::de::DeserializeOwned + Default>(path: &Path, key: &str) -> T {
-    let Ok(text) = std::fs::read_to_string(path) else { return T::default() };
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return T::default();
+    };
     let table = match text.parse::<toml::Table>() {
         Ok(t) => t,
         Err(e) => {
@@ -178,7 +100,11 @@ pub fn read_section<T: serde::de::DeserializeOwned + Default>(path: &Path, key: 
     match table.get(key).cloned().map(|v| v.try_into::<T>()) {
         Some(Ok(v)) => v,
         Some(Err(e)) => {
-            tracing::warn!("ignoring [{key}] in {}: {}", display_path(path), e.to_string().trim());
+            tracing::warn!(
+                "ignoring [{key}] in {}: {}",
+                display_path(path),
+                e.to_string().trim()
+            );
             T::default()
         }
         None => T::default(),
@@ -193,9 +119,13 @@ pub fn write_section<T: Serialize>(path: &Path, key: &str, value: &T) -> Result<
 /// `text` with `[key]` replaced by `value`: where it was, or (new) at the top,
 /// above the machines.
 pub fn set_section<T: Serialize>(text: &str, key: &str, value: &T) -> Result<String, String> {
-    let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| format!("config.toml doesn't read: {}", e.to_string().trim()))?;
+    let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| {
+        format!("无法读取 config.toml：{}", e.to_string().trim())
+    })?;
     let rendered = toml::to_string(value).map_err(|e| e.to_string())?;
-    let fresh: toml_edit::DocumentMut = rendered.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
+    let fresh: toml_edit::DocumentMut = rendered
+        .parse()
+        .map_err(|e: toml_edit::TomlError| e.to_string())?;
     let mut table = fresh.as_table().clone();
     table.set_implicit(false);
     doc.insert(key, toml_edit::Item::Table(table));
@@ -223,12 +153,25 @@ pub fn set_section<T: Serialize>(text: &str, key: &str, value: &T) -> Result<Str
     let first = ["settings", "ui"].into_iter().find(|k| doc.contains_key(k));
     for k in ["settings", "ui"] {
         if let Some(t) = doc.get_mut(k).and_then(|i| i.as_table_mut()) {
-            t.decor_mut().set_prefix(if Some(k) == first { CONFIG_HEADER } else { "\n" });
+            t.decor_mut().set_prefix(if Some(k) == first {
+                CONFIG_HEADER
+            } else {
+                "\n"
+            });
         }
     }
     // A blank line between the sections and the first machine.
-    if let Some(first) = doc.get_mut("machine").and_then(|m| m.as_array_of_tables_mut()).and_then(|a| a.get_mut(0)) {
-        let p = first.decor().prefix().and_then(|p| p.as_str()).unwrap_or("").to_string();
+    if let Some(first) = doc
+        .get_mut("machine")
+        .and_then(|m| m.as_array_of_tables_mut())
+        .and_then(|a| a.get_mut(0))
+    {
+        let p = first
+            .decor()
+            .prefix()
+            .and_then(|p| p.as_str())
+            .unwrap_or("")
+            .to_string();
         if !p.starts_with('\n') {
             first.decor_mut().set_prefix(format!("\n{p}"));
         }
@@ -297,7 +240,7 @@ pub struct MachineSpec {
     /// Let AI agents create workspaces on this machine.
     #[serde(default = "yes")]
     pub workspaces: bool,
-    /// Where workspaces live on the machine. Default `~/muxen/workspaces`.
+    /// Where workspaces live on the machine. Default `~/kstudio/workspaces`.
     #[serde(default)]
     pub workspace_root: Option<String>,
     /// Extra arguments for `ssh`, e.g. ["-i", "~/.ssh/ci"].
@@ -305,14 +248,14 @@ pub struct MachineSpec {
     pub ssh_options: Vec<String>,
     #[serde(default)]
     pub notes: Option<String>,
-    /// A cloud machine Muxin created (and can power off or destroy).
+    /// A cloud machine KStudio created (and can power off or destroy).
     #[serde(default)]
     pub cloud: Option<CloudRef>,
-    /// A VM (or Linux container) Muxin created in Docker on another of the
+    /// A VM (or Linux container) KStudio created in Docker on another of the
     /// user's machines (and can start, stop or destroy).
     #[serde(default)]
     pub vm: Option<VmRef>,
-    /// Disconnected on purpose: Muxin doesn't connect to it, check it or look
+    /// Disconnected on purpose: KStudio doesn't connect to it, check it or look
     /// at its sessions until it's connected again (its sessions go on there).
     #[serde(default)]
     pub disconnected: bool,
@@ -322,18 +265,19 @@ pub struct MachineSpec {
     pub direct_address: Option<String>,
 }
 
-/// Where a cloud machine lives, as config.toml records it:
-/// `cloud = { provider = "digitalocean", id = 123, region = "nyc3", size = "s-2vcpu-4gb", price_hourly = 0.03571, created_at = "..." }`.
+/// Where a cloud machine lives, as config.toml records it. DigitalOcean's old
+/// numeric ids still load, but new files use strings so ECS ids fit too.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct CloudRef {
     pub provider: String,
-    pub id: u64,
+    #[serde(deserialize_with = "cloud_instance_id")]
+    pub id: String,
     #[serde(default)]
     pub region: String,
     #[serde(default)]
     pub size: String,
-    /// What it costs per hour while it exists (powered off too), in USD.
+    /// Estimated hourly price in the provider's currency (USD or CNY).
     #[serde(default)]
     pub price_hourly: f64,
     /// RFC 3339.
@@ -341,8 +285,27 @@ pub struct CloudRef {
     pub created_at: String,
 }
 
-/// Where a VM Muxin made runs, as config.toml records it:
-/// `vm = { host = "beelink", os = "windows", version = "11", container = "muxen-win-dev", created_at = "..." }`.
+fn cloud_instance_id<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Id {
+        Number(u64),
+        Text(String),
+    }
+    match Id::deserialize(deserializer)? {
+        Id::Number(id) => Ok(id.to_string()),
+        Id::Text(id) if id.trim().is_empty() => Err(serde::de::Error::custom(
+            "cloud instance id cannot be empty",
+        )),
+        Id::Text(id) => Ok(id),
+    }
+}
+
+/// Where a VM KStudio made runs, as config.toml records it:
+/// `vm = { host = "beelink", os = "windows", version = "11", container = "kstudio-win-dev", created_at = "..." }`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct VmRef {
@@ -365,7 +328,10 @@ pub struct VmRef {
 
 /// Cloud machines destroyed lately, from cloud-history.json.
 pub fn read_cloud_history(path: &Path) -> Vec<DestroyedCloud> {
-    std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
 }
 
 /// Adds one (replacing an earlier entry for the same droplet) and forgets
@@ -373,12 +339,15 @@ pub fn read_cloud_history(path: &Path) -> Vec<DestroyedCloud> {
 pub fn add_cloud_history(path: &Path, entry: DestroyedCloud) -> Result<()> {
     let mut all = read_cloud_history(path);
     let keep_from = entry.destroyed_at - chrono::Duration::days(400);
-    all.retain(|e| e.destroyed_at > keep_from && e.cloud.id != entry.cloud.id);
+    all.retain(|e| {
+        e.destroyed_at > keep_from
+            && (e.cloud.provider != entry.cloud.provider || e.cloud.id != entry.cloud.id)
+    });
     all.push(entry);
     write_atomic(path, serde_json::to_string_pretty(&all)?.as_bytes())
 }
 
-/// A cloud machine Muxin destroyed, kept so this month's costs still count it.
+/// A cloud machine KStudio destroyed, kept so this month's costs still count it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DestroyedCloud {
@@ -398,7 +367,9 @@ impl MachineSpec {
             // A loopback address with a port, user or ssh options of its own
             // is something else reached through a forwarded port (a VM's), not
             // this computer.
-            "localhost" | "127.0.0.1" | "::1" => self.port.is_none() && self.user.is_none() && self.ssh_options.is_empty(),
+            "localhost" | "127.0.0.1" | "::1" => {
+                self.port.is_none() && self.user.is_none() && self.ssh_options.is_empty()
+            }
             _ => false,
         }
     }
@@ -407,16 +378,16 @@ impl MachineSpec {
         !self.host.trim().is_empty()
     }
 
-    /// Muxin may reach it: it has a host and isn't disconnected.
+    /// KStudio may reach it: it has a host and isn't disconnected.
     pub fn is_connected(&self) -> bool {
         self.is_checkable() && !self.disconnected
     }
 
     /// Err for a machine disconnected on purpose: what the user sees instead
-    /// of Muxin reaching it.
+    /// of KStudio reaching it.
     pub fn refuse_if_disconnected(&self) -> Result<(), String> {
         if self.disconnected {
-            return Err(format!("{} is disconnected. Connect to it first.", self.name));
+            return Err(format!("{} 已断开连接，请先连接。", self.name));
         }
         Ok(())
     }
@@ -430,22 +401,28 @@ pub struct Inventory {
 
 impl Inventory {
     pub fn parse(text: &str) -> Result<Inventory> {
-        let file: InventoryFile = toml::from_str(text).map_err(|e| anyhow::anyhow!("{}", e.to_string().trim()))?;
-        let mut inv = Inventory { machines: Vec::new(), warnings: Vec::new() };
+        let file: InventoryFile =
+            toml::from_str(text).map_err(|e| anyhow::anyhow!("{}", e.to_string().trim()))?;
+        let mut inv = Inventory {
+            machines: Vec::new(),
+            warnings: Vec::new(),
+        };
         let mut ids = HashSet::new();
         let mut runner_owner: HashMap<String, String> = HashMap::new();
 
         for mut m in file.machines {
             m.name = m.name.trim().to_string();
             if m.name.is_empty() {
-                inv.warnings.push("A [[machine]] has an empty name and was skipped.".into());
+                inv.warnings
+                    .push("一个 [[machine]] 的名称为空，已跳过。".into());
                 continue;
             }
             let id = assign_machine_id(&m.name, &m.id, &mut ids);
             if id != machine_id_base(&m.name, &m.id) {
-                inv.warnings.push(format!("Two machines are called \"{}\"; the second one is shown as \"{id}\".", m.name));
+                inv.warnings
+                    .push(format!("两台机器都名为“{}”，第二台显示为“{id}”。", m.name));
             }
-            // Muxin on an iPad manages the machines it's paired with, not
+            // KStudio on an iPad manages the machines it's paired with, not
             // itself: an iPad has nothing to check, and can't run a shell.
             if cfg!(target_os = "ios") && m.is_local() {
                 continue;
@@ -455,7 +432,8 @@ impl Inventory {
             for r in &m.runners {
                 if let Some(other) = runner_owner.insert(r.to_ascii_lowercase(), m.name.clone()) {
                     if other != m.name {
-                        inv.warnings.push(format!("Runner \"{r}\" is listed under both {other} and {}.", m.name));
+                        inv.warnings
+                            .push(format!("Runner“{r}”同时列在 {other} 和 {} 下。", m.name));
                     }
                 }
             }
@@ -465,13 +443,18 @@ impl Inventory {
     }
 
     pub fn load(path: &Path) -> Result<Inventory> {
-        let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", display_path(path)))?;
+        let text = std::fs::read_to_string(path)
+            .with_context(|| format!("reading {}", display_path(path)))?;
         Inventory::parse(&text)
     }
 }
 
 fn machine_id_base(name: &str, explicit_id: &str) -> String {
-    if explicit_id.trim().is_empty() { slug(name) } else { slug(explicit_id) }
+    if explicit_id.trim().is_empty() {
+        slug(name)
+    } else {
+        slug(explicit_id)
+    }
 }
 
 /// A machine's id: its `id` (or `name`) slugged, with "-2", "-3"... appended to
@@ -491,11 +474,11 @@ pub fn assign_machine_id(name: &str, explicit_id: &str, taken: &mut HashSet<Stri
 pub fn default_inventory() -> String {
     let host = local_hostname();
     format!(
-        r#"# Muxin: your settings and machines. Settings and the app's look go in
-# [settings] and [ui], which Muxin adds when you change them.
+        r#"# KStudio: your settings and machines. Settings and the app's look go in
+# [settings] and [ui], which KStudio adds when you change them.
 #
-# Each [[machine]] is a computer Muxin connects to: for agent sessions, its
-# desktop, files, workspaces, or the GitHub Actions runners on it. Muxin
+# Each [[machine]] is a computer KStudio connects to: for agent sessions, its
+# desktop, files, workspaces, or the GitHub Actions runners on it. KStudio
 # checks machines over SSH (or directly when host = "local") and reads CPU,
 # memory, disk, uptime and which runners are installed. Checks are read-only.
 #
@@ -540,7 +523,11 @@ pub fn local_hostname() -> String {
         .or_else(|| std::process::Command::new("hostname").output().ok())
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default();
-    if raw.is_empty() { "This computer".into() } else { raw }
+    if raw.is_empty() {
+        "This computer".into()
+    } else {
+        raw
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -555,50 +542,55 @@ pub struct Settings {
     pub check_interval_minutes: u32,
     /// Where to look for git checkouts on every machine: "dir" or "dir:depth".
     pub code_folders: Vec<String>,
-    /// Repositories the user starred in Muxin ("owner/name"), in the order added.
+    /// Repositories the user starred in KStudio ("owner/name"), in the order added.
     pub favorite_repos: Vec<String>,
     /// Text copied here can be pasted on the machines (Linux desktops, Macs), and back.
     /// Off until the user turns it on (a `true` saved before stays on).
     pub share_clipboard: bool,
-    /// Ask GitHub now and then whether a newer Muxin is out (see crate::update).
+    /// Ask GitHub now and then whether a newer KStudio is out (see crate::update).
     pub check_updates: bool,
     /// The editor machines' folders open in: "zed", "cursor", "vscode", or "" for the first one installed.
     pub editor: String,
-    /// Cloud machines: how Muxin signs in, what new ones come with, what happens when they sit idle.
+    /// Cloud machines: how KStudio signs in, what new ones come with, what happens when they sit idle.
     pub cloud: CloudSettings,
     /// Session actions' prompts the user changed, by action ("commit", "review", ...;
-    /// see fleet::sessions::actions). The others use Muxin's own.
+    /// see fleet::sessions::actions). The others use KStudio's own.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub prompts: std::collections::BTreeMap<String, String>,
-    /// Sharing sessions by link (see crate::share).
+    /// iPad pairing (see crate::share).
     pub share: ShareSettings,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct ShareSettings {
-    /// The share server links go through; empty for Muxin's.
+    /// The pairing server links go through; empty for KStudio's.
     pub server: String,
-    /// The name you join others' shares with.
-    pub name: String,
 }
 
 impl Settings {
-    /// The share server new links use.
+    /// The pairing server new links use.
     pub fn share_server(&self) -> String {
         let s = self.share.server.trim();
-        if s.is_empty() { crate::share::default_server() } else { s.to_string() }
+        if s.is_empty() {
+            crate::share::default_server()
+        } else {
+            s.to_string()
+        }
     }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct CloudSettings {
-    /// How Muxin signs in to DigitalOcean: "token" (kept in the Keychain), "oauth" (browser sign-in) or "doctl" (its CLI's login).
+    /// The provider used by the cloud settings and new-machine dialog.
+    pub provider: String,
+    /// How KStudio signs in to DigitalOcean: "token" (kept in the Keychain), "oauth" (browser sign-in) or "doctl" (its CLI's login).
     pub digitalocean_auth: String,
-    /// Defaults for new machines; empty picks for you.
+    /// DigitalOcean defaults for new machines; empty picks for you.
     pub region: String,
     pub size: String,
+    pub aliyun: AliyunSettings,
     /// What a new machine comes with, by id: tools, languages, agent CLIs,
     /// Tailscale (see cloud::setup::EXTRAS).
     pub install: Vec<String>,
@@ -607,12 +599,46 @@ pub struct CloudSettings {
     pub idle_hours: u32,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct AliyunSettings {
+    pub region: String,
+    pub zone: String,
+    pub size: String,
+    pub image: String,
+    pub vpc: String,
+    pub vswitch: String,
+    pub security_group: String,
+    pub system_disk_category: String,
+    pub system_disk_size: u32,
+    pub internet_max_bandwidth_out: u32,
+}
+
+impl Default for AliyunSettings {
+    fn default() -> Self {
+        Self {
+            region: String::new(),
+            zone: String::new(),
+            size: String::new(),
+            image: String::new(),
+            vpc: String::new(),
+            vswitch: String::new(),
+            security_group: String::new(),
+            system_disk_category: "cloud_essd".into(),
+            system_disk_size: 40,
+            internet_max_bandwidth_out: 5,
+        }
+    }
+}
+
 impl Default for CloudSettings {
     fn default() -> Self {
         CloudSettings {
+            provider: "digitalocean".into(),
             digitalocean_auth: "token".into(),
             region: String::new(),
             size: "s-2vcpu-4gb".into(),
+            aliyun: AliyunSettings::default(),
             install: crate::cloud::setup::default_extras(),
             idle_action: "warn".into(),
             idle_hours: 3,
@@ -622,11 +648,23 @@ impl Default for CloudSettings {
 
 /// Common places people keep code, a few levels deep, plus repos sitting right in the home folder.
 pub fn default_code_folders() -> Vec<String> {
-    ["~/Developer", "~/code", "~/Code", "~/src", "~/projects", "~/Projects", "~/repos", "~/git", "~/dev", "~/work", "~/workspace"]
-        .iter()
-        .map(|d| format!("{d}:4"))
-        .chain(["~/muxen/workspaces:2".to_string(), "~:1".to_string()])
-        .collect()
+    [
+        "~/Developer",
+        "~/code",
+        "~/Code",
+        "~/src",
+        "~/projects",
+        "~/Projects",
+        "~/repos",
+        "~/git",
+        "~/dev",
+        "~/work",
+        "~/workspace",
+    ]
+    .iter()
+    .map(|d| format!("{d}:4"))
+    .chain(["~/kstudio/workspaces:2".to_string(), "~:1".to_string()])
+    .collect()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -663,7 +701,14 @@ impl Default for Settings {
 
 impl Default for GitHubSettings {
     fn default() -> Self {
-        GitHubSettings { orgs: Vec::new(), repos: Vec::new(), scan_repos: 10, api_url: "https://api.github.com".into(), account: String::new(), account_machine: String::new() }
+        GitHubSettings {
+            orgs: Vec::new(),
+            repos: Vec::new(),
+            scan_repos: 10,
+            api_url: "https://api.github.com".into(),
+            account: String::new(),
+            account_machine: String::new(),
+        }
     }
 }
 
@@ -693,7 +738,7 @@ impl Settings {
                 continue;
             }
             if org.contains('/') || !valid_name(&org) {
-                return Err(format!("\"{raw}\" isn't a valid organization name."));
+                return Err(format!("“{raw}”不是有效的组织名称。"));
             }
             if seen.insert(org.to_ascii_lowercase()) {
                 orgs.push(org);
@@ -706,8 +751,9 @@ impl Settings {
                 continue;
             }
             match repo.split_once('/') {
-                Some((owner, name)) if valid_name(owner) && valid_name(name) && !name.contains('/') => {}
-                _ => return Err(format!("\"{raw}\" isn't a repository. Use owner/name.")),
+                Some((owner, name))
+                    if valid_name(owner) && valid_name(name) && !name.contains('/') => {}
+                _ => return Err(format!("“{raw}”不是仓库，请使用 owner/name。")),
             }
             if seen.insert(repo.to_ascii_lowercase()) {
                 repos.push(repo);
@@ -719,19 +765,39 @@ impl Settings {
         self.favorite_repos = std::mem::take(&mut self.favorite_repos)
             .iter()
             .map(|r| strip_github_url(r))
-            .filter(|r| r.split_once('/').is_some_and(|(o, n)| valid_name(o) && valid_name(n) && !n.contains('/')))
+            .filter(|r| {
+                r.split_once('/')
+                    .is_some_and(|(o, n)| valid_name(o) && valid_name(n) && !n.contains('/'))
+            })
             .filter(|r| seen.insert(r.to_ascii_lowercase()))
             .collect();
         self.github.scan_repos = self.github.scan_repos.min(50);
-        self.github.account = self.github.account.trim().trim_start_matches('@').to_string();
+        self.github.account = self
+            .github
+            .account
+            .trim()
+            .trim_start_matches('@')
+            .to_string();
         let api = self.github.api_url.trim().trim_end_matches('/');
-        self.github.api_url = if api.is_empty() { "https://api.github.com".into() } else { api.into() };
+        self.github.api_url = if api.is_empty() {
+            "https://api.github.com".into()
+        } else {
+            api.into()
+        };
         // The token goes along with every request: never in the clear.
         if !self.github.api_url.starts_with("https://") {
             return Err("The GitHub API URL must start with https://".into());
         }
         self.github_poll_seconds = self.github_poll_seconds.clamp(10, 3600);
         self.check_interval_minutes = self.check_interval_minutes.min(24 * 60);
+        if ![crate::cloud::DIGITALOCEAN, crate::cloud::ALIYUN]
+            .contains(&self.cloud.provider.as_str())
+        {
+            return Err(format!("不支持的云服务提供商“{}”。", self.cloud.provider));
+        }
+        self.cloud.aliyun.system_disk_size = self.cloud.aliyun.system_disk_size.clamp(20, 2048);
+        self.cloud.aliyun.internet_max_bandwidth_out =
+            self.cloud.aliyun.internet_max_bandwidth_out.clamp(1, 100);
         Ok(self)
     }
 }
@@ -748,7 +814,10 @@ pub fn strip_github_url(raw: &str) -> String {
 }
 
 fn valid_name(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 100 && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    !s.is_empty()
+        && s.len() <= 100
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
 // ---------------------------------------------------------------------------
@@ -770,7 +839,10 @@ pub struct PersistedState {
 
 impl PersistedState {
     pub fn load(path: &Path) -> PersistedState {
-        std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default()
     }
 
     pub fn save(&self, path: &Path) -> Result<()> {
@@ -794,14 +866,18 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let mut file = options.open(&tmp).with_context(|| format!("writing {}", tmp.display()))?;
+    let mut file = options
+        .open(&tmp)
+        .with_context(|| format!("writing {}", tmp.display()))?;
     // One left over from before keeps its old permissions: tighten them first.
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        file.set_permissions(std::fs::Permissions::from_mode(0o600)).with_context(|| format!("writing {}", tmp.display()))?;
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))
+            .with_context(|| format!("writing {}", tmp.display()))?;
     }
-    file.write_all(bytes).with_context(|| format!("writing {}", tmp.display()))?;
+    file.write_all(bytes)
+        .with_context(|| format!("writing {}", tmp.display()))?;
     drop(file);
     std::fs::rename(&tmp, path).with_context(|| format!("writing {}", path.display()))?;
     Ok(())
@@ -825,7 +901,7 @@ pub fn create_private_dir(dir: &Path) -> std::io::Result<()> {
     #[cfg(not(unix))]
     let made = std::fs::create_dir(dir);
     match made {
-        // Made in the meantime (another Muxin process).
+        // Made in the meantime (another KStudio process).
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && dir.is_dir() => Ok(()),
         other => other,
     }
@@ -836,14 +912,24 @@ mod tests {
 
     #[test]
     fn cloud_history_keeps_one_entry_per_droplet() {
-        let dir = std::env::temp_dir().join(format!("muxen-cloud-history-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("kstudio-cloud-history-{}", std::process::id()));
         let path = dir.join("cloud-history.json");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let entry = |id: u64, at: &str| DestroyedCloud {
             name: format!("dev-{id}"),
-            cloud: CloudRef { provider: "digitalocean".into(), id, region: "nyc3".into(), size: "s-1vcpu-1gb".into(), price_hourly: 0.00893, created_at: "2026-10-09T18:53:17Z".into() },
-            destroyed_at: DateTime::parse_from_rfc3339(at).unwrap().with_timezone(&Utc),
+            cloud: CloudRef {
+                provider: "digitalocean".into(),
+                id: id.to_string(),
+                region: "nyc3".into(),
+                size: "s-1vcpu-1gb".into(),
+                price_hourly: 0.00893,
+                created_at: "2026-10-09T18:53:17Z".into(),
+            },
+            destroyed_at: DateTime::parse_from_rfc3339(at)
+                .unwrap()
+                .with_timezone(&Utc),
         };
         assert!(read_cloud_history(&path).is_empty());
         add_cloud_history(&path, entry(1, "2025-01-01T00:00:00Z")).unwrap();
@@ -851,41 +937,45 @@ mod tests {
         add_cloud_history(&path, entry(2, "2026-10-09T21:22:20Z")).unwrap();
         // Over a year old is gone; the same droplet twice is one entry.
         let all = read_cloud_history(&path);
-        assert_eq!(all.iter().map(|e| e.cloud.id).collect::<Vec<_>>(), vec![2]);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn old_files_become_one_config_toml() {
-        let dir = std::env::temp_dir().join(format!("muxin-migrate-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("fleet.toml"), "# my machines\n\n[[machine]]\nname = \"Box\" # the NUC\nhost = \"box\"\n").unwrap();
-        std::fs::write(dir.join("settings.json"), r#"{"github":{"orgs":["acme"],"repos":[],"scanRepos":7,"apiUrl":"https://api.github.com","account":"","accountMachine":""},"githubPollSeconds":30,"checkIntervalMinutes":5,"shareClipboard":false}"#).unwrap();
-        std::fs::write(dir.join("ui.json"), r#"{"mode":"dark","icon_style":"tiles","shortcuts":{"jobs":"ctrl-j"},"desktops":[],"path":null}"#).unwrap();
-        migrate(&dir, None);
-
-        let config = dir.join("config.toml");
-        let text = std::fs::read_to_string(&config).unwrap();
-        assert!(text.find("[settings]").unwrap() < text.find("[[machine]]").unwrap(), "settings come first:\n{text}");
-        assert!(text.contains("# the NUC"), "comments on machines are kept:\n{text}");
-        let s = Settings::load(&config);
-        assert_eq!((s.github.orgs.clone(), s.github.scan_repos, s.github_poll_seconds, s.check_interval_minutes, s.share_clipboard), (vec!["acme".to_string()], 7, 30, 5, false));
-        let ui: toml::Table = read_section(&config, "ui");
-        assert_eq!(ui.get("icon_style").and_then(|v| v.as_str()), Some("tiles"));
-        assert_eq!(Inventory::load(&config).unwrap().machines[0].name, "Box");
-
-        // Saving settings again changes only [settings].
-        let mut s2 = s.clone();
-        s2.check_interval_minutes = 9;
-        s2.save(&config).unwrap();
-        let text2 = std::fs::read_to_string(&config).unwrap();
-        assert!(text2.contains("# the NUC") && text2.contains("icon_style"));
-        assert_eq!(Settings::load(&config).check_interval_minutes, 9);
+        assert_eq!(
+            all.iter().map(|e| e.cloud.id.as_str()).collect::<Vec<_>>(),
+            vec!["2"]
+        );
+        // The same textual id at another provider is a different machine.
+        let mut ecs = entry(2, "2026-10-09T21:22:21Z");
+        ecs.cloud.provider = "aliyun".into();
+        ecs.cloud.region = "cn-hangzhou".into();
+        add_cloud_history(&path, ecs).unwrap();
+        let all = read_cloud_history(&path);
+        assert_eq!(all.len(), 2);
+        assert!(all.iter().any(|e| e.cloud.provider == "digitalocean"));
+        assert!(all.iter().any(|e| e.cloud.provider == "aliyun"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     use super::*;
+
+    #[test]
+    fn cloud_ids_load_legacy_numbers_and_keep_ecs_strings() {
+        let legacy = Inventory::parse(
+            "[[machine]]\nname = \"old\"\ncloud = { provider = \"digitalocean\", id = 12345 }\n",
+        )
+        .unwrap();
+        assert_eq!(legacy.machines[0].cloud.as_ref().unwrap().id, "12345");
+        let ecs = Inventory::parse(
+            "[[machine]]\nname = \"ecs\"\ncloud = { provider = \"aliyun\", id = \"i-bp123\" }\n",
+        )
+        .unwrap();
+        let cloud = ecs.machines[0].cloud.as_ref().unwrap();
+        assert_eq!(cloud.id, "i-bp123");
+        assert!(toml::to_string(cloud).unwrap().contains("id = \"i-bp123\""));
+        assert!(
+            Inventory::parse(
+                "[[machine]]\nname = \"bad\"\ncloud = { provider = \"aliyun\", id = \"\" }\n",
+            )
+            .is_err()
+        );
+    }
 
     #[test]
     fn parses_inventory_and_dedupes_ids() {
@@ -953,13 +1043,17 @@ mod tests {
             s.github.api_url = url.into();
             s.normalized().map(|s| s.github.api_url)
         };
-        assert_eq!(api(" https://ghe.example.com/api/v3/ "), Ok("https://ghe.example.com/api/v3".into()));
+        assert_eq!(
+            api(" https://ghe.example.com/api/v3/ "),
+            Ok("https://ghe.example.com/api/v3".into())
+        );
         assert_eq!(api(""), Ok("https://api.github.com".into()));
         assert!(api("http://ghe.example.com/api/v3").is_err());
         assert!(api("ghe.example.com").is_err());
 
         // One saved before http:// was refused keeps the rest of the settings.
-        let path = std::env::temp_dir().join(format!("muxin-http-api-{}.toml", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("kstudio-http-api-{}.toml", std::process::id()));
         std::fs::write(&path, "[settings]\ngithub_poll_seconds = 45\nshare_clipboard = true\n\n[settings.github]\napi_url = \"http://ghe.example.com/api/v3\"\n").unwrap();
         let s = Settings::load(&path);
         assert_eq!(s.github.api_url, "https://ghe.example.com/api/v3");
@@ -971,16 +1065,20 @@ mod tests {
     #[test]
     fn files_are_private_from_the_start() {
         use std::os::unix::fs::PermissionsExt;
-        let root = std::env::temp_dir().join(format!("muxin-private-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("kstudio-private-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
-        let dir = root.join("muxin");
+        let dir = root.join("kstudio");
         let secrets = dir.join("secrets.json");
         write_atomic(&secrets, b"{}").unwrap();
         assert_eq!((mode(&dir), mode(&secrets)), (0o700, 0o600));
         // A temporary file left over from before, readable by anyone, isn't.
         std::fs::write(dir.join("secrets.tmp"), b"old").unwrap();
-        std::fs::set_permissions(dir.join("secrets.tmp"), std::fs::Permissions::from_mode(0o644)).unwrap();
+        std::fs::set_permissions(
+            dir.join("secrets.tmp"),
+            std::fs::Permissions::from_mode(0o644),
+        )
+        .unwrap();
         write_atomic(&secrets, b"{\"token\":\"x\"}").unwrap();
         assert_eq!(mode(&secrets), 0o600);
         // A folder that was already there keeps its permissions.

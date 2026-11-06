@@ -1,8 +1,8 @@
 [package]
-name = "muxen-agent"
+name = "kstudio-agent"
 version = "0.5.0"
 edition = "2024"
-description = "Runs on each machine Muxen manages: keeps agent sessions alive and lets the app attach to them"
+description = "Runs on each machine KStudio manages: keeps agent sessions alive and lets the app attach to them"
 license = "Apache-2.0"
 publish = false
 

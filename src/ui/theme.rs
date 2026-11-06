@@ -53,7 +53,7 @@ pub struct Theme {
     pub text_placeholder: Hsla,
     pub text_accent: Hsla,
     pub accent: Hsla,
-    /// The second brand color (Muxin Dusk and Dawn: the icon's orange); the
+    /// The second brand color (KStudio Dusk and Dawn: the icon's orange); the
     /// accent itself in other themes.
     pub accent2: Hsla,
     pub accent_text: Hsla,
@@ -91,9 +91,15 @@ impl Theme {
     /// A machine's status dot: green online; gray when it's just offline (shut
     /// down, asleep) or unchecked; amber or red when something needs fixing.
     pub fn machine_status(&self, m: &crate::fleet::model::Machine) -> Hsla {
-        match (m.status.as_str(), m.unreachable.as_ref().map(|u| u.kind.as_str())) {
+        match (
+            m.status.as_str(),
+            m.unreachable.as_ref().map(|u| u.kind.as_str()),
+        ) {
             ("online", _) => self.success,
-            ("offline", Some("offline" | "powered-off" | "stopped" | "host-down" | "installing")) => self.text_placeholder,
+            (
+                "offline",
+                Some("offline" | "powered-off" | "stopped" | "host-down" | "installing"),
+            ) => self.text_placeholder,
             ("offline", Some("refused" | "tailscale-off")) => self.warning,
             ("offline", _) => self.error,
             _ => self.text_placeholder,
@@ -139,7 +145,7 @@ pub struct Appearance {
     /// The terminal cursor blinks (while the terminal has focus).
     pub terminal_cursor_blink: bool,
     /// The GitHub page's repository list: grouped by owner, and the groups
-    /// toggled from how they start (owners start open, "shared with you" folded).
+    /// toggled from how they start (owners start open, "与你共享" folded).
     pub github_group_by_owner: bool,
     pub github_folded_owners: Vec<String>,
     /// A session page split with a desktop: the terminal's share of the width.
@@ -150,7 +156,7 @@ pub struct Appearance {
     pub panes: Vec<String>,
     /// Favorite machines: first in the sidebar (so ⌘1, ⌘2, …), with a star.
     pub favorite_machines: Vec<String>,
-    /// Machines' ports open on this computer, as "machine:port:local port"
+    /// Machines' ports open on this computer, as "机器:端口:本地端口"
     /// (opened again at launch).
     pub forwards: Vec<String>,
     /// How icons look (see kit::IconStyle): "minimal", "tiles", "soft", ...
@@ -160,7 +166,7 @@ pub struct Appearance {
     /// How many times an app's window here said how to close it (it stops after a few).
     pub close_hints: u32,
     /// The icon in the menu bar or tray. On Linux and Windows, it's what keeps
-    /// Muxin running when the window closes (see tray.rs).
+    /// KStudio running when the window closes (see tray.rs).
     pub tray: bool,
     /// Where to save; None in demo mode.
     #[serde(skip)]
@@ -200,7 +206,10 @@ impl Global for Appearance {}
 impl Appearance {
     /// `[ui]` in config.toml.
     pub fn load(path: Option<PathBuf>) -> Appearance {
-        let mut a: Appearance = path.as_deref().map(|p| crate::config::read_section(p, "ui")).unwrap_or_default();
+        let mut a: Appearance = path
+            .as_deref()
+            .map(|p| crate::config::read_section(p, "ui"))
+            .unwrap_or_default();
         a.path = path;
         a
     }
@@ -208,7 +217,7 @@ impl Appearance {
     fn save(&self) {
         let Some(path) = &self.path else { return };
         if let Err(e) = crate::config::write_section(path, "ui", self) {
-            tracing::warn!("saving appearance: {e}");
+            tracing::warn!("保存外观设置：{e}");
         }
     }
 
@@ -217,15 +226,26 @@ impl Appearance {
         match self.mode {
             Mode::Dark => true,
             Mode::Light => false,
-            Mode::System => matches!(system, WindowAppearance::Dark | WindowAppearance::VibrantDark),
+            Mode::System => matches!(
+                system,
+                WindowAppearance::Dark | WindowAppearance::VibrantDark
+            ),
         }
     }
 
     /// The theme to show given the system's light/dark appearance.
     pub fn resolve(&self, system: WindowAppearance) -> Theme {
         let dark = self.is_dark(system);
-        let (id, fallback) = if dark { (&self.dark, DEFAULT_DARK) } else { (&self.light, DEFAULT_LIGHT) };
-        themes::find(id).filter(|p| p.dark == dark).or_else(|| themes::find(fallback)).expect("default themes exist").theme()
+        let (id, fallback) = if dark {
+            (&self.dark, DEFAULT_DARK)
+        } else {
+            (&self.light, DEFAULT_LIGHT)
+        };
+        themes::find(id)
+            .filter(|p| p.dark == dark)
+            .or_else(|| themes::find(fallback))
+            .expect("default themes exist")
+            .theme()
     }
 }
 
@@ -235,7 +255,10 @@ pub fn apply(window: &Window, cx: &mut App) {
     let fonts = if theme.system_fonts {
         let mono = *SYSTEM_MONO.get_or_init(|| {
             let names = cx.text_system().all_font_names();
-            ["SF Mono", "Menlo"].into_iter().find(|f| names.iter().any(|n| n == f)).unwrap_or(MONO_FONT)
+            ["SF Mono", "Menlo"]
+                .into_iter()
+                .find(|f| names.iter().any(|n| n == f))
+                .unwrap_or(MONO_FONT)
         });
         (".SystemUIFont", mono)
     } else if theme.tui {
@@ -250,7 +273,11 @@ pub fn apply(window: &Window, cx: &mut App) {
     let style = super::kit::IconStyle::from_id(&cx.global::<Appearance>().icon_style);
     super::kit::set_look(super::kit::Look::new(style, &theme));
     #[cfg(windows)]
-    title_bar(window, cx.global::<Appearance>().is_dark(window.appearance()), &theme);
+    title_bar(
+        window,
+        cx.global::<Appearance>().is_dark(window.appearance()),
+        &theme,
+    );
     cx.set_global(theme);
 }
 
@@ -259,9 +286,15 @@ pub fn apply(window: &Window, cx: &mut App) {
 #[cfg(windows)]
 fn title_bar(window: &Window, dark: bool, theme: &Theme) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    use windows_sys::Win32::Graphics::Dwm::{DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
-    let Ok(handle) = HasWindowHandle::window_handle(window) else { return };
-    let RawWindowHandle::Win32(h) = handle.as_raw() else { return };
+    use windows_sys::Win32::Graphics::Dwm::{
+        DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
+    };
+    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+        return;
+    };
+    let RawWindowHandle::Win32(h) = handle.as_raw() else {
+        return;
+    };
     let hwnd = h.hwnd.get() as *mut std::ffi::c_void;
     // COLORREF: 0x00BBGGRR.
     let colorref = |c: gpui::Hsla| {
@@ -269,7 +302,12 @@ fn title_bar(window: &Window, dark: bool, theme: &Theme) {
         ((c.b * 255.) as u32) << 16 | ((c.g * 255.) as u32) << 8 | (c.r * 255.) as u32
     };
     let set = |attribute: i32, value: u32| unsafe {
-        DwmSetWindowAttribute(hwnd, attribute as u32, &value as *const u32 as *const std::ffi::c_void, 4);
+        DwmSetWindowAttribute(
+            hwnd,
+            attribute as u32,
+            &value as *const u32 as *const std::ffi::c_void,
+            4,
+        );
     };
     set(DWMWA_USE_IMMERSIVE_DARK_MODE as i32, dark as u32);
     set(DWMWA_CAPTION_COLOR as i32, colorref(theme.sidebar));
@@ -285,7 +323,8 @@ pub fn update_terminal(cx: &mut App, f: impl FnOnce(&mut Appearance)) {
     let mut appearance = cx.global::<Appearance>().clone();
     f(&mut appearance);
     appearance.terminal_font_size = appearance.terminal_font_size.round().clamp(8., 32.);
-    appearance.terminal_line_height = ((appearance.terminal_line_height * 20.).round() / 20.).clamp(1., 2.);
+    appearance.terminal_line_height =
+        ((appearance.terminal_line_height * 20.).round() / 20.).clamp(1., 2.);
     super::terminal::set_font(&appearance.terminal_font);
     appearance.save();
     cx.set_global(appearance);
@@ -314,7 +353,9 @@ pub fn save_sidebar_width(cx: &mut App, width: f32) {
 /// Makes `id` the theme for its kind (light or dark), switching to that kind
 /// when it isn't the one showing.
 pub fn choose_theme(a: &mut Appearance, id: &str, system: WindowAppearance) {
-    let Some(dark) = super::themes::find(id).map(|p| p.dark) else { return };
+    let Some(dark) = super::themes::find(id).map(|p| p.dark) else {
+        return;
+    };
     if dark {
         a.dark = id.into();
     } else {
@@ -323,7 +364,10 @@ pub fn choose_theme(a: &mut Appearance, id: &str, system: WindowAppearance) {
     let showing_dark = match a.mode {
         Mode::Dark => true,
         Mode::Light => false,
-        Mode::System => matches!(system, WindowAppearance::Dark | WindowAppearance::VibrantDark),
+        Mode::System => matches!(
+            system,
+            WindowAppearance::Dark | WindowAppearance::VibrantDark
+        ),
     };
     if showing_dark != dark {
         a.mode = if dark { Mode::Dark } else { Mode::Light };
@@ -337,7 +381,11 @@ pub fn preview_appearance(window: &mut Window, cx: &mut App, appearance: Appeara
     window.refresh();
 }
 
-pub fn update_appearance(window: &mut Window, cx: &mut App, f: impl FnOnce(&mut Appearance, WindowAppearance)) {
+pub fn update_appearance(
+    window: &mut Window,
+    cx: &mut App,
+    f: impl FnOnce(&mut Appearance, WindowAppearance),
+) {
     let system = window.appearance();
     let mut appearance = cx.global::<Appearance>().clone();
     f(&mut appearance, system);

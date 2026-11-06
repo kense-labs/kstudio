@@ -1,14 +1,14 @@
 #!/bin/sh
-# Makes Muxin's Linux packages from what scripts/package-linux.sh staged in
-# dist/linux/Muxin, for this machine's architecture, next to the tarball:
+# Makes KStudio's Linux packages from what scripts/package-linux.sh staged in
+# dist/linux/KStudio, for this machine's architecture, next to the tarball:
 #
-#   dist/Muxin-<version>-linux-<arch>.deb        Debian, Ubuntu
-#   dist/Muxin-<version>-linux-<arch>.rpm        Fedora, openSUSE, RHEL 10
-#   dist/Muxin-<version>-linux-<arch>.pkg.tar.zst  Arch
-#   dist/Muxin-<version>-linux-<arch>.AppImage   any distribution
+#   dist/KStudio-<version>-linux-<arch>.deb        Debian, Ubuntu
+#   dist/KStudio-<version>-linux-<arch>.rpm        Fedora, openSUSE, RHEL 10
+#   dist/KStudio-<version>-linux-<arch>.pkg.tar.zst  Arch
+#   dist/KStudio-<version>-linux-<arch>.AppImage   any distribution
 #
-# The packages put the app in /usr/lib/muxin, `muxin` (and `muxen`, its name
-# from before) in /usr/bin, and Muxin in the app menu; they ask for the
+# The packages put the app in /usr/lib/kstudio, `kstudio` in /usr/bin, and
+# KStudio in the app menu; they ask for the
 # libraries it loads (xcb, xkbcommon, Vulkan) and glibc 2.35 or newer. The
 # AppImage carries the same folder and runs without FUSE 2.
 #
@@ -19,8 +19,8 @@ set -eu
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
 arch=$(uname -m)
-stage=dist/linux/Muxin
-[ -x "$stage/muxin" ] || { echo "error: no app in $stage: run scripts/package-linux.sh first" >&2; exit 1; }
+stage=dist/linux/KStudio
+[ -x "$stage/kstudio" ] || { echo "error: no app in $stage: run scripts/package-linux.sh first" >&2; exit 1; }
 
 nfpm_version=2.47.0
 appimagetool_version=1.9.1
@@ -61,7 +61,7 @@ chmod +x "$tools/nfpm" "$tools/appimagetool-$arch.AppImage"
 # The .deb, .rpm and Arch package, from one description.
 config=dist/linux/nfpm.yaml
 cat > "$config" <<EOF
-name: muxin
+name: kstudio
 arch: $goarch
 platform: linux
 version: $version
@@ -70,61 +70,58 @@ section: devel
 priority: optional
 maintainer: Lumary Labs <contact@lumarylabs.com>
 vendor: Lumary Labs LLC
-homepage: https://muxin.dev
+homepage: https://kstudio.dev
 license: Apache-2.0
 description: |-
   All your machines in one app, for you and your AI agents.
-  Muxin runs AI coding agents on your Macs, Linux servers and Windows PCs,
+  KStudio runs AI coding agents on your Macs, Linux servers and Windows PCs,
   shows their screens, moves files between them and looks after their
   services, from one window or from your agents through MCP.
 contents:
-  - src: $stage/muxin
-    dst: /usr/lib/muxin/muxin
+  - src: $stage/kstudio
+    dst: /usr/lib/kstudio/kstudio
     file_info: { mode: 0755 }
   - src: $stage/agents/
-    dst: /usr/lib/muxin/agents/
+    dst: /usr/lib/kstudio/agents/
     file_info: { mode: 0755 }
-  - src: /usr/lib/muxin/muxin
-    dst: /usr/bin/muxin
+  - src: /usr/lib/kstudio/kstudio
+    dst: /usr/bin/kstudio
     type: symlink
-  - src: /usr/lib/muxin/muxin
-    dst: /usr/bin/muxen
-    type: symlink
-  - src: $stage/muxin.desktop
-    dst: /usr/share/applications/muxin.desktop
+  - src: $stage/kstudio.desktop
+    dst: /usr/share/applications/kstudio.desktop
     file_info: { mode: 0644 }
   - src: assets/brand/icon-128.png
-    dst: /usr/share/icons/hicolor/128x128/apps/muxin.png
+    dst: /usr/share/icons/hicolor/128x128/apps/kstudio.png
     file_info: { mode: 0644 }
   - src: assets/brand/icon-512.png
-    dst: /usr/share/icons/hicolor/512x512/apps/muxin.png
+    dst: /usr/share/icons/hicolor/512x512/apps/kstudio.png
     file_info: { mode: 0644 }
   - src: LICENSE
-    dst: /usr/share/doc/muxin/LICENSE
+    dst: /usr/share/doc/kstudio/LICENSE
     packager: deb
   - src: NOTICE
-    dst: /usr/share/doc/muxin/NOTICE
+    dst: /usr/share/doc/kstudio/NOTICE
     packager: deb
   - src: THIRD_PARTY_NOTICES.md
-    dst: /usr/share/doc/muxin/THIRD_PARTY_NOTICES.md
+    dst: /usr/share/doc/kstudio/THIRD_PARTY_NOTICES.md
     packager: deb
   - src: LICENSE
-    dst: /usr/share/licenses/muxin/LICENSE
+    dst: /usr/share/licenses/kstudio/LICENSE
     packager: rpm
   - src: NOTICE
-    dst: /usr/share/licenses/muxin/NOTICE
+    dst: /usr/share/licenses/kstudio/NOTICE
     packager: rpm
   - src: THIRD_PARTY_NOTICES.md
-    dst: /usr/share/licenses/muxin/THIRD_PARTY_NOTICES.md
+    dst: /usr/share/licenses/kstudio/THIRD_PARTY_NOTICES.md
     packager: rpm
   - src: LICENSE
-    dst: /usr/share/licenses/muxin/LICENSE
+    dst: /usr/share/licenses/kstudio/LICENSE
     packager: archlinux
   - src: NOTICE
-    dst: /usr/share/licenses/muxin/NOTICE
+    dst: /usr/share/licenses/kstudio/NOTICE
     packager: archlinux
   - src: THIRD_PARTY_NOTICES.md
-    dst: /usr/share/licenses/muxin/THIRD_PARTY_NOTICES.md
+    dst: /usr/share/licenses/kstudio/THIRD_PARTY_NOTICES.md
     packager: archlinux
 overrides:
   deb:
@@ -160,30 +157,30 @@ for packager in deb rpm archlinux; do
         rpm) ext=rpm ;;
         archlinux) ext=pkg.tar.zst ;;
     esac
-    out=dist/Muxin-$version-linux-$arch.$ext
+    out=dist/KStudio-$version-linux-$arch.$ext
     "$tools/nfpm" package --config "$config" --packager "$packager" --target "$out" >/dev/null
     echo "Built $out ($(du -h "$out" | cut -f1))"
 done
 
 # The AppImage: the same folder, run by AppRun.
-appdir=dist/linux/Muxin.AppDir
+appdir=dist/linux/KStudio.AppDir
 rm -rf "$appdir"
-mkdir -p "$appdir/usr/lib/muxin" "$appdir/usr/share/applications" "$appdir/usr/share/icons/hicolor/512x512/apps" "$appdir/usr/share/doc/muxin"
-cp -R "$stage/muxin" "$stage/agents" "$appdir/usr/lib/muxin/"
-cp "$stage/muxin.desktop" "$appdir/muxin.desktop"
-cp "$stage/muxin.desktop" "$appdir/usr/share/applications/muxin.desktop"
-cp assets/brand/icon-512.png "$appdir/muxin.png"
-cp assets/brand/icon-512.png "$appdir/usr/share/icons/hicolor/512x512/apps/muxin.png"
-ln -s muxin.png "$appdir/.DirIcon"
-cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$appdir/usr/share/doc/muxin/"
+mkdir -p "$appdir/usr/lib/kstudio" "$appdir/usr/share/applications" "$appdir/usr/share/icons/hicolor/512x512/apps" "$appdir/usr/share/doc/kstudio"
+cp -R "$stage/kstudio" "$stage/agents" "$appdir/usr/lib/kstudio/"
+cp "$stage/kstudio.desktop" "$appdir/kstudio.desktop"
+cp "$stage/kstudio.desktop" "$appdir/usr/share/applications/kstudio.desktop"
+cp assets/brand/icon-512.png "$appdir/kstudio.png"
+cp assets/brand/icon-512.png "$appdir/usr/share/icons/hicolor/512x512/apps/kstudio.png"
+ln -s kstudio.png "$appdir/.DirIcon"
+cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$appdir/usr/share/doc/kstudio/"
 cat > "$appdir/AppRun" <<'EOF'
 #!/bin/sh
-# Muxin's AppImage: the app lives in usr/lib/muxin, beside its agents.
+# KStudio's AppImage: the app lives in usr/lib/kstudio, beside its agents.
 here=$(dirname "$(readlink -f "$0")")
-exec "$here/usr/lib/muxin/muxin" "$@"
+exec "$here/usr/lib/kstudio/kstudio" "$@"
 EOF
 chmod +x "$appdir/AppRun"
-out=dist/Muxin-$version-linux-$arch.AppImage
+out=dist/KStudio-$version-linux-$arch.AppImage
 # --appimage-extract-and-run: appimagetool is an AppImage itself, and build
 # machines (containers, CI) often have no FUSE.
 ARCH=$arch "$tools/appimagetool-$arch.AppImage" --appimage-extract-and-run --no-appstream \

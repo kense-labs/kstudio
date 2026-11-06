@@ -1,4 +1,4 @@
-//! A live connection to a machine's agent (`muxen-agent link`), kept open
+//! A live connection to a machine's agent (`kstudio-agent link`), kept open
 //! and shared by everything that talks to that machine: agent requests,
 //! scripts, terminals, and the agent's own notices. One ssh connection per
 //! machine instead of one per request (~25 ms a request instead of ~400 ms).
@@ -87,7 +87,7 @@ impl Link {
         self.peer.get().copied()
     }
 
-    /// "Local network", "Tailscale", "Internet" or "This computer".
+    /// "本地网络", "Tailscale", "Internet" or "此电脑".
     pub fn network(&self) -> Option<&'static str> {
         self.peer().map(|a| network_of(a.ip()))
     }
@@ -114,7 +114,11 @@ impl Link {
                 self.pending.lock().unwrap().remove(&id);
                 // A slow request, or a dead connection? A quick ping tells; a
                 // dead one is dropped so the next request connects afresh.
-                if req["op"] != "ping" && Box::pin(self.request(json!({ "op": "ping" }), Duration::from_secs(3))).await.is_err() {
+                if req["op"] != "ping"
+                    && Box::pin(self.request(json!({ "op": "ping" }), Duration::from_secs(3)))
+                        .await
+                        .is_err()
+                {
                     self.shut();
                 }
                 if req["op"] == "ping" {
@@ -162,7 +166,7 @@ impl Link {
         let _ = rx.wait_for(|down| *down).await;
     }
 
-    /// Whether Muxin dropped it on purpose, rather than losing the machine.
+    /// Whether KStudio dropped it on purpose, rather than losing the machine.
     pub fn retired(&self) -> bool {
         self.retired.load(Ordering::Relaxed)
     }
@@ -193,7 +197,13 @@ fn slots() -> &'static Mutex<HashMap<String, Slot>> {
 /// One connection attempt at a time per machine.
 fn gate(machine_id: &str) -> Arc<tokio::sync::Mutex<()>> {
     static GATES: OnceLock<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> = OnceLock::new();
-    GATES.get_or_init(Default::default).lock().unwrap().entry(machine_id.to_string()).or_default().clone()
+    GATES
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap()
+        .entry(machine_id.to_string())
+        .or_default()
+        .clone()
 }
 
 type OnConnect = Box<dyn Fn(Arc<Link>) + Send + Sync>;
@@ -223,13 +233,14 @@ pub async fn get(spec: &MachineSpec) -> Option<Arc<Link>> {
         return None;
     }
     // An escape hatch: plain ssh for everything.
-    if std::env::var_os("MUXEN_NO_LINK").is_some() {
+    if std::env::var_os("KSTUDIO_NO_LINK").is_some() {
         return None;
     }
     if let Some(l) = current(&spec.id) {
         return Some(l);
     }
-    if matches!(slots().lock().unwrap().get(&spec.id), Some(Slot::Down(at)) if at.elapsed() < RETRY_AFTER) {
+    if matches!(slots().lock().unwrap().get(&spec.id), Some(Slot::Down(at)) if at.elapsed() < RETRY_AFTER)
+    {
         return None;
     }
     let gate = gate(&spec.id);
@@ -241,19 +252,22 @@ pub async fn get(spec: &MachineSpec) -> Option<Arc<Link>> {
         Ok(link) => Some(up(spec, link)),
         Err(e) => {
             tracing::debug!("no link to {}: {e}", spec.name);
-            slots().lock().unwrap().insert(spec.id.clone(), Slot::Down(Instant::now()));
+            slots()
+                .lock()
+                .unwrap()
+                .insert(spec.id.clone(), Slot::Down(Instant::now()));
             None
         }
     }
 }
 
 /// The machine's live link, or a new direct one when it's paired; never a new
-/// ssh link. For checks: they don't start ssh links (a check is also how Muxin
+/// ssh link. For checks: they don't start ssh links (a check is also how KStudio
 /// first reaches a machine), but a paired machine's own way in costs nothing,
 /// and where ssh can't run (an iPad) it's the only way in. A failure here is
 /// left to the direct connection's own wait, so `get` still tries ssh.
 pub async fn current_or_direct(spec: &MachineSpec) -> Option<Arc<Link>> {
-    if spec.disconnected || spec.is_local() || std::env::var_os("MUXEN_NO_LINK").is_some() {
+    if spec.disconnected || spec.is_local() || std::env::var_os("KSTUDIO_NO_LINK").is_some() {
         return None;
     }
     if let Some(l) = current(&spec.id) {
@@ -277,7 +291,10 @@ pub async fn current_or_direct(spec: &MachineSpec) -> Option<Arc<Link>> {
 /// Keeps a new link as the machine's and tells the engine.
 fn up(spec: &MachineSpec, link: Arc<Link>) -> Arc<Link> {
     tracing::debug!("linked to {} (agent {})", spec.name, link.version());
-    slots().lock().unwrap().insert(spec.id.clone(), Slot::Up(link.clone()));
+    slots()
+        .lock()
+        .unwrap()
+        .insert(spec.id.clone(), Slot::Up(link.clone()));
     if let Some(hook) = on_connect().lock().unwrap().as_ref() {
         hook(link.clone());
     }
@@ -287,7 +304,10 @@ fn up(spec: &MachineSpec, link: Arc<Link>) -> Arc<Link> {
 /// Forget recent failures to connect, so the next use tries again right away
 /// (the network or Tailscale changed).
 pub fn retry_all() {
-    slots().lock().unwrap().retain(|_, slot| matches!(slot, Slot::Up(_)));
+    slots()
+        .lock()
+        .unwrap()
+        .retain(|_, slot| matches!(slot, Slot::Up(_)));
 }
 
 /// Drops the machine's link (a new agent was installed, the machine was
@@ -300,8 +320,15 @@ pub fn reset(machine_id: &str) {
 }
 
 fn local_agent() -> PathBuf {
-    let bin = dirs::home_dir().unwrap_or_default().join(".muxen").join("bin");
-    bin.join(if cfg!(windows) { "muxen-agent.exe" } else { "muxen-agent" })
+    let bin = dirs::home_dir()
+        .unwrap_or_default()
+        .join(".kstudio")
+        .join("bin");
+    bin.join(if cfg!(windows) {
+        "kstudio-agent.exe"
+    } else {
+        "kstudio-agent"
+    })
 }
 
 /// Directly when the machine is paired and reachable, else over ssh.
@@ -309,7 +336,7 @@ async fn connect(spec: &MachineSpec) -> Result<Arc<Link>, String> {
     if let Some(paired) = super::direct::paired(&spec.id).filter(|_| !spec.is_local()) {
         match connect_direct(spec, &paired).await {
             Ok(link) => return Ok(link),
-            // Muxin on an iPad reaches a paired machine only directly. (One
+            // KStudio on an iPad reaches a paired machine only directly. (One
             // it's adding, not paired yet, over its own ssh, below.)
             Err(e) if cfg!(target_os = "ios") => return Err(e),
             Err(e) => tracing::debug!("no direct connection to {}: {e}; using ssh", spec.name),
@@ -318,16 +345,33 @@ async fn connect(spec: &MachineSpec) -> Result<Arc<Link>, String> {
     connect_ssh(spec).await
 }
 
-async fn connect_direct(spec: &MachineSpec, paired: &super::direct::Paired) -> Result<Arc<Link>, String> {
+async fn connect_direct(
+    spec: &MachineSpec,
+    paired: &super::direct::Paired,
+) -> Result<Arc<Link>, String> {
     // Reached at an address of its own choosing (a forwarded port): that one only.
     let mut paired = paired.clone();
-    if let Some(address) = spec.direct_address.as_deref().map(str::trim).filter(|a| !a.is_empty()) {
+    if let Some(address) = spec
+        .direct_address
+        .as_deref()
+        .map(str::trim)
+        .filter(|a| !a.is_empty())
+    {
         let (host, port) = match address.rsplit_once(':').map(|(h, p)| (h, p.parse::<u16>())) {
             Some((h, Ok(p))) => (h.trim_matches(['[', ']']).to_string(), p),
             _ => (address.to_string(), paired.port),
         };
-        let ips: Vec<String> = tokio::net::lookup_host((host.as_str(), port)).await.map(|a| a.map(|s| s.ip().to_string()).collect()).unwrap_or_default();
-        paired = super::direct::Paired { lan: ips, tailnet: Vec::new(), host, port, ..paired };
+        let ips: Vec<String> = tokio::net::lookup_host((host.as_str(), port))
+            .await
+            .map(|a| a.map(|s| s.ip().to_string()).collect())
+            .unwrap_or_default();
+        paired = super::direct::Paired {
+            lan: ips,
+            tailnet: Vec::new(),
+            host,
+            port,
+            ..paired
+        };
     }
     let paired = &paired;
     let conn = super::direct::connect(&spec.id, paired).await?;
@@ -347,7 +391,7 @@ async fn connect_direct(spec: &MachineSpec, paired: &super::direct::Paired) -> R
 
 async fn connect_ssh(spec: &MachineSpec) -> Result<Arc<Link>, String> {
     let mut child = if cfg!(target_os = "ios") && !spec.is_local() {
-        // Muxin's own ssh client: what the agent says on stderr is read and dropped.
+        // KStudio's own ssh client: what the agent says on stderr is read and dropped.
         let mut c = super::child::ssh(spec, &super::sessions::agent::command(spec, "link")).await?;
         if let Some(mut err) = c.take_stderr() {
             tokio::spawn(async move { tokio::io::copy(&mut err, &mut tokio::io::sink()).await });
@@ -357,7 +401,7 @@ async fn connect_ssh(spec: &MachineSpec) -> Result<Arc<Link>, String> {
         let mut cmd = if spec.is_local() {
             let mut c = Command::new(local_agent());
             c.arg("link");
-            // Without the terminal Muxin may have been started from: nothing the
+            // Without the terminal KStudio may have been started from: nothing the
             // agent runs (an interactive shell, say) can take it over and stop us.
             #[cfg(unix)]
             unsafe {
@@ -373,17 +417,29 @@ async fn connect_ssh(spec: &MachineSpec) -> Result<Arc<Link>, String> {
             c.arg(super::sessions::agent::command(spec, "link"));
             c
         };
-        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
-        super::child::Child::Process(cmd.spawn().map_err(|e| format!("couldn't start the link: {e}"))?)
+        cmd.stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+        super::child::Child::Process(
+            cmd.spawn()
+                .map_err(|e| format!("couldn't start the link: {e}"))?,
+        )
     };
     let stdin = child.take_stdin().ok_or("no stdin")?;
     let stdout = child.take_stdout().ok_or("no stdout")?;
     let link = start(spec, stdout, stdin, Holder::Ssh(child), "ssh").await?;
     // Where ssh goes, to say which network the machine is on.
     if spec.is_local() {
-        let _ = link.peer.set(std::net::SocketAddr::from(([127, 0, 0, 1], 0)));
+        let _ = link
+            .peer
+            .set(std::net::SocketAddr::from(([127, 0, 0, 1], 0)));
     } else if let Some(host) = super::direct::resolve_host(spec).await {
-        if let Some(addr) = tokio::net::lookup_host((host.as_str(), 22)).await.ok().and_then(|mut a| a.next()) {
+        if let Some(addr) = tokio::net::lookup_host((host.as_str(), 22))
+            .await
+            .ok()
+            .and_then(|mut a| a.next())
+        {
             let _ = link.peer.set(addr);
         }
     }
@@ -397,12 +453,12 @@ pub fn network_of(ip: std::net::IpAddr) -> &'static str {
         IpAddr::V4(v4) => {
             let o = v4.octets();
             if v4.is_loopback() {
-                "This computer"
+                "此电脑"
             } else if o[0] == 100 && (64..128).contains(&o[1]) {
                 // 100.64.0.0/10: Tailscale (and other carrier-grade NAT).
                 "Tailscale"
             } else if v4.is_private() || v4.is_link_local() {
-                "Local network"
+                "本地网络"
             } else {
                 "Internet"
             }
@@ -410,11 +466,11 @@ pub fn network_of(ip: std::net::IpAddr) -> &'static str {
         IpAddr::V6(v6) => {
             let s = v6.segments();
             if v6.is_loopback() {
-                "This computer"
+                "此电脑"
             } else if s[0] == 0xfd7a && s[1] == 0x115c && s[2] == 0xa1e0 {
                 "Tailscale"
             } else if (s[0] & 0xfe00) == 0xfc00 || (s[0] & 0xffc0) == 0xfe80 {
-                "Local network"
+                "本地网络"
             } else if let Some(v4) = v6.to_ipv4_mapped() {
                 network_of(IpAddr::V4(v4))
             } else {
@@ -432,7 +488,8 @@ mod tests {
     async fn a_check_opens_no_ssh_link() {
         // Not paired: no link, and no failure that would keep `get` from trying ssh.
         for host in ["unpaired.invalid", "local"] {
-            let mut spec: MachineSpec = toml::from_str(&format!("name = \"Unpaired\"\nhost = \"{host}\"")).unwrap();
+            let mut spec: MachineSpec =
+                toml::from_str(&format!("name = \"Unpaired\"\nhost = \"{host}\"")).unwrap();
             spec.id = format!("unpaired-{}", std::process::id());
             assert!(current_or_direct(&spec).await.is_none(), "{host}");
             assert!(!slots().lock().unwrap().contains_key(&spec.id), "{host}");
@@ -442,14 +499,14 @@ mod tests {
     #[test]
     fn names_networks() {
         for (ip, want) in [
-            ("192.168.1.50", "Local network"),
-            ("10.0.0.3", "Local network"),
+            ("192.168.1.50", "本地网络"),
+            ("10.0.0.3", "本地网络"),
             ("100.101.102.103", "Tailscale"),
             ("fd7a:115c:a1e0::1", "Tailscale"),
-            ("fe80::1", "Local network"),
-            ("127.0.0.1", "This computer"),
+            ("fe80::1", "本地网络"),
+            ("127.0.0.1", "此电脑"),
             ("8.8.8.8", "Internet"),
-            ("::ffff:192.168.0.2", "Local network"),
+            ("::ffff:192.168.0.2", "本地网络"),
         ] {
             assert_eq!(network_of(ip.parse().unwrap()), want, "{ip}");
         }
@@ -514,7 +571,9 @@ async fn start(
             }
             let Some(link) = weak.upgrade() else { break };
             if channel == CONTROL {
-                let Ok(msg) = serde_json::from_slice::<Value>(&payload) else { continue };
+                let Ok(msg) = serde_json::from_slice::<Value>(&payload) else {
+                    continue;
+                };
                 if let Some(id) = msg["id"].as_u64() {
                     if let Some(tx) = link.pending.lock().unwrap().remove(&id) {
                         let _ = tx.send(msg);

@@ -127,12 +127,22 @@ impl Inner {
         self.cols = cols;
         self.rows = rows;
         self.last_input = now();
-        self.term.resize(Dims { cols: cols as usize, rows: rows as usize });
+        self.term.resize(Dims {
+            cols: cols as usize,
+            rows: rows as usize,
+        });
         if let Some(m) = &self.master {
-            let _ = m.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 });
+            let _ = m.resize(PtySize {
+                rows,
+                cols,
+                pixel_width: 0,
+                pixel_height: 0,
+            });
         }
         let size = self.size_frame();
-        self.clients.retain_mut(|c| !c.sizes || proto::write_frame(&mut c.stream, proto::SIZE, &size).is_ok());
+        self.clients.retain_mut(|c| {
+            !c.sizes || proto::write_frame(&mut c.stream, proto::SIZE, &size).is_ok()
+        });
     }
 
     fn size_frame(&self) -> [u8; 4] {
@@ -141,7 +151,8 @@ impl Inner {
     }
 
     fn broadcast(&mut self, kind: u8, payload: &[u8]) {
-        self.clients.retain_mut(|c| proto::write_frame(&mut c.stream, kind, payload).is_ok());
+        self.clients
+            .retain_mut(|c| proto::write_frame(&mut c.stream, kind, payload).is_ok());
     }
 }
 
@@ -155,12 +166,18 @@ struct State {
 
 impl State {
     fn find(&self, name: &str) -> Option<Arc<Session>> {
-        self.sessions.lock().unwrap().iter().find(|s| s.name == name).cloned()
+        self.sessions
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|s| s.name == name)
+            .cloned()
     }
 
     fn event(&self, kind: &str, session: &str, detail: String) {
         let mut events = self.events.lock().unwrap();
-        events.push_back(json!({ "at": now(), "kind": kind, "session": session, "detail": detail }));
+        events
+            .push_back(json!({ "at": now(), "kind": kind, "session": session, "detail": detail }));
         while events.len() > MAX_EVENTS {
             events.pop_front();
         }
@@ -175,11 +192,11 @@ pub fn serve() -> i32 {
     let listener = match sys::Listener::bind() {
         Ok(l) => Arc::new(l),
         Err(e) => {
-            eprintln!("muxen-agent: can't listen for sessions: {e}");
+            eprintln!("kstudio-agent: can't listen for sessions: {e}");
             return 1;
         }
     };
-    eprintln!("muxen-agent {} serving sessions", crate::VERSION);
+    eprintln!("kstudio-agent {} serving sessions", crate::VERSION);
     let state = Arc::new(State {
         sessions: Mutex::new(Vec::new()),
         events: Mutex::new(VecDeque::new()),
@@ -190,19 +207,24 @@ pub fn serve() -> i32 {
 
     // Exit once nothing has been running or connected for a while.
     let idle = state.clone();
-    thread::spawn(move || loop {
-        thread::sleep(Duration::from_secs(10));
-        let busy = !idle.sessions.lock().unwrap().is_empty() || idle.connections.load(Ordering::Relaxed) > 0;
-        if busy {
-            *idle.last_activity.lock().unwrap() = Instant::now();
-        } else if idle.last_activity.lock().unwrap().elapsed() > IDLE_EXIT {
-            sys::unlisten();
-            std::process::exit(0);
+    thread::spawn(move || {
+        loop {
+            thread::sleep(Duration::from_secs(10));
+            let busy = !idle.sessions.lock().unwrap().is_empty()
+                || idle.connections.load(Ordering::Relaxed) > 0;
+            if busy {
+                *idle.last_activity.lock().unwrap() = Instant::now();
+            } else if idle.last_activity.lock().unwrap().elapsed() > IDLE_EXIT {
+                sys::unlisten();
+                std::process::exit(0);
+            }
         }
     });
 
     loop {
-        let Ok(mut stream) = listener.accept() else { continue };
+        let Ok(mut stream) = listener.accept() else {
+            continue;
+        };
         let (state, listener) = (state.clone(), listener.clone());
         thread::spawn(move || {
             if !listener.admit(&mut stream) {
@@ -217,7 +239,9 @@ pub fn serve() -> i32 {
 }
 
 fn handle(state: &Arc<State>, mut stream: Stream) {
-    let Ok(req) = proto::read_line(&mut stream) else { return };
+    let Ok(req) = proto::read_line(&mut stream) else {
+        return;
+    };
     let op = req["op"].as_str().unwrap_or("");
     if op == "attach" {
         attach(state, stream, &req);
@@ -264,8 +288,23 @@ fn session_json(s: &Session) -> Value {
 }
 
 fn list(state: &State) -> Value {
-    let sessions: Vec<Value> = state.sessions.lock().unwrap().iter().map(|s| session_json(s)).collect();
-    let events: Vec<Value> = state.events.lock().unwrap().iter().rev().take(60).rev().cloned().collect();
+    let sessions: Vec<Value> = state
+        .sessions
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|s| session_json(s))
+        .collect();
+    let events: Vec<Value> = state
+        .events
+        .lock()
+        .unwrap()
+        .iter()
+        .rev()
+        .take(60)
+        .rev()
+        .cloned()
+        .collect();
     json!({ "sessions": sessions, "events": events, "now": now() })
 }
 
@@ -284,7 +323,10 @@ fn start(state: &Arc<State>, req: &Value) -> Result<Value, String> {
     let cols = req["cols"].as_u64().unwrap_or(120).clamp(10, 1000) as u16;
     let rows = req["rows"].as_u64().unwrap_or(40).clamp(4, 500) as u16;
     let listener = Listener::default();
-    let config = Config { scrolling_history: SCROLLBACK, ..Config::default() };
+    let config = Config {
+        scrolling_history: SCROLLBACK,
+        ..Config::default()
+    };
     let session = Arc::new(Session {
         name,
         agent: str_of(req, "agent").to_string(),
@@ -293,7 +335,14 @@ fn start(state: &Arc<State>, req: &Value) -> Result<Value, String> {
         run: str_of(req, "run").to_string(),
         created: now(),
         inner: Mutex::new(Inner {
-            term: Term::new(config, &Dims { cols: cols as usize, rows: rows as usize }, listener.clone()),
+            term: Term::new(
+                config,
+                &Dims {
+                    cols: cols as usize,
+                    rows: rows as usize,
+                },
+                listener.clone(),
+            ),
             parser: Processor::new(),
             tail: Vec::new(),
             listener,
@@ -320,7 +369,12 @@ fn launch(state: &Arc<State>, s: &Arc<Session>) -> anyhow::Result<()> {
         let i = s.inner.lock().unwrap();
         (i.cols, i.rows)
     };
-    let pair = native_pty_system().openpty(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })?;
+    let pair = native_pty_system().openpty(PtySize {
+        rows,
+        cols,
+        pixel_width: 0,
+        pixel_height: 0,
+    })?;
     // The user's own shell as an interactive login shell, so the agent sees
     // the same PATH and setup as in their terminal (PowerShell on Windows,
     // with its profile).
@@ -349,9 +403,9 @@ fn launch(state: &Arc<State>, s: &Arc<Session>) -> anyhow::Result<()> {
     }
     cmd.cwd(&s.cwd);
     cmd.env("COLORTERM", "truecolor");
-    cmd.env("MUXEN_SESSION", &s.name);
+    cmd.env("KSTUDIO_SESSION", &s.name);
     cmd.env_remove("TMUX");
-    // Started from inside an agent (Muxin's CLI run by Claude Code, say), the
+    // Started from inside an agent (KStudio's CLI run by Claude Code, say), the
     // server has that agent's session in its environment: a session here isn't
     // its child (Claude Code wouldn't save its transcript).
     for (name, _) in std::env::vars_os() {
@@ -386,10 +440,17 @@ fn launch(state: &Arc<State>, s: &Arc<Session>) -> anyhow::Result<()> {
 /// C.UTF-8 first: ssh passes it on to Linux machines, which don't know UTF-8.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn default_locale(cmd: &CommandBuilder, has_c_utf8: bool) -> Option<(&'static str, &'static str)> {
-    if ["LC_ALL", "LC_CTYPE", "LANG"].iter().any(|v| cmd.get_env(v).is_some_and(|x| !x.is_empty())) {
+    if ["LC_ALL", "LC_CTYPE", "LANG"]
+        .iter()
+        .any(|v| cmd.get_env(v).is_some_and(|x| !x.is_empty()))
+    {
         return None;
     }
-    Some(if has_c_utf8 { ("LANG", "C.UTF-8") } else { ("LC_CTYPE", "UTF-8") })
+    Some(if has_c_utf8 {
+        ("LANG", "C.UTF-8")
+    } else {
+        ("LC_CTYPE", "UTF-8")
+    })
 }
 
 /// Whether this Mac's C library knows the C.UTF-8 locale.
@@ -526,7 +587,9 @@ fn kill(i: &mut Inner) {
 
 fn stop(state: &State, req: &Value) -> Result<Value, String> {
     let name = str_of(req, "name");
-    let s = state.find(name).ok_or_else(|| format!("no session called {name}"))?;
+    let s = state
+        .find(name)
+        .ok_or_else(|| format!("no session called {name}"))?;
     {
         let mut i = s.inner.lock().unwrap();
         i.generation += 1;
@@ -540,7 +603,9 @@ fn stop(state: &State, req: &Value) -> Result<Value, String> {
 
 fn restart(state: &Arc<State>, req: &Value) -> Result<Value, String> {
     let name = str_of(req, "name");
-    let s = state.find(name).ok_or_else(|| format!("no session called {name}"))?;
+    let s = state
+        .find(name)
+        .ok_or_else(|| format!("no session called {name}"))?;
     {
         let mut i = s.inner.lock().unwrap();
         i.generation += 1;
@@ -556,7 +621,9 @@ fn restart(state: &Arc<State>, req: &Value) -> Result<Value, String> {
 
 fn send(state: &State, req: &Value) -> Result<Value, String> {
     let name = str_of(req, "name");
-    let s = state.find(name).ok_or_else(|| format!("no session called {name}"))?;
+    let s = state
+        .find(name)
+        .ok_or_else(|| format!("no session called {name}"))?;
     let text = str_of(req, "text");
     let enter = req["enter"].as_bool().unwrap_or(true);
     s.input(text.as_bytes())?;
@@ -574,7 +641,9 @@ fn send(state: &State, req: &Value) -> Result<Value, String> {
 
 fn read(state: &State, req: &Value) -> Result<Value, String> {
     let name = str_of(req, "name");
-    let s = state.find(name).ok_or_else(|| format!("no session called {name}"))?;
+    let s = state
+        .find(name)
+        .ok_or_else(|| format!("no session called {name}"))?;
     let lines = req["lines"].as_u64().unwrap_or(200) as usize;
     let i = s.inner.lock().unwrap();
     Ok(json!({ "text": screen::text(&i.term, lines) }))
@@ -587,7 +656,10 @@ fn read(state: &State, req: &Value) -> Result<Value, String> {
 fn attach(state: &State, mut stream: Stream, req: &Value) {
     let name = str_of(req, "name");
     let Some(s) = state.find(name) else {
-        let _ = proto::write_line(&mut stream, &json!({ "ok": false, "error": format!("no session called {name}") }));
+        let _ = proto::write_line(
+            &mut stream,
+            &json!({ "ok": false, "error": format!("no session called {name}") }),
+        );
         return;
     };
     let id = state.next_client.fetch_add(1, Ordering::Relaxed);
@@ -601,7 +673,12 @@ fn attach(state: &State, mut stream: Stream, req: &Value) {
             let rows = req["rows"].as_u64().unwrap_or(i.rows as u64) as u16;
             i.resize(cols, rows);
         }
-        if proto::write_line(&mut stream, &json!({ "ok": true, "cols": i.cols, "rows": i.rows })).is_err() {
+        if proto::write_line(
+            &mut stream,
+            &json!({ "ok": true, "cols": i.cols, "rows": i.rows }),
+        )
+        .is_err()
+        {
             return;
         }
         if sizes && proto::write_frame(&mut stream, proto::SIZE, &i.size_frame()).is_err() {
@@ -613,7 +690,12 @@ fn attach(state: &State, mut stream: Stream, req: &Value) {
         }
         let Ok(out) = stream.try_clone() else { return };
         let _ = out.set_write_timeout(Some(CLIENT_WRITE_TIMEOUT));
-        i.clients.push(Client { id, stream: out, watch_only, sizes });
+        i.clients.push(Client {
+            id,
+            stream: out,
+            watch_only,
+            sizes,
+        });
     }
     loop {
         match proto::read_frame(&mut stream) {
@@ -643,10 +725,15 @@ fn attach(state: &State, mut stream: Stream, req: &Value) {
 fn answers(term: &Term<Listener>, listener: &Listener, tail: &[u8], bytes: &[u8]) -> String {
     let mut out = String::new();
     for (index, format) in std::mem::take(&mut *listener.colors.lock().unwrap()) {
-        out.push_str(&format(term.colors()[index].unwrap_or_else(|| default_color(index))));
+        out.push_str(&format(
+            term.colors()[index].unwrap_or_else(|| default_color(index)),
+        ));
     }
     if asks_version(tail, bytes) {
-        out.push_str(&format!("\x1bP>|Muxin {}\x1b\\", env!("CARGO_PKG_VERSION")));
+        out.push_str(&format!(
+            "\x1bP>|KStudio {}\x1b\\",
+            env!("CARGO_PKG_VERSION")
+        ));
     }
     for r in std::mem::take(&mut *listener.replies.lock().unwrap()) {
         out.push_str(&r);
@@ -657,7 +744,9 @@ fn answers(term: &Term<Listener>, listener: &Listener, tail: &[u8], bytes: &[u8]
 /// XTVERSION (`CSI > q` or `CSI > 0 q`), in this output or across its start.
 fn asks_version(tail: &[u8], bytes: &[u8]) -> bool {
     let seen: Vec<u8> = tail.iter().chain(bytes.iter().take(5)).copied().collect();
-    [&b"\x1b[>q"[..], &b"\x1b[>0q"[..]].iter().any(|q| bytes.windows(q.len()).any(|w| w == *q) || seen.windows(q.len()).any(|w| w == *q))
+    [&b"\x1b[>q"[..], &b"\x1b[>0q"[..]]
+        .iter()
+        .any(|q| bytes.windows(q.len()).any(|w| w == *q) || seen.windows(q.len()).any(|w| w == *q))
 }
 
 /// A dark terminal's colors, for a program that asks before setting any:
@@ -665,8 +754,22 @@ fn asks_version(tail: &[u8], bytes: &[u8]) -> bool {
 /// foreground, background and cursor (256, 257, 258; dim and bright ones after).
 fn default_color(index: usize) -> Rgb {
     const NAMED: [(u8, u8, u8); 16] = [
-        (0, 0, 0), (205, 0, 0), (0, 205, 0), (205, 205, 0), (0, 0, 238), (205, 0, 205), (0, 205, 205), (229, 229, 229),
-        (127, 127, 127), (255, 0, 0), (0, 255, 0), (255, 255, 0), (92, 92, 255), (255, 0, 255), (0, 255, 255), (255, 255, 255),
+        (0, 0, 0),
+        (205, 0, 0),
+        (0, 205, 0),
+        (205, 205, 0),
+        (0, 0, 238),
+        (205, 0, 205),
+        (0, 205, 205),
+        (229, 229, 229),
+        (127, 127, 127),
+        (255, 0, 0),
+        (0, 255, 0),
+        (255, 255, 0),
+        (92, 92, 255),
+        (255, 0, 255),
+        (0, 255, 255),
+        (255, 255, 255),
     ];
     let (r, g, b) = match index {
         0..=15 => NAMED[index],
@@ -689,7 +792,9 @@ fn default_color(index: usize) -> Rgb {
 /// sandbox), not the user's settings for it (CLAUDE_CONFIG_DIR, API keys).
 fn inherited_agent_var(name: &str) -> bool {
     matches!(name, "CLAUDECODE" | "CLAUDE_PID" | "CLAUDE_EFFORT")
-        || ["CLAUDE_CODE_", "CLAUDE_AGENT_SDK_", "CODEX_SANDBOX"].iter().any(|p| name.starts_with(p))
+        || ["CLAUDE_CODE_", "CLAUDE_AGENT_SDK_", "CODEX_SANDBOX"]
+            .iter()
+            .any(|p| name.starts_with(p))
 }
 
 #[cfg(test)]
@@ -731,7 +836,10 @@ mod tests {
         let s = state.find("flood").unwrap();
         let ready = Instant::now();
         while !screen::text(&s.inner.lock().unwrap().term, 5).contains("ready") {
-            assert!(ready.elapsed() < Duration::from_secs(20), "the session didn't start");
+            assert!(
+                ready.elapsed() < Duration::from_secs(20),
+                "the session didn't start"
+            );
             thread::sleep(Duration::from_millis(50));
         }
         let typist = s.clone();
@@ -746,17 +854,36 @@ mod tests {
         });
         thread::sleep(Duration::from_millis(500));
         let st = state.clone();
-        assert!(answers_within(Duration::from_secs(3), move || drop(list(&st))), "listing sessions hangs");
+        assert!(
+            answers_within(Duration::from_secs(3), move || drop(list(&st))),
+            "listing sessions hangs"
+        );
         let st = state.clone();
-        assert!(answers_within(Duration::from_secs(3), move || drop(read(&st, &json!({ "name": "flood", "lines": 5 })))), "reading the session hangs");
+        assert!(
+            answers_within(Duration::from_secs(3), move || drop(read(
+                &st,
+                &json!({ "name": "flood", "lines": 5 })
+            ))),
+            "reading the session hangs"
+        );
         let st = state.clone();
-        assert!(answers_within(Duration::from_secs(3), move || drop(stop(&st, &json!({ "name": "flood" })))), "stopping the session hangs");
+        assert!(
+            answers_within(Duration::from_secs(3), move || drop(stop(
+                &st,
+                &json!({ "name": "flood" })
+            ))),
+            "stopping the session hangs"
+        );
     }
 
     /// What the terminal answers to `printed`, as a session with no window would.
     fn answer(printed: &[u8]) -> String {
         let listener = Listener::default();
-        let mut term = Term::new(Config::default(), &Dims { cols: 80, rows: 24 }, listener.clone());
+        let mut term = Term::new(
+            Config::default(),
+            &Dims { cols: 80, rows: 24 },
+            listener.clone(),
+        );
         let mut parser: Processor = Processor::new();
         parser.advance(&mut term, printed);
         answers(&term, &listener, &[], printed)
@@ -767,7 +894,7 @@ mod tests {
         // What Gemini CLI asks at start: keyboard mode, background color, name, device attributes.
         let got = answer(b"\x1b[?u\x1b]11;?\x1b\\\x1b[>q\x1b[c");
         assert!(got.starts_with("\x1b]11;rgb:1515/1616/1a1a"), "{got:?}");
-        assert!(got.contains("\x1bP>|Muxin "), "{got:?}");
+        assert!(got.contains("\x1bP>|KStudio "), "{got:?}");
         // The kitty keyboard protocol is off in sessions, so that one has no answer, as in a terminal without it.
         assert!(!got.contains("u\x1b"), "{got:?}");
         assert!(got.ends_with("\x1b[?6c"), "{got:?}");
@@ -791,10 +918,22 @@ mod tests {
 
     #[test]
     fn an_outer_agents_session_doesnt_reach_sessions() {
-        for v in ["CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDE_AGENT_SDK_VERSION", "CLAUDE_PID", "CODEX_SANDBOX_NETWORK_DISABLED"] {
+        for v in [
+            "CLAUDECODE",
+            "CLAUDE_CODE_CHILD_SESSION",
+            "CLAUDE_CODE_SESSION_ID",
+            "CLAUDE_AGENT_SDK_VERSION",
+            "CLAUDE_PID",
+            "CODEX_SANDBOX_NETWORK_DISABLED",
+        ] {
             assert!(inherited_agent_var(v), "{v}");
         }
-        for v in ["CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "CODEX_HOME", "PATH"] {
+        for v in [
+            "CLAUDE_CONFIG_DIR",
+            "ANTHROPIC_API_KEY",
+            "CODEX_HOME",
+            "PATH",
+        ] {
             assert!(!inherited_agent_var(v), "{v}");
         }
     }
@@ -814,12 +953,28 @@ mod tests {
     #[test]
     fn mac_sessions_get_a_utf8_locale_unless_one_is_set() {
         // launchd's environment, as `listen` has for direct connections.
-        assert_eq!(default_locale(&with_locale(&[]), true), Some(("LANG", "C.UTF-8")));
-        assert_eq!(default_locale(&with_locale(&[]), false), Some(("LC_CTYPE", "UTF-8")));
+        assert_eq!(
+            default_locale(&with_locale(&[]), true),
+            Some(("LANG", "C.UTF-8"))
+        );
+        assert_eq!(
+            default_locale(&with_locale(&[]), false),
+            Some(("LC_CTYPE", "UTF-8"))
+        );
         // An empty LANG is none, and LC_MESSAGES alone doesn't pick a character set.
-        assert_eq!(default_locale(&with_locale(&[("LANG", ""), ("LC_MESSAGES", "fr_FR.UTF-8")]), true), Some(("LANG", "C.UTF-8")));
+        assert_eq!(
+            default_locale(
+                &with_locale(&[("LANG", ""), ("LC_MESSAGES", "fr_FR.UTF-8")]),
+                true
+            ),
+            Some(("LANG", "C.UTF-8"))
+        );
         // A locale the agent was given (ssh brings the terminal's) stays, even C.
-        for set in [("LANG", "en_US.UTF-8"), ("LC_CTYPE", "UTF-8"), ("LC_ALL", "C")] {
+        for set in [
+            ("LANG", "en_US.UTF-8"),
+            ("LC_CTYPE", "UTF-8"),
+            ("LC_ALL", "C"),
+        ] {
             assert_eq!(default_locale(&with_locale(&[set]), true), None, "{set:?}");
         }
     }
@@ -829,7 +984,11 @@ mod tests {
     fn this_mac_knows_the_locale_it_would_give() {
         let (name, value) = default_locale(&with_locale(&[]), has_c_utf8()).unwrap();
         // LANG sets every category, LC_CTYPE only the character set.
-        let mask = if name == "LANG" { libc::LC_ALL_MASK } else { libc::LC_CTYPE_MASK };
+        let mask = if name == "LANG" {
+            libc::LC_ALL_MASK
+        } else {
+            libc::LC_CTYPE_MASK
+        };
         let value = std::ffi::CString::new(value).unwrap();
         let locale = unsafe { libc::newlocale(mask, value.as_ptr(), std::ptr::null_mut()) };
         assert!(!locale.is_null(), "{name}={value:?}");

@@ -17,8 +17,13 @@ use crate::probe::Shell;
 
 impl Engine {
     /// Finds the git checkouts on a machine (through its agent) and publishes them.
-    pub async fn refresh_checkouts(self: &Arc<Self>, machine_id: &str) -> Result<Vec<Checkout>, String> {
-        let (spec, probe) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    pub async fn refresh_checkouts(
+        self: &Arc<Self>,
+        machine_id: &str,
+    ) -> Result<Vec<Checkout>, String> {
+        let (spec, probe) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if let Some(world) = self.demo_world() {
             let mut found = self.checkouts_of(&spec.id);
             if found.is_empty() {
@@ -33,34 +38,63 @@ impl Engine {
         agent::ensure(&spec, probe.as_ref()).await?;
         let roots = self.settings().code_folders;
         let reply = agent::ctl(&spec, &json!({ "op": "repos", "roots": roots })).await?;
-        let found: Vec<Checkout> = reply["repos"].as_array().into_iter().flatten().map(|r| checkout(&spec.id, r)).collect();
+        let found: Vec<Checkout> = reply["repos"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|r| checkout(&spec.id, r))
+            .collect();
         self.set_checkouts(&spec.id, found.clone());
         Ok(found)
     }
 
     /// The token of a machine's GitHub CLI login, for using GitHub as that
     /// machine's account. It's the machine's active login; callers check whose.
-    pub async fn machine_gh_token(self: &Arc<Self>, machine_id: &str, host: &str) -> Result<String, String> {
-        let (spec, _) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    pub async fn machine_gh_token(
+        self: &Arc<Self>,
+        machine_id: &str,
+        host: &str,
+    ) -> Result<String, String> {
+        let (spec, _) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         // Where gh is, from the agent (non-interactive ssh often lacks Homebrew's PATH).
         let gh = match self.sessions_of(&spec.id).and_then(|s| s.gh) {
             Some(g) => g.path,
-            None => self.refresh_sessions(&spec.id).await.ok().and_then(|s| s.gh).and_then(|g| g.path),
+            None => self
+                .refresh_sessions(&spec.id)
+                .await
+                .ok()
+                .and_then(|s| s.gh)
+                .and_then(|g| g.path),
         };
         agent::gh_token(&spec, gh.as_deref().unwrap_or("gh"), host).await
     }
 
     /// Runs `git fetch`, `git pull --ff-only` or `git push` in a checkout, then re-reads it.
-    pub async fn checkout_git(self: &Arc<Self>, machine_id: &str, path: &str, action: &str) -> Result<String, String> {
+    pub async fn checkout_git(
+        self: &Arc<Self>,
+        machine_id: &str,
+        path: &str,
+        action: &str,
+    ) -> Result<String, String> {
         if !matches!(action, "fetch" | "pull" | "push") {
-            return Err(format!("\"{action}\" isn't a git action here; use fetch, pull or push."));
+            return Err(format!(
+                "“{action}”不是此处支持的 Git 操作，请使用 fetch、pull 或 push。"
+            ));
         }
-        let (spec, probe) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+        let (spec, probe) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if self.demo_world().is_some() {
-            return Ok(format!("demo: would run git {action} in {path}"));
+            return Ok(format!("演示：将在 {path} 中运行 git {action}"));
         }
         agent::ensure(&spec, probe.as_ref()).await?;
-        let reply = agent::ctl(&spec, &json!({ "op": "git", "path": path, "action": action })).await;
+        let reply = agent::ctl(
+            &spec,
+            &json!({ "op": "git", "path": path, "action": action }),
+        )
+        .await;
         let _ = self.refresh_checkouts(&spec.id).await;
         reply.map(|r| r["output"].as_str().unwrap_or("").to_string())
     }
@@ -106,12 +140,17 @@ Get-ChildItem (Join-Path $env:USERPROFILE '.ssh') -Filter 'id_*' -ErrorAction Si
 impl Engine {
     /// Reads how git is set up on a machine.
     pub async fn git_setup_status(self: &Arc<Self>, machine_id: &str) -> Result<GitSetup, String> {
-        let (spec, probe) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+        let (spec, probe) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if self.demo_world().is_some() {
-            return Ok(GitSetup { git: Some("2.47.0".into()), ..Default::default() });
+            return Ok(GitSetup {
+                git: Some("2.47.0".into()),
+                ..Default::default()
+            });
         }
         if !spec.is_checkable() {
-            return Err(format!("{} has no host to connect to.", spec.name));
+            return Err(format!("{} 未配置可连接的主机。", spec.name));
         }
         let out = if matches!(shell_for(&spec, probe.as_ref()), Shell::Powershell) {
             agent::run_ps(&spec, GIT_STATUS_PS1, std::time::Duration::from_secs(25)).await?
@@ -124,28 +163,59 @@ impl Engine {
     /// Sets git's name and email on a machine (`git config --global`), and/or
     /// makes git use the machine's GitHub CLI login for github.com
     /// (`gh auth setup-git`). Returns the new state.
-    pub async fn git_setup_apply(self: &Arc<Self>, machine_id: &str, identity: Option<(String, String)>, credentials: bool) -> Result<GitSetup, String> {
-        let (spec, probe) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    pub async fn git_setup_apply(
+        self: &Arc<Self>,
+        machine_id: &str,
+        identity: Option<(String, String)>,
+        credentials: bool,
+    ) -> Result<GitSetup, String> {
+        let (spec, probe) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if self.demo_world().is_some() {
-            return Ok(GitSetup { git: Some("2.47.0".into()), uses_gh: credentials, ..Default::default() });
+            return Ok(GitSetup {
+                git: Some("2.47.0".into()),
+                uses_gh: credentials,
+                ..Default::default()
+            });
         }
         let windows = matches!(shell_for(&spec, probe.as_ref()), Shell::Powershell);
         let q = |s: &str| if windows { ps_quote(s) } else { sh_quote(s) };
-        let mut script = String::from(if windows { "$ErrorActionPreference = 'Stop'\n" } else { "set -e\n" });
+        let mut script = String::from(if windows {
+            "$ErrorActionPreference = 'Stop'\n"
+        } else {
+            "set -e\n"
+        });
         if let Some((name, email)) = &identity {
-            let bad = |s: &str| s.trim().is_empty() || s.len() > 200 || s.chars().any(char::is_control);
-            if bad(name) || bad(email) || !email.contains('@') || email.contains(char::is_whitespace) {
-                return Err("Give a name and an email address (like you@example.com).".into());
+            let bad =
+                |s: &str| s.trim().is_empty() || s.len() > 200 || s.chars().any(char::is_control);
+            if bad(name)
+                || bad(email)
+                || !email.contains('@')
+                || email.contains(char::is_whitespace)
+            {
+                return Err("请提供姓名和电子邮箱（如 you@example.com）。".into());
             }
-            script.push_str(&format!("git config --global user.name {}\ngit config --global user.email {}\n", q(name.trim()), q(email.trim())));
+            script.push_str(&format!(
+                "git config --global user.name {}\ngit config --global user.email {}\n",
+                q(name.trim()),
+                q(email.trim())
+            ));
         }
         if credentials {
             let gh = self.sessions_of(&spec.id).and_then(|s| s.gh);
             if !gh.as_ref().is_some_and(|g| g.logged_in) {
-                return Err(format!("Sign in to the GitHub CLI on {} first; git will then use that login.", spec.name));
+                return Err(format!(
+                    "请先在 {} 上登录 GitHub CLI，Git 随后会使用该登录凭据。",
+                    spec.name
+                ));
             }
             let gh = gh.and_then(|g| g.path).unwrap_or_else(|| "gh".into());
-            script.push_str(&format!("{}{} auth setup-git --hostname github.com\n", if windows { "& " } else { "" }, q(&gh)));
+            script.push_str(&format!(
+                "{}{} auth setup-git --hostname github.com\n",
+                if windows { "& " } else { "" },
+                q(&gh)
+            ));
         }
         if identity.is_some() || credentials {
             if windows {
@@ -170,9 +240,12 @@ fn parse_git_setup(out: &str) -> GitSetup {
             s.email = value(v);
         } else if let Some(v) = line.strip_prefix("key=") {
             s.ssh_keys.push(v.trim().to_string());
-        } else if let Some((key, helper)) = line.strip_prefix("cred=").and_then(|l| l.split_once(' ')) {
+        } else if let Some((key, helper)) =
+            line.strip_prefix("cred=").and_then(|l| l.split_once(' '))
+        {
             // `credential.helper` applies everywhere; `credential.<url>.helper` to that host.
-            let applies = key == "credential.helper" || (key.ends_with(".helper") && key.contains("github.com"));
+            let applies = key == "credential.helper"
+                || (key.ends_with(".helper") && key.contains("github.com"));
             let helper = helper.trim();
             if !applies || helper.is_empty() {
                 continue;
@@ -180,12 +253,15 @@ fn parse_git_setup(out: &str) -> GitSetup {
             // gh writes `!<its path> auth git-credential`, its path in '…' when
             // it has a space or a backslash (always, on Windows).
             let words = helper_words(helper);
-            let short = if matches!(words.as_slice(), [p, a, c, ..] if program_name(p).eq_ignore_ascii_case("gh") && a == "auth" && c == "git-credential") {
+            let short = if matches!(words.as_slice(), [p, a, c, ..] if program_name(p).eq_ignore_ascii_case("gh") && a == "auth" && c == "git-credential")
+            {
                 s.uses_gh = true;
                 "gh".to_string()
             } else {
                 let first = words.first().map(String::as_str).unwrap_or(helper);
-                program_name(first).trim_start_matches("git-credential-").to_string()
+                program_name(first)
+                    .trim_start_matches("git-credential-")
+                    .to_string()
             };
             if !s.helpers.contains(&short) {
                 s.helpers.push(short);
@@ -248,11 +324,20 @@ mod tests {
         let s = parse_git_setup(out);
         assert!(s.uses_gh);
         assert_eq!(s.helpers, vec!["manager", "gh"]);
-        for helper in ["!\"C:\\Program Files\\GitHub CLI\\GH.EXE\" auth git-credential", "!'/home/me/my apps/gh' auth git-credential", "!gh auth git-credential"] {
-            assert!(parse_git_setup(&format!("cred=credential.helper {helper}\n")).uses_gh, "{helper}");
+        for helper in [
+            "!\"C:\\Program Files\\GitHub CLI\\GH.EXE\" auth git-credential",
+            "!'/home/me/my apps/gh' auth git-credential",
+            "!gh auth git-credential",
+        ] {
+            assert!(
+                parse_git_setup(&format!("cred=credential.helper {helper}\n")).uses_gh,
+                "{helper}"
+            );
         }
         // Other helpers keep their own names, from a quoted path too.
-        let s = parse_git_setup("cred=credential.helper !'C:\\Program Files\\Git\\mingw64\\bin\\git-credential-manager.exe'\ncred=credential.helper !gh-other auth git-credential\n");
+        let s = parse_git_setup(
+            "cred=credential.helper !'C:\\Program Files\\Git\\mingw64\\bin\\git-credential-manager.exe'\ncred=credential.helper !gh-other auth git-credential\n",
+        );
         assert!(!s.uses_gh);
         assert_eq!(s.helpers, vec!["manager", "gh-other"]);
     }
@@ -270,7 +355,9 @@ fn checkout(machine_id: &str, r: &Value) -> Checkout {
         ahead: r["ahead"].as_i64().unwrap_or(0),
         behind: r["behind"].as_i64().unwrap_or(0),
         dirty: r["dirty"].as_u64().unwrap_or(0) as u32,
-        last_commit_at: r["last_commit"].as_i64().and_then(|t| Utc.timestamp_opt(t, 0).single()),
+        last_commit_at: r["last_commit"]
+            .as_i64()
+            .and_then(|t| Utc.timestamp_opt(t, 0).single()),
         last_commit: r["subject"].as_str().unwrap_or("").to_string(),
     }
 }

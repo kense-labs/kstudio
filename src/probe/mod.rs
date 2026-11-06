@@ -140,7 +140,11 @@ impl ProbeResult {
             return self;
         }
         if let Some(p) = previous {
-            self.last_seen_at = if p.ok { Some(p.checked_at) } else { p.last_seen_at };
+            self.last_seen_at = if p.ok {
+                Some(p.checked_at)
+            } else {
+                p.last_seen_at
+            };
             self.shell = self.shell.or(p.shell);
             self.hostname = self.hostname.take().or_else(|| p.hostname.clone());
             self.os = self.os.take().or_else(|| p.os.clone());
@@ -150,7 +154,10 @@ impl ProbeResult {
             // How to wake it, from when it was on.
             self.mac = self.mac.take().or_else(|| p.mac.clone());
             self.lan_ip = self.lan_ip.take().or_else(|| p.lan_ip.clone());
-            self.lan_broadcast = self.lan_broadcast.take().or_else(|| p.lan_broadcast.clone());
+            self.lan_broadcast = self
+                .lan_broadcast
+                .take()
+                .or_else(|| p.lan_broadcast.clone());
             self.virt = self.virt.take().or_else(|| p.virt.clone());
             // Its containers as last seen, to explain the machines in them.
             if self.published.is_empty() {
@@ -196,10 +203,19 @@ fn parse_published(value: &str) -> Option<PublishedContainer> {
         .filter_map(|p| {
             let (host, target) = p.split_once("->")?;
             let (ip, port) = host.rsplit_once(':')?;
-            Some(PublishedPort { host_ip: ip.to_string(), host_port: port.parse().ok()?, target: target.to_string() })
+            Some(PublishedPort {
+                host_ip: ip.to_string(),
+                host_port: port.parse().ok()?,
+                target: target.to_string(),
+            })
         })
         .collect();
-    (!name.is_empty() && !ports.is_empty()).then(|| PublishedContainer { name: name.into(), state: state.into(), image: image.into(), ports })
+    (!name.is_empty() && !ports.is_empty()).then(|| PublishedContainer {
+        name: name.into(),
+        state: state.into(),
+        image: image.into(),
+        ports,
+    })
 }
 
 /// The `dir` of a runner that lives in a container.
@@ -243,9 +259,17 @@ async fn locked_key(spec: &MachineSpec, r: &ProbeResult) -> Option<String> {
     }
     let mut cmd = Command::new("ssh");
     // ssh keeps the first value it's given for an option.
-    cmd.args(["-v", "-o", "ControlPath=none"]).args(ssh_args(spec)).arg("true");
-    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true);
-    let out = tokio::time::timeout(Duration::from_secs(15), cmd.output()).await.ok()?.ok()?;
+    cmd.args(["-v", "-o", "ControlPath=none"])
+        .args(ssh_args(spec))
+        .arg("true");
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let out = tokio::time::timeout(Duration::from_secs(15), cmd.output())
+        .await
+        .ok()?
+        .ok()?;
     let key = accepted_key(&String::from_utf8_lossy(&out.stderr))?;
     has_passphrase(&key).await.then_some(key)
 }
@@ -259,8 +283,12 @@ fn accepted_key(log: &str) -> Option<String> {
         if let Some((_, rest)) = line.split_once("Server accepts key: ") {
             // The name may have spaces: it's all that's before the type and fingerprint.
             let words: Vec<&str> = rest.split(' ').collect();
-            let fingerprint = words.iter().position(|w| w.starts_with("SHA256:") || w.starts_with("MD5:"));
-            key = fingerprint.filter(|&at| at >= 2).map(|at| words[..at - 1].join(" "));
+            let fingerprint = words
+                .iter()
+                .position(|w| w.starts_with("SHA256:") || w.starts_with("MD5:"));
+            key = fingerprint
+                .filter(|&at| at >= 2)
+                .map(|at| words[..at - 1].join(" "));
         } else if line.contains("Authenticated to ") {
             key = None;
         }
@@ -272,9 +300,13 @@ fn accepted_key(log: &str) -> Option<String> {
 /// asking, when it's given an empty one. A key in an agent isn't a file: no.
 async fn has_passphrase(key: &str) -> bool {
     let mut cmd = Command::new("ssh-keygen");
-    cmd.args(["-y", "-P", "", "-f", key]).stdin(Stdio::null()).kill_on_drop(true);
+    cmd.args(["-y", "-P", "", "-f", key])
+        .stdin(Stdio::null())
+        .kill_on_drop(true);
     match tokio::time::timeout(Duration::from_secs(5), cmd.output()).await {
-        Ok(Ok(out)) => !out.status.success() && String::from_utf8_lossy(&out.stderr).contains("passphrase"),
+        Ok(Ok(out)) => {
+            !out.status.success() && String::from_utf8_lossy(&out.stderr).contains("passphrase")
+        }
         _ => false,
     }
 }
@@ -284,7 +316,10 @@ async fn has_passphrase(key: &str) -> bool {
 /// only of a machine that offers keyboard-interactive sign-in: see `turns_away`.
 async fn refused_user(spec: &MachineSpec, r: &ProbeResult) -> Option<String> {
     let error = r.error.as_deref()?;
-    if names_user(spec) || crate::fleet::build::unreachable_kind(error) != "auth" || !error.contains("keyboard-interactive") {
+    if names_user(spec)
+        || crate::fleet::build::unreachable_kind(error) != "auth"
+        || !error.contains("keyboard-interactive")
+    {
         return None;
     }
     let user = ssh_user(spec, Some(r))?;
@@ -300,11 +335,20 @@ fn names_user(spec: &MachineSpec) -> bool {
 /// name, else ssh's config's (from the last check), else the one its error
 /// names, else this computer's login name.
 pub fn ssh_user(spec: &MachineSpec, p: Option<&ProbeResult>) -> Option<String> {
-    let named = spec.host.trim().rsplit_once('@').map(|(u, _)| u.to_string()).or_else(|| spec.user.clone());
+    let named = spec
+        .host
+        .trim()
+        .rsplit_once('@')
+        .map(|(u, _)| u.to_string())
+        .or_else(|| spec.user.clone());
     named
         .or_else(|| p.and_then(|p| p.route.as_ref()?.user.clone()))
         .or_else(|| p.and_then(|p| signed_in_as(p.error.as_deref()?)))
-        .or_else(|| std::env::var("USER").or_else(|_| std::env::var("LOGNAME")).ok())
+        .or_else(|| {
+            std::env::var("USER")
+                .or_else(|_| std::env::var("LOGNAME"))
+                .ok()
+        })
         .filter(|u| !u.is_empty())
 }
 
@@ -342,22 +386,34 @@ pub fn copy_id_command(spec: &MachineSpec, user: Option<&str>, key: Option<&str>
 /// nothing is ever typed or sent.
 #[cfg(unix)]
 async fn turns_away(spec: &MachineSpec) -> bool {
-    let Some(askpass) = askpass_stop() else { return false };
+    let Some(askpass) = askpass_stop() else {
+        return false;
+    };
     let mut cmd = Command::new("ssh");
     // ssh keeps the first value it's given for an option: these go before
     // ssh_args' BatchMode=yes, which turns keyboard-interactive off.
     cmd.args([
-        "-o", "BatchMode=no",
-        "-o", "PreferredAuthentications=keyboard-interactive",
-        "-o", "KbdInteractiveAuthentication=yes",
-        "-o", "PubkeyAuthentication=no",
-        "-o", "NumberOfPasswordPrompts=1",
-        "-o", "ControlPath=none",
+        "-o",
+        "BatchMode=no",
+        "-o",
+        "PreferredAuthentications=keyboard-interactive",
+        "-o",
+        "KbdInteractiveAuthentication=yes",
+        "-o",
+        "PubkeyAuthentication=no",
+        "-o",
+        "NumberOfPasswordPrompts=1",
+        "-o",
+        "ControlPath=none",
     ]);
     cmd.args(ssh_args(spec)).arg("true");
-    cmd.env("SSH_ASKPASS", askpass).env("SSH_ASKPASS_REQUIRE", "force");
-    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true);
-    // Without the terminal Muxin may have been started from: an older ssh
+    cmd.env("SSH_ASKPASS", askpass)
+        .env("SSH_ASKPASS_REQUIRE", "force");
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    // Without the terminal KStudio may have been started from: an older ssh
     // would ask there instead of through SSH_ASKPASS.
     unsafe {
         cmd.pre_exec(|| {
@@ -380,9 +436,10 @@ async fn turns_away(_spec: &MachineSpec) -> bool {
 /// ssh's stderr) and ends ssh, its parent, before an answer goes out. An
 /// askpass that only fails would have ssh send an empty one.
 #[cfg(unix)]
-const ASKPASS_STOP: &str = "#!/bin/sh\necho \"muxin: asked: $1\" >&2\nkill -TERM \"$PPID\"\nexit 1\n";
+const ASKPASS_STOP: &str =
+    "#!/bin/sh\necho \"kstudio: asked: $1\" >&2\nkill -TERM \"$PPID\"\nexit 1\n";
 #[cfg_attr(not(unix), allow(dead_code))]
-const ASKED: &str = "muxin: asked:";
+const ASKED: &str = "kstudio: asked:";
 
 /// ASKPASS_STOP as a file to run, in this user's cache folder.
 #[cfg(unix)]
@@ -390,7 +447,7 @@ fn askpass_stop() -> Option<std::path::PathBuf> {
     static PATH: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
     PATH.get_or_init(|| {
         use std::os::unix::fs::PermissionsExt;
-        let dir = dirs::cache_dir()?.join("muxen");
+        let dir = dirs::cache_dir()?.join("kstudio");
         std::fs::create_dir_all(&dir).ok()?;
         let path = dir.join("askpass-stop");
         let tmp = dir.join(format!("askpass-stop.{}", std::process::id()));
@@ -407,44 +464,66 @@ fn askpass_stop() -> Option<std::path::PathBuf> {
 /// password first.
 #[cfg_attr(not(unix), allow(dead_code))]
 fn closed_before_asking(stderr: &str) -> bool {
-    !stderr.contains(ASKED) && stderr.lines().any(|l| l.trim().starts_with("Connection closed by ") && l.contains(" port "))
+    !stderr.contains(ASKED)
+        && stderr
+            .lines()
+            .any(|l| l.trim().starts_with("Connection closed by ") && l.contains(" port "))
 }
 
 /// Where ssh goes for the machine (its config resolved by `ssh -G`).
 pub async fn ssh_route(spec: &MachineSpec) -> Option<SshRoute> {
-    let out = tokio::time::timeout(Duration::from_secs(3), Command::new("ssh").arg("-G").args(ssh_args(spec)).output()).await.ok()?.ok()?;
+    let out = tokio::time::timeout(
+        Duration::from_secs(3),
+        Command::new("ssh").arg("-G").args(ssh_args(spec)).output(),
+    )
+    .await
+    .ok()?
+    .ok()?;
     parse_route(&String::from_utf8_lossy(&out.stdout))
 }
 
 /// `ssh -G` output to a route: its HostName, Port and the last ProxyJump hop
 /// (as a bare host: no user, no port).
 pub fn parse_route(text: &str) -> Option<SshRoute> {
-    let get = |key: &str| text.lines().find_map(|l| l.strip_prefix(key).map(|v| v.trim().to_string()));
+    let get = |key: &str| {
+        text.lines()
+            .find_map(|l| l.strip_prefix(key).map(|v| v.trim().to_string()))
+    };
     let hostname = get("hostname ").filter(|h| !h.is_empty())?;
     let port = get("port ").and_then(|p| p.parse().ok()).unwrap_or(22);
     let user = get("user ").filter(|u| !u.is_empty());
-    let jump = get("proxyjump ").filter(|j| !j.is_empty() && j != "none").and_then(|j| {
-        let hop = j.rsplit(',').next()?.trim().trim_start_matches("ssh://");
-        let hop = hop.rsplit_once('@').map(|(_, h)| h).unwrap_or(hop);
-        let host = match hop.strip_prefix('[') {
-            Some(rest) => rest.split(']').next().unwrap_or(rest),
-            None => hop.split(':').next().unwrap_or(hop),
-        };
-        (!host.is_empty()).then(|| host.to_string())
-    });
-    Some(SshRoute { jump, hostname, port, user })
+    let jump = get("proxyjump ")
+        .filter(|j| !j.is_empty() && j != "none")
+        .and_then(|j| {
+            let hop = j.rsplit(',').next()?.trim().trim_start_matches("ssh://");
+            let hop = hop.rsplit_once('@').map(|(_, h)| h).unwrap_or(hop);
+            let host = match hop.strip_prefix('[') {
+                Some(rest) => rest.split(']').next().unwrap_or(rest),
+                None => hop.split(':').next().unwrap_or(hop),
+            };
+            (!host.is_empty()).then(|| host.to_string())
+        });
+    Some(SshRoute {
+        jump,
+        hostname,
+        port,
+        user,
+    })
 }
 
 async fn check(spec: &MachineSpec, remembered: Option<Shell>) -> ProbeResult {
     let started = Instant::now();
     if !spec.is_checkable() {
-        return ProbeResult::failed(started, "No host configured");
+        return ProbeResult::failed(started, "未配置主机");
     }
-    let shell = spec.shell.or(remembered).unwrap_or(if spec.is_local() && cfg!(windows) {
-        Shell::Powershell
-    } else {
-        Shell::Sh
-    });
+    let shell = spec
+        .shell
+        .or(remembered)
+        .unwrap_or(if spec.is_local() && cfg!(windows) {
+            Shell::Powershell
+        } else {
+            Shell::Sh
+        });
 
     let first = run(spec, shell).await;
     let result = match first {
@@ -452,7 +531,12 @@ async fn check(spec: &MachineSpec, remembered: Option<Shell>) -> ProbeResult {
         // user pinned the shell. Its shell's complaint about `sh` is in the
         // machine's language, so this goes by ssh getting through; when
         // PowerShell doesn't answer either, the first error stands.
-        Err(e @ RunError::Output { code, .. }) if shell == Shell::Sh && spec.shell.is_none() && !spec.is_local() && ssh_got_through(code) => {
+        Err(e @ RunError::Output { code, .. })
+            if shell == Shell::Sh
+                && spec.shell.is_none()
+                && !spec.is_local()
+                && ssh_got_through(code) =>
+        {
             match run(spec, Shell::Powershell).await {
                 Ok(out) => Ok((out, Shell::Powershell)),
                 Err(_) => Err(e),
@@ -464,13 +548,23 @@ async fn check(spec: &MachineSpec, remembered: Option<Shell>) -> ProbeResult {
     // The usual host didn't answer from this network, but the machine is on
     // the tailnet: try it there, and keep using that while it works.
     let result = match result {
-        Err(e) if !spec.is_local() && matches!(crate::fleet::build::unreachable_kind(&e.to_string()), "offline" | "unknown-host") => {
+        Err(e)
+            if !spec.is_local()
+                && matches!(
+                    crate::fleet::build::unreachable_kind(&e.to_string()),
+                    "offline" | "unknown-host"
+                ) =>
+        {
             match crate::fleet::tailscale::ssh_fallback(&spec.id) {
                 Some(address) => {
                     crate::fleet::tailscale::use_ssh_fallback(&spec.id, true);
                     match run(spec, shell).await {
                         Ok(out) => {
-                            tracing::info!("{} answers over Tailscale ({address}), not at {}", spec.name, spec.host.trim());
+                            tracing::info!(
+                                "{} 可通过 Tailscale（{address}）访问，但无法通过 {} 访问",
+                                spec.name,
+                                spec.host.trim()
+                            );
                             Ok((out, shell))
                         }
                         Err(_) => {
@@ -492,7 +586,7 @@ async fn check(spec: &MachineSpec, remembered: Option<Shell>) -> ProbeResult {
             r.checked_at = Utc::now();
             r.duration_ms = started.elapsed().as_millis() as u64;
             if !r.ok {
-                r.error = Some("The machine answered, but the check printed nothing usable.".into());
+                r.error = Some("机器已响应，但检查未输出可用内容。".into());
             }
             r
         }
@@ -511,13 +605,13 @@ impl std::fmt::Display for RunError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             RunError::Spawn(e) => write!(f, "{e}"),
-            RunError::Timeout => write!(f, "Timed out after {}s", TIMEOUT.as_secs()),
+            RunError::Timeout => write!(f, "{} 秒后超时", TIMEOUT.as_secs()),
             RunError::Output { code, stderr } => {
                 let msg = last_lines(stderr, 3);
                 match (msg.is_empty(), code) {
                     (false, _) => write!(f, "{msg}"),
-                    (true, Some(c)) => write!(f, "Exited with status {c}"),
-                    (true, None) => write!(f, "Terminated by a signal"),
+                    (true, Some(c)) => write!(f, "已退出，状态码为 {c}"),
+                    (true, None) => write!(f, "已被信号终止"),
                 }
             }
         }
@@ -527,7 +621,7 @@ impl std::fmt::Display for RunError {
 async fn run(spec: &MachineSpec, shell: Shell) -> Result<String, RunError> {
     let script = script_for(spec, shell);
     // Over the machine's live link when one is up (no ssh handshake). A check
-    // doesn't make an ssh link (it's also how Muxin first reaches a machine),
+    // doesn't make an ssh link (it's also how KStudio first reaches a machine),
     // only a direct one to a paired machine.
     if shell == Shell::Sh && !spec.is_local() {
         if let Some(link) = crate::fleet::link::current_or_direct(spec).await {
@@ -553,23 +647,36 @@ async fn run(spec: &MachineSpec, shell: Shell) -> Result<String, RunError> {
                 c
             }
         };
-        crate::fleet::child::Child::local(c).map_err(|e| RunError::Spawn(format!("Couldn't start the check: {e}")))?
+        crate::fleet::child::Child::local(c)
+            .map_err(|e| RunError::Spawn(format!("无法启动检查：{e}")))?
     } else {
         let shell = match shell {
             Shell::Sh => "sh -s".to_string(),
-            Shell::Powershell => format!("powershell {}", crate::ops::remote::ps_stdin_args().join(" ")),
+            Shell::Powershell => format!(
+                "powershell {}",
+                crate::ops::remote::ps_stdin_args().join(" ")
+            ),
         };
         match crate::fleet::child::ssh(spec, &shell).await {
             Ok(c) => c,
-            // Muxin's own client: it didn't get in (what ssh says on stderr, exiting 255).
-            Err(e) if cfg!(target_os = "ios") => return Err(RunError::Output { code: Some(255), stderr: e }),
+            // KStudio's own client: it didn't get in (what ssh says on stderr, exiting 255).
+            Err(e) if cfg!(target_os = "ios") => {
+                return Err(RunError::Output {
+                    code: Some(255),
+                    stderr: e,
+                });
+            }
             Err(e) => return Err(RunError::Spawn(e)),
         }
     };
     let mut stdin = child.take_stdin().expect("piped stdin");
     let output = async move {
         // The script is small; ignore write errors (e.g. ssh exiting early) and read why from stderr.
-        let script = if shell == Shell::Powershell { crate::ops::remote::ps_sendable(&script) } else { script };
+        let script = if shell == Shell::Powershell {
+            crate::ops::remote::ps_sendable(&script)
+        } else {
+            script
+        };
         let _ = stdin.write_all(script.as_bytes()).await;
         drop(stdin);
         child.wait_with_output().await
@@ -595,10 +702,16 @@ async fn run(spec: &MachineSpec, shell: Shell) -> Result<String, RunError> {
 /// that exists here), as "~/.ssh/id_ed25519.pub".
 pub fn default_ssh_key() -> Option<String> {
     let ssh = dirs::home_dir()?.join(".ssh");
-    ["id_rsa", "id_ecdsa", "id_ecdsa_sk", "id_ed25519", "id_ed25519_sk"]
-        .iter()
-        .find(|k| ssh.join(format!("{k}.pub")).is_file() && ssh.join(k).is_file())
-        .map(|k| format!("~/.ssh/{k}.pub"))
+    [
+        "id_rsa",
+        "id_ecdsa",
+        "id_ecdsa_sk",
+        "id_ed25519",
+        "id_ed25519_sk",
+    ]
+    .iter()
+    .find(|k| ssh.join(format!("{k}.pub")).is_file() && ssh.join(k).is_file())
+    .map(|k| format!("~/.ssh/{k}.pub"))
 }
 
 /// The public key ssh offers this machine (its config's IdentityFile, else a
@@ -606,12 +719,23 @@ pub fn default_ssh_key() -> Option<String> {
 #[cfg_attr(not(feature = "gui"), allow(dead_code))]
 pub async fn ssh_key_for(spec: &MachineSpec) -> Option<String> {
     let home = dirs::home_dir()?;
-    let out = tokio::process::Command::new("ssh").arg("-G").args(ssh_args(spec)).output().await.ok()?;
+    let out = tokio::process::Command::new("ssh")
+        .arg("-G")
+        .args(ssh_args(spec))
+        .output()
+        .await
+        .ok()?;
     String::from_utf8_lossy(&out.stdout)
         .lines()
-        .filter_map(|l| l.strip_prefix("identityfile ").map(|p| p.trim().to_string()))
+        .filter_map(|l| {
+            l.strip_prefix("identityfile ")
+                .map(|p| p.trim().to_string())
+        })
         .find(|p| {
-            let full = p.strip_prefix("~/").map(|rest| home.join(rest)).unwrap_or_else(|| p.into());
+            let full = p
+                .strip_prefix("~/")
+                .map(|rest| home.join(rest))
+                .unwrap_or_else(|| p.into());
             full.is_file() && std::path::PathBuf::from(format!("{}.pub", full.display())).is_file()
         })
         .map(|p| format!("{p}.pub"))
@@ -621,7 +745,7 @@ pub async fn ssh_key_for(spec: &MachineSpec) -> Option<String> {
 /// at a usual place: an app started from a launcher doesn't get what a shell's
 /// profile exports, so ssh works in a terminal and not here. In the environment
 /// and not as ssh's `-o IdentityAgent`, so `IdentityAgent` in the user's ssh
-/// config still wins, and all Muxin starts gets it (ssh, sftp, rsync, an editor).
+/// config still wins, and all KStudio starts gets it (ssh, sftp, rsync, an editor).
 ///
 /// `main` calls it first: the environment can't change once there are threads.
 #[cfg(all(unix, not(target_os = "ios")))]
@@ -629,7 +753,9 @@ pub fn find_ssh_agent() {
     let current = std::env::var_os("SSH_AUTH_SOCK").map(std::path::PathBuf::from);
     let runtime = std::env::var_os("XDG_RUNTIME_DIR")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from(format!("/run/user/{}", unsafe { libc::getuid() })));
+        .unwrap_or_else(|| {
+            std::path::PathBuf::from(format!("/run/user/{}", unsafe { libc::getuid() }))
+        });
     let mut candidates = vec![
         runtime.join("ssh-agent.socket"),
         runtime.join("ssh-agent"),
@@ -648,7 +774,10 @@ pub fn find_ssh_agent() {
 /// The agent to use when `current` doesn't answer (none, or left from an agent
 /// that's gone): the first candidate something listens on.
 #[cfg(all(unix, not(target_os = "ios")))]
-fn agent_from(current: Option<&std::path::Path>, candidates: &[std::path::PathBuf]) -> Option<std::path::PathBuf> {
+fn agent_from(
+    current: Option<&std::path::Path>,
+    candidates: &[std::path::PathBuf],
+) -> Option<std::path::PathBuf> {
     let answers = |p: &std::path::Path| std::os::unix::net::UnixStream::connect(p).is_ok();
     if current.is_some_and(answers) {
         return None;
@@ -659,11 +788,16 @@ fn agent_from(current: Option<&std::path::Path>, candidates: &[std::path::PathBu
 pub fn ssh_args(spec: &MachineSpec) -> Vec<String> {
     let mut args: Vec<String> = [
         "-T",
-        "-o", "BatchMode=yes",
-        "-o", "ConnectTimeout=8",
-        "-o", "ServerAliveInterval=5",
-        "-o", "ServerAliveCountMax=3",
-        "-o", "StrictHostKeyChecking=accept-new",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=8",
+        "-o",
+        "ServerAliveInterval=5",
+        "-o",
+        "ServerAliveCountMax=3",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -691,7 +825,11 @@ fn script_for(spec: &MachineSpec, shell: Shell) -> String {
             format!("OR_DIRS='{dirs}'\n{PROBE_SH}")
         }
         Shell::Powershell => {
-            let dirs: Vec<String> = spec.runner_dirs.iter().map(|d| crate::ops::remote::ps_quote(d)).collect();
+            let dirs: Vec<String> = spec
+                .runner_dirs
+                .iter()
+                .map(|d| crate::ops::remote::ps_quote(d))
+                .collect();
             format!("$OR_DIRS = @({})\n{PROBE_PS1}", dirs.join(", "))
         }
     }
@@ -716,7 +854,9 @@ pub fn parse(out: &str) -> ProbeResult {
     let mut containers: Vec<(usize, ContainerLines)> = Vec::new();
 
     for line in out.lines() {
-        let Some((key, value)) = line.split_once('=') else { continue };
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
         let value = value.trim();
         let text = || (!value.is_empty()).then(|| value.to_string());
         match key.trim() {
@@ -735,24 +875,36 @@ pub fn parse(out: &str) -> ProbeResult {
             "disk_free" => r.disk_free = value.parse().ok(),
             "disk_path" => r.disk_path = text(),
             "uptime_s" => r.uptime_sec = value.parse().ok(),
-            "load" => r.load = value.split_whitespace().filter_map(|v| v.parse().ok()).take(3).collect(),
+            "load" => {
+                r.load = value
+                    .split_whitespace()
+                    .filter_map(|v| v.parse().ok())
+                    .take(3)
+                    .collect()
+            }
             "docker" => r.docker = text(),
             "docker_error" => r.docker_error = text(),
             "sudo" => r.sudo = text(),
             "mac" => r.mac = text().filter(|m| m.len() == 17 && m != "00:00:00:00:00:00"),
             "lan" => {
                 let mut parts = value.split_whitespace();
-                r.lan_ip = parts.next().map(|a| a.split('/').next().unwrap_or(a).to_string());
+                r.lan_ip = parts
+                    .next()
+                    .map(|a| a.split('/').next().unwrap_or(a).to_string());
                 r.lan_broadcast = parts.next().map(str::to_string);
             }
             "reboot_required" => r.reboot_required = value == "yes",
-            "failed_units" => r.failed_units = value.split_whitespace().map(str::to_string).collect(),
+            "failed_units" => {
+                r.failed_units = value.split_whitespace().map(str::to_string).collect()
+            }
             "virt" => r.virt = text().filter(|v| v != "none"),
             "kvm" => r.kvm = value == "yes",
             "published" => r.published.extend(parse_published(value)),
             k if k.starts_with('c') && k.contains('.') => {
                 let (idx, field) = k[1..].split_once('.').unwrap();
-                let Ok(idx) = idx.parse::<usize>() else { continue };
+                let Ok(idx) = idx.parse::<usize>() else {
+                    continue;
+                };
                 let pos = match containers.iter().position(|(i, _)| *i == idx) {
                     Some(p) => p,
                     None => {
@@ -764,7 +916,9 @@ pub fn parse(out: &str) -> ProbeResult {
             }
             k if k.starts_with('r') && k.contains('.') => {
                 let (idx, field) = k[1..].split_once('.').unwrap();
-                let Ok(idx) = idx.parse::<usize>() else { continue };
+                let Ok(idx) = idx.parse::<usize>() else {
+                    continue;
+                };
                 let pos = match runners.iter().position(|(i, _)| *i == idx) {
                     Some(p) => p,
                     None => {
@@ -783,7 +937,9 @@ pub fn parse(out: &str) -> ProbeResult {
                     }
                     "listener" => runner.listener_pid = value.parse().ok(),
                     "worker" => runner.worker_pid = value.parse().ok(),
-                    "version" => runner.version = text().map(|v| v.trim_start_matches('v').to_string()),
+                    "version" => {
+                        runner.version = text().map(|v| v.trim_start_matches('v').to_string())
+                    }
                     "service" => runner.service = text(),
                     "service_state" => runner.service_state = text(),
                     _ => {}
@@ -800,13 +956,19 @@ pub fn parse(out: &str) -> ProbeResult {
         .into_iter()
         .map(|(_, mut runner)| {
             if runner.name.is_empty() {
-                runner.name = runner.dir.rsplit(['/', '\\']).next().unwrap_or_default().to_string();
+                runner.name = runner
+                    .dir
+                    .rsplit(['/', '\\'])
+                    .next()
+                    .unwrap_or_default()
+                    .to_string();
             }
             runner
         })
         .filter(|runner| !runner.dir.is_empty())
         .collect();
-    r.runners.extend(containers.into_iter().filter_map(|(_, c)| c.into_runner()));
+    r.runners
+        .extend(containers.into_iter().filter_map(|(_, c)| c.into_runner()));
     r
 }
 
@@ -837,7 +999,10 @@ impl ContainerLines {
             "listener" => self.listener = value.parse().ok(),
             "worker" => self.worker = value.parse().ok(),
             "config" => self.config = parse_runner_config(value),
-            "version" => self.version = (!value.is_empty()).then(|| value.trim_start_matches('v').to_string()),
+            "version" => {
+                self.version =
+                    (!value.is_empty()).then(|| value.trim_start_matches('v').to_string())
+            }
             _ => {}
         }
     }
@@ -846,12 +1011,19 @@ impl ContainerLines {
         if self.container.is_empty() {
             return None;
         }
-        // The runner's own config wins; then Muxin's label; then the container name.
+        // The runner's own config wins; then KStudio's label; then the container name.
         let (config_name, config_url) = self.config.unwrap_or_default();
-        let name = [config_name, self.label_name, self.container.clone()].into_iter().find(|n| !n.is_empty())?;
-        let url = config_url.or_else(|| (!self.label_scope.is_empty()).then(|| format!("https://github.com/{}", self.label_scope)));
+        let name = [config_name, self.label_name, self.container.clone()]
+            .into_iter()
+            .find(|n| !n.is_empty())?;
+        let url = config_url.or_else(|| {
+            (!self.label_scope.is_empty())
+                .then(|| format!("https://github.com/{}", self.label_scope))
+        });
         // An image tagged with the runner version tells us the version of a stopped container.
-        let tag_version = self.image.rsplit_once(':').map(|(_, t)| t).filter(|t| t.split('.').count() == 3 && t.chars().all(|c| c.is_ascii_digit() || c == '.'));
+        let tag_version = self.image.rsplit_once(':').map(|(_, t)| t).filter(|t| {
+            t.split('.').count() == 3 && t.chars().all(|c| c.is_ascii_digit() || c == '.')
+        });
         let running = self.state == "running";
         Some(ProbedRunner {
             dir: container_dir(&self.container),
@@ -874,7 +1046,10 @@ impl ContainerLines {
 fn parse_runner_config(raw: &str) -> Option<(String, Option<String>)> {
     let v: serde_json::Value = serde_json::from_str(raw.trim_start_matches('\u{feff}')).ok()?;
     let name = v.get("agentName")?.as_str()?.to_string();
-    let url = v.get("gitHubUrl").and_then(|u| u.as_str()).map(str::to_string);
+    let url = v
+        .get("gitHubUrl")
+        .and_then(|u| u.as_str())
+        .map(str::to_string);
     Some((name, url))
 }
 
@@ -884,12 +1059,31 @@ mod tests {
 
     #[test]
     fn a_failed_check_remembers_the_machine() {
-        let ok = ProbeResult { ok: true, checked_at: Utc::now(), shell: Some(Shell::Sh), os: Some("linux".into()), ..Default::default() }.after(None);
+        let ok = ProbeResult {
+            ok: true,
+            checked_at: Utc::now(),
+            shell: Some(Shell::Sh),
+            os: Some("linux".into()),
+            ..Default::default()
+        }
+        .after(None);
         assert_eq!(ok.last_seen_at, Some(ok.checked_at));
-        let failed = ProbeResult { ok: false, error: Some("Host is down".into()), ..Default::default() }.after(Some(&ok));
-        assert_eq!((failed.last_seen_at, failed.shell, failed.os.as_deref()), (Some(ok.checked_at), Some(Shell::Sh), Some("linux")));
+        let failed = ProbeResult {
+            ok: false,
+            error: Some("Host is down".into()),
+            ..Default::default()
+        }
+        .after(Some(&ok));
+        assert_eq!(
+            (failed.last_seen_at, failed.shell, failed.os.as_deref()),
+            (Some(ok.checked_at), Some(Shell::Sh), Some("linux"))
+        );
         // Still down: still the last time it answered.
-        let again = ProbeResult { ok: false, ..Default::default() }.after(Some(&failed));
+        let again = ProbeResult {
+            ok: false,
+            ..Default::default()
+        }
+        .after(Some(&failed));
         assert_eq!(again.last_seen_at, Some(ok.checked_at));
     }
 
@@ -940,21 +1134,49 @@ r1.listener=
 
     #[test]
     fn parses_virtual_machines_and_published_ports() {
-        let r = parse("probe=1\nvirt=qemu\npublished=zn-win11|exited|dockurr/windows|127.0.0.1:2222->22/tcp :::8006->8006/tcp 100.1.2.3:47822->47821/udp \npublished=bare|running|alpine|\n");
+        let r = parse(
+            "probe=1\nvirt=qemu\npublished=zn-win11|exited|dockurr/windows|127.0.0.1:2222->22/tcp :::8006->8006/tcp 100.1.2.3:47822->47821/udp \npublished=bare|running|alpine|\n",
+        );
         assert_eq!(r.virt.as_deref(), Some("qemu"));
-        assert_eq!(r.published.len(), 1, "a container without ports isn't listed");
+        assert_eq!(
+            r.published.len(),
+            1,
+            "a container without ports isn't listed"
+        );
         let c = &r.published[0];
         assert_eq!((c.name.as_str(), c.state.as_str()), ("zn-win11", "exited"));
-        assert_eq!(c.ports[0], PublishedPort { host_ip: "127.0.0.1".into(), host_port: 2222, target: "22/tcp".into() });
-        assert_eq!((c.ports[1].host_ip.as_str(), c.ports[1].host_port), ("::", 8006));
+        assert_eq!(
+            c.ports[0],
+            PublishedPort {
+                host_ip: "127.0.0.1".into(),
+                host_port: 2222,
+                target: "22/tcp".into()
+            }
+        );
+        assert_eq!(
+            (c.ports[1].host_ip.as_str(), c.ports[1].host_port),
+            ("::", 8006)
+        );
         assert_eq!(c.ports.len(), 3);
     }
 
     #[test]
     fn reads_where_ssh_goes() {
-        let r = parse_route("user adib\nhostname 127.0.0.1\nport 2222\nproxyjump beelink\n").unwrap();
-        assert_eq!(r, SshRoute { jump: Some("beelink".into()), hostname: "127.0.0.1".into(), port: 2222, user: Some("adib".into()) });
-        let r = parse_route("hostname 10.0.0.5\nport 22\nproxyjump a@bastion:2200,ssh://me@[fd00::1]:22\n").unwrap();
+        let r =
+            parse_route("user adib\nhostname 127.0.0.1\nport 2222\nproxyjump beelink\n").unwrap();
+        assert_eq!(
+            r,
+            SshRoute {
+                jump: Some("beelink".into()),
+                hostname: "127.0.0.1".into(),
+                port: 2222,
+                user: Some("adib".into())
+            }
+        );
+        let r = parse_route(
+            "hostname 10.0.0.5\nport 22\nproxyjump a@bastion:2200,ssh://me@[fd00::1]:22\n",
+        )
+        .unwrap();
         assert_eq!(r.jump.as_deref(), Some("fd00::1"));
         let r = parse_route("hostname adib-ser\nport 22\n").unwrap();
         assert_eq!(r.jump, None);
@@ -964,11 +1186,22 @@ r1.listener=
     fn knows_which_account_ssh_signs_in_as() {
         let inv = crate::config::Inventory::parse("[[machine]]\nname = \"A\"\nhost = \"ahanna@a.local\"\n\n[[machine]]\nname = \"B\"\nhost = \"b.local\"\nuser = \"bee\"\n\n[[machine]]\nname = \"C\"\nhost = \"c.local\"\n").unwrap();
         let (a, b, c) = (&inv.machines[0], &inv.machines[1], &inv.machines[2]);
-        let route = |user: &str| ProbeResult { route: Some(SshRoute { hostname: "c.local".into(), port: 22, user: Some(user.into()), ..Default::default() }), ..Default::default() };
+        let route = |user: &str| ProbeResult {
+            route: Some(SshRoute {
+                hostname: "c.local".into(),
+                port: 22,
+                user: Some(user.into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
         assert_eq!(ssh_user(a, Some(&route("adib"))).as_deref(), Some("ahanna"));
         assert_eq!(ssh_user(b, Some(&route("adib"))).as_deref(), Some("bee"));
         assert_eq!(ssh_user(c, Some(&route("adib"))).as_deref(), Some("adib"));
-        let denied = ProbeResult { error: Some("cee@c.local: Permission denied (publickey).".into()), ..Default::default() };
+        let denied = ProbeResult {
+            error: Some("cee@c.local: Permission denied (publickey).".into()),
+            ..Default::default()
+        };
         assert_eq!(ssh_user(c, Some(&denied)).as_deref(), Some("cee"));
         // A check's error is ssh's last lines, joined.
         let error = "Warning: Permanently added 'c.local' (ED25519) to the list of known hosts. cee@c.local: Permission denied (publickey,password,keyboard-interactive).";
@@ -976,23 +1209,43 @@ r1.listener=
         assert_eq!(signed_in_as("Permission denied, please try again."), None);
         assert!(names_user(a) && names_user(b) && !names_user(c));
 
-        assert_eq!(copy_id_command(c, Some("adib"), Some("~/.ssh/id_ed25519.pub")), "ssh-copy-id -i ~/.ssh/id_ed25519.pub adib@c.local");
-        assert_eq!(copy_id_command(a, Some("adib"), None), "ssh-copy-id ahanna@a.local");
+        assert_eq!(
+            copy_id_command(c, Some("adib"), Some("~/.ssh/id_ed25519.pub")),
+            "ssh-copy-id -i ~/.ssh/id_ed25519.pub adib@c.local"
+        );
+        assert_eq!(
+            copy_id_command(a, Some("adib"), None),
+            "ssh-copy-id ahanna@a.local"
+        );
         assert_eq!(copy_id_command(c, None, None), "ssh-copy-id c.local");
     }
 
     #[test]
     fn tells_a_turned_away_account_from_a_password_prompt() {
         // macOS: no such account, or Remote Login doesn't allow it.
-        assert!(closed_before_asking("Connection closed by fe80::1c2b:3d4e:5f60:7a8b%en0 port 22\n"));
-        assert!(closed_before_asking("Connection closed by 192.168.1.20 port 22\r\n"));
+        assert!(closed_before_asking(
+            "Connection closed by fe80::1c2b:3d4e:5f60:7a8b%en0 port 22\n"
+        ));
+        assert!(closed_before_asking(
+            "Connection closed by 192.168.1.20 port 22\r\n"
+        ));
         // It asked: the account is there.
-        assert!(!closed_before_asking("muxin: asked: (ahanna@mac-webtech-025.local) Password:\n"));
-        assert!(!closed_before_asking("muxin: asked: (ahanna@host) Password:\nConnection closed by 10.0.0.2 port 22\n"));
+        assert!(!closed_before_asking(
+            "kstudio: asked: (ahanna@mac-webtech-025.local) Password:\n"
+        ));
+        assert!(!closed_before_asking(
+            "kstudio: asked: (ahanna@host) Password:\nConnection closed by 10.0.0.2 port 22\n"
+        ));
         // It doesn't offer keyboard-interactive, or never got that far: can't tell.
-        assert!(!closed_before_asking("adib@box: Permission denied (publickey,password).\n"));
-        assert!(!closed_before_asking("kex_exchange_identification: Connection closed by remote host\n"));
-        assert!(!closed_before_asking("ssh: connect to host box port 22: Operation timed out\n"));
+        assert!(!closed_before_asking(
+            "adib@box: Permission denied (publickey,password).\n"
+        ));
+        assert!(!closed_before_asking(
+            "kex_exchange_identification: Connection closed by remote host\n"
+        ));
+        assert!(!closed_before_asking(
+            "ssh: connect to host box port 22: Operation timed out\n"
+        ));
     }
 
     #[test]
@@ -1002,7 +1255,7 @@ probe=1
 os=linux
 sudo=password
 docker=29.8.1
-c0.container=muxen-beelink-01
+c0.container=kstudio-beelink-01
 c0.state=running
 c0.image=ghcr.io/actions/actions-runner:2.338.0
 c0.name=beelink-01
@@ -1025,10 +1278,14 @@ c1.restarts=7
         assert_eq!(r.runners.len(), 2);
         let a = &r.runners[0];
         assert_eq!(a.name, "beelink-01");
-        assert_eq!(a.dir, "docker://muxen-beelink-01");
-        assert_eq!(a.container.as_deref(), Some("muxen-beelink-01"));
+        assert_eq!(a.dir, "docker://kstudio-beelink-01");
+        assert_eq!(a.container.as_deref(), Some("kstudio-beelink-01"));
         assert_eq!((a.listener_pid, a.worker_pid), (Some(4242), Some(4300)));
-        assert_eq!(a.version.as_deref(), Some("2.339.1"), "the running binary wins over the image tag");
+        assert_eq!(
+            a.version.as_deref(),
+            Some("2.339.1"),
+            "the running binary wins over the image tag"
+        );
         assert_eq!(a.url.as_deref(), Some("https://github.com/acme"));
         // A stopped container from someone else: named after the container, version from the tag.
         let b = &r.runners[1];
@@ -1063,10 +1320,21 @@ c1.restarts=7
             debug1: Server accepts key: /home/a/.ssh/id_ed25519 ED25519 SHA256:Hy4U explicit\n\
             debug1: No more authentication methods to try.\n\
             a@box: Permission denied (publickey).\n";
-        assert_eq!(accepted_key(locked).as_deref(), Some("/home/a/.ssh/id_ed25519"));
+        assert_eq!(
+            accepted_key(locked).as_deref(),
+            Some("/home/a/.ssh/id_ed25519")
+        );
         // ssh's default keys carry no "explicit", and a name can have spaces.
-        assert_eq!(accepted_key("debug1: Server accepts key: /home/a b/.ssh/id_rsa RSA SHA256:x\n").as_deref(), Some("/home/a b/.ssh/id_rsa"));
-        assert_eq!(accepted_key("debug1: Server accepts key: me@laptop ED25519 SHA256:x agent\n").as_deref(), Some("me@laptop"));
+        assert_eq!(
+            accepted_key("debug1: Server accepts key: /home/a b/.ssh/id_rsa RSA SHA256:x\n")
+                .as_deref(),
+            Some("/home/a b/.ssh/id_rsa")
+        );
+        assert_eq!(
+            accepted_key("debug1: Server accepts key: me@laptop ED25519 SHA256:x agent\n")
+                .as_deref(),
+            Some("me@laptop")
+        );
 
         // The machine doesn't have it.
         let unknown = "debug1: Offering public key: /home/a/.ssh/id_ed25519 ED25519 SHA256:Hy4U explicit\n\
@@ -1078,20 +1346,29 @@ c1.restarts=7
             Authenticated to box ([10.0.0.2]:22) using \"publickey\".\n";
         assert_eq!(accepted_key(signed_in), None);
         // A jump host took the key, and the machine behind it didn't.
-        let behind = format!("{signed_in}debug1: Offering public key: /home/a/.ssh/id_ed25519 ED25519 SHA256:Hy4U explicit\na@box: Permission denied (publickey).\n");
+        let behind = format!(
+            "{signed_in}debug1: Offering public key: /home/a/.ssh/id_ed25519 ED25519 SHA256:Hy4U explicit\na@box: Permission denied (publickey).\n"
+        );
         assert_eq!(accepted_key(&behind), None);
         // An ssh too old to name the key: nothing to go on.
-        assert_eq!(accepted_key("debug1: Server accepts key: pkalg ssh-ed25519 blen 51\n"), None);
+        assert_eq!(
+            accepted_key("debug1: Server accepts key: pkalg ssh-ed25519 blen 51\n"),
+            None
+        );
     }
 
     #[cfg(unix)]
     #[tokio::test]
     async fn tells_a_key_with_a_passphrase() {
-        let dir = std::env::temp_dir().join(format!("muxin-passphrase-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kstudio-passphrase-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let make = |name: &str, passphrase: &str| {
             let key = dir.join(name);
-            let made = std::process::Command::new("ssh-keygen").args(["-q", "-t", "ed25519", "-N", passphrase, "-f"]).arg(&key).status().unwrap();
+            let made = std::process::Command::new("ssh-keygen")
+                .args(["-q", "-t", "ed25519", "-N", passphrase, "-f"])
+                .arg(&key)
+                .status()
+                .unwrap();
             assert!(made.success());
             key.display().to_string()
         };
@@ -1106,7 +1383,7 @@ c1.restarts=7
     #[test]
     fn finds_an_agent_for_a_launcher_started_app() {
         use std::os::unix::net::UnixListener;
-        let dir = std::env::temp_dir().join(format!("muxin-agent-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kstudio-agent-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let live = dir.join("live");
         let _agent = UnixListener::bind(&live).unwrap();

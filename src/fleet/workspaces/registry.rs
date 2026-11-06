@@ -1,4 +1,4 @@
-//! `workspaces.json`: the workspaces every Muxin process shares (the
+//! `workspaces.json`: the workspaces every KStudio process shares (the
 //! window, the CLI, each agent's MCP server). Writers take a lock file, re-read,
 //! change, and write atomically, so two processes never drop each other's edits.
 
@@ -29,7 +29,7 @@ pub struct WorkspaceRecord {
     /// The machine speaks PowerShell.
     #[serde(default)]
     pub windows: bool,
-    /// Numbers the background logs: `.muxen/logs/<n>.log`.
+    /// Numbers the background logs: `.kstudio/logs/<n>.log`.
     #[serde(default)]
     pub next_log: u32,
     /// Docker workspaces: the host's docker socket is shared with the container
@@ -68,9 +68,12 @@ pub fn update<R>(
     let _lock = Lock::acquire(&lock_path(path))?;
     let mut list = load(path);
     let result = f(&mut list);
-    let file = RegistryFile { version: 1, workspaces: list };
+    let file = RegistryFile {
+        version: 1,
+        workspaces: list,
+    };
     let bytes = serde_json::to_vec_pretty(&file).map_err(|e| e.to_string())?;
-    write_atomic(path, &bytes).map_err(|e| format!("Couldn't save workspaces: {e:#}"))?;
+    write_atomic(path, &bytes).map_err(|e| format!("无法保存工作区：{e:#}"))?;
     let mtime = std::fs::metadata(path).and_then(|m| m.modified()).ok();
     Ok((result, file.workspaces, mtime))
 }
@@ -99,13 +102,19 @@ impl Lock {
             match OpenOptions::new().write(true).create_new(true).open(path) {
                 Ok(_) => return Ok(Lock(path.to_path_buf())),
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    let age = std::fs::metadata(path).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+                    let age = std::fs::metadata(path)
+                        .and_then(|m| m.modified())
+                        .ok()
+                        .and_then(|t| t.elapsed().ok());
                     if age.is_some_and(|a| a > STALE_LOCK) {
                         let _ = std::fs::remove_file(path);
                         continue;
                     }
                     if started.elapsed() > LOCK_WAIT {
-                        return Err(format!("{} is locked by another Muxin process.", display_path(path)));
+                        return Err(format!(
+                            "{} 已被另一个 KStudio 进程锁定。",
+                            display_path(path)
+                        ));
                     }
                     std::thread::sleep(Duration::from_millis(15));
                 }
@@ -135,7 +144,7 @@ mod tests {
                 machine_name: "Box".into(),
                 host: "box".into(),
                 platform: "linux-x64".into(),
-                path: format!("/home/ci/muxen/workspaces/{id}"),
+                path: format!("/home/ci/kstudio/workspaces/{id}"),
                 repo: None,
                 git_ref: None,
                 branch: None,
@@ -161,7 +170,7 @@ mod tests {
     }
 
     fn temp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("muxen-reg-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kstudio-reg-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir.join("workspaces.json")
@@ -178,7 +187,10 @@ mod tests {
         assert_eq!(loaded[0].background_pids, vec![42]);
         // The info fields sit at the top level next to the bookkeeping.
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("\"machineId\": \"box\"") && text.contains("\"backgroundPids\""), "{text}");
+        assert!(
+            text.contains("\"machineId\": \"box\"") && text.contains("\"backgroundPids\""),
+            "{text}"
+        );
         assert!(!lock_path(&path).exists(), "lock released");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
@@ -208,7 +220,12 @@ mod tests {
         std::fs::write(&lock, "").unwrap();
         // Make it look old.
         let old = std::time::SystemTime::now() - Duration::from_secs(60);
-        std::fs::File::options().write(true).open(&lock).unwrap().set_modified(old).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&lock)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
         assert!(update(&path, |l| l.push(record("ws-bbbbbb"))).is_ok());
         assert_eq!(load(&path).len(), 1);
         let _ = std::fs::remove_dir_all(path.parent().unwrap());

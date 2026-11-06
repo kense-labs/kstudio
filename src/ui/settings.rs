@@ -3,17 +3,19 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, App, Context, Entity, Focusable, SharedString, Subscription, Task, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, Context, Entity, Focusable, SharedString, Subscription, Task, Window, div,
+    prelude::*, px,
+};
 
 mod cloud;
 mod ipads;
 mod prompts;
 mod shell;
 
-
 use super::input::{InputEvent, TextInput};
 use super::kit::{self, Button, ButtonStyle, card, icon, mono, section_title};
-use super::theme::{self as theme_mod, ActiveTheme, Appearance, mono_font, Mode, Theme};
+use super::theme::{self as theme_mod, ActiveTheme, Appearance, Mode, Theme, mono_font};
 use super::themes::{PALETTES, Palette};
 use crate::config::Settings;
 use crate::fleet::Engine;
@@ -34,18 +36,27 @@ pub enum SettingsTab {
 }
 
 impl SettingsTab {
-    const ALL: [SettingsTab; 8] = [SettingsTab::General, SettingsTab::Appearance, SettingsTab::Terminal, SettingsTab::GitHub, SettingsTab::Cloud, SettingsTab::Ipads, SettingsTab::Prompts, SettingsTab::Keyboard];
+    const ALL: [SettingsTab; 8] = [
+        SettingsTab::General,
+        SettingsTab::Appearance,
+        SettingsTab::Terminal,
+        SettingsTab::GitHub,
+        SettingsTab::Cloud,
+        SettingsTab::Ipads,
+        SettingsTab::Prompts,
+        SettingsTab::Keyboard,
+    ];
 
     fn label(self) -> &'static str {
         match self {
-            SettingsTab::General => "General",
-            SettingsTab::Appearance => "Appearance",
-            SettingsTab::Terminal => "Terminal",
+            SettingsTab::General => "通用",
+            SettingsTab::Appearance => "外观",
+            SettingsTab::Terminal => "终端",
             SettingsTab::GitHub => "GitHub",
-            SettingsTab::Cloud => "Cloud",
+            SettingsTab::Cloud => "云服务",
             SettingsTab::Ipads => "iPads",
-            SettingsTab::Prompts => "Prompts",
-            SettingsTab::Keyboard => "Keyboard",
+            SettingsTab::Prompts => "提示词",
+            SettingsTab::Keyboard => "键盘",
         }
     }
 
@@ -84,13 +95,13 @@ pub struct SettingsPage {
     cloud: cloud::CloudState,
     /// Pairing an iPad, and the ones paired.
     ipad: ipads::IpadState,
-    /// The `muxin` command in the PATH.
+    /// The `kstudio` command in the PATH.
     shell: shell::ShellState,
     /// A shortcut waiting for its new keys, and what catches them before
     /// they run anything.
     recording: Option<&'static str>,
     catch_keys: Option<Subscription>,
-    /// What the last change did ("Removed from Jobs"), or why it didn't happen.
+    /// What the last change did ("已从任务中移除"), or why it didn't happen.
     shortcut_note: Option<String>,
     /// The session action prompt being changed (see prompts.rs).
     prompt_edit: Option<prompts::PromptEdit>,
@@ -103,35 +114,56 @@ impl SettingsPage {
         let s = engine.settings();
         let add = cx.new(|cx| TextInput::new(cx, "acme  or  acme/api").mono());
         let code_add = cx.new(|cx| TextInput::new(cx, "~/app").mono());
-        let poll = cx.new(|cx| TextInput::new(cx, "20").mono().with_text(s.github_poll_seconds.to_string()));
-        let scan = cx.new(|cx| TextInput::new(cx, "10").mono().with_text(s.github.scan_repos.to_string()));
-        let interval = cx.new(|cx| TextInput::new(cx, "15").mono().with_text(s.check_interval_minutes.to_string()));
+        let poll = cx.new(|cx| {
+            TextInput::new(cx, "20")
+                .mono()
+                .with_text(s.github_poll_seconds.to_string())
+        });
+        let scan = cx.new(|cx| {
+            TextInput::new(cx, "10")
+                .mono()
+                .with_text(s.github.scan_repos.to_string())
+        });
+        let interval = cx.new(|cx| {
+            TextInput::new(cx, "15")
+                .mono()
+                .with_text(s.check_interval_minutes.to_string())
+        });
 
-        let mut subs = vec![cx.subscribe_in(&add, window, |this, _, e: &InputEvent, _, cx| match e {
-            InputEvent::Submit => this.add_scope(None, cx),
-            InputEvent::Changed => {
-                this.add_result = None;
-                cx.notify()
-            }
-            InputEvent::Cancel => {}
-        })];
-        subs.push(cx.subscribe_in(&code_add, window, |this, input, e: &InputEvent, _, cx| match e {
-            InputEvent::Submit => this.add_code_folder(cx),
-            // Typing clears what the last add said (emptying the field after one doesn't).
-            InputEvent::Changed => {
-                if !input.read(cx).text().is_empty() {
-                    this.code_note = None;
+        let mut subs =
+            vec![
+                cx.subscribe_in(&add, window, |this, _, e: &InputEvent, _, cx| match e {
+                    InputEvent::Submit => this.add_scope(None, cx),
+                    InputEvent::Changed => {
+                        this.add_result = None;
+                        cx.notify()
+                    }
+                    InputEvent::Cancel => {}
+                }),
+            ];
+        subs.push(cx.subscribe_in(
+            &code_add,
+            window,
+            |this, input, e: &InputEvent, _, cx| match e {
+                InputEvent::Submit => this.add_code_folder(cx),
+                // Typing clears what the last add said (emptying the field after one doesn't).
+                InputEvent::Changed => {
+                    if !input.read(cx).text().is_empty() {
+                        this.code_note = None;
+                    }
+                    cx.notify()
                 }
-                cx.notify()
-            }
-            InputEvent::Cancel => {}
-        }));
+                InputEvent::Cancel => {}
+            },
+        ));
         for input in [&poll, &scan, &interval] {
-            subs.push(cx.subscribe_in(input, window, |this, _, e: &InputEvent, _, cx| {
-                if *e == InputEvent::Submit {
-                    this.save_intervals(cx)
-                }
-            }));
+            subs.push(
+                cx.subscribe_in(input, window, |this, _, e: &InputEvent, _, cx| {
+                    if *e == InputEvent::Submit {
+                        this.save_intervals(cx)
+                    }
+                }),
+            );
         }
 
         let mut rx = engine.subscribe();
@@ -250,7 +282,11 @@ impl SettingsPage {
                 match result {
                     Ok(t) if t.error.is_none() => {
                         let mut s = this.engine.settings();
-                        let list = if t.name.contains('/') { &mut s.github.repos } else { &mut s.github.orgs };
+                        let list = if t.name.contains('/') {
+                            &mut s.github.repos
+                        } else {
+                            &mut s.github.orgs
+                        };
                         if !list.iter().any(|x| x.eq_ignore_ascii_case(&t.name)) {
                             list.push(t.name.clone());
                         }
@@ -258,7 +294,7 @@ impl SettingsPage {
                             Ok(_) => {
                                 this.add_result = Some((
                                     true,
-                                    format!("Watching {} · {} runner{} found", t.name, t.runners, if t.runners == 1 { "" } else { "s" }),
+                                    format!("正在关注 {} · 找到 {} 个 Runner", t.name, t.runners),
                                     None,
                                 ));
                                 this.add.update(cx, |a, cx| a.set_text("", cx));
@@ -271,7 +307,7 @@ impl SettingsPage {
                         // A missing permission may have just been granted elsewhere: look again.
                         this.load_access(cx);
                     }
-                    Err(e) => this.add_result = Some((false, format!("The check failed: {e}"), None)),
+                    Err(e) => this.add_result = Some((false, format!("检查失败：{e}"), None)),
                 }
                 cx.notify();
             });
@@ -292,20 +328,31 @@ impl SettingsPage {
     /// Adds a folder to look for checkouts in (as deep as the usual ones,
     /// unless it says how deep: "~/app:2").
     fn add_code_folder(&mut self, cx: &mut Context<Self>) {
-        let typed = self.code_add.read(cx).text().trim().trim_end_matches(['/', '\\']).to_string();
+        let typed = self
+            .code_add
+            .read(cx)
+            .text()
+            .trim()
+            .trim_end_matches(['/', '\\'])
+            .to_string();
         if typed.is_empty() {
             return;
         }
-        let entry = if code_folder_depth(&typed).is_some() { typed } else { format!("{typed}:4") };
+        let entry = if code_folder_depth(&typed).is_some() {
+            typed
+        } else {
+            format!("{typed}:4")
+        };
         let folder = code_folder_path(&entry).to_string();
         let mut s = self.engine.settings();
         if s.code_folders.iter().any(|f| code_folder_path(f) == folder) {
-            self.code_note = Some((false, format!("{folder} is on the list already.")));
+            self.code_note = Some((false, format!("{folder} 已在列表中。")));
         } else {
             s.code_folders.push(entry);
             match self.engine.update_settings(s) {
                 Ok(_) => {
-                    self.code_note = Some((true, format!("Looking for checkouts in {folder} on your machines.")));
+                    self.code_note =
+                        Some((true, format!("将在你的机器上的 {folder} 中查找代码仓库。")));
                     self.code_add.update(cx, |i, cx| i.set_text("", cx));
                     self.rescan_checkouts();
                 }
@@ -340,7 +387,12 @@ impl SettingsPage {
 
     /// Looks for checkouts again on the machines that are on.
     fn rescan_checkouts(&self) {
-        for m in self.snapshot.machines.iter().filter(|m| m.status == "online") {
+        for m in self
+            .snapshot
+            .machines
+            .iter()
+            .filter(|m| m.status == "online")
+        {
             let engine = self.engine.clone();
             let id = m.id.clone();
             engine.runtime().clone().spawn(async move {
@@ -360,7 +412,7 @@ impl SettingsPage {
                 let remove = entry.clone();
                 // "~:1": checkouts right in the home folder.
                 let label = match code_folder_path(entry) {
-                    "~" => "~ (its own folders)".to_string(),
+                    "~" => "~（直接包含的文件夹）".to_string(),
                     folder => folder.to_string(),
                 };
                 div()
@@ -380,8 +432,10 @@ impl SettingsPage {
                     .child(label)
                     .child(
                         Button::icon_only(("code-folder-remove", i), "x")
-                            .tooltip("Stop looking here")
-                            .on_click(cx.listener(move |this, _, _, cx| this.remove_code_folder(&remove, cx))),
+                            .tooltip("停止在此查找")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.remove_code_folder(&remove, cx)
+                            })),
                     )
                     .into_any_element()
             })
@@ -395,7 +449,7 @@ impl SettingsPage {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(section_title(theme, "Code folders", None))
+            .child(section_title(theme, "代码文件夹", None))
             .child(
                 card(theme)
                     .w_full()
@@ -410,32 +464,37 @@ impl SettingsPage {
                             .items_center()
                             .gap(px(8.))
                             .child(div().flex().flex_col().flex_1().min_w(px(0.)).child(self.code_add.clone()))
-                            .child(Button::new("code-folder-add", "Add").icon("plus").on_click(cx.listener(|this, _, _, cx| this.add_code_folder(cx))))
+                            .child(Button::new("code-folder-add", "添加").icon("plus").on_click(cx.listener(|this, _, _, cx| this.add_code_folder(cx))))
                             .when(!usual, |d| {
                                 d.child(
-                                    Button::new("code-folder-reset", "Usual folders")
+                                    Button::new("code-folder-reset", "默认文件夹")
                                         .style(ButtonStyle::Ghost)
-                                        .tooltip("Back to Muxin's own list: ~/Developer, ~/code, ~/src and the like")
+                                        .tooltip("恢复 KStudio 默认列表：~/Developer、~/code、~/src 等")
                                         .on_click(cx.listener(|this, _, _, cx| this.reset_code_folders(cx))),
                                 )
                             }),
                     )
                     .children(self.code_note.as_ref().map(|(ok, text)| note(theme, if *ok { "circle-check" } else { "circle-alert" }, if *ok { theme.success } else { theme.error }, text.clone())))
                     .child(div().w_full().min_w(px(0.)).text_size(px(11.5)).text_color(theme.text_placeholder).child(
-                        "Muxin's agent on each machine looks for git checkouts in these folders, a few levels deep. Work on it with an agent and Review with agent then work in a new worktree of a checkout found there, on its own branch, instead of a fresh clone.",
+                        "KStudio 会在每台机器的代理中，从这些文件夹向下查找数层 Git 仓库。“让智能体处理”和“让智能体审查”会在找到的仓库中创建独立分支的 worktree，而不是重新克隆。",
                     )),
             )
     }
 
     fn save_intervals(&mut self, cx: &mut Context<Self>) {
         let num = |input: &Entity<TextInput>, what: &str| -> Result<u32, String> {
-            input.read(cx).text().trim().parse::<u32>().map_err(|_| format!("{what} must be a whole number."))
+            input
+                .read(cx)
+                .text()
+                .trim()
+                .parse::<u32>()
+                .map_err(|_| format!("{what}必须是整数。"))
         };
         let parsed = (|| -> Result<Settings, String> {
             let mut s = self.engine.settings();
-            s.github_poll_seconds = num(&self.poll, "The GitHub poll interval")?;
-            s.github.scan_repos = num(&self.scan, "Repos to scan")?;
-            s.check_interval_minutes = num(&self.interval, "The check interval")?;
+            s.github_poll_seconds = num(&self.poll, "GitHub 同步间隔")?;
+            s.github.scan_repos = num(&self.scan, "要扫描的仓库数")?;
+            s.check_interval_minutes = num(&self.interval, "机器检查间隔")?;
             Ok(s)
         })();
         match parsed.and_then(|s| self.engine.update_settings(s)) {
@@ -443,9 +502,15 @@ impl SettingsPage {
                 self.save_error = None;
                 self.saved_at = Some(Instant::now());
                 // Show the clamped values.
-                self.poll.update(cx, |i, cx| i.set_text(saved.github_poll_seconds.to_string(), cx));
-                self.scan.update(cx, |i, cx| i.set_text(saved.github.scan_repos.to_string(), cx));
-                self.interval.update(cx, |i, cx| i.set_text(saved.check_interval_minutes.to_string(), cx));
+                self.poll.update(cx, |i, cx| {
+                    i.set_text(saved.github_poll_seconds.to_string(), cx)
+                });
+                self.scan.update(cx, |i, cx| {
+                    i.set_text(saved.github.scan_repos.to_string(), cx)
+                });
+                self.interval.update(cx, |i, cx| {
+                    i.set_text(saved.check_interval_minutes.to_string(), cx)
+                });
                 let clear = cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(Duration::from_secs(3)).await;
                     let _ = this.update(cx, |this, cx| {
@@ -468,13 +533,25 @@ impl SettingsPage {
                 .flex()
                 .items_center()
                 .gap(px(12.))
-                .child(note(theme, "triangle-alert", theme.warning, "Not signed in to GitHub."))
+                .child(note(
+                    theme,
+                    "triangle-alert",
+                    theme.warning,
+                    "尚未登录 GitHub。",
+                ))
                 .child(
-                    Button::new("gh-sign-in", "Sign in with GitHub")
+                    Button::new("gh-sign-in", "使用 GitHub 登录")
                         .style(ButtonStyle::Primary)
-                        .on_click(|_, window, cx| window.dispatch_action(Box::new(super::root::SignInGitHub), cx)),
+                        .on_click(|_, window, cx| {
+                            window.dispatch_action(Box::new(super::root::SignInGitHub), cx)
+                        }),
                 )
-                .child(div().text_size(px(11.5)).text_color(theme.text_placeholder).child("Uses the GitHub CLI, or set GITHUB_TOKEN."))
+                .child(
+                    div()
+                        .text_size(px(11.5))
+                        .text_color(theme.text_placeholder)
+                        .child("使用 GitHub CLI，或设置 GITHUB_TOKEN。"),
+                )
                 .into_any_element()
         } else {
             let who = s
@@ -482,12 +559,12 @@ impl SettingsPage {
                 .login
                 .clone()
                 .or_else(|| self.access.as_ref().and_then(|a| a.using.clone()))
-                .map(|l| format!("Signed in as {l}"))
-                .unwrap_or_else(|| "Token found".into());
+                .map(|l| format!("已登录为 {l}"))
+                .unwrap_or_else(|| "已找到令牌".into());
             let via = match s.github.token_source.as_str() {
-                "gh" => "using your gh login".to_string(),
+                "gh" => "（使用你的 gh 登录）".to_string(),
                 "" => String::new(),
-                var => format!("from ${var}"),
+                var => format!("来自 ${var}"),
             };
             note(theme, "circle-check", theme.success, format!("{who} {via}")).into_any_element()
         };
@@ -497,7 +574,13 @@ impl SettingsPage {
             .orgs
             .iter()
             .map(|o| (o.clone(), "layers"))
-            .chain(settings.github.repos.iter().map(|r| (r.clone(), "git-branch")))
+            .chain(
+                settings
+                    .github
+                    .repos
+                    .iter()
+                    .map(|r| (r.clone(), "git-branch")),
+            )
             .collect();
         let rows: Vec<AnyElement> = watched
             .iter()
@@ -505,11 +588,13 @@ impl SettingsPage {
             .map(|(i, (name, icon_name))| {
                 let status = s.github.scopes.iter().find(|sc| &sc.name == name);
                 let (color, text) = match status {
-                    Some(sc) if sc.error.is_some() => (theme.error, sc.error.clone().unwrap_or_default()),
-                    Some(sc) if sc.synced_at.is_some() => {
-                        (theme.text_muted, format!("{} runner{}", sc.runners, if sc.runners == 1 { "" } else { "s" }))
+                    Some(sc) if sc.error.is_some() => {
+                        (theme.error, sc.error.clone().unwrap_or_default())
                     }
-                    _ => (theme.text_placeholder, "syncing…".to_string()),
+                    Some(sc) if sc.synced_at.is_some() => {
+                        (theme.text_muted, format!("{} 个 Runner", sc.runners))
+                    }
+                    _ => (theme.text_placeholder, "正在同步…".to_string()),
                 };
                 let hint = status.and_then(|sc| sc.hint.clone());
                 let remove = name.clone();
@@ -526,12 +611,26 @@ impl SettingsPage {
                             .items_center()
                             .gap(px(10.))
                             .child(kit::color_tile(icon_name, 20.))
-                            .child(div().font_family(mono_font()).text_size(px(13.)).child(name.clone()))
-                            .child(div().flex_1().truncate().text_size(px(12.)).text_color(color).child(text))
+                            .child(
+                                div()
+                                    .font_family(mono_font())
+                                    .text_size(px(13.))
+                                    .child(name.clone()),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .truncate()
+                                    .text_size(px(12.))
+                                    .text_color(color)
+                                    .child(text),
+                            )
                             .child(
                                 Button::icon_only(("scope-remove", i), "x")
-                                    .tooltip("Stop watching")
-                                    .on_click(cx.listener(move |this, _, _, cx| this.remove_scope(&remove, cx))),
+                                    .tooltip("停止关注")
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.remove_scope(&remove, cx)
+                                    })),
                             ),
                     )
                     .children(hint.map(|h| hint_line(theme, i, h)))
@@ -540,9 +639,29 @@ impl SettingsPage {
             .collect();
 
         // Organizations to watch with one click: yours, and ones found in runner configs.
-        let watching = |name: &str| settings.github.orgs.iter().chain(settings.github.repos.iter()).any(|w| w.eq_ignore_ascii_case(name));
-        let mine: Vec<String> = self.access.as_ref().map(|a| a.orgs.clone()).unwrap_or_default().into_iter().filter(|o| !watching(o)).collect();
-        let found: Vec<String> = s.github.detected.iter().filter(|d| !watching(d) && !mine.iter().any(|m| m.eq_ignore_ascii_case(d))).cloned().collect();
+        let watching = |name: &str| {
+            settings
+                .github
+                .orgs
+                .iter()
+                .chain(settings.github.repos.iter())
+                .any(|w| w.eq_ignore_ascii_case(name))
+        };
+        let mine: Vec<String> = self
+            .access
+            .as_ref()
+            .map(|a| a.orgs.clone())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|o| !watching(o))
+            .collect();
+        let found: Vec<String> = s
+            .github
+            .detected
+            .iter()
+            .filter(|d| !watching(d) && !mine.iter().any(|m| m.eq_ignore_ascii_case(d)))
+            .cloned()
+            .collect();
         let grant = self.access.as_ref().and_then(|a| a.grant_command.clone()).filter(|_| !s.demo).map(|cmd| {
             div()
                 .flex()
@@ -559,17 +678,17 @@ impl SettingsPage {
                         .flex_1()
                         .min_w(px(0.))
                         .gap(px(2.))
-                        .child(div().text_size(px(13.)).text_color(theme.text).child("Watching an organization's runners needs one more permission"))
+                        .child(div().text_size(px(13.)).text_color(theme.text).child("关注组织的 Runner 需要额外权限"))
                         .child(div().text_size(px(11.5)).text_color(theme.text_placeholder).child(format!(
-                            "Your GitHub login doesn't have admin:org yet. Granting it runs `{cmd}` in a terminal and finishes in your browser."
+                            "你的 GitHub 账户尚无 admin:org 权限。授权会在终端中运行 `{cmd}`，并在浏览器中完成。"
                         ))),
                 )
                 .child(
-                    Button::new("gh-grant", "Grant access")
+                    Button::new("gh-grant", "授予权限")
                         .style(ButtonStyle::Primary)
                         .on_click(|_, window, cx| window.dispatch_action(Box::new(super::root::GrantGitHubAccess), cx)),
                 )
-                .child(Button::icon_only("gh-recheck", "refresh-cw").tooltip("Refresh").on_click(cx.listener(|this, _, _, cx| this.load_access(cx))))
+                .child(Button::icon_only("gh-recheck", "refresh-cw").tooltip("刷新").on_click(cx.listener(|this, _, _, cx| this.load_access(cx))))
         });
         let chip = |id: (&'static str, usize), name: &str, cx: &mut Context<Self>| {
             let scope = name.to_string();
@@ -590,10 +709,16 @@ impl SettingsPage {
                 .text_size(px(12.))
                 .child(kit::color_icon(theme, "plus", 12., theme.text_muted))
                 .child(name.to_string())
-                .on_click(cx.listener(move |this, _, _, cx| this.add_scope(Some(scope.clone()), cx)))
+                .on_click(
+                    cx.listener(move |this, _, _, cx| this.add_scope(Some(scope.clone()), cx)),
+                )
                 .into_any_element()
         };
-        let my_orgs: Vec<AnyElement> = mine.iter().enumerate().map(|(i, o)| chip(("my-org", i), o, cx)).collect();
+        let my_orgs: Vec<AnyElement> = mine
+            .iter()
+            .enumerate()
+            .map(|(i, o)| chip(("my-org", i), o, cx))
+            .collect();
         let detected: Vec<AnyElement> = found
             .iter()
             .enumerate()
@@ -604,20 +729,26 @@ impl SettingsPage {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(section_title(theme, "Watching", None))
+            .child(section_title(theme, "关注范围", None))
             .child(
                 div()
                     .w_full()
                     .text_size(px(12.5))
                     .text_color(theme.text_muted)
-                    .child("Live runner status and jobs come from the organizations and repositories you watch."),
+                    .child("实时 Runner 状态和任务来自你关注的组织与仓库。"),
             )
             .child(account)
             .children(grant)
             .child(
                 card(theme)
                     .children(rows)
-                    .when(watched.is_empty(), |d| d.child(kit::empty_state(theme, "layers", "Not watching anything yet.")))
+                    .when(watched.is_empty(), |d| {
+                        d.child(kit::empty_state(
+                            theme,
+                            "layers",
+                            "尚未关注任何组织或仓库。",
+                        ))
+                    })
                     .child(
                         div()
                             .flex()
@@ -628,13 +759,22 @@ impl SettingsPage {
                             .border_color(theme.border_variant)
                             // Wrap inputs in a flex column (like dialog fields) so they stretch to the
                             // row instead of overflowing it.
-                            .child(div().flex().flex_col().flex_1().min_w(px(0.)).child(self.add.clone()))
                             .child(
-                                Button::new("scope-add", "Add")
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .child(self.add.clone()),
+                            )
+                            .child(
+                                Button::new("scope-add", "添加")
                                     .style(ButtonStyle::Primary)
                                     .icon("plus")
                                     .loading(self.testing)
-                                    .on_click(cx.listener(|this, _, _, cx| this.add_scope(None, cx))),
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.add_scope(None, cx)),
+                                    ),
                             ),
                     ),
             )
@@ -643,7 +783,12 @@ impl SettingsPage {
                     .flex()
                     .flex_col()
                     .gap(px(4.))
-                    .child(note(theme, if *ok { "circle-check" } else { "circle-alert" }, if *ok { theme.success } else { theme.error }, msg.clone()))
+                    .child(note(
+                        theme,
+                        if *ok { "circle-check" } else { "circle-alert" },
+                        if *ok { theme.success } else { theme.error },
+                        msg.clone(),
+                    ))
                     .children(hint.clone().map(|h| hint_line(theme, 99, h)))
             }))
             .when(!my_orgs.is_empty(), |d| {
@@ -653,7 +798,12 @@ impl SettingsPage {
                         .flex_wrap()
                         .items_center()
                         .gap(px(8.))
-                        .child(div().text_size(px(12.)).text_color(theme.text_placeholder).child("Your organizations:"))
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .text_color(theme.text_placeholder)
+                                .child("你的组织："),
+                        )
                         .children(my_orgs),
                 )
             })
@@ -663,19 +813,35 @@ impl SettingsPage {
                         .flex()
                         .items_center()
                         .gap(px(8.))
-                        .child(div().text_size(px(12.)).text_color(theme.text_placeholder).child("Found in runner configs:"))
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .text_color(theme.text_placeholder)
+                                .child("在 Runner 配置中发现："),
+                        )
                         .children(detected),
                 )
             })
     }
 
     /// How often to sync GitHub (`github`) or check the machines (otherwise).
-    fn checks_section(&self, theme: &Theme, github: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let row = |label: &'static str, input: Entity<TextInput>, unit: &'static str, help: &'static str, first: bool| {
+    fn checks_section(
+        &self,
+        theme: &Theme,
+        github: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let row = |label: &'static str,
+                   input: Entity<TextInput>,
+                   unit: &'static str,
+                   help: &'static str,
+                   first: bool| {
             div()
                 .flex()
                 .items_center()
-                .when(!first, |d| d.border_t_1().border_color(theme.border_variant))
+                .when(!first, |d| {
+                    d.border_t_1().border_color(theme.border_variant)
+                })
                 .gap(px(12.))
                 .px(px(14.))
                 .py(px(10.))
@@ -686,23 +852,56 @@ impl SettingsPage {
                         .flex_1()
                         .min_w(px(0.))
                         .child(div().text_size(px(13.)).child(label))
-                        .child(div().text_size(px(11.5)).text_color(theme.text_placeholder).child(help)),
+                        .child(
+                            div()
+                                .text_size(px(11.5))
+                                .text_color(theme.text_placeholder)
+                                .child(help),
+                        ),
                 )
                 .child(div().w(px(80.)).flex_none().flex().flex_col().child(input))
-                .child(div().w(px(60.)).text_size(px(12.)).text_color(theme.text_muted).child(unit))
+                .child(
+                    div()
+                        .w(px(60.))
+                        .text_size(px(12.))
+                        .text_color(theme.text_muted)
+                        .child(unit),
+                )
         };
         let rows = if github {
             card(theme)
-                .child(row("Sync GitHub every", self.poll.clone(), "seconds", "Asks GitHub for runner and job status. Unchanged answers are free.", true))
-                .child(row("Scan recent repos for jobs", self.scan.clone(), "per org", "The most recently pushed repositories are checked for jobs.", false))
+                .child(row(
+                    "GitHub 同步间隔",
+                    self.poll.clone(),
+                    "秒",
+                    "向 GitHub 获取 Runner 和任务状态，结果未变化时不计费。",
+                    true,
+                ))
+                .child(row(
+                    "扫描近期仓库的任务",
+                    self.scan.clone(),
+                    "个/组织",
+                    "检查最近有推送的仓库中的任务。",
+                    false,
+                ))
         } else {
-            card(theme).child(row("Check machines every", self.interval.clone(), "minutes", "A read-only check over ssh. 0: only when you ask.", true))
+            card(theme).child(row(
+                "机器检查间隔",
+                self.interval.clone(),
+                "分钟",
+                "通过 SSH 进行只读检查。设为 0 时仅手动检查。",
+                true,
+            ))
         };
         div()
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(section_title(theme, if github { "Syncing" } else { "Machine checks" }, None))
+            .child(section_title(
+                theme,
+                if github { "同步" } else { "机器检查" },
+                None,
+            ))
             .child(rows)
             .child(
                 div()
@@ -710,17 +909,34 @@ impl SettingsPage {
                     .items_center()
                     .gap(px(10.))
                     .child(
-                        Button::new(if github { "save-sync" } else { "save-checks" }, "Save")
+                        Button::new(if github { "save-sync" } else { "save-checks" }, "保存")
                             .style(ButtonStyle::Primary)
                             .on_click(cx.listener(|this, _, _, cx| this.save_intervals(cx))),
                     )
-                    .when(self.saved_at.is_some(), |d| d.child(div().text_size(px(12.)).text_color(theme.success).child("Saved")))
-                    .children(self.save_error.clone().map(|e| div().text_size(px(12.)).text_color(theme.error).child(e))),
+                    .when(self.saved_at.is_some(), |d| {
+                        d.child(
+                            div()
+                                .text_size(px(12.))
+                                .text_color(theme.success)
+                                .child("已保存"),
+                        )
+                    })
+                    .children(
+                        self.save_error
+                            .clone()
+                            .map(|e| div().text_size(px(12.)).text_color(theme.error).child(e)),
+                    ),
             )
     }
 
     /// Font size and line height for agent session terminals, with a preview.
-    fn terminal_section(&self, theme: &Theme, family: SharedString, fonts: Vec<SharedString>, cx: &mut Context<Self>) -> impl IntoElement {
+    fn terminal_section(
+        &self,
+        theme: &Theme,
+        family: SharedString,
+        fonts: Vec<SharedString>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let a = cx.global::<Appearance>().clone();
         // Each installed monospace font, in itself.
         let font_chips: Vec<AnyElement> = fonts
@@ -739,26 +955,57 @@ impl SettingsPage {
                     .rounded(crate::ui::kit::corner(6.))
                     .border_1()
                     .cursor_pointer()
-                    .border_color(if selected { theme.accent } else { theme.border_variant })
-                    .bg(if selected { theme.accent.opacity(0.10) } else { theme.element })
+                    .border_color(if selected {
+                        theme.accent
+                    } else {
+                        theme.border_variant
+                    })
+                    .bg(if selected {
+                        theme.accent.opacity(0.10)
+                    } else {
+                        theme.element
+                    })
                     .when(!selected, |d| d.hover(|st| st.bg(theme.element_hover)))
                     .font_family(f.clone())
                     .text_size(px(12.5))
-                    .text_color(if selected { theme.text } else { theme.text_muted })
+                    .text_color(if selected {
+                        theme.text
+                    } else {
+                        theme.text_muted
+                    })
                     .child(f)
-                    .on_click(cx.listener(move |_, _, _, cx| theme_mod::update_terminal(cx, |a| a.terminal_font = pick.clone())))
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        theme_mod::update_terminal(cx, |a| a.terminal_font = pick.clone())
+                    }))
                     .into_any_element()
             })
             .collect();
         let (size, line_height) = (a.terminal_font_size, a.terminal_line_height);
-        let stepper = |id: &'static str, value: String, step: fn(&mut Appearance, f32), cx: &mut Context<Self>| {
+        let stepper = |id: &'static str,
+                       value: String,
+                       step: fn(&mut Appearance, f32),
+                       cx: &mut Context<Self>| {
             div()
                 .flex()
                 .items_center()
                 .gap(px(4.))
-                .child(Button::icon_only((id, 0usize), "minus").on_click(cx.listener(move |_, _, _, cx| theme_mod::update_terminal(cx, |a| step(a, -1.)))))
-                .child(div().w(px(56.)).flex().justify_center().font_family(mono_font()).text_size(px(12.5)).child(value))
-                .child(Button::icon_only((id, 1usize), "plus").on_click(cx.listener(move |_, _, _, cx| theme_mod::update_terminal(cx, |a| step(a, 1.)))))
+                .child(Button::icon_only((id, 0usize), "minus").on_click(
+                    cx.listener(move |_, _, _, cx| {
+                        theme_mod::update_terminal(cx, |a| step(a, -1.))
+                    }),
+                ))
+                .child(
+                    div()
+                        .w(px(56.))
+                        .flex()
+                        .justify_center()
+                        .font_family(mono_font())
+                        .text_size(px(12.5))
+                        .child(value),
+                )
+                .child(Button::icon_only((id, 1usize), "plus").on_click(
+                    cx.listener(move |_, _, _, cx| theme_mod::update_terminal(cx, |a| step(a, 1.))),
+                ))
         };
         let preset = |label: &'static str, value: f32, cx: &mut Context<Self>| {
             let selected = (line_height - value).abs() < 0.01;
@@ -771,11 +1018,19 @@ impl SettingsPage {
                 .rounded(crate::ui::kit::corner(6.))
                 .cursor_pointer()
                 .text_size(px(12.))
-                .text_color(if selected { theme.text } else { theme.text_muted })
-                .when(selected, |d| d.bg(theme.surface).border_1().border_color(theme.border))
+                .text_color(if selected {
+                    theme.text
+                } else {
+                    theme.text_muted
+                })
+                .when(selected, |d| {
+                    d.bg(theme.surface).border_1().border_color(theme.border)
+                })
                 .when(!selected, |d| d.hover(|st| st.text_color(theme.text)))
                 .child(label)
-                .on_click(cx.listener(move |_, _, _, cx| theme_mod::update_terminal(cx, |a| a.terminal_line_height = value)))
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    theme_mod::update_terminal(cx, |a| a.terminal_line_height = value)
+                }))
         };
         let row = |label: &'static str, control: AnyElement, hint: Option<&'static str>| {
             div()
@@ -783,33 +1038,58 @@ impl SettingsPage {
                 .items_center()
                 .gap(px(12.))
                 .py(px(8.))
-                .child(div().w(px(110.)).flex_none().text_size(px(12.5)).text_color(theme.text_muted).child(label))
+                .child(
+                    div()
+                        .w(px(110.))
+                        .flex_none()
+                        .text_size(px(12.5))
+                        .text_color(theme.text_muted)
+                        .child(label),
+                )
                 .child(control)
                 .child(div().flex_1())
-                .children(hint.map(|h| div().text_size(px(11.5)).text_color(theme.text_placeholder).child(h)))
+                .children(hint.map(|h| {
+                    div()
+                        .text_size(px(11.5))
+                        .text_color(theme.text_placeholder)
+                        .child(h)
+                }))
         };
-        let size_control = stepper("term-size", format!("{size:.0} pt"), |a, d| a.terminal_font_size += d, cx).into_any_element();
+        let size_control = stepper(
+            "term-size",
+            format!("{size:.0} pt"),
+            |a, d| a.terminal_font_size += d,
+            cx,
+        )
+        .into_any_element();
         let presets = div()
             .flex()
             .items_center()
             .gap(px(4.))
-            .child(preset("Compact", 1.15, cx))
-            .child(preset("Normal", 1.3, cx))
-            .child(preset("Relaxed", 1.5, cx))
+            .child(preset("紧凑", 1.15, cx))
+            .child(preset("标准", 1.3, cx))
+            .child(preset("宽松", 1.5, cx))
             .child(div().w(px(8.)))
-            .child(stepper("term-line", format!("{line_height:.2}"), |a, d| a.terminal_line_height += d * 0.05, cx))
+            .child(stepper(
+                "term-line",
+                format!("{line_height:.2}"),
+                |a, d| a.terminal_line_height += d * 0.05,
+                cx,
+            ))
             .into_any_element();
         let changed = size != theme_mod::TERMINAL_FONT_SIZE
             || (line_height - theme_mod::TERMINAL_LINE_HEIGHT).abs() > 0.01
             || a.terminal_font != super::terminal::DEFAULT_FONT;
         let reset = changed.then(|| {
-            Button::new("term-reset", "Reset").style(ButtonStyle::Ghost).on_click(cx.listener(|_, _, _, cx| {
-                theme_mod::update_terminal(cx, |a| {
-                    a.terminal_font = super::terminal::DEFAULT_FONT.into();
-                    a.terminal_font_size = theme_mod::TERMINAL_FONT_SIZE;
-                    a.terminal_line_height = theme_mod::TERMINAL_LINE_HEIGHT;
-                })
-            }))
+            Button::new("term-reset", "重置")
+                .style(ButtonStyle::Ghost)
+                .on_click(cx.listener(|_, _, _, cx| {
+                    theme_mod::update_terminal(cx, |a| {
+                        a.terminal_font = super::terminal::DEFAULT_FONT.into();
+                        a.terminal_font_size = theme_mod::TERMINAL_FONT_SIZE;
+                        a.terminal_line_height = theme_mod::TERMINAL_LINE_HEIGHT;
+                    })
+                }))
         });
         // A few lines in the terminal's font, size and spacing.
         let line_px = (size * line_height).round();
@@ -824,14 +1104,29 @@ impl SettingsPage {
             .text_size(px(size))
             .line_height(px(line_px))
             .text_color(theme.text)
-            .child(div().child("~/code/api $ claude \"fix the flaky test\""))
-            .child(div().text_color(theme.success).child("⏺ Read(e2e/checkout.spec.ts)"))
-            .child(div().text_color(theme.text_muted).child("  ⎿  12 passed (4.1s)"));
+            .child(div().child("~/code/api $ claude \"修复不稳定的测试\""))
+            .child(
+                div()
+                    .text_color(theme.success)
+                    .child("⏺ Read(e2e/checkout.spec.ts)"),
+            )
+            .child(
+                div()
+                    .text_color(theme.text_muted)
+                    .child("  ⎿  12 passed (4.1s)"),
+            );
         div()
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(div().flex().items_center().child(section_title(theme, "Text and cursor", None)).child(div().flex_1()).children(reset))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .child(section_title(theme, "文字与光标", None))
+                    .child(div().flex_1())
+                    .children(reset),
+            )
             .child(
                 card(theme)
                     .px(px(14.))
@@ -842,19 +1137,41 @@ impl SettingsPage {
                             .items_start()
                             .gap(px(12.))
                             .py(px(8.))
-                            .child(div().w(px(110.)).flex_none().pt(px(6.)).text_size(px(12.5)).text_color(theme.text_muted).child("Font"))
-                            .child(div().flex_1().min_w(px(0.)).flex().flex_wrap().gap(px(6.)).children(font_chips)),
+                            .child(
+                                div()
+                                    .w(px(110.))
+                                    .flex_none()
+                                    .pt(px(6.))
+                                    .text_size(px(12.5))
+                                    .text_color(theme.text_muted)
+                                    .child("字体"),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.))
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap(px(6.))
+                                    .children(font_chips),
+                            ),
                     )
-                    .child(row("Text size", size_control, Some("⌘+ / ⌘− in a terminal")))
-                    .child(row("Line height", presets, None))
+                    .child(row("文字大小", size_control, Some("在终端中按 ⌘+ / ⌘−")))
+                    .child(row("行高", presets, None))
                     .child(row(
-                        "Cursor",
-                        kit::checkbox(theme, "term-blink", a.terminal_cursor_blink, "Blink", |on, _, cx| {
-                            let on = *on;
-                            theme_mod::update_terminal(cx, |a| a.terminal_cursor_blink = on)
-                        })
+                        "光标",
+                        kit::checkbox(
+                            theme,
+                            "term-blink",
+                            a.terminal_cursor_blink,
+                            "闪烁",
+                            |on, _, cx| {
+                                let on = *on;
+                                theme_mod::update_terminal(cx, |a| a.terminal_cursor_blink = on)
+                            },
+                        )
                         .into_any_element(),
-                        Some("While the terminal has focus"),
+                        Some("终端获得焦点时"),
                     )),
             )
             .child(preview)
@@ -874,28 +1191,60 @@ impl SettingsPage {
                 .rounded(crate::ui::kit::corner(7.))
                 .cursor_pointer()
                 .text_size(px(12.5))
-                .text_color(if selected { theme.text } else { theme.text_muted })
-                .when(selected, |d| d.bg(theme.surface).border_1().border_color(theme.border).when(!crate::ui::kit::square(), |d| d.shadow_sm()))
+                .text_color(if selected {
+                    theme.text
+                } else {
+                    theme.text_muted
+                })
+                .when(selected, |d| {
+                    d.bg(theme.surface)
+                        .border_1()
+                        .border_color(theme.border)
+                        .when(!crate::ui::kit::square(), |d| d.shadow_sm())
+                })
                 .when(!selected, |d| d.hover(|st| st.text_color(theme.text)))
-                .child(kit::color_icon(theme, icon_name, 13., if selected { theme.text_accent } else { theme.text_placeholder }))
+                .child(kit::color_icon(
+                    theme,
+                    icon_name,
+                    13.,
+                    if selected {
+                        theme.text_accent
+                    } else {
+                        theme.text_placeholder
+                    },
+                ))
                 .child(label)
-                .on_click(cx.listener(move |_, _, window, cx| theme_mod::update_appearance(window, cx, |a, _| a.mode = mode)))
+                .on_click(cx.listener(move |_, _, window, cx| {
+                    theme_mod::update_appearance(window, cx, |a, _| a.mode = mode)
+                }))
         };
         let grid = |dark: bool, cx: &mut Context<Self>| {
-            let chosen = if dark { appearance.dark.clone() } else { appearance.light.clone() };
-            let swatches: Vec<AnyElement> = PALETTES.iter().filter(|p| p.dark == dark).map(|p| {
-                let id = p.id;
-                swatch(theme, p, p.id == chosen, theme.id == p.id).on_click(cx.listener(move |_, _, window, cx| {
-                    // Picking a theme you can't currently see switches to it.
-                    theme_mod::update_appearance(window, cx, |a, system| theme_mod::choose_theme(a, id, system))
-                })).into_any_element()
-            }).collect();
+            let chosen = if dark {
+                appearance.dark.clone()
+            } else {
+                appearance.light.clone()
+            };
+            let swatches: Vec<AnyElement> = PALETTES
+                .iter()
+                .filter(|p| p.dark == dark)
+                .map(|p| {
+                    let id = p.id;
+                    swatch(theme, p, p.id == chosen, theme.id == p.id)
+                        .on_click(cx.listener(move |_, _, window, cx| {
+                            // Picking a theme you can't currently see switches to it.
+                            theme_mod::update_appearance(window, cx, |a, system| {
+                                theme_mod::choose_theme(a, id, system)
+                            })
+                        }))
+                        .into_any_element()
+                })
+                .collect();
             swatch_rows(swatches)
         };
         let modes = [
-            mode_button(Mode::System, "System", "monitor").into_any_element(),
-            mode_button(Mode::Light, "Light", "circle").into_any_element(),
-            mode_button(Mode::Dark, "Dark", "radio").into_any_element(),
+            mode_button(Mode::System, "跟随系统", "monitor").into_any_element(),
+            mode_button(Mode::Light, "浅色", "circle").into_any_element(),
+            mode_button(Mode::Dark, "深色", "radio").into_any_element(),
         ];
         let dark_grid = grid(true, cx);
         let light_grid = grid(false, cx);
@@ -903,13 +1252,20 @@ impl SettingsPage {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(section_title(theme, "Theme", None))
+            .child(section_title(theme, "主题", None))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(div().flex_1().min_w(px(0.)).text_size(px(12.5)).text_color(theme.text_muted).child("Follow the system, or pin light or dark. Each has its own theme."))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .text_size(px(12.5))
+                            .text_color(theme.text_muted)
+                            .child("可跟随系统，也可固定浅色或深色模式；两种模式可分别选择主题。"),
+                    )
                     .child(
                         div()
                             .flex()
@@ -922,77 +1278,139 @@ impl SettingsPage {
                             .children(modes),
                     ),
             )
-            .child(kit::label(theme, "Dark themes").text_size(px(12.)).text_color(theme.text_muted))
+            .child(
+                kit::label(theme, "深色主题")
+                    .text_size(px(12.))
+                    .text_color(theme.text_muted),
+            )
             .child(dark_grid)
-            .child(kit::label(theme, "Light themes").text_size(px(12.)).text_color(theme.text_muted))
+            .child(
+                kit::label(theme, "浅色主题")
+                    .text_size(px(12.))
+                    .text_color(theme.text_muted),
+            )
             .child(light_grid)
-            .child(kit::label(theme, "Icons").text_size(px(12.)).text_color(theme.text_muted))
+            .child(
+                kit::label(theme, "图标")
+                    .text_size(px(12.))
+                    .text_color(theme.text_muted),
+            )
             .child(self.icon_styles(theme, &appearance, cx))
     }
 
     /// One card per icon style, each drawn in its own style.
-    fn icon_styles(&self, theme: &Theme, appearance: &Appearance, cx: &mut Context<Self>) -> impl IntoElement {
+    fn icon_styles(
+        &self,
+        theme: &Theme,
+        appearance: &Appearance,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let chosen = kit::IconStyle::from_id(&appearance.icon_style);
-        let sample = [("gauge", kit::tiles::OVERVIEW), ("workflow", kit::tiles::JOBS), ("terminal", kit::tiles::WORKSPACES), ("laptop", kit::tiles::MACOS)];
-        let cards: Vec<AnyElement> = kit::IconStyle::ALL
-            .into_iter()
-            .map(|style| {
-                let look = kit::Look::new(style, theme);
-                let selected = style == chosen;
-                div()
-                    .id(SharedString::from(format!("icon-style-{}", style.id())))
-                    .w(px(118.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.))
-                    .p(px(10.))
-                    .rounded(crate::ui::kit::corner(9.))
-                    .border_1()
-                    .cursor_pointer()
-                    .border_color(if selected { theme.accent } else { theme.border_variant })
-                    .bg(if selected { theme.accent.opacity(0.08) } else { theme.surface })
-                    .when(!selected, |d| d.hover(|st| st.border_color(theme.border)))
-                    .child(div().flex().gap(px(6.)).children(sample.iter().map(|(name, (from, to))| kit::tile_in(look, name, *from, *to, 20.))))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(5.))
-                            .text_size(px(12.))
-                            .text_color(if selected { theme.text } else { theme.text_muted })
-                            .child(style.label())
-                            .when(selected, |d| d.child(icon("check", 12., theme.text_accent))),
-                    )
-                    .on_click(cx.listener(move |_, _, window, cx| theme_mod::update_appearance(window, cx, |a, _| a.icon_style = style.id().into())))
-                    .into_any_element()
-            })
-            .collect();
+        let sample = [
+            ("gauge", kit::tiles::OVERVIEW),
+            ("workflow", kit::tiles::JOBS),
+            ("terminal", kit::tiles::WORKSPACES),
+            ("laptop", kit::tiles::MACOS),
+        ];
+        let cards: Vec<AnyElement> =
+            kit::IconStyle::ALL
+                .into_iter()
+                .map(|style| {
+                    let look = kit::Look::new(style, theme);
+                    let selected = style == chosen;
+                    div()
+                        .id(SharedString::from(format!("icon-style-{}", style.id())))
+                        .w(px(118.))
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .p(px(10.))
+                        .rounded(crate::ui::kit::corner(9.))
+                        .border_1()
+                        .cursor_pointer()
+                        .border_color(if selected {
+                            theme.accent
+                        } else {
+                            theme.border_variant
+                        })
+                        .bg(if selected {
+                            theme.accent.opacity(0.08)
+                        } else {
+                            theme.surface
+                        })
+                        .when(!selected, |d| d.hover(|st| st.border_color(theme.border)))
+                        .child(div().flex().gap(px(6.)).children(
+                            sample.iter().map(|(name, (from, to))| {
+                                kit::tile_in(look, name, *from, *to, 20.)
+                            }),
+                        ))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(5.))
+                                .text_size(px(12.))
+                                .text_color(if selected {
+                                    theme.text
+                                } else {
+                                    theme.text_muted
+                                })
+                                .child(style.label())
+                                .when(selected, |d| d.child(icon("check", 12., theme.text_accent))),
+                        )
+                        .on_click(cx.listener(move |_, _, window, cx| {
+                            theme_mod::update_appearance(window, cx, |a, _| {
+                                a.icon_style = style.id().into()
+                            })
+                        }))
+                        .into_any_element()
+                })
+                .collect();
         div().flex().flex_wrap().gap(px(10.)).children(cards)
     }
 
-    /// Tailscale on this computer: whether it's on, and what Muxin uses it for.
+    /// Tailscale on this computer: whether it's on, and what KStudio uses it for.
     fn tailscale_section(&self, theme: &Theme) -> Option<impl IntoElement> {
         let t = self.snapshot.tailscale.clone()?;
-        let here = if cfg!(target_os = "macos") { "this Mac" } else { "this computer" };
-        let on_it = self.snapshot.machines.iter().filter(|m| m.tailnet.is_some()).count();
+        let here = if cfg!(target_os = "macos") {
+            "这台 Mac"
+        } else {
+            "这台电脑"
+        };
+        let on_it = self
+            .snapshot
+            .machines
+            .iter()
+            .filter(|m| m.tailnet.is_some())
+            .count();
         let (glyph, color, title, detail) = if t.running {
             (
                 "circle-check",
                 theme.success,
                 match &t.tailnet {
-                    Some(n) => format!("Connected to {n}'s tailnet"),
-                    None => "Connected to your tailnet".into(),
+                    Some(n) => format!("已连接到 {n} 的 tailnet"),
+                    None => "已连接到你的 tailnet".into(),
                 },
                 match on_it {
-                    0 => "None of your machines are on it yet.".to_string(),
-                    1 => "1 machine on it, reachable from anywhere.".to_string(),
-                    n => format!("{n} machines on it, reachable from anywhere."),
+                    0 => "你的机器尚未加入该网络。".to_string(),
+                    1 => "1 台机器已加入，可从任何地方访问。".to_string(),
+                    n => format!("{n} 台机器已加入，可从任何地方访问。"),
                 },
             )
         } else if t.state == "NeedsLogin" {
-            ("circle-alert", theme.warning, format!("Tailscale is signed out on {here}"), "Sign in to reach machines away from home.".to_string())
+            (
+                "circle-alert",
+                theme.warning,
+                format!("{here}上的 Tailscale 已退出登录"),
+                "登录后即可在外访问你的机器。".to_string(),
+            )
         } else {
-            ("circle-alert", theme.warning, format!("Tailscale is off on {here}"), "Turn it on to reach machines away from home.".to_string())
+            (
+                "circle-alert",
+                theme.warning,
+                format!("{here}上的 Tailscale 已关闭"),
+                "开启后即可在外访问你的机器。".to_string(),
+            )
         };
         Some(
             div()
@@ -1016,10 +1434,18 @@ impl SettingsPage {
                                 .min_w(px(0.))
                                 .gap(px(2.))
                                 .child(div().text_size(px(13.)).child(title))
-                                .child(div().text_size(px(11.5)).text_color(theme.text_placeholder).child(detail)),
+                                .child(
+                                    div()
+                                        .text_size(px(11.5))
+                                        .text_color(theme.text_placeholder)
+                                        .child(detail),
+                                ),
                         )
                         .when(!t.running && super::can_open_tailscale(), |d| {
-                            d.child(Button::new("ts-open", "Open Tailscale").on_click(|_, _, _| super::open_tailscale()))
+                            d.child(
+                                Button::new("ts-open", "打开 Tailscale")
+                                    .on_click(|_, _, _| super::open_tailscale()),
+                            )
                         }),
                 ),
         )
@@ -1028,54 +1454,90 @@ impl SettingsPage {
     /// Sharing the clipboard with the machines.
     fn clipboard_section(&self, theme: &Theme) -> impl IntoElement {
         let on = self.engine.settings().share_clipboard;
-        let sharing: Vec<String> = self.snapshot.machines.iter().filter(|m| crate::fleet::clipboard::sharing(&m.id)).map(|m| m.name.clone()).collect();
-        let here = if cfg!(target_os = "macos") { "this Mac" } else { "this computer" };
+        let sharing: Vec<String> = self
+            .snapshot
+            .machines
+            .iter()
+            .filter(|m| crate::fleet::clipboard::sharing(&m.id))
+            .map(|m| m.name.clone())
+            .collect();
+        let here = if cfg!(target_os = "macos") {
+            "这台 Mac"
+        } else {
+            "这台电脑"
+        };
         // Linux doesn't say which copies are a password manager's (see pasteboard_state).
-        let passwords = if cfg!(target_os = "linux") { "Passwords copied here are shared too." } else { "Passwords from a password manager aren't shared." };
+        let passwords = if cfg!(target_os = "linux") {
+            "在此处复制的密码也会被共享。"
+        } else {
+            "不会共享密码管理器中的密码。"
+        };
         let status = match (on, sharing.as_slice()) {
-            (false, _) => "Off.".to_string(),
-            (true, []) => "No machine with a desktop is connected right now.".to_string(),
-            (true, names) => format!("Shared with {} now.", names.join(", ")),
+            (false, _) => "已关闭。".to_string(),
+            (true, []) => "当前没有已连接且带桌面的机器。".to_string(),
+            (true, names) => format!("目前正在与 {} 共享。", names.join(", ")),
         };
         let engine = self.engine.clone();
         div()
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(section_title(theme, "Clipboard", None))
+            .child(section_title(theme, "剪贴板", None))
             .child(
                 card(theme)
                     .px(px(14.))
                     .py(px(12.))
                     .gap(px(6.))
-                    .child(kit::checkbox(theme, "share-clipboard", on, "Share the clipboard with your machines", move |on, _, cx| {
-                        let mut s = engine.settings();
-                        s.share_clipboard = *on;
-                        let _ = engine.update_settings(s);
-                        cx.refresh_windows();
-                    }))
-                    .child(div().text_size(px(11.5)).text_color(theme.text_placeholder).child(format!("Copy on {here}, paste on your machines, and back. {passwords}")))
-                    .child(div().text_size(px(11.5)).text_color(theme.text_muted).child(status)),
+                    .child(kit::checkbox(
+                        theme,
+                        "share-clipboard",
+                        on,
+                        "与你的机器共享剪贴板",
+                        move |on, _, cx| {
+                            let mut s = engine.settings();
+                            s.share_clipboard = *on;
+                            let _ = engine.update_settings(s);
+                            cx.refresh_windows();
+                        },
+                    ))
+                    .child(
+                        div()
+                            .text_size(px(11.5))
+                            .text_color(theme.text_placeholder)
+                            .child(format!(
+                                "在{here}复制，即可在你的机器上粘贴，反之亦然。{passwords}"
+                            )),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(11.5))
+                            .text_color(theme.text_muted)
+                            .child(status),
+                    ),
             )
     }
 
-    /// Whether Muxin asks GitHub for its latest release (crate::update).
-    /// The icon. On a Mac it's only that; elsewhere it's what keeps Muxin running.
+    /// Whether KStudio asks GitHub for its latest release (crate::update).
+    /// The icon. On a Mac it's only that; elsewhere it's what keeps KStudio running.
     fn tray_section(&self, theme: &Theme, cx: &App) -> impl IntoElement {
         let on = cx.global::<Appearance>().tray;
-        let (title, label) = if cfg!(target_os = "macos") { ("Menu bar", "Show Muxin in the menu bar") } else { ("Tray", "Keep running in the tray when the window closes") };
+        let (title, label) = if cfg!(target_os = "macos") {
+            ("菜单栏", "在菜单栏中显示 KStudio")
+        } else {
+            ("系统托盘", "关闭窗口后继续在系统托盘中运行")
+        };
         let hint = if cfg!(target_os = "macos") {
-            "A dot shows when a session is waiting for you. Its menu opens that session or brings the window back."
+            "有会话等待你处理时会显示圆点。可通过其菜单打开会话或恢复窗口。"
         } else if !on {
-            "Closing the window quits Muxin."
+            "关闭窗口将退出 KStudio。"
         } else if !super::tray::available() {
             if cfg!(target_os = "linux") {
-                "This desktop has no tray, so closing the window quits Muxin. On GNOME, the AppIndicator extension adds one."
+                "当前桌面没有系统托盘，关闭窗口将退出 KStudio。GNOME 可安装 AppIndicator 扩展来启用托盘。"
             } else {
-                "The icon couldn't be added, so closing the window quits Muxin."
+                "无法添加托盘图标，关闭窗口将退出 KStudio。"
             }
         } else {
-            "Machine checks, connections and port forwards carry on. The icon brings the window back, with a dot when a session is waiting for you."
+            "机器检查、连接和端口转发会继续运行。可通过图标恢复窗口；有会话等待处理时会显示圆点。"
         };
         let engine = self.engine.clone();
         div()
@@ -1099,12 +1561,19 @@ impl SettingsPage {
                         cx.refresh_windows();
                         // On Linux it takes a moment to hear if it can show.
                         cx.spawn(async |cx| {
-                            cx.background_executor().timer(Duration::from_millis(600)).await;
+                            cx.background_executor()
+                                .timer(Duration::from_millis(600))
+                                .await;
                             let _ = cx.update(|cx| cx.refresh_windows());
                         })
                         .detach();
                     }))
-                    .child(div().text_size(px(11.5)).text_color(theme.text_placeholder).child(hint)),
+                    .child(
+                        div()
+                            .text_size(px(11.5))
+                            .text_color(theme.text_placeholder)
+                            .child(hint),
+                    ),
             )
     }
 
@@ -1115,19 +1584,19 @@ impl SettingsPage {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(section_title(theme, "Updates", None))
+            .child(section_title(theme, "更新", None))
             .child(
                 card(theme)
                     .px(px(14.))
                     .py(px(12.))
                     .gap(px(6.))
-                    .child(kit::checkbox(theme, "check-updates", on, "Tell me when a new version is out", move |on, _, cx| {
+                    .child(kit::checkbox(theme, "check-updates", on, "有新版本时通知我", move |on, _, cx| {
                         let mut s = engine.settings();
                         s.check_updates = *on;
                         let _ = engine.update_settings(s);
                         cx.refresh_windows();
                     }))
-                    .child(div().text_size(px(11.5)).text_color(theme.text_placeholder).child("Muxin asks GitHub for its latest release when it opens and twice a day. Nothing about you is sent.")),
+                    .child(div().text_size(px(11.5)).text_color(theme.text_placeholder).child("KStudio 会在启动时及每天两次向 GitHub 查询最新版本，不会发送你的个人信息。")),
             )
     }
 
@@ -1135,12 +1604,17 @@ impl SettingsPage {
     fn editor_section(&self, theme: &Theme) -> impl IntoElement {
         let chosen = self.engine.settings().editor;
         let installed = crate::fleet::editor::installed();
-        let mut options: Vec<(String, String)> = vec![(String::new(), "First installed".into())];
-        options.extend(installed.iter().map(|e| (e.id.to_string(), e.name.to_string())));
+        let mut options: Vec<(String, String)> = vec![(String::new(), "首个已安装".into())];
+        options.extend(
+            installed
+                .iter()
+                .map(|e| (e.id.to_string(), e.name.to_string())),
+        );
         let detail = if installed.is_empty() {
-            "No editor found: Muxin opens folders in Zed, Cursor or VS Code (with Remote - SSH).".to_string()
+            "未找到编辑器：KStudio 可使用 Zed、Cursor 或 VS Code（需 Remote - SSH）打开文件夹。"
+                .to_string()
         } else {
-            "Open in editor opens a machine’s folder over ssh in the editor you pick from its list. The one chosen here comes first, and `muxin edit` uses it.".to_string()
+            "“在编辑器中打开”会通过 SSH 在所选编辑器中打开机器文件夹。此处选择的编辑器排在首位，`kstudio edit` 也会使用它。".to_string()
         };
         // Full width, so its wrapped text is measured at that width (else the
         // section below starts a line too early).
@@ -1149,7 +1623,7 @@ impl SettingsPage {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(section_title(theme, "Editor", None))
+            .child(section_title(theme, "编辑器", None))
             .child(
                 card(theme)
                     .w_full()
@@ -1157,32 +1631,60 @@ impl SettingsPage {
                     .py(px(12.))
                     .gap(px(8.))
                     // As wide as its choices (a row keeps it from stretching).
-                    .child(div().flex().child(div().flex().gap(px(2.)).p(px(2.)).rounded(crate::ui::kit::corner(7.)).bg(theme.element).children(options.into_iter().map(|(id, name)| {
-                        let on = chosen == id;
-                        let engine = self.engine.clone();
+                    .child(
+                        div().flex().child(
+                            div()
+                                .flex()
+                                .gap(px(2.))
+                                .p(px(2.))
+                                .rounded(crate::ui::kit::corner(7.))
+                                .bg(theme.element)
+                                .children(options.into_iter().map(|(id, name)| {
+                                    let on = chosen == id;
+                                    let engine = self.engine.clone();
+                                    div()
+                                        .id(SharedString::from(format!(
+                                            "editor-{}",
+                                            if id.is_empty() { "auto" } else { id.as_str() }
+                                        )))
+                                        .px(px(10.))
+                                        .h(px(24.))
+                                        .flex()
+                                        .items_center()
+                                        .rounded(crate::ui::kit::corner(5.))
+                                        .cursor_pointer()
+                                        .text_size(px(12.))
+                                        .text_color(if on {
+                                            theme.text
+                                        } else {
+                                            theme.text_placeholder
+                                        })
+                                        .when(on, |d| d.bg(theme.element_selected))
+                                        .when(!on, |d| d.hover(|st| st.bg(theme.ghost_hover)))
+                                        .gap(px(6.))
+                                        .children(
+                                            crate::fleet::editor::icon(&id).map(|png| {
+                                                gpui::img(png).size(px(14.)).flex_none()
+                                            }),
+                                        )
+                                        .child(name)
+                                        .on_click(move |_, _, cx| {
+                                            let mut s = engine.settings();
+                                            s.editor = id.clone();
+                                            let _ = engine.update_settings(s);
+                                            cx.refresh_windows();
+                                        })
+                                })),
+                        ),
+                    )
+                    .child(
                         div()
-                            .id(SharedString::from(format!("editor-{}", if id.is_empty() { "auto" } else { id.as_str() })))
-                            .px(px(10.))
-                            .h(px(24.))
-                            .flex()
-                            .items_center()
-                            .rounded(crate::ui::kit::corner(5.))
-                            .cursor_pointer()
-                            .text_size(px(12.))
-                            .text_color(if on { theme.text } else { theme.text_placeholder })
-                            .when(on, |d| d.bg(theme.element_selected))
-                            .when(!on, |d| d.hover(|st| st.bg(theme.ghost_hover)))
-                            .gap(px(6.))
-                            .children(crate::fleet::editor::icon(&id).map(|png| gpui::img(png).size(px(14.)).flex_none()))
-                            .child(name)
-                            .on_click(move |_, _, cx| {
-                                let mut s = engine.settings();
-                                s.editor = id.clone();
-                                let _ = engine.update_settings(s);
-                                cx.refresh_windows();
-                            })
-                    }))))
-                    .child(div().w_full().min_w(px(0.)).text_size(px(11.5)).text_color(theme.text_placeholder).child(detail)),
+                            .w_full()
+                            .min_w(px(0.))
+                            .text_size(px(11.5))
+                            .text_color(theme.text_placeholder)
+                            .child(detail),
+                    ),
             )
     }
 
@@ -1194,13 +1696,13 @@ impl SettingsPage {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(section_title(theme, "Machines file", None))
+            .child(section_title(theme, "机器配置文件", None))
             .child(
                 card(theme)
                     .p(px(14.))
                     .gap(px(10.))
                     .child(div().w_full().min_w(px(0.)).text_size(px(12.5)).text_color(theme.text_muted).child(
-                        "Machines and the runners they should host live in config.toml. Muxin edits it when you add machines or install runners, and keeps your comments.",
+                        "机器及其应承载的 Runner 配置保存在 config.toml 中。添加机器或安装 Runner 时，KStudio 会修改此文件并保留你的注释。",
                     ))
                     .child(
                         div()
@@ -1209,8 +1711,8 @@ impl SettingsPage {
                             .gap(px(8.))
                             .child(div().flex_1().truncate().font_family(mono_font()).text_size(px(12.5)).child(shown))
                             .when(!self.snapshot.demo, |d| {
-                                d.child(Button::new("inv-open", "Open").icon("external-link").on_click(move |_, _, cx| cx.open_with_system(&path)))
-                                    .child(Button::new("inv-reveal", "Reveal").icon("folder-open").on_click(move |_, _, cx| cx.reveal_path(&reveal)))
+                                d.child(Button::new("inv-open", "打开").icon("external-link").on_click(move |_, _, cx| cx.open_with_system(&path)))
+                                    .child(Button::new("inv-reveal", "在访达中显示").icon("folder-open").on_click(move |_, _, cx| cx.reveal_path(&reveal)))
                             }),
                     ),
             )
@@ -1234,19 +1736,58 @@ impl Render for SettingsPage {
                     .rounded(crate::ui::kit::corner(7.))
                     .cursor_pointer()
                     .text_size(px(13.))
-                    .text_color(if selected { theme.text } else { theme.text_muted })
-                    .when(selected, |d| d.bg(theme.surface).border_1().border_color(theme.border).when(!crate::ui::kit::square(), |d| d.shadow_sm()))
+                    .text_color(if selected {
+                        theme.text
+                    } else {
+                        theme.text_muted
+                    })
+                    .when(selected, |d| {
+                        d.bg(theme.surface)
+                            .border_1()
+                            .border_color(theme.border)
+                            .when(!crate::ui::kit::square(), |d| d.shadow_sm())
+                    })
                     .when(!selected, |d| d.hover(|st| st.text_color(theme.text)))
-                    .child(icon(tab.icon(), 14., if selected { theme.text } else { theme.text_placeholder }))
+                    .child(icon(
+                        tab.icon(),
+                        14.,
+                        if selected {
+                            theme.text
+                        } else {
+                            theme.text_placeholder
+                        },
+                    ))
                     .child(tab.label())
                     .on_click(cx.listener(move |this, _, _, cx| this.show_tab(tab, cx)))
                     .into_any_element()
             })
             .collect();
-        let bar = div().flex_none().px(px(28.)).pt(px(18.)).pb(px(14.)).border_b_1().border_color(theme.border_variant).child(
-            div().flex().w_full().max_w(px(760.)).gap(px(2.)).p(px(3.)).rounded(crate::ui::kit::corner(9.)).bg(theme.element).border_1().border_color(theme.border_variant).children(tabs),
-        );
-        let body = div().w_full().max_w(px(760.)).flex().flex_col().gap(px(28.));
+        let bar = div()
+            .flex_none()
+            .px(px(28.))
+            .pt(px(18.))
+            .pb(px(14.))
+            .border_b_1()
+            .border_color(theme.border_variant)
+            .child(
+                div()
+                    .flex()
+                    .w_full()
+                    .max_w(px(760.))
+                    .gap(px(2.))
+                    .p(px(3.))
+                    .rounded(crate::ui::kit::corner(9.))
+                    .bg(theme.element)
+                    .border_1()
+                    .border_color(theme.border_variant)
+                    .children(tabs),
+            );
+        let body = div()
+            .w_full()
+            .max_w(px(760.))
+            .flex()
+            .flex_col()
+            .gap(px(28.));
         let body = match self.tab {
             SettingsTab::General => body
                 .child(self.shell_section(&theme, cx))
@@ -1259,19 +1800,34 @@ impl Render for SettingsPage {
                 .child(self.checks_section(&theme, false, cx))
                 .child(self.inventory_section(&theme)),
             SettingsTab::Appearance => body.child(self.appearance_section(&theme, cx)),
-            SettingsTab::Terminal => body.child(self.terminal_section(&theme, super::terminal::font_family(window), super::terminal::monospace_families(window), cx)),
-            SettingsTab::GitHub => body.child(self.github_section(&theme, cx)).child(self.checks_section(&theme, true, cx)),
-            SettingsTab::Cloud => body.child(self.cloud_usage_section(&theme, cx)).child(self.cloud_section(&theme, cx)),
+            SettingsTab::Terminal => body.child(self.terminal_section(
+                &theme,
+                super::terminal::font_family(window),
+                super::terminal::monospace_families(window),
+                cx,
+            )),
+            SettingsTab::GitHub => body
+                .child(self.github_section(&theme, cx))
+                .child(self.checks_section(&theme, true, cx)),
+            SettingsTab::Cloud => body
+                .child(self.cloud_usage_section(&theme, cx))
+                .child(self.cloud_section(&theme, cx)),
             SettingsTab::Ipads => body.child(self.ipads_section(&theme, cx)),
             SettingsTab::Prompts => body.child(self.prompts_section(&theme, cx)),
             SettingsTab::Keyboard => body.child(self.keyboard_section(&theme, cx)),
         };
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .child(bar)
-            .child(div().id("settings-page").flex_1().min_h(px(0.)).overflow_y_scroll().track_scroll(&self.scroll).px(px(28.)).pt(px(22.)).pb(px(40.)).child(body))
+        div().size_full().flex().flex_col().child(bar).child(
+            div()
+                .id("settings-page")
+                .flex_1()
+                .min_h(px(0.))
+                .overflow_y_scroll()
+                .track_scroll(&self.scroll)
+                .px(px(28.))
+                .pt(px(22.))
+                .pb(px(40.))
+                .child(body),
+        )
     }
 }
 
@@ -1280,7 +1836,15 @@ impl SettingsPage {
     fn keyboard_section(&self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         use super::shortcuts::{self, ALL};
         let any_changed = !cx.global::<theme_mod::Appearance>().shortcuts.is_empty();
-        let row = |label: SharedString| div().flex().items_center().gap(px(8.)).min_h(px(34.)).text_size(px(12.5)).child(div().flex_1().text_color(theme.text_muted).child(label));
+        let row = |label: SharedString| {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .min_h(px(34.))
+                .text_size(px(12.5))
+                .child(div().flex_1().text_color(theme.text_muted).child(label))
+        };
 
         // ⌘1…⌘9: one modifier for all nine.
         let chosen = shortcuts::machine_modifier(cx);
@@ -1298,8 +1862,16 @@ impl SettingsPage {
                     .justify_center()
                     .rounded(crate::ui::kit::corner(5.))
                     .border_1()
-                    .border_color(if on { theme.accent } else { theme.border_variant })
-                    .bg(if on { theme.accent.opacity(0.12) } else { theme.element })
+                    .border_color(if on {
+                        theme.accent
+                    } else {
+                        theme.border_variant
+                    })
+                    .bg(if on {
+                        theme.accent.opacity(0.12)
+                    } else {
+                        theme.element
+                    })
                     .cursor_pointer()
                     .font_family(mono_font())
                     .text_size(px(12.))
@@ -1310,8 +1882,8 @@ impl SettingsPage {
             })
             .collect();
         let machines_label = match shortcuts::machine_keys(cx, 1) {
-            Some(k) => format!("Go to machine 1–9 ({} …)", shortcuts::label(&k)),
-            None => "Go to machine 1–9".to_string(),
+            Some(k) => format!("前往机器 1–9（{} …）", shortcuts::label(&k)),
+            None => "前往机器 1–9".to_string(),
         };
         let machines = row(machines_label.into()).child(div().flex().gap(px(4.)).children(options));
 
@@ -1336,20 +1908,40 @@ impl SettingsPage {
                     .font_family(mono_font())
                     .text_size(px(12.))
                     .map(|d| match (recording, keys.is_empty()) {
-                        (true, _) => d.border_color(theme.accent).bg(theme.accent.opacity(0.12)).text_color(theme.text_accent).child("Press keys…"),
-                        (false, true) => d.border_color(theme.border_variant).bg(theme.element).text_color(theme.text_placeholder).child("None"),
-                        (false, false) => d.border_color(theme.border_variant).bg(theme.element).text_color(theme.text).child(keys.clone()),
+                        (true, _) => d
+                            .border_color(theme.accent)
+                            .bg(theme.accent.opacity(0.12))
+                            .text_color(theme.text_accent)
+                            .child("请按快捷键…"),
+                        (false, true) => d
+                            .border_color(theme.border_variant)
+                            .bg(theme.element)
+                            .text_color(theme.text_placeholder)
+                            .child("无"),
+                        (false, false) => d
+                            .border_color(theme.border_variant)
+                            .bg(theme.element)
+                            .text_color(theme.text)
+                            .child(keys.clone()),
                     })
                     .on_click(cx.listener(move |this, _, _, cx| this.record(id, cx)));
                 let reset = if shortcuts::changed(cx, sc.id) {
-                    Button::icon_only(("sc-reset", i), "rotate-ccw").tooltip("Back to the default").on_click(cx.listener(move |this, _, _, cx| this.reset_shortcut(id, cx))).into_any_element()
+                    Button::icon_only(("sc-reset", i), "rotate-ccw")
+                        .tooltip("恢复默认")
+                        .on_click(cx.listener(move |this, _, _, cx| this.reset_shortcut(id, cx)))
+                        .into_any_element()
                 } else {
                     div().w(px(26.)).into_any_element()
                 };
-                row(sc.label.into()).child(chip).child(reset).into_any_element()
+                row(sc.label.into())
+                    .child(chip)
+                    .child(reset)
+                    .into_any_element()
             })
             .collect();
-        let fixed = row("Terminal text size".into()).child(kit::kbd(theme, "⌘+  ⌘−  ⌘0")).child(div().w(px(26.)));
+        let fixed = row("终端文字大小".into())
+            .child(kit::kbd(theme, "⌘+  ⌘−  ⌘0"))
+            .child(div().w(px(26.)));
 
         div()
             .flex()
@@ -1359,14 +1951,33 @@ impl SettingsPage {
                 div()
                     .flex()
                     .items_center()
-                    .child(section_title(theme, "Shortcuts", None))
+                    .child(section_title(theme, "快捷键", None))
                     .child(div().flex_1())
                     .when(any_changed, |d| {
-                        d.child(Button::new("sc-reset-all", "Reset all").style(ButtonStyle::Ghost).on_click(cx.listener(|this, _, _, cx| this.reset_all_shortcuts(cx))))
+                        d.child(
+                            Button::new("sc-reset-all", "全部重置")
+                                .style(ButtonStyle::Ghost)
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.reset_all_shortcuts(cx)),
+                                ),
+                        )
                     }),
             )
-            .child(div().text_size(px(12.5)).text_color(theme.text_placeholder).child(if cfg!(target_os = "macos") { "Hold ⌘ or ⌃ to see them anywhere." } else { "Hold Ctrl to see them anywhere." }))
-            .children(self.shortcut_note.clone().map(|n| note(theme, "info", theme.info, n)))
+            .child(
+                div()
+                    .text_size(px(12.5))
+                    .text_color(theme.text_placeholder)
+                    .child(if cfg!(target_os = "macos") {
+                        "在任意界面按住 ⌘ 或 ⌃ 即可查看。"
+                    } else {
+                        "在任意界面按住 Ctrl 即可查看。"
+                    }),
+            )
+            .children(
+                self.shortcut_note
+                    .clone()
+                    .map(|n| note(theme, "info", theme.info, n)),
+            )
             .child(
                 card(theme)
                     .px(px(14.))
@@ -1423,13 +2034,25 @@ impl SettingsPage {
                 self.recording = None;
             }
             _ => match shortcuts::from_press(k) {
-                None => self.shortcut_note = Some(if cfg!(target_os = "macos") { "Add ⌘, ⌃ or ⌥." } else { "Add Ctrl or Alt." }.into()),
+                None => {
+                    self.shortcut_note = Some(
+                        if cfg!(target_os = "macos") {
+                            "请加入 ⌘、⌃ 或 ⌥。"
+                        } else {
+                            "请加入 Ctrl 或 Alt。"
+                        }
+                        .into(),
+                    )
+                }
                 Some(keys) => match shortcuts::used_by(cx, &keys, id) {
-                    Some((MACHINES, what)) => self.shortcut_note = Some(format!("{} goes to {what}.", shortcuts::label(&keys))),
+                    Some((MACHINES, what)) => {
+                        self.shortcut_note =
+                            Some(format!("{} 已用于{what}。", shortcuts::label(&keys)))
+                    }
                     taken => {
                         if let Some((other, what)) = taken {
                             shortcuts::set(cx, other, "");
-                            self.shortcut_note = Some(format!("Taken from {what}."));
+                            self.shortcut_note = Some(format!("已从{what}移除原快捷键。"));
                         }
                         shortcuts::set(cx, id, &keys);
                         shortcuts::apply(cx);
@@ -1443,17 +2066,21 @@ impl SettingsPage {
 
     fn reset_shortcut(&mut self, id: &'static str, cx: &mut Context<Self>) {
         use super::shortcuts::{self, ALL, MACHINES};
-        let default = ALL.iter().find(|s| s.id == id).map(|s| s.default).unwrap_or_default();
+        let default = ALL
+            .iter()
+            .find(|s| s.id == id)
+            .map(|s| s.default)
+            .unwrap_or_default();
         self.shortcut_note = None;
         match shortcuts::used_by(cx, default, id) {
             Some((MACHINES, what)) => {
-                self.shortcut_note = Some(format!("{} goes to {what}.", shortcuts::label(default)));
+                self.shortcut_note = Some(format!("{} 已用于{what}。", shortcuts::label(default)));
                 cx.notify();
                 return;
             }
             Some((other, what)) => {
                 shortcuts::set(cx, other, "");
-                self.shortcut_note = Some(format!("Taken from {what}."));
+                self.shortcut_note = Some(format!("已从{what}移除原快捷键。"));
             }
             None => {}
         }
@@ -1476,13 +2103,16 @@ impl SettingsPage {
         shortcuts::set(cx, MACHINES, modifier);
         let mut freed = Vec::new();
         for n in 1..=9 {
-            if let Some((other, what)) = shortcuts::machine_keys(cx, n).and_then(|k| shortcuts::used_by(cx, &k, MACHINES)) {
+            if let Some((other, what)) =
+                shortcuts::machine_keys(cx, n).and_then(|k| shortcuts::used_by(cx, &k, MACHINES))
+            {
                 shortcuts::set(cx, other, "");
                 freed.push(what);
             }
         }
         shortcuts::apply(cx);
-        self.shortcut_note = (!freed.is_empty()).then(|| format!("Removed from {}.", freed.join(", ")));
+        self.shortcut_note =
+            (!freed.is_empty()).then(|| format!("已移除 {} 的快捷键。", freed.join(", ")));
         cx.notify();
     }
 }
@@ -1490,7 +2120,9 @@ impl SettingsPage {
 /// A code folder's folder: "~/code" in "~/code:4" (how deep to look).
 fn code_folder_path(entry: &str) -> &str {
     match entry.rsplit_once(':') {
-        Some((folder, depth)) if !depth.is_empty() && depth.chars().all(|c| c.is_ascii_digit()) => folder,
+        Some((folder, depth)) if !depth.is_empty() && depth.chars().all(|c| c.is_ascii_digit()) => {
+            folder
+        }
         _ => entry,
     }
 }
@@ -1504,11 +2136,22 @@ fn code_folder_depth(entry: &str) -> Option<usize> {
     depth.parse().ok()
 }
 
-fn note(_theme: &Theme, icon_name: &'static str, color: gpui::Hsla, text: impl Into<SharedString>) -> impl IntoElement {
-    div().flex().items_center().gap(px(8.)).text_size(px(12.5)).child(icon(icon_name, 14., color)).child(text.into())
+fn note(
+    _theme: &Theme,
+    icon_name: &'static str,
+    color: gpui::Hsla,
+    text: impl Into<SharedString>,
+) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .text_size(px(12.5))
+        .child(icon(icon_name, 14., color))
+        .child(text.into())
 }
 
-/// A fix to run: copyable, and a button when it's a GitHub permission Muxin can ask for.
+/// A fix to run: copyable, and a button when it's a GitHub permission KStudio can ask for.
 fn hint_line(theme: &Theme, i: usize, hint: String) -> impl IntoElement {
     let copy = hint.clone();
     let grant = hint.contains("gh auth refresh") && hint.contains("admin:org");
@@ -1517,15 +2160,29 @@ fn hint_line(theme: &Theme, i: usize, hint: String) -> impl IntoElement {
         .items_center()
         .gap(px(6.))
         .pl(px(24.))
-        .child(mono(hint).text_size(px(12.)).px(px(6.)).py(px(2.)).rounded(crate::ui::kit::corner(4.)).bg(theme.element).text_color(theme.text_muted))
-        .child(Button::icon_only(("hint-copy", i), "copy").tooltip("Copy").on_click(move |_, _, cx| {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()))
-        }))
+        .child(
+            mono(hint)
+                .text_size(px(12.))
+                .px(px(6.))
+                .py(px(2.))
+                .rounded(crate::ui::kit::corner(4.))
+                .bg(theme.element)
+                .text_color(theme.text_muted),
+        )
+        .child(
+            Button::icon_only(("hint-copy", i), "copy")
+                .tooltip("复制")
+                .on_click(move |_, _, cx| {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()))
+                }),
+        )
         .when(grant, |d| {
             d.child(
-                Button::new(("hint-grant", i), "Grant access")
+                Button::new(("hint-grant", i), "授予权限")
                     .style(ButtonStyle::Primary)
-                    .on_click(|_, window, cx| window.dispatch_action(Box::new(super::root::GrantGitHubAccess), cx)),
+                    .on_click(|_, window, cx| {
+                        window.dispatch_action(Box::new(super::root::GrantGitHubAccess), cx)
+                    }),
             )
         })
 }
@@ -1550,7 +2207,11 @@ fn swatch(theme: &Theme, p: &Palette, chosen: bool, showing: bool) -> gpui::Stat
                 .rounded(crate::ui::kit::corner(10.))
                 .overflow_hidden()
                 .border_2()
-                .border_color(if chosen { theme.accent } else { theme.border_variant })
+                .border_color(if chosen {
+                    theme.accent
+                } else {
+                    theme.border_variant
+                })
                 .hover(|st| st.border_color(if chosen { theme.accent } else { theme.border }))
                 .child(
                     div()
@@ -1562,7 +2223,12 @@ fn swatch(theme: &Theme, p: &Palette, chosen: bool, showing: bool) -> gpui::Stat
                         .gap(px(5.))
                         .px(px(6.))
                         .pt(px(10.))
-                        .child(div().size(px(10.)).rounded(crate::ui::kit::corner(3.)).bg(t.accent))
+                        .child(
+                            div()
+                                .size(px(10.))
+                                .rounded(crate::ui::kit::corner(3.))
+                                .bg(t.accent),
+                        )
                         .child(bar(20., t.text_placeholder.opacity(0.7)))
                         .child(bar(16., t.text_placeholder.opacity(0.5)))
                         .child(bar(18., t.text_placeholder.opacity(0.5))),
@@ -1589,7 +2255,36 @@ fn swatch(theme: &Theme, p: &Palette, chosen: bool, showing: bool) -> gpui::Stat
                                 .gap(px(4.))
                                 .px(px(7.))
                                 .child(bar(46., t.text.opacity(0.85)))
-                                .child(div().flex().gap(px(3.)).child(div().size(px(6.)).rounded(crate::ui::kit::corner(1.5)).bg(t.accent)).child(div().size(px(6.)).rounded(crate::ui::kit::corner(1.5)).bg(t.success)).child(div().size(px(6.)).rounded(crate::ui::kit::corner(1.5)).bg(t.success)).child(div().size(px(6.)).rounded(crate::ui::kit::corner(1.5)).border_1().border_color(t.text_placeholder))),
+                                .child(
+                                    div()
+                                        .flex()
+                                        .gap(px(3.))
+                                        .child(
+                                            div()
+                                                .size(px(6.))
+                                                .rounded(crate::ui::kit::corner(1.5))
+                                                .bg(t.accent),
+                                        )
+                                        .child(
+                                            div()
+                                                .size(px(6.))
+                                                .rounded(crate::ui::kit::corner(1.5))
+                                                .bg(t.success),
+                                        )
+                                        .child(
+                                            div()
+                                                .size(px(6.))
+                                                .rounded(crate::ui::kit::corner(1.5))
+                                                .bg(t.success),
+                                        )
+                                        .child(
+                                            div()
+                                                .size(px(6.))
+                                                .rounded(crate::ui::kit::corner(1.5))
+                                                .border_1()
+                                                .border_color(t.text_placeholder),
+                                        ),
+                                ),
                         )
                         .child(
                             div()
@@ -1600,7 +2295,13 @@ fn swatch(theme: &Theme, p: &Palette, chosen: bool, showing: bool) -> gpui::Stat
                                 .child(div().size(px(6.)).rounded_full().bg(t.error))
                                 .child(div().size(px(6.)).rounded_full().bg(t.info))
                                 .child(div().flex_1())
-                                .child(div().w(px(24.)).h(px(9.)).rounded(crate::ui::kit::corner(3.)).bg(t.accent)),
+                                .child(
+                                    div()
+                                        .w(px(24.))
+                                        .h(px(9.))
+                                        .rounded(crate::ui::kit::corner(3.))
+                                        .bg(t.accent),
+                                ),
                         ),
                 ),
         )
@@ -1639,12 +2340,30 @@ mod tests {
 
     #[test]
     fn reads_code_folder_entries() {
-        assert_eq!((code_folder_path("~/code:4"), code_folder_depth("~/code:4")), ("~/code", Some(4)));
-        assert_eq!((code_folder_path("~/app"), code_folder_depth("~/app")), ("~/app", None));
-        assert_eq!((code_folder_path("~:1"), code_folder_depth("~:1")), ("~", Some(1)));
+        assert_eq!(
+            (code_folder_path("~/code:4"), code_folder_depth("~/code:4")),
+            ("~/code", Some(4))
+        );
+        assert_eq!(
+            (code_folder_path("~/app"), code_folder_depth("~/app")),
+            ("~/app", None)
+        );
+        assert_eq!(
+            (code_folder_path("~:1"), code_folder_depth("~:1")),
+            ("~", Some(1))
+        );
         // A Windows folder's drive letter isn't a depth.
-        assert_eq!((code_folder_path("C:\\code"), code_folder_depth("C:\\code")), ("C:\\code", None));
-        assert_eq!((code_folder_path("C:\\code:2"), code_folder_depth("C:\\code:2")), ("C:\\code", Some(2)));
+        assert_eq!(
+            (code_folder_path("C:\\code"), code_folder_depth("C:\\code")),
+            ("C:\\code", None)
+        );
+        assert_eq!(
+            (
+                code_folder_path("C:\\code:2"),
+                code_folder_depth("C:\\code:2")
+            ),
+            ("C:\\code", Some(2))
+        );
         assert_eq!(code_folder_depth("~/odd:"), None);
     }
 }

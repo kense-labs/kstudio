@@ -6,27 +6,32 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, ClickEvent, Context, DragMoveEvent, Entity, FocusHandle, Focusable, FontWeight, KeyBinding, Menu,
-    MenuItem, MouseButton, ScrollHandle, SharedString, Subscription, SystemMenuType, Task, Window, actions, div, prelude::*, px,
+    AnyElement, App, ClickEvent, Context, DragMoveEvent, Entity, FocusHandle, Focusable,
+    FontWeight, KeyBinding, Menu, MenuItem, MouseButton, ScrollHandle, SharedString, Subscription,
+    SystemMenuType, Task, Window, actions, div, prelude::*, px,
 };
 
-use super::dialogs::{AddDisplayDialog, MonitorPasswordDialog, PowerDialog, AddMachineDialog, ConfirmDialog, DialogEvent, InstallDialog, NewSessionDialog, NewWorkspaceDialog, RenameDialog, RenameTarget};
-use super::terminal::TerminalView;
+use super::activity::{ActivityFilter, ActivityItem};
+use super::dialogs::{
+    AddDisplayDialog, AddMachineDialog, ConfirmDialog, DialogEvent, InstallDialog,
+    MonitorPasswordDialog, NewSessionDialog, NewWorkspaceDialog, PowerDialog, RenameDialog,
+    RenameTarget,
+};
 use super::format;
 use super::input::{InputEvent, TextInput};
 use super::kit::{self, Button, ButtonStyle, icon, spinner};
 use super::settings::SettingsPage;
-use super::theme::{ActiveTheme, mono_font, Theme, ui_font};
+use super::terminal::TerminalView;
+use super::theme::{ActiveTheme, Theme, mono_font, ui_font};
 use super::workspaces::WorkspaceUi;
-use super::activity::{ActivityFilter, ActivityItem};
-use crate::fleet::workspaces::{CreateWorkspace, WorkspaceIsolation};
 use crate::fleet::Engine;
-use crate::fleet::sessions::StartSession;
 use crate::fleet::model::{Action, Machine, Runner, Snapshot};
+use crate::fleet::sessions::StartSession;
+use crate::fleet::workspaces::{CreateWorkspace, WorkspaceIsolation};
 use crate::ops::RunnerAction;
 
 actions!(
-    muxen,
+    kstudio,
     [
         CheckNow,
         SyncGitHub,
@@ -54,7 +59,6 @@ actions!(
         ToggleActivity,
         ToggleSidebar,
         AddMachine,
-        JoinShare,
         NewSession,
         SplitRight,
         SplitDown,
@@ -115,93 +119,100 @@ pub fn bind_keys(cx: &mut App) {
 
 pub fn menus() -> Vec<Menu> {
     use super::input;
-    let mut window_items = vec![MenuItem::action("Minimize", Minimize), MenuItem::action("Zoom", Zoom)];
+    let mut window_items = vec![
+        MenuItem::action("最小化", Minimize),
+        MenuItem::action("缩放", Zoom),
+    ];
     // A closed window comes back from the Dock, but not while an app's window
     // of ours still shows: the Dock has nothing to do then.
     if cfg!(target_os = "macos") {
-        window_items.extend([MenuItem::separator(), MenuItem::action("Show Muxin", ShowMainWindow)]);
+        window_items.extend([
+            MenuItem::separator(),
+            MenuItem::action("显示 KStudio", ShowMainWindow),
+        ]);
     }
     vec![
         Menu {
-            name: "Muxin".into(),
+            name: "KStudio".into(),
             items: vec![
-                MenuItem::action("About Muxin", ShowAbout),
-                MenuItem::action("Check for Updates…", CheckForUpdates),
+                MenuItem::action("关于 KStudio", ShowAbout),
+                MenuItem::action("检查更新…", CheckForUpdates),
                 MenuItem::separator(),
-                MenuItem::action("Settings…", OpenSettings),
+                MenuItem::action("设置…", OpenSettings),
                 MenuItem::separator(),
-                MenuItem::os_submenu("Services", SystemMenuType::Services),
+                MenuItem::os_submenu("服务", SystemMenuType::Services),
                 MenuItem::separator(),
-                MenuItem::action("Hide Muxin", HideApp),
-                MenuItem::action("Hide Others", HideOthers),
-                MenuItem::action("Show All", ShowAll),
+                MenuItem::action("隐藏 KStudio", HideApp),
+                MenuItem::action("隐藏其他", HideOthers),
+                MenuItem::action("全部显示", ShowAll),
                 MenuItem::separator(),
-                MenuItem::action("Quit Muxin", Quit),
+                MenuItem::action("退出 KStudio", Quit),
             ],
         },
         // Text fields' editing; a terminal copies and pastes by itself.
         Menu {
-            name: "Edit".into(),
+            name: "编辑".into(),
             items: vec![
-                MenuItem::action("Cut", input::Cut),
-                MenuItem::action("Copy", input::Copy),
-                MenuItem::action("Paste", input::Paste),
+                MenuItem::action("剪切", input::Cut),
+                MenuItem::action("拷贝", input::Copy),
+                MenuItem::action("粘贴", input::Paste),
                 MenuItem::separator(),
-                MenuItem::action("Select All", input::SelectAll),
+                MenuItem::action("全选", input::SelectAll),
             ],
         },
         Menu {
-            name: "Machines".into(),
+            name: "机器".into(),
             items: vec![
-                MenuItem::action("Check Machines", CheckNow),
-                MenuItem::action("Sync GitHub", SyncGitHub),
+                MenuItem::action("检查机器", CheckNow),
+                MenuItem::action("同步 GitHub", SyncGitHub),
                 MenuItem::separator(),
-                MenuItem::action("Add Machine…", AddMachine),
-                MenuItem::action("New Session…", NewSession),
-                MenuItem::separator(),
-                MenuItem::action("Join a Share…", JoinShare),
+                MenuItem::action("添加机器…", AddMachine),
+                MenuItem::action("新建会话…", NewSession),
             ],
         },
         Menu {
-            name: "View".into(),
+            name: "视图".into(),
             items: vec![
-                MenuItem::action("Go to…", QuickOpen),
-                MenuItem::action("Command Palette…", CommandPalette),
+                MenuItem::action("前往…", QuickOpen),
+                MenuItem::action("命令面板…", CommandPalette),
                 MenuItem::separator(),
-                MenuItem::action("Overview", ShowOverview),
-                MenuItem::action("Jobs", ShowJobs),
-                MenuItem::action("Boxes", ShowBoxes),
-                MenuItem::action("Workspaces", ShowWorkspaces),
+                MenuItem::action("概览", ShowOverview),
+                MenuItem::action("任务", ShowJobs),
+                MenuItem::action("智能体任务", ShowBoxes),
+                MenuItem::action("工作区", ShowWorkspaces),
                 MenuItem::action("GitHub", ShowGithub),
-                MenuItem::action("Usage", ShowUsage),
-                MenuItem::action("Run on Machines", ShowRun),
-                MenuItem::action("Schedules", ShowSchedules),
-                MenuItem::action("Activity", ToggleActivity),
+                MenuItem::action("用量", ShowUsage),
+                MenuItem::action("在机器上运行", ShowRun),
+                MenuItem::action("定时任务", ShowSchedules),
+                MenuItem::action("动态", ToggleActivity),
                 MenuItem::separator(),
-                MenuItem::action("Back", GoBack),
-                MenuItem::action("Forward", GoForward),
+                MenuItem::action("后退", GoBack),
+                MenuItem::action("前进", GoForward),
                 MenuItem::separator(),
-                MenuItem::action("Show or Hide Sidebar", ToggleSidebar),
+                MenuItem::action("显示或隐藏侧边栏", ToggleSidebar),
             ],
         },
-        Menu { name: "Window".into(), items: window_items },
         Menu {
-            name: "Help".into(),
+            name: "窗口".into(),
+            items: window_items,
+        },
+        Menu {
+            name: "帮助".into(),
             items: vec![
-                MenuItem::action("Muxin Docs", OpenDocs),
-                MenuItem::action("Keyboard Shortcuts", ShowShortcuts),
+                MenuItem::action("KStudio 文档", OpenDocs),
+                MenuItem::action("键盘快捷键", ShowShortcuts),
                 MenuItem::separator(),
-                MenuItem::action("What’s New", ShowReleaseNotes),
-                MenuItem::action("Report a Problem…", ReportProblem),
-                MenuItem::action("Ask a Question…", AskQuestion),
+                MenuItem::action("更新内容", ShowReleaseNotes),
+                MenuItem::action("报告问题…", ReportProblem),
+                MenuItem::action("提问…", AskQuestion),
                 MenuItem::separator(),
-                MenuItem::action("Muxin on GitHub", OpenGitHub),
+                MenuItem::action("GitHub 上的 KStudio", OpenGitHub),
             ],
         },
     ]
 }
 
-/// The menu's app-wide actions: they work in any of Muxin's windows.
+/// The menu's app-wide actions: they work in any of KStudio's windows.
 pub fn bind_app_actions(cx: &mut App) {
     cx.on_action(|_: &HideApp, cx| cx.hide());
     cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
@@ -214,8 +225,8 @@ pub fn bind_app_actions(cx: &mut App) {
     }
     cx.on_action(|_: &Minimize, cx| on_window(cx, |w| w.minimize_window()));
     cx.on_action(|_: &Zoom, cx| on_window(cx, |w| w.zoom_window()));
-    const REPO: &str = "https://github.com/LumaryLabsLLC/muxin";
-    cx.on_action(|_: &OpenDocs, cx| cx.open_url("https://muxin.dev/docs"));
+    const REPO: &str = "https://github.com/LumaryLabsLLC/kstudio";
+    cx.on_action(|_: &OpenDocs, cx| cx.open_url("https://kstudio.dev/docs"));
     cx.on_action(|_: &ShowReleaseNotes, cx| cx.open_url(&format!("{REPO}/releases")));
     cx.on_action(|_: &ReportProblem, cx| cx.open_url(&format!("{REPO}/issues/new/choose")));
     cx.on_action(|_: &AskQuestion, cx| cx.open_url(&format!("{REPO}/discussions")));
@@ -242,7 +253,13 @@ impl Left {
             Route::Machine(id) => format!("machine:{id}"),
             _ => String::new(),
         };
-        let size = self.bounds.map(|b| b.get_bounds().size).map(|s| format!("size:{}x{}", f32::from(s.width) as u32, f32::from(s.height) as u32));
+        let size = self.bounds.map(|b| b.get_bounds().size).map(|s| {
+            format!(
+                "size:{}x{}",
+                f32::from(s.width) as u32,
+                f32::from(s.height) as u32
+            )
+        });
         std::iter::once(page).chain(size).collect()
     }
 }
@@ -276,8 +293,6 @@ pub enum Route {
     Logs(String),
     /// A machine's services and containers.
     Services(String),
-    /// A session someone shared with you, joined here.
-    Shared(String),
     Settings,
     About,
 }
@@ -317,8 +332,6 @@ pub enum Modal {
     AddDisplay(Entity<AddDisplayDialog>),
     MonitorPassword(Entity<MonitorPasswordDialog>),
     Power(Entity<PowerDialog>),
-    Share(Entity<super::share::ShareDialog>),
-    Join(Entity<super::share::JoinDialog>),
 }
 
 pub struct Notice {
@@ -361,7 +374,8 @@ pub struct Root {
     pub(super) schedules: super::github::Load<Vec<crate::fleet::schedules::MachineSchedules>>,
     pub(super) schedules_loading: bool,
     pub(super) schedule_open: Option<(String, String)>,
-    pub(super) schedule_logs: HashMap<(String, String), super::github::Load<crate::fleet::schedules::ScheduleLog>>,
+    pub(super) schedule_logs:
+        HashMap<(String, String), super::github::Load<crate::fleet::schedules::ScheduleLog>>,
     pub(super) activity_filter: ActivityFilter,
     pub(super) activity_selected: Option<ActivityItem>,
     pub(super) activity_scroll: ScrollHandle,
@@ -412,14 +426,21 @@ pub struct Root {
     pub(super) split_ratio: f32,
     pub(super) split_resizing: bool,
     /// How git is set up on each machine (the machine page's Git card), and fixes in flight.
-    pub(super) machine_git: std::collections::HashMap<String, super::github::Load<crate::api::GitSetupOut>>,
+    pub(super) machine_git:
+        std::collections::HashMap<String, super::github::Load<crate::api::GitSetupOut>>,
     pub(super) git_fixing: std::collections::HashSet<String>,
     /// How each machine is reached (the machine page's Connection card), and changes in flight.
-    pub(super) machine_conn: std::collections::HashMap<String, super::github::Load<crate::fleet::connection::Connection>>,
+    pub(super) machine_conn: std::collections::HashMap<
+        String,
+        super::github::Load<crate::fleet::connection::Connection>,
+    >,
     pub(super) conn_changing: std::collections::HashSet<String>,
     /// What's listening on each machine (the machine page's Servers), the
     /// machines whose other ports are shown, and the field to open one by number.
-    pub(super) machine_ports: std::collections::HashMap<String, super::github::Load<Vec<crate::fleet::ports::ListeningPort>>>,
+    pub(super) machine_ports: std::collections::HashMap<
+        String,
+        super::github::Load<Vec<crate::fleet::ports::ListeningPort>>,
+    >,
     /// The Usage page: its period (days) and each machine's use, as last read.
     pub(super) usage_days: u32,
     pub(super) usage_data: Option<super::github::Load<super::usage::UsageData>>,
@@ -438,13 +459,16 @@ pub struct Root {
     /// Forwarded ports seen listening there (so one that stops can be closed here).
     pub(super) forward_seen: std::collections::HashSet<(String, u16)>,
     pub(super) port_input: Entity<TextInput>,
-    /// Machines whose "can't reach it" card shows what ssh said.
+    /// Machines whose "无法连接" card shows what ssh said.
     pub(super) offline_details: std::collections::HashSet<String>,
     /// The open right-click menu.
     pub(super) context_menu: Option<super::menu::ContextMenu>,
     /// Apps' windows on machines, for the Apps menu: None while they're being
     /// looked up, else the list or why there isn't one.
-    pub(super) app_windows: std::collections::HashMap<String, Option<Result<Vec<crate::fleet::desktop::AppWindowInfo>, String>>>,
+    pub(super) app_windows: std::collections::HashMap<
+        String,
+        Option<Result<Vec<crate::fleet::desktop::AppWindowInfo>, String>>,
+    >,
     /// ⌘P / ⇧⌘P, while it's open.
     pub(super) palette: Option<super::palette::Palette>,
     /// Focus the root on the next render (the focused terminal went away).
@@ -460,14 +484,6 @@ pub struct Root {
     demo_badge: bool,
     /// This computer's clipboard as last seen (see watch_clipboard).
     clipboard_seen: ClipboardSeen,
-    /// Sessions this app shares, and the guests already announced.
-    pub(super) shares: Vec<crate::share::host::ShareView>,
-    pub(super) knocks_seen: HashSet<(String, u64)>,
-    /// Sessions others shared with you, joined here.
-    pub(super) joined: Vec<super::share::JoinedShare>,
-    pub(super) joined_count: u32,
-    /// A share link opened with Muxin, for the Join dialog on the next render.
-    pub(super) pending_join: Option<String>,
     /// The window's place and size, as last moved (see `Left`).
     bounds: Option<gpui::WindowBounds>,
     _tasks: Vec<Task<()>>,
@@ -476,20 +492,24 @@ pub struct Root {
 
 impl Root {
     pub fn new(engine: Arc<Engine>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let filter = cx.new(|cx| TextInput::new(cx, "Search"));
-        let mut subscriptions = vec![cx.subscribe_in(&filter, window, |this, _, event: &InputEvent, window, cx| match event {
-            InputEvent::Changed => cx.notify(),
-            InputEvent::Cancel => {
-                this.filter.update(cx, |f, cx| f.set_text("", cx));
-                window.focus(&this.focus);
-            }
-            InputEvent::Submit => {
-                // Enter opens the first match.
-                if let Some(target) = this.first_filter_match(cx) {
-                    this.navigate(target, window, cx);
+        let filter = cx.new(|cx| TextInput::new(cx, "搜索"));
+        let mut subscriptions = vec![cx.subscribe_in(
+            &filter,
+            window,
+            |this, _, event: &InputEvent, window, cx| match event {
+                InputEvent::Changed => cx.notify(),
+                InputEvent::Cancel => {
+                    this.filter.update(cx, |f, cx| f.set_text("", cx));
+                    window.focus(&this.focus);
                 }
-            }
-        })];
+                InputEvent::Submit => {
+                    // Enter opens the first match.
+                    if let Some(target) = this.first_filter_match(cx) {
+                        this.navigate(target, window, cx);
+                    }
+                }
+            },
+        )];
         subscriptions.push(cx.observe_window_appearance(window, |_, window, cx| {
             super::theme::apply(window, cx);
             cx.notify();
@@ -501,7 +521,10 @@ impl Root {
         let updates = cx.spawn(async move |this, cx| {
             while rx.changed().await.is_ok() {
                 let next = rx.borrow_and_update().clone();
-                if this.update(cx, |this, cx| this.apply_snapshot(next, cx)).is_err() {
+                if this
+                    .update(cx, |this, cx| this.apply_snapshot(next, cx))
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -511,8 +534,13 @@ impl Root {
         // copied there lands here (see fleet::clipboard).
         let clipboard_out = cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(Duration::from_millis(400)).await;
-                if this.update(cx, |this, cx| this.watch_clipboard(cx)).is_err() {
+                cx.background_executor()
+                    .timer(Duration::from_millis(400))
+                    .await;
+                if this
+                    .update(cx, |this, cx| this.watch_clipboard(cx))
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -522,7 +550,10 @@ impl Root {
             loop {
                 match copied_there.recv().await {
                     Ok(text) => {
-                        if this.update(cx, |this, cx| this.paste_copied_there(text, cx)).is_err() {
+                        if this
+                            .update(cx, |this, cx| this.paste_copied_there(text, cx))
+                            .is_err()
+                        {
                             break;
                         }
                     }
@@ -535,7 +566,11 @@ impl Root {
             loop {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
                 let alive = this.update(cx, |this, cx| {
-                    if this.notice.as_ref().is_some_and(|n| n.at.elapsed() > Duration::from_secs(6)) {
+                    if this
+                        .notice
+                        .as_ref()
+                        .is_some_and(|n| n.at.elapsed() > Duration::from_secs(6))
+                    {
                         this.notice = None;
                     }
                     this.record_pulse();
@@ -546,40 +581,61 @@ impl Root {
                 }
             }
         });
-        // The window really closing, on Linux: what it comes back to, and shares
-        // end (nobody could let a guest in).
-        subscriptions.push(cx.observe_window_bounds(window, |this, window, _| this.bounds = Some(window.window_bounds())));
+        // The window really closing, on Linux: what it comes back to.
+        subscriptions.push(cx.observe_window_bounds(window, |this, window, _| {
+            this.bounds = Some(window.window_bounds())
+        }));
         subscriptions.push(cx.on_release(|this: &mut Root, _| {
-            crate::share::host::stop_all();
-            let left = Left { route: this.route.clone(), back: std::mem::take(&mut this.back), forward: std::mem::take(&mut this.forward), collapsed: std::mem::take(&mut this.collapsed), bounds: this.bounds };
+            let left = Left {
+                route: this.route.clone(),
+                back: std::mem::take(&mut this.back),
+                forward: std::mem::take(&mut this.forward),
+                collapsed: std::mem::take(&mut this.collapsed),
+                bounds: this.bounds,
+            };
             *super::left_as_it_was().lock().unwrap() = Some(left);
         }));
 
-        // The machine page's "Open a port": a number, then Return.
-        let port_input = cx.new(|cx| TextInput::new(cx, "Port, e.g. 3000"));
-        subscriptions.push(cx.subscribe_in(&port_input, window, |this, input, e: &InputEvent, _, cx| {
-            if *e != InputEvent::Submit {
-                return;
-            }
-            let text = input.read(cx).text().trim().trim_start_matches(':').to_string();
-            let Route::Machine(machine) = this.route.clone() else { return };
-            match text.parse::<u16>() {
-                Ok(port) if port > 0 => {
-                    input.update(cx, |i, cx| i.set_text("", cx));
-                    this.open_port(&machine, port, None, true, cx);
+        // The machine page's "打开端口": a number, then Return.
+        let port_input = cx.new(|cx| TextInput::new(cx, "端口，例如 3000"));
+        subscriptions.push(cx.subscribe_in(
+            &port_input,
+            window,
+            |this, input, e: &InputEvent, _, cx| {
+                if *e != InputEvent::Submit {
+                    return;
                 }
-                _ => this.notify_user(format!("\"{text}\" isn't a port number."), true, cx),
-            }
-        }));
+                let text = input
+                    .read(cx)
+                    .text()
+                    .trim()
+                    .trim_start_matches(':')
+                    .to_string();
+                let Route::Machine(machine) = this.route.clone() else {
+                    return;
+                };
+                match text.parse::<u16>() {
+                    Ok(port) if port > 0 => {
+                        input.update(cx, |i, cx| i.set_text("", cx));
+                        this.open_port(&machine, port, None, true, cx);
+                    }
+                    _ => this.notify_user(format!("“{text}”不是有效的端口号。"), true, cx),
+                }
+            },
+        ));
         // The editors' own icons, for the menu of editors (made once, off the main thread).
         std::thread::spawn(crate::fleet::editor::warm_icons);
         // The Run page's command: Return runs it.
-        let run_input = cx.new(|cx| TextInput::new(cx, "A command, e.g. df -h /").mono());
-        subscriptions.push(cx.subscribe_in(&run_input, window, |this, _, e: &InputEvent, _, cx| {
-            if *e == InputEvent::Submit {
-                this.start_run(cx);
-            }
-        }));
+        let run_input = cx.new(|cx| TextInput::new(cx, "命令，例如 df -h /").mono());
+        subscriptions.push(cx.subscribe_in(
+            &run_input,
+            window,
+            |this, _, e: &InputEvent, _, cx| {
+                if *e == InputEvent::Submit {
+                    this.start_run(cx);
+                }
+            },
+        ));
         let mut ws = Root {
             engine,
             snapshot,
@@ -606,7 +662,10 @@ impl Root {
             heads_up_open: false,
             last_pulse: None,
             content_width: 1000.,
-            sidebar_width: cx.global::<super::theme::Appearance>().sidebar_width.clamp(SIDEBAR_MIN, SIDEBAR_MAX),
+            sidebar_width: cx
+                .global::<super::theme::Appearance>()
+                .sidebar_width
+                .clamp(SIDEBAR_MIN, SIDEBAR_MAX),
             sidebar_indent: std::cell::Cell::new(0.),
             sidebar_resizing: false,
             sidebar_hidden: cx.global::<super::theme::Appearance>().sidebar_hidden,
@@ -620,8 +679,17 @@ impl Root {
             split: Default::default(),
             logs: HashMap::new(),
             service_pages: HashMap::new(),
-            panes: cx.global::<super::theme::Appearance>().panes.iter().filter_map(|t| super::panes::Panes::decode(t)).filter(|p| p.ids().len() > 1).collect(),
-            split_ratio: cx.global::<super::theme::Appearance>().split_ratio.clamp(0.2, 0.8),
+            panes: cx
+                .global::<super::theme::Appearance>()
+                .panes
+                .iter()
+                .filter_map(|t| super::panes::Panes::decode(t))
+                .filter(|p| p.ids().len() > 1)
+                .collect(),
+            split_ratio: cx
+                .global::<super::theme::Appearance>()
+                .split_ratio
+                .clamp(0.2, 0.8),
             split_resizing: false,
             machine_git: Default::default(),
             git_fixing: Default::default(),
@@ -651,12 +719,10 @@ impl Root {
             box_ui: super::boxes::BoxUi::default(),
             handing_off: Default::default(),
             demo_badge: true,
-            clipboard_seen: ClipboardSeen { count: super::pasteboard_state().map(|s| s.0).unwrap_or(0), ..Default::default() },
-            shares: Vec::new(),
-            knocks_seen: HashSet::new(),
-            joined: Vec::new(),
-            joined_count: 0,
-            pending_join: None,
+            clipboard_seen: ClipboardSeen {
+                count: super::pasteboard_state().map(|s| s.0).unwrap_or(0),
+                ..Default::default()
+            },
             bounds: None,
             _tasks: vec![updates, ticker, clipboard_out, clipboard_in],
             _subscriptions: subscriptions,
@@ -674,16 +740,6 @@ impl Root {
             }
         });
         ws._tasks.push(watch);
-        // Shares: guests knocking, coming and going.
-        let mut shares = crate::share::host::subscribe();
-        let sharing = cx.spawn(async move |this, cx| {
-            while shares.changed().await.is_ok() {
-                if this.update(cx, |this, cx| this.shares_changed(cx)).is_err() {
-                    break;
-                }
-            }
-        });
-        ws._tasks.push(sharing);
         ws
     }
 
@@ -705,8 +761,6 @@ impl Root {
         for view in self.all_desktops() {
             view.update(cx, |view, _| view.pause());
         }
-        // Nobody could let a guest in or see who's there.
-        crate::share::host::stop_all();
     }
 
     /// The window is back (see `ui::show_main_window`).
@@ -717,48 +771,80 @@ impl Root {
         cx.notify();
     }
 
-    /// The desktops of this window: machines', and ones shared with you.
+    /// The machine desktops open in this window.
     fn all_desktops(&self) -> Vec<Entity<super::desktop::DesktopView>> {
-        self.desktops.values().chain(self.joined.iter().filter_map(|j| j.desktop.as_ref())).cloned().collect()
+        self.desktops.values().cloned().collect()
     }
 
     fn apply_snapshot(&mut self, snapshot: Arc<Snapshot>, cx: &mut Context<Self>) {
         // Keep the activity log pinned to the bottom while output streams in.
         let selected = self.selected_operation_id_in(&snapshot);
-        let len = selected.and_then(|id| snapshot.operations.iter().find(|o| o.id == id)).map(|o| o.log.len()).unwrap_or(0);
+        let len = selected
+            .and_then(|id| snapshot.operations.iter().find(|o| o.id == id))
+            .map(|o| o.log.len())
+            .unwrap_or(0);
         if len != self.activity_seen_len {
             self.activity_seen_len = len;
             self.activity_scroll.scroll_to_bottom();
         }
         self.announce_notices(&snapshot);
         // Terminals of sessions that ended go away (one without the agent stops with its terminal).
-        self.terminals.retain(|id, _| snapshot.sessions.iter().any(|s| &s.id == id));
+        self.terminals
+            .retain(|id, _| snapshot.sessions.iter().any(|s| &s.id == id));
         // A session that ended may have changed git or the GitHub CLI there (the
         // sign-in terminal does): the machine's Git card looks again when shown.
-        for s in self.snapshot.sessions.iter().filter(|s| !snapshot.sessions.iter().any(|n| n.id == s.id)) {
+        for s in self
+            .snapshot
+            .sessions
+            .iter()
+            .filter(|s| !snapshot.sessions.iter().any(|n| n.id == s.id))
+        {
             self.machine_git.remove(&s.machine_id);
         }
         // Looking at a session that just closed: back to its machine (a box's: the boxes).
         if let Route::Session(id) = self.route.clone() {
-            let gone = !snapshot.sessions.iter().any(|s| s.id == id) && self.snapshot.sessions.iter().any(|s| s.id == id);
+            let gone = !snapshot.sessions.iter().any(|s| s.id == id)
+                && self.snapshot.sessions.iter().any(|s| s.id == id);
             if gone {
                 // In a split: the pane next to it.
-                let next = self.panes.iter().find(|p| p.contains(&id)).and_then(|p| p.ids().into_iter().find(|x| *x != id && snapshot.sessions.iter().any(|s| s.id == *x)).map(str::to_string));
-                let of_box = self.snapshot.sessions.iter().find(|s| s.id == id).and_then(|s| s.box_id.clone());
+                let next = self.panes.iter().find(|p| p.contains(&id)).and_then(|p| {
+                    p.ids()
+                        .into_iter()
+                        .find(|x| *x != id && snapshot.sessions.iter().any(|s| s.id == *x))
+                        .map(str::to_string)
+                });
+                let of_box = self
+                    .snapshot
+                    .sessions
+                    .iter()
+                    .find(|s| s.id == id)
+                    .and_then(|s| s.box_id.clone());
                 match (next, of_box) {
                     (Some(next), _) => self.route = Route::Session(next),
                     (None, Some(b)) => match snapshot.boxes.iter().find(|x| x.id == b) {
                         // A shell in a box that's still running: back to its agent.
-                        Some(b) if b.state != "paused" && b.session_id.as_ref().is_some_and(|s| *s != id) => self.route = Route::Session(b.session_id.clone().unwrap_or_default()),
+                        Some(b)
+                            if b.state != "paused"
+                                && b.session_id.as_ref().is_some_and(|s| *s != id) =>
+                        {
+                            self.route = Route::Session(b.session_id.clone().unwrap_or_default())
+                        }
                         // It paused (quiet, or its agent quit).
                         Some(b) if b.state == "paused" => {
                             let name = b.name.clone();
                             self.show(Route::Boxes, cx);
-                            self.notify_user(format!("{name} paused. Resume it to pick up where it left off."), false, cx);
+                            self.notify_user(
+                                format!("{name} 已暂停。恢复后可从上次位置继续。"),
+                                false,
+                                cx,
+                            );
                         }
                         _ => self.show(Route::Boxes, cx),
                     },
-                    (None, None) => self.show(Route::Machine(id.split('/').next().unwrap_or_default().to_string()), cx),
+                    (None, None) => self.show(
+                        Route::Machine(id.split('/').next().unwrap_or_default().to_string()),
+                        cx,
+                    ),
                 }
                 self.refocus = true;
             }
@@ -767,7 +853,11 @@ impl Root {
         // Favorites of machines that are gone (removed, destroyed) go too. Not
         // while the list is empty: that's before config.toml has been read.
         let favorites = &cx.global::<super::theme::Appearance>().favorite_machines;
-        if !snapshot.machines.is_empty() && favorites.iter().any(|f| !snapshot.machines.iter().any(|m| &m.id == f)) {
+        if !snapshot.machines.is_empty()
+            && favorites
+                .iter()
+                .any(|f| !snapshot.machines.iter().any(|m| &m.id == f))
+        {
             let ids: Vec<String> = snapshot.machines.iter().map(|m| m.id.clone()).collect();
             super::theme::remember(cx, |a| a.favorite_machines.retain(|f| ids.contains(f)));
         }
@@ -797,7 +887,10 @@ impl Root {
         if self.pulse.len() == PULSE_SAMPLES {
             self.pulse.pop_front();
         }
-        self.pulse.push_back(PulseSample { working: c.working, online: c.working + c.idle });
+        self.pulse.push_back(PulseSample {
+            working: c.working,
+            online: c.working + c.idle,
+        });
     }
 
     // -----------------------------------------------------------------------
@@ -852,7 +945,9 @@ impl Root {
         // A desktop streams only while it's shown: its page, or beside a session.
         let showing = match &self.route {
             Route::Desktop(id) => Some(id.clone()),
-            Route::Session(sid) if self.page_split(sid).is_some() => sid.split('/').next().map(str::to_string),
+            Route::Session(sid) if self.page_split(sid).is_some() => {
+                sid.split('/').next().map(str::to_string)
+            }
             _ => None,
         };
         // Desktops in the sidebar keep streaming, so going back is instant.
@@ -860,7 +955,8 @@ impl Root {
             self.pin_desktop(&id, cx);
         }
         let pinned = cx.global::<super::theme::Appearance>().desktops.clone();
-        self.desktops.retain(|id, _| Some(id) == showing.as_ref() || pinned.contains(id));
+        self.desktops
+            .retain(|id, _| Some(id) == showing.as_ref() || pinned.contains(id));
         if let (Some(id), Route::Session(_)) = (&showing, &self.route) {
             if !self.desktops.contains_key(id) {
                 let (engine, mid) = (self.engine.clone(), id.clone());
@@ -874,7 +970,13 @@ impl Root {
             Route::Session(id) => self.open_terminal(&id, window, cx),
             Route::Desktop(id) => {
                 let engine = self.engine.clone();
-                let view = self.desktops.entry(id.clone()).or_insert_with(|| cx.new(|cx| super::desktop::DesktopView::new(engine, id, window, cx))).clone();
+                let view = self
+                    .desktops
+                    .entry(id.clone())
+                    .or_insert_with(|| {
+                        cx.new(|cx| super::desktop::DesktopView::new(engine, id, window, cx))
+                    })
+                    .clone();
                 window.focus(&view.focus_handle(cx));
             }
             Route::Logs(id) => {
@@ -884,31 +986,45 @@ impl Root {
             Route::Services(id) => {
                 if !self.service_pages.contains_key(&id) {
                     let engine = self.engine.clone();
-                    let view = cx.new(|cx| super::services::ServicesView::new(engine, id.clone(), window, cx));
+                    let view = cx.new(|cx| {
+                        super::services::ServicesView::new(engine, id.clone(), window, cx)
+                    });
                     // Its Logs buttons: that log in the machine's log viewer.
                     let machine = id.clone();
-                    let sub = cx.subscribe_in(&view, window, move |this, _, e: &super::services::ServicesEvent, window, cx| match e {
-                        super::services::ServicesEvent::Editor(path, at) => this.pick_editor(&machine, path, *at, cx),
-                        // A Compose service's port: open here, in the browser.
-                        super::services::ServicesEvent::Port(port) => this.open_port(&machine, *port, None, true, cx),
-                        super::services::ServicesEvent::Logs(source) => {
-                            let logs = this.logs_view(&machine, window, cx);
-                            logs.update(cx, |v, cx| v.show_source(source.clone(), window, cx));
-                            this.navigate(Route::Logs(machine.clone()), window, cx);
-                        }
-                        // A container's shell, an editor on a compose file: a terminal session.
-                        super::services::ServicesEvent::Terminal { cwd, command, title } => {
-                            let req = crate::fleet::sessions::StartSession {
-                                machine_id: machine.clone(),
-                                agent: "shell".into(),
-                                cwd: cwd.clone(),
-                                title: Some(title.clone()),
-                                command: Some(command.clone()),
-                                ..Default::default()
-                            };
-                            this.start_session(req, window, cx);
-                        }
-                    });
+                    let sub = cx.subscribe_in(
+                        &view,
+                        window,
+                        move |this, _, e: &super::services::ServicesEvent, window, cx| match e {
+                            super::services::ServicesEvent::Editor(path, at) => {
+                                this.pick_editor(&machine, path, *at, cx)
+                            }
+                            // A Compose service's port: open here, in the browser.
+                            super::services::ServicesEvent::Port(port) => {
+                                this.open_port(&machine, *port, None, true, cx)
+                            }
+                            super::services::ServicesEvent::Logs(source) => {
+                                let logs = this.logs_view(&machine, window, cx);
+                                logs.update(cx, |v, cx| v.show_source(source.clone(), window, cx));
+                                this.navigate(Route::Logs(machine.clone()), window, cx);
+                            }
+                            // A container's shell, an editor on a compose file: a terminal session.
+                            super::services::ServicesEvent::Terminal {
+                                cwd,
+                                command,
+                                title,
+                            } => {
+                                let req = crate::fleet::sessions::StartSession {
+                                    machine_id: machine.clone(),
+                                    agent: "shell".into(),
+                                    cwd: cwd.clone(),
+                                    title: Some(title.clone()),
+                                    command: Some(command.clone()),
+                                    ..Default::default()
+                                };
+                                this.start_session(req, window, cx);
+                            }
+                        },
+                    );
                     self._subscriptions.push(sub);
                     self.service_pages.insert(id.clone(), view);
                 }
@@ -941,12 +1057,21 @@ impl Root {
                 }
             }
             // "schedule" or "schedule:<machine>": the New schedule dialog.
-            "schedule" => self.show_schedule_dialog((!arg.is_empty()).then(|| arg.to_string()), window, cx),
+            "schedule" => {
+                self.show_schedule_dialog((!arg.is_empty()).then(|| arg.to_string()), window, cx)
+            }
             "run-big" => self.run_expanded = Some(arg.to_string()),
             // The menu of editors, for "<machine>@<folder>".
             "editors" => {
                 let (machine, path) = arg.split_once('@').unwrap_or((arg, "~"));
-                self.open_menu(super::menu::MenuTarget::Editors { machine: machine.into(), path: path.into() }, gpui::point(px(700.), px(150.)), cx);
+                self.open_menu(
+                    super::menu::MenuTarget::Editors {
+                        machine: machine.into(),
+                        path: path.into(),
+                    },
+                    gpui::point(px(700.), px(150.)),
+                    cx,
+                );
             }
             "run" => {
                 self.navigate(Route::Run, window, cx);
@@ -957,8 +1082,17 @@ impl Root {
                     if self.engine.demo_world().is_some() {
                         let task = cx.spawn(async move |this, cx| {
                             for _ in 0..100 {
-                                cx.background_executor().timer(std::time::Duration::from_millis(100)).await;
-                                let ready = this.update(cx, |this, _| this.snapshot.machines.iter().all(|m| m.is_down() || m.probe.is_some())).unwrap_or(true);
+                                cx.background_executor()
+                                    .timer(std::time::Duration::from_millis(100))
+                                    .await;
+                                let ready = this
+                                    .update(cx, |this, _| {
+                                        this.snapshot
+                                            .machines
+                                            .iter()
+                                            .all(|m| m.is_down() || m.probe.is_some())
+                                    })
+                                    .unwrap_or(true);
                                 if ready {
                                     break;
                                 }
@@ -990,8 +1124,18 @@ impl Root {
             "session" => self.navigate(Route::Session(arg.into()), window, cx),
             // "new-session:<machine>", or "new-session:<machine>@<folder>".
             "new-session" => match arg.split_once('@') {
-                Some((m, folder)) => self.show_new_session_prefilled(Some(m.to_string()), Some(folder.to_string()), Default::default(), window, cx),
-                None => self.show_new_session(Some(arg.to_string()).filter(|a| !a.is_empty()), window, cx),
+                Some((m, folder)) => self.show_new_session_prefilled(
+                    Some(m.to_string()),
+                    Some(folder.to_string()),
+                    Default::default(),
+                    window,
+                    cx,
+                ),
+                None => self.show_new_session(
+                    Some(arg.to_string()).filter(|a| !a.is_empty()),
+                    window,
+                    cx,
+                ),
             },
             // An issue or pull request handed to an agent: "fix:owner/name#12", in a new
             // workspace "fix-ws:...", or an issue in a box "fix-box:...".
@@ -1002,7 +1146,13 @@ impl Root {
                         "fix-box" => super::github::Handoff::Box,
                         _ => super::github::Handoff::Session,
                     };
-                    self.gh_item_to_agent(repo.to_string(), n.parse().unwrap_or(0), how, window, cx);
+                    self.gh_item_to_agent(
+                        repo.to_string(),
+                        n.parse().unwrap_or(0),
+                        how,
+                        window,
+                        cx,
+                    );
                 }
             }
             "sidebar" if arg == "hidden" => {
@@ -1046,7 +1196,9 @@ impl Root {
                 self.open_settings_tab(tab, window, cx);
                 if arg == "icons" {
                     cx.spawn(async move |this, cx| {
-                        cx.background_executor().timer(Duration::from_millis(400)).await;
+                        cx.background_executor()
+                            .timer(Duration::from_millis(400))
+                            .await;
                         let _ = this.update(cx, |this, cx| {
                             if let Some(p) = &this.settings {
                                 p.read(cx).scroll.scroll_to_bottom();
@@ -1073,24 +1225,44 @@ impl Root {
             // "rename:<machine-id>", and "rename-session:<session-id>" (the first session without one).
             "rename" => self.show_rename(RenameTarget::Machine(arg.into()), window, cx),
             "rename-session" => {
-                let id = if arg.is_empty() { self.snapshot.sessions.first().map(|x| x.id.clone()) } else { Some(arg.to_string()) };
+                let id = if arg.is_empty() {
+                    self.snapshot.sessions.first().map(|x| x.id.clone())
+                } else {
+                    Some(arg.to_string())
+                };
                 if let Some(id) = id {
                     self.show_rename(RenameTarget::Session(id), window, cx)
                 }
             }
-            "menu" => self.open_menu(super::menu::MenuTarget::Machine(arg.into()), gpui::point(px(260.), px(160.)), cx),
+            "menu" => self.open_menu(
+                super::menu::MenuTarget::Machine(arg.into()),
+                gpui::point(px(260.), px(160.)),
+                cx,
+            ),
             // A session's Actions menu, under its header's button (for screenshots).
-            "session-actions" => self.open_menu(super::menu::MenuTarget::SessionActions(arg.into()), gpui::point(px(1080.), px(120.)), cx),
+            "session-actions" => self.open_menu(
+                super::menu::MenuTarget::SessionActions(arg.into()),
+                gpui::point(px(1080.), px(120.)),
+                cx,
+            ),
             // Without the demo's badge (for screenshots).
             "badge" if arg == "off" => self.demo_badge = false,
             // A session's Hand off menu, under its button; "move:<session>@<machine>" the Move dialog (for screenshots).
-            "handoff" => self.open_menu(super::menu::MenuTarget::Handoff(arg.into()), gpui::point(px(1190.), px(120.)), cx),
+            "handoff" => self.open_menu(
+                super::menu::MenuTarget::Handoff(arg.into()),
+                gpui::point(px(1190.), px(120.)),
+                cx,
+            ),
             "move" => {
                 if let Some((session, machine)) = arg.split_once('@') {
                     self.show_move_dialog(session, machine.to_string(), window, cx);
                 }
             }
-            "runner-menu" => self.open_menu(super::menu::MenuTarget::Runner(arg.into()), gpui::point(px(200.), px(560.)), cx),
+            "runner-menu" => self.open_menu(
+                super::menu::MenuTarget::Runner(arg.into()),
+                gpui::point(px(200.), px(560.)),
+                cx,
+            ),
             "favorite" => self.set_favorite_machine(arg, true, cx),
             // The palette with this text typed: "palette:" (places), "palette:>set" (commands).
             "palette" => self.open_palette_with(arg, window, cx),
@@ -1102,11 +1274,17 @@ impl Root {
             // "vm" or "vm:<host>": the New VM dialog.
             "vm" => self.show_vm_dialog((!arg.is_empty()).then(|| arg.to_string()), window, cx),
             // An icon style ("icons:tiles"), for screenshots.
-            "icons" => super::theme::update_appearance(window, cx, |a, _| a.icon_style = arg.into()),
+            "icons" => {
+                super::theme::update_appearance(window, cx, |a, _| a.icon_style = arg.into())
+            }
             // The first queued job's menu.
             "job-menu" => {
                 if let Some(id) = self.snapshot.jobs.queued.first().map(|j| j.id) {
-                    self.open_menu(super::menu::MenuTarget::Job(id), gpui::point(px(900.), px(150.)), cx)
+                    self.open_menu(
+                        super::menu::MenuTarget::Job(id),
+                        gpui::point(px(900.), px(150.)),
+                        cx,
+                    )
                 }
             }
             // "copy:<from>", or "copy:<from>[@<folder>]><to>:<file>+<file>" with files picked (for screenshots).
@@ -1114,11 +1292,26 @@ impl Root {
                 Some((from, rest)) => {
                     let (from, from_dir) = from.split_once('@').unwrap_or((from, "~"));
                     let (to, files) = rest.split_once(':').unwrap_or((rest, ""));
-                    let selected = files.split('+').filter(|f| !f.is_empty()).map(String::from).collect();
-                    let start = super::files::CopyStart { from: from.into(), from_dir: from_dir.into(), selected, to: to.into(), to_dir: "~".into() };
+                    let selected = files
+                        .split('+')
+                        .filter(|f| !f.is_empty())
+                        .map(String::from)
+                        .collect();
+                    let start = super::files::CopyStart {
+                        from: from.into(),
+                        from_dir: from_dir.into(),
+                        selected,
+                        to: to.into(),
+                        to_dir: "~".into(),
+                    };
                     self.show_copy_files(None, Some(start), window, cx)
                 }
-                None => self.show_copy_files(Some(arg.to_string()).filter(|a| !a.is_empty()), None, window, cx),
+                None => self.show_copy_files(
+                    Some(arg.to_string()).filter(|a| !a.is_empty()),
+                    None,
+                    window,
+                    cx,
+                ),
             },
             "logs" => {
                 self.navigate(Route::Runner(arg.into()), window, cx);
@@ -1126,40 +1319,43 @@ impl Root {
                 let runner = arg.to_string();
                 let task = cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(Duration::from_secs(3)).await;
-                    let _ = this.update(cx, |this, cx| this.runner_action(&runner, RunnerAction::Logs, cx));
+                    let _ = this.update(cx, |this, cx| {
+                        this.runner_action(&runner, RunnerAction::Logs, cx)
+                    });
                 });
                 self._tasks.push(task);
             }
             "activity" => self.show(Route::Activity, cx),
             "about" => self.navigate(Route::About, window, cx),
-            // A share link, in the Join dialog.
-            "join" => {
-                self.show_join((!arg.is_empty()).then(|| arg.to_string()), window, cx);
-            }
-            // A share link, joined right away (for screenshots).
-            "join-go" => {
-                let dialog = self.show_join(Some(arg.to_string()), window, cx);
-                dialog.update(cx, |d, cx| d.join(cx));
-            }
-            // The Share dialog for a session.
-            "share" => self.show_share(arg, window, cx),
             // "desktop:<machine>", or "desktop:<machine>@<display>" for one of its displays.
             "desktop" => match arg.split_once('@') {
-                Some((machine, display)) => self.show_display(machine.into(), Some(display.into()), window, cx),
+                Some((machine, display)) => {
+                    self.show_display(machine.into(), Some(display.into()), window, cx)
+                }
                 None => self.navigate(Route::Desktop(arg.into()), window, cx),
             },
             "desktop-window" => {
-                let name = self.snapshot.machines.iter().find(|m| m.id == arg).map(|m| m.name.clone()).unwrap_or_else(|| arg.to_string());
+                let name = self
+                    .snapshot
+                    .machines
+                    .iter()
+                    .find(|m| m.id == arg)
+                    .map(|m| m.name.clone())
+                    .unwrap_or_else(|| arg.to_string());
                 super::desktop::open_window(self.engine.clone(), arg.to_string(), None, name, cx);
             }
             // Sessions split into panes: "panes:r(<id>+d(<id>+<id>))" (`+` for
             // the layout's commas, which separate views).
             "panes" => {
-                if let Some(layout) = super::panes::Panes::decode(&arg.replace('+', ",")).filter(|p| p.ids().len() > 1) {
+                if let Some(layout) = super::panes::Panes::decode(&arg.replace('+', ","))
+                    .filter(|p| p.ids().len() > 1)
+                {
                     let first = layout.ids()[0].to_string();
-                    self.panes.retain(|p| !layout.ids().iter().any(|id| p.contains(id)));
+                    self.panes
+                        .retain(|p| !layout.ids().iter().any(|id| p.contains(id)));
                     self.panes.push(layout);
-                    let saved: Vec<String> = self.panes.iter().map(super::panes::Panes::encode).collect();
+                    let saved: Vec<String> =
+                        self.panes.iter().map(super::panes::Panes::encode).collect();
                     super::theme::remember(cx, |a| a.panes = saved);
                     self.navigate(Route::Session(first), window, cx);
                 }
@@ -1169,7 +1365,13 @@ impl Root {
                 let (machine, what) = arg.split_once('@').unwrap_or((arg, ""));
                 self.navigate(Route::Logs(machine.into()), window, cx);
                 if let Some(project) = what.strip_prefix("compose/") {
-                    let source = crate::fleet::logs::LogSource { kind: "compose".into(), target: project.into(), name: project.into(), project: Some(project.into()), ..Default::default() };
+                    let source = crate::fleet::logs::LogSource {
+                        kind: "compose".into(),
+                        target: project.into(),
+                        name: project.into(),
+                        project: Some(project.into()),
+                        ..Default::default()
+                    };
                     let view = self.logs_view(machine, window, cx);
                     view.update(cx, |v, cx| v.show_source(source, window, cx));
                 }
@@ -1206,7 +1408,11 @@ impl Root {
                 self.navigate(Route::Session(arg.into()), window, cx);
             }
             "github" => match arg.split_once('#') {
-                Some((repo, n)) => self.navigate(Route::GithubItem(repo.into(), n.parse().unwrap_or(0)), window, cx),
+                Some((repo, n)) => self.navigate(
+                    Route::GithubItem(repo.into(), n.parse().unwrap_or(0)),
+                    window,
+                    cx,
+                ),
                 None if !arg.is_empty() => self.navigate(Route::GithubRepo(arg.into()), window, cx),
                 None => self.navigate(Route::Github, window, cx),
             },
@@ -1229,12 +1435,20 @@ impl Root {
                 if let Some(p) = super::themes::find(&id) {
                     let dark = p.dark;
                     super::theme::update_appearance(window, cx, |a, _| {
-                        if dark { a.dark = id.clone() } else { a.light = id.clone() }
-                        a.mode = if dark { super::theme::Mode::Dark } else { super::theme::Mode::Light };
+                        if dark {
+                            a.dark = id.clone()
+                        } else {
+                            a.light = id.clone()
+                        }
+                        a.mode = if dark {
+                            super::theme::Mode::Dark
+                        } else {
+                            super::theme::Mode::Light
+                        };
                     });
                 }
             }
-            _ => tracing::warn!("unknown view {view:?}"),
+            _ => tracing::warn!("未知视图 {view:?}"),
         }
     }
 
@@ -1244,8 +1458,17 @@ impl Root {
         task.detach();
     }
 
-    pub(super) fn notify_user(&mut self, text: impl Into<SharedString>, error: bool, cx: &mut Context<Self>) {
-        self.notice = Some(Notice { text: text.into(), error, at: Instant::now() });
+    pub(super) fn notify_user(
+        &mut self,
+        text: impl Into<SharedString>,
+        error: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.notice = Some(Notice {
+            text: text.into(),
+            error,
+            at: Instant::now(),
+        });
         cx.notify();
     }
 
@@ -1255,8 +1478,8 @@ impl Root {
             return;
         }
         match self.gh_login_machine() {
-            Some(id) => self.gh_cli_run(&id, args, "GitHub access", window, cx),
-            None => self.notify_user(format!("Run `gh {args}` in a terminal."), true, cx),
+            Some(id) => self.gh_cli_run(&id, args, "GitHub 访问权限", window, cx),
+            None => self.notify_user(format!("请在终端中运行 `gh {args}`。"), true, cx),
         }
     }
 
@@ -1269,16 +1492,28 @@ impl Root {
     }
 
     /// Settings, on one of its tabs.
-    pub(super) fn open_settings_tab(&mut self, tab: super::settings::SettingsTab, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_settings_tab(
+        &mut self,
+        tab: super::settings::SettingsTab,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.navigate(Route::Settings, window, cx);
         if let Some(s) = &self.settings {
             s.update(cx, |s, cx| s.show_tab(tab, cx));
         }
     }
 
-    pub(super) fn run_attention_action(&mut self, action: &Action, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn run_attention_action(
+        &mut self,
+        action: &Action,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match action.kind.as_str() {
-            "settings" if action.target.as_deref() == Some("github") => self.open_github_settings(window, cx),
+            "settings" if action.target.as_deref() == Some("github") => {
+                self.open_github_settings(window, cx)
+            }
             "settings" => self.navigate(Route::Settings, window, cx),
             "gh-sign-in" => window.dispatch_action(Box::new(SignInGitHub), cx),
             "gh-command" => {
@@ -1310,12 +1545,23 @@ impl Root {
     // -----------------------------------------------------------------------
     // Commands shared by pages
 
-    pub(super) fn show_install_dialog(&mut self, machine_id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_install_dialog(
+        &mut self,
+        machine_id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.show_install_dialog_with(machine_id, &[], window, cx);
     }
 
     /// The Install dialog with extra labels filled in (for a job that needs them).
-    pub(super) fn show_install_dialog_with(&mut self, machine_id: &str, labels: &[String], window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_install_dialog_with(
+        &mut self,
+        machine_id: &str,
+        labels: &[String],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let engine = self.engine.clone();
         let snapshot = self.snapshot.clone();
         let machine_id = machine_id.to_string();
@@ -1328,47 +1574,101 @@ impl Root {
             d
         });
         self.show_modal(Modal::Install(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
     /// The Copy files dialog. Without a start: from this computer to `machine`
     /// (or the other way round when `machine` is this computer).
-    pub(super) fn show_copy_files(&mut self, machine: Option<String>, start: Option<super::files::CopyStart>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_copy_files(
+        &mut self,
+        machine: Option<String>,
+        start: Option<super::files::CopyStart>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let s = &self.snapshot;
         let local = s.machines.iter().find(|m| m.local).map(|m| m.id.clone());
         let start = start.or_else(|| {
-            let target = machine.clone().or_else(|| s.machines.iter().find(|m| !m.local && !m.host.is_empty()).map(|m| m.id.clone()))?;
+            let target = machine.clone().or_else(|| {
+                s.machines
+                    .iter()
+                    .find(|m| !m.local && !m.host.is_empty())
+                    .map(|m| m.id.clone())
+            })?;
             let (from, to) = match &local {
-                Some(l) if *l == target => (l.clone(), s.machines.iter().find(|m| !m.local && !m.host.is_empty()).map(|m| m.id.clone()).unwrap_or_else(|| l.clone())),
+                Some(l) if *l == target => (
+                    l.clone(),
+                    s.machines
+                        .iter()
+                        .find(|m| !m.local && !m.host.is_empty())
+                        .map(|m| m.id.clone())
+                        .unwrap_or_else(|| l.clone()),
+                ),
                 Some(l) => (l.clone(), target),
                 None => (target.clone(), target),
             };
-            Some(super::files::CopyStart { from, from_dir: "~".into(), selected: Vec::new(), to, to_dir: "~".into() })
+            Some(super::files::CopyStart {
+                from,
+                from_dir: "~".into(),
+                selected: Vec::new(),
+                to,
+                to_dir: "~".into(),
+            })
         });
         let Some(start) = start else {
-            self.notify_user("Add a machine first.", true, cx);
+            self.notify_user("请先添加机器。", true, cx);
             return;
         };
         let engine = self.engine.clone();
         let dialog = cx.new(|cx| super::files::CopyDialog::new(engine, start, window, cx));
         self.show_modal(Modal::Copy(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
     /// Files dropped from the Finder on a machine: copy them there.
-    pub(super) fn copy_dropped(&mut self, machine_id: &str, paths: &[std::path::PathBuf], window: &mut Window, cx: &mut Context<Self>) {
-        let Some(local) = self.snapshot.machines.iter().find(|m| m.local).map(|m| m.id.clone()) else {
-            self.notify_user("Add this computer to Muxin (host \"local\") to copy files from it.", true, cx);
+    pub(super) fn copy_dropped(
+        &mut self,
+        machine_id: &str,
+        paths: &[std::path::PathBuf],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(local) = self
+            .snapshot
+            .machines
+            .iter()
+            .find(|m| m.local)
+            .map(|m| m.id.clone())
+        else {
+            self.notify_user(
+                "请先将此电脑添加为 KStudio 机器（主机为 `local`），才能从中复制文件。",
+                true,
+                cx,
+            );
             return;
         };
-        let Some(dir) = paths.first().and_then(|p| p.parent()).map(|p| p.display().to_string()) else { return };
+        let Some(dir) = paths
+            .first()
+            .and_then(|p| p.parent())
+            .map(|p| p.display().to_string())
+        else {
+            return;
+        };
         // Things from one folder at a time (the Finder drops them that way).
         let selected: Vec<String> = paths
             .iter()
             .filter(|p| p.parent().map(|d| d.display().to_string()) == Some(dir.clone()))
             .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().to_string()))
             .collect();
-        let start = super::files::CopyStart { from: local, from_dir: dir, selected, to: machine_id.to_string(), to_dir: "~".into() };
+        let start = super::files::CopyStart {
+            from: local,
+            from_dir: dir,
+            selected,
+            to: machine_id.to_string(),
+            to_dir: "~".into(),
+        };
         self.show_copy_files(None, Some(start), window, cx);
     }
 
@@ -1380,7 +1680,7 @@ impl Root {
             return false;
         }
         // Wayland says what's on the clipboard only to the program with the
-        // keyboard: with no Muxin window focused, GPUI reads an old copy.
+        // keyboard: with no KStudio window focused, GPUI reads an old copy.
         if cx.compositor_name() == "Wayland" && cx.active_window().is_none() {
             return false;
         }
@@ -1399,7 +1699,9 @@ impl Root {
                 return true;
             }
         }
-        let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else { return state.is_some() };
+        let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
+            return state.is_some();
+        };
         // Copied again while reading: that copy is looked at next time.
         if let Some((count, _)) = state
             && super::pasteboard_state().map(|s| s.0) != Some(count)
@@ -1426,7 +1728,7 @@ impl Root {
     /// a newer copy was made here (that one goes to the machines instead),
     /// nor when it's there already. Then notes what the clipboard really
     /// holds, which isn't always the text: Wayland ignores the write while no
-    /// Muxin window has focus, and the old text still there isn't a new copy
+    /// KStudio window has focus, and the old text still there isn't a new copy
     /// to offer the machines (#20).
     fn paste_copied_there(&mut self, text: String, cx: &mut Context<Self>) {
         if !self.engine.settings().share_clipboard || self.watch_clipboard(cx) {
@@ -1436,14 +1738,24 @@ impl Root {
         if holds(cx).as_ref() != Some(&text) {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
         }
-        self.clipboard_seen = ClipboardSeen { count: super::pasteboard_state().map(|s| s.0).unwrap_or(0), text: holds(cx).unwrap_or_default(), written: Some(text) };
+        self.clipboard_seen = ClipboardSeen {
+            count: super::pasteboard_state().map(|s| s.0).unwrap_or(0),
+            text: holds(cx).unwrap_or_default(),
+            written: Some(text),
+        };
     }
 
     /// Powers a cloud machine on or off.
     /// Sends a machine the Wake on LAN signal (from here and its network's machines).
     pub(super) fn wake_machine(&mut self, machine_id: &str, cx: &mut Context<Self>) {
         let (engine, id) = (self.engine.clone(), machine_id.to_string());
-        let name = self.snapshot.machines.iter().find(|m| m.id == machine_id).map(|m| m.name.clone()).unwrap_or_else(|| id.clone());
+        let name = self
+            .snapshot
+            .machines
+            .iter()
+            .find(|m| m.id == machine_id)
+            .map(|m| m.name.clone())
+            .unwrap_or_else(|| id.clone());
         let job = engine.runtime().spawn({
             let engine = engine.clone();
             async move { engine.wake(&id).await }
@@ -1451,7 +1763,11 @@ impl Root {
         let task = cx.spawn(async move |this, cx| {
             let result = job.await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update(cx, |this, cx| match result {
-                Ok(from) => this.notify_user(format!("Woke {name} from {from}. Muxin looks again in a moment."), false, cx),
+                Ok(from) => this.notify_user(
+                    format!("已从 {from} 唤醒 {name}，KStudio 稍后会重新检查。"),
+                    false,
+                    cx,
+                ),
                 Err(e) => this.notify_user(e, true, cx),
             });
         });
@@ -1460,7 +1776,9 @@ impl Root {
 
     /// A machine's GPUs, for its page (none: no GPU card).
     pub(super) fn load_machine_gpus(&mut self, machine_id: &str, cx: &mut Context<Self>) {
-        let Some(m) = self.snapshot.machines.iter().find(|m| m.id == machine_id) else { return };
+        let Some(m) = self.snapshot.machines.iter().find(|m| m.id == machine_id) else {
+            return;
+        };
         if m.is_down() || m.host.is_empty() {
             return;
         }
@@ -1482,8 +1800,19 @@ impl Root {
 
     /// Opens a machine's folder in the editor chosen in Settings (over ssh).
     /// Opens a machine's folder in an editor here (by id; "" for the one chosen in Settings).
-    pub(super) fn open_in_editor(&mut self, machine_id: &str, path: &str, editor: &str, cx: &mut Context<Self>) {
-        let (engine, machine, path, editor) = (self.engine.clone(), machine_id.to_string(), path.to_string(), editor.to_string());
+    pub(super) fn open_in_editor(
+        &mut self,
+        machine_id: &str,
+        path: &str,
+        editor: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let (engine, machine, path, editor) = (
+            self.engine.clone(),
+            machine_id.to_string(),
+            path.to_string(),
+            editor.to_string(),
+        );
         let job = engine.runtime().spawn({
             let engine = engine.clone();
             async move { engine.open_in_editor(&machine, &path, &editor).await }
@@ -1491,7 +1820,7 @@ impl Root {
         let task = cx.spawn(async move |this, cx| {
             let result = job.await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update(cx, |this, cx| match result {
-                Ok(name) => this.notify_user(format!("Opening it in {name}…"), false, cx),
+                Ok(name) => this.notify_user(format!("正在使用 {name} 打开…"), false, cx),
                 Err(e) => this.notify_user(e, true, cx),
             });
         });
@@ -1501,7 +1830,13 @@ impl Root {
     /// Opens a machine's own remote desktop (RDP, VNC) in this computer's app for it.
     pub(super) fn open_remote_desktop(&mut self, machine_id: &str, cx: &mut Context<Self>) {
         let (engine, machine) = (self.engine.clone(), machine_id.to_string());
-        let name = self.snapshot.machines.iter().find(|m| m.id == machine).map(|m| m.name.clone()).unwrap_or_else(|| machine.clone());
+        let name = self
+            .snapshot
+            .machines
+            .iter()
+            .find(|m| m.id == machine)
+            .map(|m| m.name.clone())
+            .unwrap_or_else(|| machine.clone());
         let job = engine.runtime().spawn({
             let engine = engine.clone();
             async move { engine.open_remote_desktop(&machine, None).await }
@@ -1517,7 +1852,12 @@ impl Root {
     }
 
     /// Connects to a machine again, or disconnects from it (its sessions go on there).
-    pub(super) fn set_machine_connected(&mut self, machine_id: &str, connected: bool, cx: &mut Context<Self>) {
+    pub(super) fn set_machine_connected(
+        &mut self,
+        machine_id: &str,
+        connected: bool,
+        cx: &mut Context<Self>,
+    ) {
         if let Err(e) = self.engine.set_connected(machine_id, connected) {
             self.notify_user(e, true, cx);
         }
@@ -1531,44 +1871,71 @@ impl Root {
     }
 
     /// New schedule, on `machine` when given.
-    pub(super) fn show_schedule_dialog(&mut self, machine: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_schedule_dialog(
+        &mut self,
+        machine: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let engine = self.engine.clone();
-        let dialog = cx.new(|cx| super::schedule_dialog::ScheduleDialog::new(engine, machine, window, cx));
+        let dialog =
+            cx.new(|cx| super::schedule_dialog::ScheduleDialog::new(engine, machine, window, cx));
         self.show_modal(Modal::Schedule(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
     /// New VM, on `host` when given (else the best machine for it).
-    pub(super) fn show_vm_dialog(&mut self, host: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_vm_dialog(
+        &mut self,
+        host: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let engine = self.engine.clone();
         let dialog = cx.new(|cx| super::vm_dialog::VmDialog::new(engine, host, window, cx));
         self.show_modal(Modal::Vm(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
-    /// New cloud machine (a DigitalOcean droplet).
+    /// New cloud machine (a DigitalOcean droplet or Alibaba Cloud ECS instance).
     pub(super) fn show_cloud_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let engine = self.engine.clone();
         let dialog = cx.new(|cx| super::cloud_dialog::CloudDialog::new(engine, window, cx));
         self.show_modal(Modal::Cloud(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
     /// Asks for a new virtual monitor's name and size.
-    pub(super) fn show_add_display(&mut self, machine: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_add_display(
+        &mut self,
+        machine: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let engine = self.engine.clone();
         let dialog = cx.new(|cx| AddDisplayDialog::new(engine, machine, window, cx));
         self.show_modal(Modal::AddDisplay(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
     /// Shows one of a machine's displays (None: its default one) on the desktop page.
-    pub(super) fn show_display(&mut self, machine: String, display: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_display(
+        &mut self,
+        machine: String,
+        display: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.pin_desktop(&machine, cx);
         // Not open yet: open on that display from the start.
         if !self.desktops.contains_key(&machine) {
             let (engine, id, shown) = (self.engine.clone(), machine.clone(), display.clone());
-            let view = cx.new(|cx| super::desktop::DesktopView::showing(engine, id, shown, window, cx));
+            let view =
+                cx.new(|cx| super::desktop::DesktopView::showing(engine, id, shown, window, cx));
             self.desktops.insert(machine.clone(), view);
         }
         self.navigate(Route::Desktop(machine.clone()), window, cx);
@@ -1580,9 +1947,19 @@ impl Root {
 
     /// Sets a monitor's size or scale, through its desktop view when one is
     /// open (it follows the new size).
-    pub(super) fn set_display(&mut self, machine: String, display: String, size: Option<(u32, u32)>, scale: Option<f64>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn set_display(
+        &mut self,
+        machine: String,
+        display: String,
+        size: Option<(u32, u32)>,
+        scale: Option<f64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(view) = self.desktops.get(&machine).cloned() {
-            view.update(cx, |v, cx| v.change_display(display, size, scale, window, cx));
+            view.update(cx, |v, cx| {
+                v.change_display(display, size, scale, window, cx)
+            });
             return;
         }
         let engine = self.engine.clone();
@@ -1599,7 +1976,13 @@ impl Root {
     }
 
     /// Removes a virtual monitor; the desktop goes back to the default display.
-    pub(super) fn remove_display(&mut self, machine: String, display: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn remove_display(
+        &mut self,
+        machine: String,
+        display: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let (machine_for_dialog, display_for_dialog) = (machine.clone(), display.clone());
         if let Some(view) = self.desktops.get(&machine).cloned() {
             view.update(cx, |v, cx| v.set_display(None, window, cx));
@@ -1614,9 +1997,22 @@ impl Root {
             Ok(Err(crate::fleet::desktop::AddDisplayError::NeedsPassword(why))) => {
                 let _ = this.update_in(cx, |this, window, cx| {
                     let engine = this.engine.clone();
-                    let dialog = cx.new(|cx| MonitorPasswordDialog::new(engine, machine_for_dialog, display_for_dialog, Some(why), window, cx));
+                    let dialog = cx.new(|cx| {
+                        MonitorPasswordDialog::new(
+                            engine,
+                            machine_for_dialog,
+                            display_for_dialog,
+                            Some(why),
+                            window,
+                            cx,
+                        )
+                    });
                     this.show_modal(Modal::MonitorPassword(dialog.clone()), window, cx);
-                    this._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+                    this._subscriptions.push(cx.subscribe_in(
+                        &dialog,
+                        window,
+                        Self::on_dialog_event,
+                    ));
                 });
             }
             Ok(Err(e)) => {
@@ -1628,14 +2024,26 @@ impl Root {
     }
 
     /// A diagnostic's button (`DiagnosticAction::kind`).
-    pub(super) fn run_diagnostic_action(&mut self, kind: &str, machine: &str, runner: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn run_diagnostic_action(
+        &mut self,
+        kind: &str,
+        machine: &str,
+        runner: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match (kind, runner) {
             ("runner_update", Some(r)) => self.runner_action(r, RunnerAction::Update, cx),
             ("runner_start", Some(r)) => self.runner_action(r, RunnerAction::Start, cx),
             ("runner_restart", Some(r)) => self.runner_action(r, RunnerAction::Restart, cx),
             ("runner_logs", Some(r)) => self.runner_action(r, RunnerAction::Logs, cx),
             ("runner_install", _) => self.show_install_dialog(machine, window, cx),
-            ("machine_restart", _) => self.show_os_power(machine.to_string(), crate::ops::OsPower::Restart, window, cx),
+            ("machine_restart", _) => self.show_os_power(
+                machine.to_string(),
+                crate::ops::OsPower::Restart,
+                window,
+                cx,
+            ),
             ("open_services", _) => self.navigate(Route::Services(machine.to_string()), window, cx),
             ("open_processes", _) => {
                 self.navigate(Route::Services(machine.to_string()), window, cx);
@@ -1644,23 +2052,43 @@ impl Root {
                 }
             }
             ("open_files", _) => self.show_copy_files(Some(machine.to_string()), None, window, cx),
-            ("open_settings", _) => self.open_settings_tab(super::settings::SettingsTab::GitHub, window, cx),
+            ("open_settings", _) => {
+                self.open_settings_tab(super::settings::SettingsTab::GitHub, window, cx)
+            }
             _ => {}
         }
     }
 
     /// Asks before a machine shuts down or restarts.
-    pub(super) fn show_os_power(&mut self, machine: String, action: crate::ops::OsPower, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_os_power(
+        &mut self,
+        machine: String,
+        action: crate::ops::OsPower,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let engine = self.engine.clone();
         let dialog = cx.new(|cx| PowerDialog::new(engine, machine, action, window, cx));
         self.show_modal(Modal::Power(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
     /// Asks for a machine's or a session's new name.
-    pub(super) fn show_rename(&mut self, target: RenameTarget, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_rename(
+        &mut self,
+        target: RenameTarget,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let s = &self.snapshot;
-        let machine_name = |id: &str| s.machines.iter().find(|m| m.id == id).map(|m| m.name.clone()).unwrap_or_else(|| id.to_string());
+        let machine_name = |id: &str| {
+            s.machines
+                .iter()
+                .find(|m| m.id == id)
+                .map(|m| m.name.clone())
+                .unwrap_or_else(|| id.to_string())
+        };
         let (current, machine) = match &target {
             RenameTarget::Machine(id) => (machine_name(id), machine_name(id)),
             RenameTarget::Session(id) => match s.sessions.iter().find(|x| &x.id == id) {
@@ -1668,7 +2096,12 @@ impl Root {
                 None => return,
             },
             RenameTarget::Display(machine, display) => {
-                let name = s.machines.iter().find(|m| &m.id == machine).and_then(|m| m.displays.iter().find(|d| &d.id == display)).map(|d| d.name.clone());
+                let name = s
+                    .machines
+                    .iter()
+                    .find(|m| &m.id == machine)
+                    .and_then(|m| m.displays.iter().find(|d| &d.id == display))
+                    .map(|d| d.name.clone());
                 match name {
                     Some(n) => (n, machine_name(machine)),
                     None => return,
@@ -1678,64 +2111,100 @@ impl Root {
         let engine = self.engine.clone();
         let dialog = cx.new(|cx| RenameDialog::new(engine, target, current, machine, window, cx));
         self.show_modal(Modal::Rename(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
     pub(super) fn show_add_machine(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let engine = self.engine.clone();
         let dialog = cx.new(|cx| AddMachineDialog::new(engine, window, cx));
         self.show_modal(Modal::AddMachine(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
-    pub(super) fn confirm_remove_runner(&mut self, runner: &Runner, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn confirm_remove_runner(
+        &mut self,
+        runner: &Runner,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let on_machine = runner.local.is_some();
         let detail = match (&runner.machine_id, on_machine) {
             (Some(_), true) => format!(
-                "{} will be stopped, its service uninstalled, and it will be deregistered from GitHub and removed from config.toml.",
+                "{} 将被停止，其服务会被卸载，并从 GitHub 注销及从 config.toml 移除。",
                 runner.name
             ),
-            _ => format!("{} will be deregistered from GitHub.", runner.name),
+            _ => format!("{} 将从 GitHub 注销。", runner.name),
         };
         let runner_id = runner.id.clone();
         let dialog = cx.new(|cx| {
             ConfirmDialog::new(
-                format!("Remove {}?", runner.name),
+                format!("移除 {}？", runner.name),
                 detail,
-                "Remove runner",
-                on_machine.then_some("Also delete the runner folder"),
-                move |delete_files, engine| engine.runner_action(&runner_id, RunnerAction::Remove { delete_files }).map(Some),
+                "移除 Runner",
+                on_machine.then_some("同时删除 Runner 文件夹"),
+                move |delete_files, engine| {
+                    engine
+                        .runner_action(&runner_id, RunnerAction::Remove { delete_files })
+                        .map(Some)
+                },
                 self.engine.clone(),
                 window,
                 cx,
             )
         });
         self.show_modal(Modal::Confirm(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
-    pub(super) fn confirm_remove_machine(&mut self, machine: &Machine, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn confirm_remove_machine(
+        &mut self,
+        machine: &Machine,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let machine_id = machine.id.clone();
-        // A VM Muxin made goes with its container and disk.
+        // A VM KStudio made goes with its container and disk.
         if let Some(vm) = &machine.vm {
-            let host = machine.parent.as_ref().map(|p| p.name.clone()).unwrap_or_else(|| vm.host.clone());
-            let detail = format!("Its container {} and its disk on {host} are deleted, and it leaves Muxin. Copy out anything you want to keep first.", vm.container);
-            let dialog = cx.new(|cx| ConfirmDialog::new(format!("Destroy {}?", machine.name), detail, "Destroy", None, move |_, engine| engine.vm_destroy(&machine_id).map(Some), self.engine.clone(), window, cx));
+            let host = machine
+                .parent
+                .as_ref()
+                .map(|p| p.name.clone())
+                .unwrap_or_else(|| vm.host.clone());
+            let detail = format!(
+                "其容器 {} 和 {host} 上的磁盘将被删除，并从 KStudio 移除。请先复制需要保留的内容。",
+                vm.container
+            );
+            let dialog = cx.new(|cx| {
+                ConfirmDialog::new(
+                    format!("销毁 {}？", machine.name),
+                    detail,
+                    "销毁",
+                    None,
+                    move |_, engine| engine.vm_destroy(&machine_id).map(Some),
+                    self.engine.clone(),
+                    window,
+                    cx,
+                )
+            });
             self.show_modal(Modal::Confirm(dialog.clone()), window, cx);
-            self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+            self._subscriptions
+                .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
             return;
         }
         // A cloud machine goes with its droplet.
         if let Some(c) = &machine.cloud {
             let detail = format!(
-                "Its droplet and everything on it are deleted, and it leaves Muxin. Push your work first. It has cost about ${:.2} so far.",
+                "其 Droplet 及其中所有内容将被删除，并从 KStudio 移除。请先推送工作成果。目前费用约为 ${:.2}。",
                 c.cost_so_far
             );
             let dialog = cx.new(|cx| {
                 ConfirmDialog::new(
-                    format!("Destroy {}?", machine.name),
+                    format!("销毁 {}？", machine.name),
                     detail,
-                    "Destroy",
+                    "销毁",
                     None,
                     move |_, engine| engine.cloud_destroy(&machine_id).map(Some),
                     self.engine.clone(),
@@ -1744,20 +2213,21 @@ impl Root {
                 )
             });
             self.show_modal(Modal::Confirm(dialog.clone()), window, cx);
-            self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+            self._subscriptions
+                .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
             return;
         }
         // A paired machine's agent forgets this app (see Engine::remove_machine).
         let detail = if crate::fleet::direct::paired(&machine.id).is_some() {
-            "It's taken out of config.toml and stops taking direct connections from this app. Its runners stay registered."
+            "将从 config.toml 移除，并停止接受此应用的直接连接。其 Runner 仍保持注册。"
         } else {
-            "It's taken out of config.toml. Nothing on the machine changes, and its runners stay registered."
+            "将从 config.toml 移除，不会更改机器本身，其 Runner 仍保持注册。"
         };
         let dialog = cx.new(|cx| {
             ConfirmDialog::new(
-                format!("Remove {} from Muxin?", machine.name),
+                format!("从 KStudio 移除 {}？", machine.name),
                 detail.into(),
-                "Remove machine",
+                "移除机器",
                 None,
                 move |_, engine| engine.remove_machine(&machine_id).map(|_| None),
                 self.engine.clone(),
@@ -1766,18 +2236,31 @@ impl Root {
             )
         });
         self.show_modal(Modal::Confirm(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
-    pub(super) fn show_new_workspace(&mut self, machine: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_new_workspace(
+        &mut self,
+        machine: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let engine = self.engine.clone();
         let dialog = cx.new(|cx| NewWorkspaceDialog::new(engine, machine, window, cx));
         self.show_modal(Modal::NewWorkspace(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
     /// Creates a workspace in the background; opens it when ready.
-    fn create_workspace(&mut self, req: CreateWorkspace, iso: WorkspaceIsolation, window: &mut Window, cx: &mut Context<Self>) {
+    fn create_workspace(
+        &mut self,
+        req: CreateWorkspace,
+        iso: WorkspaceIsolation,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // Its setup shows up on the Activity page as the newest operation.
         self.activity_filter = ActivityFilter::All;
         self.activity_selected = None;
@@ -1799,46 +2282,99 @@ impl Root {
 
     /// Sets up a workspace (its clone shows on the Activity page), then starts
     /// the session in its folder and opens it.
-    fn start_in_workspace(&mut self, req: CreateWorkspace, session: StartSession, window: &mut Window, cx: &mut Context<Self>) {
+    fn start_in_workspace(
+        &mut self,
+        req: CreateWorkspace,
+        session: StartSession,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.activity_filter = ActivityFilter::All;
         self.activity_selected = None;
         self.show(Route::Activity, cx);
-        let machine = self.snapshot.machines.iter().find(|m| m.id == session.machine_id).map(|m| m.name.clone()).unwrap_or_default();
-        self.notify_user(format!("Setting up a workspace on {machine}; the session starts when it's ready."), false, cx);
+        let machine = self
+            .snapshot
+            .machines
+            .iter()
+            .find(|m| m.id == session.machine_id)
+            .map(|m| m.name.clone())
+            .unwrap_or_default();
+        self.notify_user(
+            format!("正在 {machine} 上设置工作区，就绪后会启动会话。"),
+            false,
+            cx,
+        );
         let engine = self.engine.clone();
         let job = engine.runtime().spawn({
             let engine = engine.clone();
-            async move { engine.create_workspace_with(req, WorkspaceIsolation::default()).await }
+            async move {
+                engine
+                    .create_workspace_with(req, WorkspaceIsolation::default())
+                    .await
+            }
         });
         let task = cx.spawn_in(window, async move |this, cx| {
             let result = job.await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update_in(cx, |this, window, cx| match result {
-                Ok(ws) => this.start_session(StartSession { cwd: ws.path, ..session }, window, cx),
-                Err(e) => this.notify_user(format!("Couldn't set up the workspace: {e}"), true, cx),
+                Ok(ws) => this.start_session(
+                    StartSession {
+                        cwd: ws.path,
+                        ..session
+                    },
+                    window,
+                    cx,
+                ),
+                Err(e) => this.notify_user(format!("无法设置工作区：{e}"), true, cx),
             });
         });
         self.track(task);
     }
 
     /// Makes a VM, then (a workspace in it and) the session there, once it's ready.
-    fn start_in_new_vm(&mut self, vm: crate::ops::vm::VmCreate, workspace: Option<CreateWorkspace>, session: StartSession, window: &mut Window, cx: &mut Context<Self>) {
+    fn start_in_new_vm(
+        &mut self,
+        vm: crate::ops::vm::VmCreate,
+        workspace: Option<CreateWorkspace>,
+        session: StartSession,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let (name, host) = (vm.name.clone(), vm.host.clone().unwrap_or_default());
         let op = match self.engine.vm_create(vm) {
             Ok(op) => op,
             Err(e) => return self.notify_user(e, true, cx),
         };
         self.show_operation(op, cx);
-        let host = self.snapshot.machines.iter().find(|m| m.id == host).map(|m| m.name.clone()).unwrap_or(host);
-        self.notify_user(format!("Making {name} on {host}; the session starts when it's ready."), false, cx);
+        let host = self
+            .snapshot
+            .machines
+            .iter()
+            .find(|m| m.id == host)
+            .map(|m| m.name.clone())
+            .unwrap_or(host);
+        self.notify_user(
+            format!("正在 {host} 上创建 {name}，就绪后会启动会话。"),
+            false,
+            cx,
+        );
         let task = cx.spawn_in(window, async move |this, cx| {
             // Until the operation is done, one way or the other.
             let status = loop {
                 cx.background_executor().timer(Duration::from_secs(2)).await;
-                let Ok(s) = this.update(cx, |this, _| this.engine.current().operations.iter().find(|o| o.id == op).map(|o| (o.status.clone(), o.error.clone()))) else { return };
+                let Ok(s) = this.update(cx, |this, _| {
+                    this.engine
+                        .current()
+                        .operations
+                        .iter()
+                        .find(|o| o.id == op)
+                        .map(|o| (o.status.clone(), o.error.clone()))
+                }) else {
+                    return;
+                };
                 match s {
                     Some((st, _)) if st == "running" => continue,
                     Some((st, e)) => break (st, e),
-                    None => break ("failed".to_string(), Some("The operation went missing.".into())),
+                    None => break ("failed".to_string(), Some("找不到该操作。".into())),
                 }
             };
             let _ = this.update_in(cx, |this, window, cx| match status {
@@ -1846,13 +2382,23 @@ impl Root {
                     Some(ws) => this.start_in_workspace(ws, session, window, cx),
                     None => this.start_session(session, window, cx),
                 },
-                (_, e) => this.notify_user(format!("Couldn't make {name}: {}", e.unwrap_or_default()), true, cx),
+                (_, e) => this.notify_user(
+                    format!("无法创建 {name}：{}", e.unwrap_or_default()),
+                    true,
+                    cx,
+                ),
             });
         });
         self.track(task);
     }
 
-    pub(super) fn confirm_destroy_workspace(&mut self, id: &str, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn confirm_destroy_workspace(
+        &mut self,
+        id: &str,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let wid = id.to_string();
         // Sessions working in its folder end with it.
         let sessions: Vec<String> = match self.snapshot.workspaces.iter().find(|w| w.id == id) {
@@ -1860,37 +2406,54 @@ impl Root {
                 .snapshot
                 .sessions
                 .iter()
-                .filter(|s| s.machine_id == w.machine_id && (s.cwd == w.path || s.cwd.starts_with(&format!("{}/", w.path))))
+                .filter(|s| {
+                    s.machine_id == w.machine_id
+                        && (s.cwd == w.path || s.cwd.starts_with(&format!("{}/", w.path)))
+                })
                 .map(|s| s.id.clone())
                 .collect(),
             None => Vec::new(),
         };
         let mut text = match sessions.len() {
-            0 => "Background commands it started are stopped and its folder is deleted from the machine.".to_string(),
-            1 => "The session working in it ends, background commands it started are stopped, and its folder is deleted from the machine.".to_string(),
-            n => format!("The {n} sessions working in it end, background commands it started are stopped, and its folder is deleted from the machine."),
+            0 => "它启动的后台命令会停止，其文件夹会从机器上删除。".to_string(),
+            1 => "其中运行的会话会结束，后台命令会停止，其文件夹会从机器上删除。".to_string(),
+            n => format!("其中运行的 {n} 个会话会结束，后台命令会停止，其文件夹会从机器上删除。"),
         };
         // A worktree: its branch, and the commits on it, stay in the checkout.
-        if let Some(w) = self.snapshot.workspaces.iter().find(|w| w.id == id && w.worktree_of.is_some()) {
-            let branch = w.branch.clone().or_else(|| w.git.as_ref().map(|g| g.branch.clone())).unwrap_or_else(|| "its branch".into());
-            text.push_str(&format!(" It's a worktree: its branch ({branch}) stays in {}, with any commits on it.", w.worktree_of.clone().unwrap_or_default()));
+        if let Some(w) = self
+            .snapshot
+            .workspaces
+            .iter()
+            .find(|w| w.id == id && w.worktree_of.is_some())
+        {
+            let branch = w
+                .branch
+                .clone()
+                .or_else(|| w.git.as_ref().map(|g| g.branch.clone()))
+                .unwrap_or_else(|| "其分支".into());
+            text.push_str(&format!(
+                "这是一个工作树：其分支（{branch}）及提交保留在 {} 中。",
+                w.worktree_of.clone().unwrap_or_default()
+            ));
         }
         let dialog = cx.new(|cx| {
             ConfirmDialog::new(
-                format!("Delete {name}?"),
+                format!("删除 {name}？"),
                 text,
-                "Delete workspace",
-                Some("Keep the files on the machine"),
+                "删除工作区",
+                Some("保留机器上的文件"),
                 move |keep_files, engine| {
                     let engine = engine.clone();
                     let (wid, sessions) = (wid.clone(), sessions.clone());
                     // Runs as an operation; progress and errors show in Activity.
                     engine.runtime().clone().spawn(async move {
                         for s in &sessions {
-                            let _ = engine.control_session(s, crate::fleet::sessions::Control::Stop).await;
+                            let _ = engine
+                                .control_session(s, crate::fleet::sessions::Control::Stop)
+                                .await;
                         }
                         if let Err(e) = engine.destroy_workspace(&wid, keep_files).await {
-                            tracing::warn!("destroying {wid}: {e}");
+                            tracing::warn!("删除 {wid}：{e}");
                         }
                     });
                     Ok(None)
@@ -1901,18 +2464,36 @@ impl Root {
             )
         });
         self.show_modal(Modal::Confirm(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
     /// Asks before cancelling a job's workflow run (GitHub cancels whole runs).
-    pub(super) fn confirm_cancel_run(&mut self, job_id: u64, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn confirm_cancel_run(
+        &mut self,
+        job_id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let s = &self.snapshot;
-        let Some(job) = s.jobs.queued.iter().chain(s.jobs.running.iter()).find(|j| j.id == job_id).cloned() else { return };
+        let Some(job) = s
+            .jobs
+            .queued
+            .iter()
+            .chain(s.jobs.running.iter())
+            .find(|j| j.id == job_id)
+            .cloned()
+        else {
+            return;
+        };
         let dialog = cx.new(|cx| {
             ConfirmDialog::new(
-                format!("Cancel this {} run?", job.workflow),
-                format!("Every unfinished job in it stops, not just “{}”. You can re-run it on GitHub.", job.name),
-                "Cancel run",
+                format!("取消此次 {} 运行？", job.workflow),
+                format!(
+                    "其中所有未完成的任务都会停止，不只是“{}”。你可以在 GitHub 上重新运行。",
+                    job.name
+                ),
+                "取消运行",
                 None,
                 move |_, engine| engine.cancel_run(job_id).map(Some),
                 self.engine.clone(),
@@ -1921,10 +2502,16 @@ impl Root {
             )
         });
         self.show_modal(Modal::Confirm(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
-    pub(super) fn runner_action(&mut self, runner_id: &str, action: RunnerAction, cx: &mut Context<Self>) {
+    pub(super) fn runner_action(
+        &mut self,
+        runner_id: &str,
+        action: RunnerAction,
+        cx: &mut Context<Self>,
+    ) {
         match self.engine.runner_action(runner_id, action) {
             Ok(op) => self.show_operation(op, cx),
             Err(e) => self.notify_user(e, true, cx),
@@ -1948,8 +2535,6 @@ impl Root {
             Modal::AddDisplay(d) => d.read(cx).first_focus(cx),
             Modal::MonitorPassword(d) => d.read(cx).first_focus(cx),
             Modal::Power(d) => d.read(cx).first_focus(cx),
-            Modal::Share(d) => d.read(cx).first_focus(cx),
-            Modal::Join(d) => d.read(cx).first_focus(cx),
             Modal::Licenses(d) => d.focus_handle(cx),
         };
         window.focus(&focus);
@@ -1957,37 +2542,56 @@ impl Root {
         cx.notify();
     }
 
-    pub(super) fn on_dialog_event<D>(&mut self, _: &Entity<D>, event: &DialogEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_dialog_event<D>(
+        &mut self,
+        _: &Entity<D>,
+        event: &DialogEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.modal = None;
         match event {
             DialogEvent::Dismissed => {}
             DialogEvent::OperationStarted(op) => self.show_operation(*op, cx),
             DialogEvent::MachineAdded(id) => self.navigate(Route::Machine(id.clone()), window, cx),
-            DialogEvent::OpenSettings => self.open_settings_tab(super::settings::SettingsTab::GitHub, window, cx),
-            DialogEvent::OpenCloudSettings => self.open_settings_tab(super::settings::SettingsTab::Cloud, window, cx),
-            DialogEvent::NewCloudMachine => self.show_cloud_dialog(window, cx),
-            DialogEvent::JoinShare(link) => {
-                let _ = self.show_join(link.clone(), window, cx);
+            DialogEvent::OpenSettings => {
+                self.open_settings_tab(super::settings::SettingsTab::GitHub, window, cx)
             }
+            DialogEvent::OpenCloudSettings => {
+                self.open_settings_tab(super::settings::SettingsTab::Cloud, window, cx)
+            }
+            DialogEvent::NewCloudMachine => self.show_cloud_dialog(window, cx),
             DialogEvent::NewVm => self.show_vm_dialog(None, window, cx),
             DialogEvent::ScheduleSaved => {
-                self.notify_user("Scheduled".to_string(), false, cx);
+                self.notify_user("已加入定时任务".to_string(), false, cx);
                 self.navigate(Route::Schedules, window, cx);
             }
             DialogEvent::BoxStarted(op) => {
                 self.show_operation(*op, cx);
                 self.navigate(Route::Boxes, window, cx);
             }
-            DialogEvent::Handoff { session, agent, machine, keep } => {
+            DialogEvent::Handoff {
+                session,
+                agent,
+                machine,
+                keep,
+            } => {
                 if let Some(a) = crate::fleet::sessions::agent(agent) {
                     self.handoff_session(session, a.id, machine.clone(), *keep, window, cx);
                 }
             }
-            DialogEvent::CreateWorkspace(req, iso) => self.create_workspace(req.clone(), iso.clone(), window, cx),
-            DialogEvent::StartInWorkspace(req, session) => self.start_in_workspace(req.clone(), session.clone(), window, cx),
-            DialogEvent::StartInNewVm(vm, workspace, session) => self.start_in_new_vm(vm.clone(), workspace.clone(), session.clone(), window, cx),
-            DialogEvent::DisplayAdded(machine, display) => self.show_display(machine.clone(), Some(display.clone()), window, cx),
-            DialogEvent::JoinedShare(handle) => self.open_joined(handle, window, cx),
+            DialogEvent::CreateWorkspace(req, iso) => {
+                self.create_workspace(req.clone(), iso.clone(), window, cx)
+            }
+            DialogEvent::StartInWorkspace(req, session) => {
+                self.start_in_workspace(req.clone(), session.clone(), window, cx)
+            }
+            DialogEvent::StartInNewVm(vm, workspace, session) => {
+                self.start_in_new_vm(vm.clone(), workspace.clone(), session.clone(), window, cx)
+            }
+            DialogEvent::DisplayAdded(machine, display) => {
+                self.show_display(machine.clone(), Some(display.clone()), window, cx)
+            }
             DialogEvent::StartSession(req) => {
                 self.start_session(req.clone(), window, cx);
                 cx.notify();
@@ -2012,7 +2616,12 @@ impl Root {
             .iter()
             .find(|m| m.name.to_lowercase().contains(&q))
             .map(|m| Route::Machine(m.id.clone()))
-            .or_else(|| s.runners.iter().find(|r| r.name.to_lowercase().contains(&q)).map(|r| Route::Runner(r.id.clone())))
+            .or_else(|| {
+                s.runners
+                    .iter()
+                    .find(|r| r.name.to_lowercase().contains(&q))
+                    .map(|r| Route::Runner(r.id.clone()))
+            })
     }
 
     pub(super) fn selected_operation_id_in(&self, s: &Snapshot) -> Option<u64> {
@@ -2049,12 +2658,20 @@ impl Root {
         sorted.sort_by_key(|m| (!favorites.contains(&m.id), m.kind != "runner"));
         let host = |m: &Machine| Self::host_in_sidebar(s, m);
         let mut out: Vec<&Machine> = Vec::new();
-        fn place<'a>(m: &'a Machine, sorted: &[&'a Machine], host: &dyn Fn(&Machine) -> Option<String>, out: &mut Vec<&'a Machine>) {
+        fn place<'a>(
+            m: &'a Machine,
+            sorted: &[&'a Machine],
+            host: &dyn Fn(&Machine) -> Option<String>,
+            out: &mut Vec<&'a Machine>,
+        ) {
             if out.iter().any(|x| x.id == m.id) {
                 return;
             }
             out.push(m);
-            for c in sorted.iter().filter(|c| host(c).as_deref() == Some(m.id.as_str())) {
+            for c in sorted
+                .iter()
+                .filter(|c| host(c).as_deref() == Some(m.id.as_str()))
+            {
                 place(c, sorted, host, out);
             }
         }
@@ -2070,9 +2687,16 @@ impl Root {
         out
     }
 
-    /// The machine it sits under in the sidebar: the one it runs on, when that's in Muxin.
+    /// The machine it sits under in the sidebar: the one it runs on, when that's in KStudio.
     pub(super) fn host_in_sidebar(s: &Snapshot, m: &Machine) -> Option<String> {
-        m.parent.as_ref().filter(|p| p.inside() && p.machine_id != m.id && s.machines.iter().any(|x| x.id == p.machine_id)).map(|p| p.machine_id.clone())
+        m.parent
+            .as_ref()
+            .filter(|p| {
+                p.inside()
+                    && p.machine_id != m.id
+                    && s.machines.iter().any(|x| x.id == p.machine_id)
+            })
+            .map(|p| p.machine_id.clone())
     }
 
     /// The sidebar width a row's text can use, less its indent.
@@ -2081,11 +2705,19 @@ impl Root {
     }
 
     pub(super) fn is_favorite(cx: &App, machine_id: &str) -> bool {
-        cx.global::<super::theme::Appearance>().favorite_machines.iter().any(|f| f == machine_id)
+        cx.global::<super::theme::Appearance>()
+            .favorite_machines
+            .iter()
+            .any(|f| f == machine_id)
     }
 
     /// Stars or unstars a machine.
-    pub(super) fn set_favorite_machine(&mut self, machine_id: &str, favorite: bool, cx: &mut Context<Self>) {
+    pub(super) fn set_favorite_machine(
+        &mut self,
+        machine_id: &str,
+        favorite: bool,
+        cx: &mut Context<Self>,
+    ) {
         super::theme::remember(cx, |a| {
             a.favorite_machines.retain(|f| f != machine_id);
             if favorite {
@@ -2097,14 +2729,25 @@ impl Root {
 
     /// ⌘1…⌘9: the n-th machine in the sidebar (1-based).
     fn go_to_machine(&mut self, n: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let favorites = cx.global::<super::theme::Appearance>().favorite_machines.clone();
-        if let Some(id) = Self::machine_order(&self.snapshot, &favorites).get(n - 1).map(|m| m.id.clone()) {
+        let favorites = cx
+            .global::<super::theme::Appearance>()
+            .favorite_machines
+            .clone();
+        if let Some(id) = Self::machine_order(&self.snapshot, &favorites)
+            .get(n - 1)
+            .map(|m| m.id.clone())
+        {
             self.navigate(Route::Machine(id), window, cx);
         }
     }
 
     /// ⌘ or ⌃ went down or up: shortcuts show while one is held.
-    fn modifiers_changed(&mut self, e: &gpui::ModifiersChangedEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn modifiers_changed(
+        &mut self,
+        e: &gpui::ModifiersChangedEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // ⌘ (the machines and most shortcuts) or ⌃ (the pages).
         let held = e.modifiers.platform || e.modifiers.control;
         if !held {
@@ -2115,7 +2758,9 @@ impl Root {
             }
         } else if !self.show_keys && self.keys_soon.is_none() {
             self.keys_soon = Some(cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(Duration::from_millis(350)).await;
+                cx.background_executor()
+                    .timer(Duration::from_millis(350))
+                    .await;
                 let _ = this.update(cx, |this, cx| {
                     this.keys_soon = None;
                     this.show_keys = true;
@@ -2130,7 +2775,12 @@ impl Root {
     }
 
     /// About, where the answer shows, and a look at GitHub now.
-    fn check_for_updates(&mut self, _: &CheckForUpdates, window: &mut Window, cx: &mut Context<Self>) {
+    fn check_for_updates(
+        &mut self,
+        _: &CheckForUpdates,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.navigate(Route::About, window, cx);
         super::updates::check_now(self.engine.clone(), cx);
     }
@@ -2172,10 +2822,6 @@ impl Root {
 
     fn add_machine(&mut self, _: &AddMachine, window: &mut Window, cx: &mut Context<Self>) {
         self.show_add_machine(window, cx);
-    }
-
-    fn join_share(&mut self, _: &JoinShare, window: &mut Window, cx: &mut Context<Self>) {
-        let _ = self.show_join(None, window, cx);
     }
 
     /// ⌘T: a new session on the machine being looked at, if any.
@@ -2223,20 +2869,43 @@ impl Root {
             Route::Session(id) => Some(id.clone()),
             _ => None,
         };
-        let running_ops = s.operations.iter().filter(|o| o.status == "running").count();
+        let running_ops = s
+            .operations
+            .iter()
+            .filter(|o| o.status == "running")
+            .count();
         let mac_titlebar = cfg!(target_os = "macos") && !window.is_fullscreen();
 
         let mut rows: Vec<AnyElement> = Vec::new();
         // Machines with runners first, then the rest; all under one heading.
-        let favorites = cx.global::<super::theme::Appearance>().favorite_machines.clone();
+        let favorites = cx
+            .global::<super::theme::Appearance>()
+            .favorite_machines
+            .clone();
         let runner_machines: Vec<&Machine> = Self::machine_order(&s, &favorites);
-        let unassigned: Vec<&Runner> = s.runners.iter().filter(|r| r.machine_id.is_none() && matches_runner(r)).collect();
+        let unassigned: Vec<&Runner> = s
+            .runners
+            .iter()
+            .filter(|r| r.machine_id.is_none() && matches_runner(r))
+            .collect();
 
-        rows.push(self.section_header("Machines", Some(runner_machines.len()), Some(SectionAdd::Machine), cx).into_any_element());
+        rows.push(
+            self.section_header(
+                "机器",
+                Some(runner_machines.len()),
+                Some(SectionAdd::Machine),
+                cx,
+            )
+            .into_any_element(),
+        );
         let pinned_desktops = cx.global::<super::theme::Appearance>().desktops.clone();
         let forwards = self.engine.forwards();
         // The tree: where each machine sits (not while searching, which lists them flat).
-        let tree = if q.is_empty() { sidebar_tree(&s, &runner_machines) } else { HashMap::new() };
+        let tree = if q.is_empty() {
+            sidebar_tree(&s, &runner_machines)
+        } else {
+            HashMap::new()
+        };
         for (n, m) in runner_machines.iter().enumerate() {
             let pos = tree.get(&m.id).cloned().unwrap_or_default();
             // Under a machine that's closed: hidden with the rest of its rows.
@@ -2244,34 +2913,94 @@ impl Root {
                 continue;
             }
             // While ⌘ is held: the shortcut that goes to it.
-            let hint = if self.show_keys { super::shortcuts::machine_keys(cx, n + 1).map(|k| super::shortcuts::label(&k)) } else { None };
-            let runners: Vec<&Runner> = m.runner_ids.iter().filter_map(|id| s.runners.iter().find(|r| &r.id == id)).collect();
+            let hint = if self.show_keys {
+                super::shortcuts::machine_keys(cx, n + 1).map(|k| super::shortcuts::label(&k))
+            } else {
+                None
+            };
+            let runners: Vec<&Runner> = m
+                .runner_ids
+                .iter()
+                .filter_map(|id| s.runners.iter().find(|r| &r.id == id))
+                .collect();
             let machine_match = q.is_empty() || m.name.to_lowercase().contains(&q);
-            let visible: Vec<&Runner> = runners.iter().copied().filter(|r| machine_match || matches_runner(r)).collect();
+            let visible: Vec<&Runner> = runners
+                .iter()
+                .copied()
+                .filter(|r| machine_match || matches_runner(r))
+                .collect();
             let sessions: Vec<&crate::fleet::sessions::SessionInfo> = s
                 .sessions
                 .iter()
                 // A box's agent shows under Boxes.
-                .filter(|x| x.machine_id == m.id && x.box_id.is_none() && (machine_match || x.title.to_lowercase().contains(&q) || x.agent_name.to_lowercase().contains(&q)))
+                .filter(|x| {
+                    x.machine_id == m.id
+                        && x.box_id.is_none()
+                        && (machine_match
+                            || x.title.to_lowercase().contains(&q)
+                            || x.agent_name.to_lowercase().contains(&q))
+                })
                 .collect();
             if !machine_match && visible.is_empty() && sessions.is_empty() {
                 continue;
             }
             let open = !self.collapsed.contains(&m.id) || !q.is_empty();
             // Collapsed: the machine carries its sessions' unread dot.
-            let alert = (!open).then(|| sessions.iter().find_map(|x| x.attention.clone().map(|k| (k, x.exit_code)))).flatten();
+            let alert = (!open)
+                .then(|| {
+                    sessions
+                        .iter()
+                        .find_map(|x| x.attention.clone().map(|k| (k, x.exit_code)))
+                })
+                .flatten();
             let has_desktop = pinned_desktops.contains(&m.id);
             let has_forwards = forwards.iter().any(|f| f.machine_id == m.id);
             // A machine on another one is a row like the rest under it; its line starts under its icon.
-            let indent = if pos.depth > 0 { child_indent(pos.depth - 1) } else { 0. };
-            self.sidebar_indent.set(indent);
-            let has_rows = pos.has_kids || !sessions.is_empty() || has_desktop || has_forwards || self.logs.contains_key(&m.id) || self.service_pages.contains_key(&m.id);
-            let machine_row = if pos.depth > 0 {
-                self.nested_machine_row(&theme, m, open, has_rows || !runners.is_empty(), alert, selected_machine.as_deref() == Some(&m.id), hint, cx).into_any_element()
+            let indent = if pos.depth > 0 {
+                child_indent(pos.depth - 1)
             } else {
-                self.machine_row(&theme, m, open, has_rows, alert, selected_machine.as_deref() == Some(&m.id), hint, cx).into_any_element()
+                0.
             };
-            let machine_row = tree_row(&theme, machine_row, indent, &pos.rails, (pos.depth > 0).then(|| (pos.depth - 1, pos.last)), CHILD_H);
+            self.sidebar_indent.set(indent);
+            let has_rows = pos.has_kids
+                || !sessions.is_empty()
+                || has_desktop
+                || has_forwards
+                || self.logs.contains_key(&m.id)
+                || self.service_pages.contains_key(&m.id);
+            let machine_row = if pos.depth > 0 {
+                self.nested_machine_row(
+                    &theme,
+                    m,
+                    open,
+                    has_rows || !runners.is_empty(),
+                    alert,
+                    selected_machine.as_deref() == Some(&m.id),
+                    hint,
+                    cx,
+                )
+                .into_any_element()
+            } else {
+                self.machine_row(
+                    &theme,
+                    m,
+                    open,
+                    has_rows,
+                    alert,
+                    selected_machine.as_deref() == Some(&m.id),
+                    hint,
+                    cx,
+                )
+                .into_any_element()
+            };
+            let machine_row = tree_row(
+                &theme,
+                machine_row,
+                indent,
+                &pos.rails,
+                (pos.depth > 0).then(|| (pos.depth - 1, pos.last)),
+                CHILD_H,
+            );
             let at = rows.len();
             rows.push(machine_row);
             // Its own rows: the lines of what's above go on past them.
@@ -2280,26 +3009,71 @@ impl Root {
             if open {
                 // Agent sessions first: they're what you come back to.
                 for x in sessions {
-                    rows.push(self.session_row(&theme, x, selected_session.as_deref() == Some(&x.id), cx).into_any_element());
+                    rows.push(
+                        self.session_row(&theme, x, selected_session.as_deref() == Some(&x.id), cx)
+                            .into_any_element(),
+                    );
                 }
                 // Which of its displays the desktop page shows, when it's on screen.
-                let showing = (self.route == Route::Desktop(m.id.clone())).then(|| self.desktops.get(&m.id).map(|v| v.read(cx).display().map(str::to_string))).flatten();
-                let on_virtual = showing.as_ref().is_some_and(|d| d.as_ref().is_some_and(|d| m.displays.iter().any(|x| &x.id == d && x.is_virtual)));
+                let showing = (self.route == Route::Desktop(m.id.clone()))
+                    .then(|| {
+                        self.desktops
+                            .get(&m.id)
+                            .map(|v| v.read(cx).display().map(str::to_string))
+                    })
+                    .flatten();
+                let on_virtual = showing.as_ref().is_some_and(|d| {
+                    d.as_ref()
+                        .is_some_and(|d| m.displays.iter().any(|x| &x.id == d && x.is_virtual))
+                });
                 // The open desktop: its main screen, then the virtual monitors
                 // (closed together).
                 if has_desktop {
-                    rows.push(self.desktop_row(&theme, m, showing.is_some() && !on_virtual, cx).into_any_element());
+                    rows.push(
+                        self.desktop_row(&theme, m, showing.is_some() && !on_virtual, cx)
+                            .into_any_element(),
+                    );
                     for d in m.displays.iter().filter(|d| d.is_virtual) {
-                        let selected = showing.as_ref().is_some_and(|s| s.as_deref() == Some(d.id.as_str()));
-                        rows.push(self.monitor_row(&theme, m, d, selected, cx).into_any_element());
+                        let selected = showing
+                            .as_ref()
+                            .is_some_and(|s| s.as_deref() == Some(d.id.as_str()));
+                        rows.push(
+                            self.monitor_row(&theme, m, d, selected, cx)
+                                .into_any_element(),
+                        );
                     }
                 }
                 if self.logs.contains_key(&m.id) {
-                    let shown = self.logs.get(&m.id).and_then(|v| v.read(cx).source_name().map(str::to_string));
-                    rows.push(self.tool_row(&theme, m, Route::Logs(m.id.clone()), "scroll-text", "Logs", shown, cx).into_any_element());
+                    let shown = self
+                        .logs
+                        .get(&m.id)
+                        .and_then(|v| v.read(cx).source_name().map(str::to_string));
+                    rows.push(
+                        self.tool_row(
+                            &theme,
+                            m,
+                            Route::Logs(m.id.clone()),
+                            "scroll-text",
+                            "日志",
+                            shown,
+                            cx,
+                        )
+                        .into_any_element(),
+                    );
                 }
                 if self.service_pages.contains_key(&m.id) {
-                    rows.push(self.tool_row(&theme, m, Route::Services(m.id.clone()), "layers", "Services", None, cx).into_any_element());
+                    rows.push(
+                        self.tool_row(
+                            &theme,
+                            m,
+                            Route::Services(m.id.clone()),
+                            "layers",
+                            "服务",
+                            None,
+                            cx,
+                        )
+                        .into_any_element(),
+                    );
                 }
                 // Its ports open on this computer.
                 for f in forwards.iter().filter(|f| f.machine_id == m.id) {
@@ -2308,15 +3082,39 @@ impl Root {
                 // Runners as one line; a search shows the ones it found.
                 if !machine_match {
                     for r in visible {
-                        rows.push(self.runner_row(&theme, &s, r, selected_runner.as_deref() == Some(&r.id), cx).into_any_element());
+                        rows.push(
+                            self.runner_row(
+                                &theme,
+                                &s,
+                                r,
+                                selected_runner.as_deref() == Some(&r.id),
+                                cx,
+                            )
+                            .into_any_element(),
+                        );
                     }
                 } else if !runners.is_empty() {
                     let listed = self.runners_open.contains(&m.id) && runners.len() > 1;
-                    let here = !listed && selected_runner.as_deref().is_some_and(|r| r.starts_with(&format!("{}/", m.id)));
-                    rows.push(self.runners_row(&theme, m, &runners, here, cx).into_any_element());
+                    let here = !listed
+                        && selected_runner
+                            .as_deref()
+                            .is_some_and(|r| r.starts_with(&format!("{}/", m.id)));
+                    rows.push(
+                        self.runners_row(&theme, m, &runners, here, cx)
+                            .into_any_element(),
+                    );
                     if listed {
                         for r in &runners {
-                            rows.push(self.runner_row(&theme, &s, r, selected_runner.as_deref() == Some(&r.id), cx).into_any_element());
+                            rows.push(
+                                self.runner_row(
+                                    &theme,
+                                    &s,
+                                    r,
+                                    selected_runner.as_deref() == Some(&r.id),
+                                    cx,
+                                )
+                                .into_any_element(),
+                            );
                         }
                     }
                 }
@@ -2329,26 +3127,50 @@ impl Root {
                 rails.push(pos.depth - 1);
             }
             let n_own = own.len();
-            rows.extend(own.into_iter().enumerate().map(|(i, r)| tree_row(&theme, r, child_indent(pos.depth), &rails, Some((pos.depth, i + 1 == n_own && !kids_below)), CHILD_H)));
+            rows.extend(own.into_iter().enumerate().map(|(i, r)| {
+                tree_row(
+                    &theme,
+                    r,
+                    child_indent(pos.depth),
+                    &rails,
+                    Some((pos.depth, i + 1 == n_own && !kids_below)),
+                    CHILD_H,
+                )
+            }));
             // The machine's line, from under its icon, when something hangs off it.
             if n_own > 0 || kids_below {
-                let (h, icon) = if pos.depth > 0 { (CHILD_H, 16.) } else { (44., 30.) };
+                let (h, icon) = if pos.depth > 0 {
+                    (CHILD_H, 16.)
+                } else {
+                    (44., 30.)
+                };
                 let from = (h + icon) / 2. + 2.;
                 let row = std::mem::replace(&mut rows[at], div().into_any_element());
-                rows[at] = div().relative().child(row).child(div().absolute().left(px(tree_x(pos.depth))).top(px(from)).bottom_0().w(px(1.)).bg(tree_color(&theme))).into_any_element();
+                rows[at] = div()
+                    .relative()
+                    .child(row)
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(tree_x(pos.depth)))
+                            .top(px(from))
+                            .bottom_0()
+                            .w(px(1.))
+                            .bg(tree_color(&theme)),
+                    )
+                    .into_any_element();
             }
             self.sidebar_indent.set(0.);
         }
-        // Always there (but in the demo), so joining a share is easy to find.
-        if !self.engine.is_demo() {
-            let count = (!self.joined.is_empty()).then_some(self.joined.len());
-            rows.push(self.section_header("Shared with you", count, Some(SectionAdd::Share), cx).into_any_element());
-            rows.extend(self.joined_rows(&theme, cx));
-        }
         if !unassigned.is_empty() {
-            rows.push(self.section_header("On GitHub only", Some(unassigned.len()), None, cx).into_any_element());
+            rows.push(
+                self.section_header("仅 GitHub", Some(unassigned.len()), None, cx)
+                    .into_any_element(),
+            );
             for r in unassigned {
-                let row = self.runner_row(&theme, &s, r, selected_runner.as_deref() == Some(&r.id), cx).into_any_element();
+                let row = self
+                    .runner_row(&theme, &s, r, selected_runner.as_deref() == Some(&r.id), cx)
+                    .into_any_element();
                 rows.push(div().pl(px(22. - CHILD_PAD)).child(row).into_any_element());
             }
         }
@@ -2359,7 +3181,7 @@ impl Root {
                     .my(px(8.))
                     .text_size(px(12.5))
                     .text_color(theme.text_placeholder)
-                    .child("No machines yet. Add one to start watching its runners.")
+                    .child("尚未添加机器。添加后即可查看其 Runner。")
                     .into_any_element(),
             );
         }
@@ -2380,7 +3202,10 @@ impl Root {
                         .id("sidebar-drag")
                         .h(px(40.))
                         .flex_none()
-                        .on_mouse_down(gpui::MouseButton::Left, |e: &gpui::MouseDownEvent, window, _| super::title_bar_press(e, window)),
+                        .on_mouse_down(
+                            gpui::MouseButton::Left,
+                            |e: &gpui::MouseDownEvent, window, _| super::title_bar_press(e, window),
+                        ),
                 )
             })
             .child(self.brand(&theme, &s, cx))
@@ -2391,31 +3216,108 @@ impl Root {
                     .gap(px(2.))
                     .px(px(10.))
                     .pt(px(6.))
-                    .child(self.nav_item("nav-overview", "gauge", kit::tiles::OVERVIEW, "Overview", None, Route::Overview, "overview", cx))
-                    .child(self.nav_item("nav-jobs", "workflow", kit::tiles::JOBS, "Jobs", Some(s.counts.queued + s.counts.running), Route::Jobs, "jobs", cx))
-                    .child(self.nav_item("nav-boxes", "box", super::boxes::TILE, "Boxes", Some(s.boxes.iter().filter(|b| b.state != "paused").count()), Route::Boxes, "boxes", cx))
-                    .child(self.nav_item("nav-github", "agent-github", super::github::TILE, "GitHub", self.gh.waiting(), Route::Github, "github", cx))
-                    .child(self.nav_item("nav-usage", "gauge", kit::tiles::USAGE, "Usage", None, Route::Usage, "usage", cx))
-                    .child(self.nav_item("nav-run", "zap", kit::tiles::RUN, "Run", None, Route::Run, "run", cx))
-                    .child(self.nav_item("nav-schedules", "clock", super::schedules::TILE, "Schedules", None, Route::Schedules, "schedules", cx))
+                    .child(self.nav_item(
+                        "nav-overview",
+                        "gauge",
+                        kit::tiles::OVERVIEW,
+                        "概览",
+                        None,
+                        Route::Overview,
+                        "overview",
+                        cx,
+                    ))
+                    .child(self.nav_item(
+                        "nav-jobs",
+                        "workflow",
+                        kit::tiles::JOBS,
+                        "任务",
+                        Some(s.counts.queued + s.counts.running),
+                        Route::Jobs,
+                        "jobs",
+                        cx,
+                    ))
+                    .child(self.nav_item(
+                        "nav-boxes",
+                        "box",
+                        super::boxes::TILE,
+                        "智能体任务",
+                        Some(s.boxes.iter().filter(|b| b.state != "paused").count()),
+                        Route::Boxes,
+                        "boxes",
+                        cx,
+                    ))
+                    .child(self.nav_item(
+                        "nav-github",
+                        "agent-github",
+                        super::github::TILE,
+                        "GitHub",
+                        self.gh.waiting(),
+                        Route::Github,
+                        "github",
+                        cx,
+                    ))
+                    .child(self.nav_item(
+                        "nav-usage",
+                        "gauge",
+                        kit::tiles::USAGE,
+                        "用量",
+                        None,
+                        Route::Usage,
+                        "usage",
+                        cx,
+                    ))
+                    .child(self.nav_item(
+                        "nav-run",
+                        "zap",
+                        kit::tiles::RUN,
+                        "运行",
+                        None,
+                        Route::Run,
+                        "run",
+                        cx,
+                    ))
+                    .child(self.nav_item(
+                        "nav-schedules",
+                        "clock",
+                        super::schedules::TILE,
+                        "定时任务",
+                        None,
+                        Route::Schedules,
+                        "schedules",
+                        cx,
+                    ))
                     .child(self.activity_nav(&theme, running_ops, cx)),
             )
             .child(
                 div().px(px(12.)).pt(px(12.)).pb(px(4.)).child(
-                    div()
-                        .relative()
-                        .child(self.filter.clone())
-                        .child(div().absolute().right(px(7.)).top(px(6.)).child(kit::kbd(&theme, "/"))),
+                    div().relative().child(self.filter.clone()).child(
+                        div()
+                            .absolute()
+                            .right(px(7.))
+                            .top(px(6.))
+                            .child(kit::kbd(&theme, "/")),
+                    ),
                 ),
             )
-            .child(div().id("machine-list").flex_1().min_h(px(0.)).overflow_y_scroll().pb(px(12.)).children(rows))
-            // The "what's happening now" card is hidden for now (connection_card).
+            .child(
+                div()
+                    .id("machine-list")
+                    .flex_1()
+                    .min_h(px(0.))
+                    .overflow_y_scroll()
+                    .pb(px(12.))
+                    .children(rows),
+            )
+            // The "实时动态" card is hidden for now (connection_card).
             .child(self.sidebar_footer(&theme, cx))
     }
 
     fn brand(&self, theme: &Theme, s: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement {
-        // GPUI 0.2 only ellipsizes text whose width is known before layout.
-        let text_w = self.sidebar_width - 74. - if s.demo && self.demo_badge { 48. } else { 0. };
+        let wordmark = if theme.canvas.l < 0.5 {
+            "brand/wordmark-dark.svg"
+        } else {
+            "brand/wordmark-light.svg"
+        };
         div()
             .id("brand")
             .flex()
@@ -2427,14 +3329,11 @@ impl Root {
             .cursor_pointer()
             .on_click(cx.listener(|this, _, window, cx| this.navigate(Route::About, window, cx)))
             .child(gpui::img("brand/icon.png").size(px(32.)).flex_none())
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .min_w(px(0.))
-                    .child(div().w(px(text_w)).truncate().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(theme.text).child("Muxin")),
-            )
-            .when(s.demo && self.demo_badge, |d| d.child(div().flex_1()).child(kit::pill("demo", theme.warning)))
+            .child(gpui::img(wordmark).w(px(62.)).h(px(18.5)).flex_none())
+            .when(s.demo && self.demo_badge, |d| {
+                d.child(div().flex_1())
+                    .child(kit::pill("演示", theme.warning))
+            })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2452,12 +3351,17 @@ impl Root {
     ) -> impl IntoElement {
         let theme = cx.theme();
         // While ⌘ is held the count gives way to the shortcut.
-        let keys = self.show_keys.then(|| super::shortcuts::label_for(cx, shortcut)).filter(|k| !k.is_empty());
+        let keys = self
+            .show_keys
+            .then(|| super::shortcuts::label_for(cx, shortcut))
+            .filter(|k| !k.is_empty());
         let count = count.filter(|_| keys.is_none());
-        // Agents' workspaces are listed on the Boxes page, so their pages keep "Boxes" highlighted.
+        // Agents' workspaces are listed on the Boxes page, so their pages keep "智能体任务" highlighted.
         let active = self.route == route
-            || (route == Route::Boxes && matches!(self.route, Route::Workspaces | Route::Workspace(_)))
-            || (route == Route::Github && matches!(self.route, Route::GithubRepo(_) | Route::GithubItem(..)));
+            || (route == Route::Boxes
+                && matches!(self.route, Route::Workspaces | Route::Workspace(_)))
+            || (route == Route::Github
+                && matches!(self.route, Route::GithubRepo(_) | Route::GithubItem(..)));
         div()
             .id(id)
             .flex()
@@ -2488,10 +3392,17 @@ impl Root {
                     .child(n.to_string())
             }))
             .children(keys.map(|k| kit::kbd(&theme, k)))
-            .on_click(cx.listener(move |this, _, window, cx| this.navigate(route.clone(), window, cx)))
+            .on_click(
+                cx.listener(move |this, _, window, cx| this.navigate(route.clone(), window, cx)),
+            )
     }
 
-    fn activity_nav(&self, theme: &Theme, running: usize, cx: &mut Context<Self>) -> impl IntoElement {
+    fn activity_nav(
+        &self,
+        theme: &Theme,
+        running: usize,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let open = self.route == Route::Activity;
         div()
             .id("nav-activity")
@@ -2506,10 +3417,17 @@ impl Root {
             .text_color(if open { theme.text } else { theme.text_muted })
             .when(open, |d| d.bg(theme.element_selected))
             .when(!open, |d| d.hover(|st| st.bg(theme.ghost_hover)))
-            .child(kit::tile("activity", kit::tiles::ACTIVITY.0, kit::tiles::ACTIVITY.1, 22.))
-            .child("Activity")
+            .child(kit::tile(
+                "activity",
+                kit::tiles::ACTIVITY.0,
+                kit::tiles::ACTIVITY.1,
+                22.,
+            ))
+            .child("动态")
             .child(div().flex_1())
-            .when(running > 0, |d| d.child(spinner("nav-activity-spin", 13., theme.accent)))
+            .when(running > 0, |d| {
+                d.child(spinner("nav-activity-spin", 13., theme.accent))
+            })
             .when(running == 0 && self.show_keys, |d| {
                 let keys = super::shortcuts::label_for(cx, "activity");
                 d.when(!keys.is_empty(), |d| d.child(kit::kbd(theme, keys)))
@@ -2517,7 +3435,13 @@ impl Root {
             .on_click(cx.listener(|this, _, _, cx| this.show(Route::Activity, cx)))
     }
 
-    fn section_header(&self, title: &'static str, count: Option<usize>, add: Option<SectionAdd>, cx: &mut Context<Self>) -> impl IntoElement {
+    fn section_header(
+        &self,
+        title: &'static str,
+        count: Option<usize>,
+        add: Option<SectionAdd>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let theme = cx.theme();
         div()
             .flex()
@@ -2534,14 +3458,22 @@ impl Root {
             .when(kit::square(), |d| d.child("──"))
             .child(title)
             .children(count.map(|n| div().font_family(mono_font()).child(n.to_string())))
-            .child(div().flex_1().when(kit::square(), |d| d.h(px(1.)).mx(px(4.)).bg(theme.border)))
-            .children(add.map(|add| match add {
-                SectionAdd::Machine => Button::icon_only("sidebar-add-machine", "plus")
-                    .tooltip(tip("Add machine", &super::shortcuts::label_for(cx, "add-machine")))
-                    .on_click(cx.listener(|this, _, window, cx| this.show_add_machine(window, cx))),
-                SectionAdd::Share => Button::icon_only("sidebar-join-share", "plus").tooltip("Join a share (paste a link someone sent you)").on_click(cx.listener(|this, _, window, cx| {
-                    let _ = this.show_join(None, window, cx);
-                })),
+            .child(
+                div()
+                    .flex_1()
+                    .when(kit::square(), |d| d.h(px(1.)).mx(px(4.)).bg(theme.border)),
+            )
+            .children(add.map(|add| {
+                match add {
+                    SectionAdd::Machine => Button::icon_only("sidebar-add-machine", "plus")
+                        .tooltip(tip(
+                            "添加机器",
+                            &super::shortcuts::label_for(cx, "add-machine"),
+                        ))
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.show_add_machine(window, cx)),
+                        ),
+                }
             }))
     }
 
@@ -2567,8 +3499,13 @@ impl Root {
         // The text column gets an explicit width: GPUI 0.2 only ellipsizes text
         // whose width is known before layout. Row chrome: margins, padding, tile, gaps.
         let favorite = Self::is_favorite(cx, &m.id);
-        let trailing = if hint.is_some() { 40. } else if has_children { 32. } else { 0. }
-            + if alert.is_some() { 18. } else { 0. }
+        let trailing = if hint.is_some() {
+            40.
+        } else if has_children {
+            32.
+        } else {
+            0.
+        } + if alert.is_some() { 18. } else { 0. }
             + if favorite { 22. } else { 0. };
         let text_w = (self.row_width() - 20. - 16. - tile - 10. - trailing).max(40.);
         div()
@@ -2578,7 +3515,11 @@ impl Root {
             .when(!m.host.is_empty(), |d| {
                 let (mid, accent) = (m.id.clone(), theme.accent);
                 d.drag_over::<gpui::ExternalPaths>(move |st, _, _, _| st.bg(accent.opacity(0.18)))
-                    .on_drop(cx.listener(move |this, paths: &gpui::ExternalPaths, window, cx| this.copy_dropped(&mid, paths.paths(), window, cx)))
+                    .on_drop(
+                        cx.listener(move |this, paths: &gpui::ExternalPaths, window, cx| {
+                            this.copy_dropped(&mid, paths.paths(), window, cx)
+                        }),
+                    )
             })
             .flex()
             .items_center()
@@ -2592,23 +3533,32 @@ impl Root {
             .when(!selected, |d| d.hover(|st| st.bg(theme.ghost_hover)))
             // OS tile with a status badge in the corner.
             .child(
-                div().relative().flex_none().child(kit::tile(format::machine_icon(m), tile_from, tile_to, tile)).child(
-                    div()
-                        .absolute()
-                        .right(px(-4.))
-                        .bottom(px(-4.))
-                        .size(px(13.))
-                        .rounded_full()
-                        .bg(theme.sidebar)
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(if m.checking {
-                            spinner(SharedString::from(format!("side-spin-{}", m.id)), 10., theme.text_muted).into_any_element()
-                        } else {
-                            kit::dot(theme.machine_status(m), 8.).into_any_element()
-                        }),
-                ),
+                div()
+                    .relative()
+                    .flex_none()
+                    .child(kit::tile(format::machine_icon(m), tile_from, tile_to, tile))
+                    .child(
+                        div()
+                            .absolute()
+                            .right(px(-4.))
+                            .bottom(px(-4.))
+                            .size(px(13.))
+                            .rounded_full()
+                            .bg(theme.sidebar)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(if m.checking {
+                                spinner(
+                                    SharedString::from(format!("side-spin-{}", m.id)),
+                                    10.,
+                                    theme.text_muted,
+                                )
+                                .into_any_element()
+                            } else {
+                                kit::dot(theme.machine_status(m), 8.).into_any_element()
+                            }),
+                    ),
             )
             .child(
                 div()
@@ -2632,12 +3582,18 @@ impl Root {
                             .w(px(text_w))
                             .truncate()
                             .text_size(px(11.5))
-                            .text_color(if tone == "error" { theme.error } else { theme.text_placeholder })
+                            .text_color(if tone == "error" {
+                                theme.error
+                            } else {
+                                theme.text_placeholder
+                            })
                             .child(subtitle),
                     ),
             )
             .children(alert.map(|(kind, code)| super::sessions::attention_dot(theme, &kind, code)))
-            .when(favorite, |d| d.child(icon("star-filled", 12., theme.warning)))
+            .when(favorite, |d| {
+                d.child(icon("star-filled", 12., theme.warning))
+            })
             .children(hint.map(|k| kit::kbd(theme, k)))
             .when(has_children, |d| {
                 d.child(
@@ -2660,7 +3616,15 @@ impl Root {
                                 .pr(px(4.))
                                 .invisible()
                                 .group_hover("machine-row", |st| st.visible())
-                                .child(icon(if open { "chevron-down" } else { "chevron-right" }, 12., theme.text_muted))
+                                .child(icon(
+                                    if open {
+                                        "chevron-down"
+                                    } else {
+                                        "chevron-right"
+                                    },
+                                    12.,
+                                    theme.text_muted,
+                                ))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     cx.stop_propagation();
                                     if !this.collapsed.remove(&toggle_id) {
@@ -2673,9 +3637,14 @@ impl Root {
             })
             .on_mouse_down(MouseButton::Right, {
                 let mid = m.id.clone();
-                super::menu::on_right_click(move || super::menu::MenuTarget::Machine(mid.clone()), cx)
+                super::menu::on_right_click(
+                    move || super::menu::MenuTarget::Machine(mid.clone()),
+                    cx,
+                )
             })
-            .on_click(cx.listener(move |this, _, window, cx| this.navigate(Route::Machine(id.clone()), window, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.navigate(Route::Machine(id.clone()), window, cx)
+            }))
     }
 
     /// A machine that runs on another one (a VM, a container), under it: a row
@@ -2701,7 +3670,7 @@ impl Root {
         } else {
             match m.parent.as_ref().map(|p| p.relation.as_str()) {
                 Some("vm") => "VM".to_string(),
-                Some("container") => "Container".to_string(),
+                Some("container") => "容器".to_string(),
                 _ => String::new(),
             }
         };
@@ -2712,7 +3681,11 @@ impl Root {
             .when(!m.host.is_empty(), |d| {
                 let (mid, accent) = (m.id.clone(), theme.accent);
                 d.drag_over::<gpui::ExternalPaths>(move |st, _, _, _| st.bg(accent.opacity(0.18)))
-                    .on_drop(cx.listener(move |this, paths: &gpui::ExternalPaths, window, cx| this.copy_dropped(&mid, paths.paths(), window, cx)))
+                    .on_drop(
+                        cx.listener(move |this, paths: &gpui::ExternalPaths, window, cx| {
+                            this.copy_dropped(&mid, paths.paths(), window, cx)
+                        }),
+                    )
             })
             .relative()
             .flex()
@@ -2727,30 +3700,59 @@ impl Root {
             .when(selected, |d| d.bg(theme.element_selected))
             .when(!selected, |d| d.hover(|st| st.bg(theme.ghost_hover)))
             .child(
-                div().relative().flex_none().child(kit::tile(format::machine_icon(m), from, to, 16.)).child(
-                    div()
-                        .absolute()
-                        .right(px(-3.))
-                        .bottom(px(-3.))
-                        .size(px(9.))
-                        .rounded_full()
-                        .bg(theme.sidebar)
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(if m.checking {
-                            spinner(SharedString::from(format!("side-spin-{}", m.id)), 8., theme.text_muted).into_any_element()
-                        } else {
-                            kit::dot(theme.machine_status(m), 6.).into_any_element()
-                        }),
-                ),
+                div()
+                    .relative()
+                    .flex_none()
+                    .child(kit::tile(format::machine_icon(m), from, to, 16.))
+                    .child(
+                        div()
+                            .absolute()
+                            .right(px(-3.))
+                            .bottom(px(-3.))
+                            .size(px(9.))
+                            .rounded_full()
+                            .bg(theme.sidebar)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(if m.checking {
+                                spinner(
+                                    SharedString::from(format!("side-spin-{}", m.id)),
+                                    8.,
+                                    theme.text_muted,
+                                )
+                                .into_any_element()
+                            } else {
+                                kit::dot(theme.machine_status(m), 6.).into_any_element()
+                            }),
+                    ),
             )
-            .child(div().flex_1().min_w(px(0.)).overflow_hidden().whitespace_nowrap().text_size(px(12.5)).text_color(theme.text).child(m.name.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_size(px(12.5))
+                    .text_color(theme.text)
+                    .child(m.name.clone()),
+            )
             .children(alert.map(|(kind, code)| super::sessions::attention_dot(theme, &kind, code)))
-            .when(favorite, |d| d.child(icon("star-filled", 11., theme.warning)))
+            .when(favorite, |d| {
+                d.child(icon("star-filled", 11., theme.warning))
+            })
             .children(hint.clone().map(|k| kit::kbd(theme, k)))
             .when(hint.is_none() && !meta.is_empty(), |d| {
-                d.child(div().flex_none().text_size(px(11.)).text_color(theme.text_placeholder).when(has_children, |d| d.group_hover("nested-row", |st| st.invisible())).child(meta))
+                d.child(
+                    div()
+                        .flex_none()
+                        .text_size(px(11.))
+                        .text_color(theme.text_placeholder)
+                        .when(has_children, |d| {
+                            d.group_hover("nested-row", |st| st.invisible())
+                        })
+                        .child(meta),
+                )
             })
             // The expand/collapse toggle, on hover (in the status's place).
             .when(has_children && hint.is_none(), |d| {
@@ -2761,7 +3763,15 @@ impl Root {
                         .right(px(8.))
                         .invisible()
                         .group_hover("nested-row", |st| st.visible())
-                        .child(icon(if open { "chevron-down" } else { "chevron-right" }, 12., theme.text_muted))
+                        .child(icon(
+                            if open {
+                                "chevron-down"
+                            } else {
+                                "chevron-right"
+                            },
+                            12.,
+                            theme.text_muted,
+                        ))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             if !this.collapsed.remove(&toggle_id) {
@@ -2773,25 +3783,37 @@ impl Root {
             })
             .on_mouse_down(MouseButton::Right, {
                 let mid = m.id.clone();
-                super::menu::on_right_click(move || super::menu::MenuTarget::Machine(mid.clone()), cx)
+                super::menu::on_right_click(
+                    move || super::menu::MenuTarget::Machine(mid.clone()),
+                    cx,
+                )
             })
-            .on_click(cx.listener(move |this, _, window, cx| this.navigate(Route::Machine(id.clone()), window, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.navigate(Route::Machine(id.clone()), window, cx)
+            }))
     }
 
-    /// A machine's runners as one line ("3 runners · 2 busy"). A click opens
+    /// A machine's runners as one line ("3 个 Runner · 2 个忙碌"). A click opens
     /// the runner when there's one, else lists them below it (or folds them).
-    fn runners_row(&self, theme: &Theme, m: &Machine, runners: &[&Runner], selected: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn runners_row(
+        &self,
+        theme: &Theme,
+        m: &Machine,
+        runners: &[&Runner],
+        selected: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let id = m.id.clone();
         let only = (runners.len() == 1).then(|| runners[0].id.clone());
         let open = runners.len() > 1 && self.runners_open.contains(&m.id);
         let sum = &m.summary;
-        let label = if sum.total == 1 { "1 runner".to_string() } else { format!("{} runners", sum.total) };
+        let label = format!("{} 个 Runner", sum.total);
         let (state, color) = if sum.working > 0 {
-            (format!("{} busy", sum.working), theme.text_accent)
+            (format!("{} 个忙碌", sum.working), theme.text_accent)
         } else if sum.offline > 0 {
-            (format!("{} stopped", sum.offline), theme.text_placeholder)
+            (format!("{} 个已停止", sum.offline), theme.text_placeholder)
         } else {
-            ("idle".to_string(), theme.text_placeholder)
+            ("空闲".to_string(), theme.text_placeholder)
         };
         let (from, to) = kit::tiles::JOBS;
         div()
@@ -2808,9 +3830,35 @@ impl Root {
             .when(selected, |d| d.bg(theme.element_selected))
             .when(!selected, |d| d.hover(|st| st.bg(theme.ghost_hover)))
             .child(kit::tile("workflow", from, to, 16.))
-            .child(div().flex_1().text_size(px(12.5)).text_color(if selected { theme.text } else { theme.text_muted }).child(label))
-            .child(div().flex_none().text_size(px(11.)).text_color(color).child(state))
-            .when(only.is_none(), |d| d.child(icon(if open { "chevron-down" } else { "chevron-right" }, 12., theme.text_placeholder)))
+            .child(
+                div()
+                    .flex_1()
+                    .text_size(px(12.5))
+                    .text_color(if selected {
+                        theme.text
+                    } else {
+                        theme.text_muted
+                    })
+                    .child(label),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(px(11.))
+                    .text_color(color)
+                    .child(state),
+            )
+            .when(only.is_none(), |d| {
+                d.child(icon(
+                    if open {
+                        "chevron-down"
+                    } else {
+                        "chevron-right"
+                    },
+                    12.,
+                    theme.text_placeholder,
+                ))
+            })
             .on_click(cx.listener(move |this, _, window, cx| match &only {
                 Some(r) => this.navigate(Route::Runner(r.clone()), window, cx),
                 None => {
@@ -2822,14 +3870,26 @@ impl Root {
             }))
     }
 
-    fn runner_row(&self, theme: &Theme, s: &Snapshot, r: &Runner, selected: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn runner_row(
+        &self,
+        theme: &Theme,
+        s: &Snapshot,
+        r: &Runner,
+        selected: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let id = r.id.clone();
-        let job = r.job_id.and_then(|j| s.jobs.running.iter().find(|x| x.id == j));
+        let job = r
+            .job_id
+            .and_then(|j| s.jobs.running.iter().find(|x| x.id == j));
         let right = match (r.state.as_str(), job) {
-            ("working", Some(j)) => ellipsize(&j.name, (14. + (self.row_width() - SIDEBAR_DEFAULT) / 7.).max(6.) as usize),
-            ("working", None) => "working".into(),
-            ("offline", _) => "offline".into(),
-            ("unknown", _) => "unknown".into(),
+            ("working", Some(j)) => ellipsize(
+                &j.name,
+                (14. + (self.row_width() - SIDEBAR_DEFAULT) / 7.).max(6.) as usize,
+            ),
+            ("working", None) => "工作中".into(),
+            ("offline", _) => "离线".into(),
+            ("unknown", _) => "状态未知".into(),
             _ => String::new(),
         };
         let dim = matches!(r.state.as_str(), "offline" | "unknown");
@@ -2846,14 +3906,29 @@ impl Root {
             .cursor_pointer()
             .when(selected, |d| d.bg(theme.element_selected))
             .when(!selected, |d| d.hover(|st| st.bg(theme.ghost_hover)))
-            .child(div().flex_none().w(px(3.)).h(px(12.)).rounded_full().bg(if dim { theme.track } else { theme.state(&r.state) }))
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(3.))
+                    .h(px(12.))
+                    .rounded_full()
+                    .bg(if dim {
+                        theme.track
+                    } else {
+                        theme.state(&r.state)
+                    }),
+            )
             // The runner name wins; the job name takes whatever room is left.
             .child(
                 div()
                     .flex_none()
                     .font_family(mono_font())
                     .text_size(px(12.))
-                    .text_color(if dim { theme.text_placeholder } else { theme.text_muted })
+                    .text_color(if dim {
+                        theme.text_placeholder
+                    } else {
+                        theme.text_muted
+                    })
                     .child(r.name.clone()),
             )
             .child(
@@ -2865,14 +3940,23 @@ impl Root {
                     .overflow_hidden()
                     .whitespace_nowrap()
                     .text_size(px(11.))
-                    .text_color(if r.state == "working" { theme.text_accent } else { theme.text_placeholder })
+                    .text_color(if r.state == "working" {
+                        theme.text_accent
+                    } else {
+                        theme.text_placeholder
+                    })
                     .child(right),
             )
             .on_mouse_down(MouseButton::Right, {
                 let rid = r.id.clone();
-                super::menu::on_right_click(move || super::menu::MenuTarget::Runner(rid.clone()), cx)
+                super::menu::on_right_click(
+                    move || super::menu::MenuTarget::Runner(rid.clone()),
+                    cx,
+                )
             })
-            .on_click(cx.listener(move |this, _, window, cx| this.navigate(Route::Runner(id.clone()), window, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.navigate(Route::Runner(id.clone()), window, cx)
+            }))
     }
 
     /// A thin grip on the sidebar's edge: drag to resize, double-click to reset.
@@ -2895,7 +3979,9 @@ impl Root {
                     .w(px(2.))
                     .h_full()
                     .when(resizing, |d| d.bg(theme.accent))
-                    .when(!resizing, |d| d.group_hover("sidebar-resize", |st| st.bg(hover))),
+                    .when(!resizing, |d| {
+                        d.group_hover("sidebar-resize", |st| st.bg(hover))
+                    }),
             )
             .on_drag(DraggedSidebar, |_, _, _, cx| cx.new(|_| DraggedSidebar))
             .on_click(cx.listener(|this, e: &ClickEvent, _, cx| {
@@ -2907,7 +3993,12 @@ impl Root {
             }))
     }
 
-    fn resize_sidebar(&mut self, e: &DragMoveEvent<DraggedSidebar>, window: &mut Window, cx: &mut Context<Self>) {
+    fn resize_sidebar(
+        &mut self,
+        e: &DragMoveEvent<DraggedSidebar>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // A release GPUI never saw (e.g. outside the window) must not leave the
         // sidebar following a bare mouse.
         if e.event.pressed_button != Some(gpui::MouseButton::Left) {
@@ -2916,7 +4007,9 @@ impl Root {
             cx.notify();
             return;
         }
-        let width = f32::from(e.event.position.x).round().clamp(SIDEBAR_MIN, SIDEBAR_MAX);
+        let width = f32::from(e.event.position.x)
+            .round()
+            .clamp(SIDEBAR_MIN, SIDEBAR_MAX);
         self.sidebar_resizing = true;
         if width != self.sidebar_width {
             self.sidebar_width = width;
@@ -2925,13 +4018,22 @@ impl Root {
     }
 
     /// Follows the divider between a terminal and a desktop.
-    pub(super) fn resize_split(&mut self, e: &DragMoveEvent<DraggedSplit>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn resize_split(
+        &mut self,
+        e: &DragMoveEvent<DraggedSplit>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if e.event.pressed_button != Some(gpui::MouseButton::Left) {
             cx.stop_active_drag(window);
             self.finish_split_resize(cx);
             return;
         }
-        let (x, left, width) = (f32::from(e.event.position.x), f32::from(e.bounds.origin.x), f32::from(e.bounds.size.width));
+        let (x, left, width) = (
+            f32::from(e.event.position.x),
+            f32::from(e.bounds.origin.x),
+            f32::from(e.bounds.size.width),
+        );
         if width > 0. {
             self.split_ratio = ((x - left) / width).clamp(0.2, 0.8);
             self.split_resizing = true;
@@ -2957,137 +4059,247 @@ impl Root {
     /// agent that needs you or is working, else a GitHub problem, else the
     /// machines. Clicking opens it (or checks the machines). Hidden for now.
     #[allow(dead_code)]
-    fn connection_card(&self, theme: &Theme, s: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement {
+    fn connection_card(
+        &self,
+        theme: &Theme,
+        s: &Snapshot,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         enum Click {
             Op(u64),
             Session(String),
             Settings,
             Check,
         }
-        let machine_name = |id: &str| s.machines.iter().find(|m| m.id == id).map(|m| m.name.clone()).unwrap_or_else(|| id.to_string());
-        let who = |x: &crate::fleet::sessions::SessionInfo| if x.agent_name.is_empty() { "A session".to_string() } else { x.agent_name.clone() };
-        let running: Vec<&crate::fleet::model::Operation> = s.operations.iter().filter(|o| o.status == "running" && o.kind != "logs").collect();
-        let needs_you = s.sessions.iter().find(|x| matches!(x.attention.as_deref(), Some("bell" | "waiting")));
-        let working: Vec<&crate::fleet::sessions::SessionInfo> = s.sessions.iter().filter(|x| x.busy && x.status == "running").collect();
-        let github_trouble = s.github.configured && (!s.github.live || s.github.scopes.iter().any(|sc| sc.error.is_some()));
+        let machine_name = |id: &str| {
+            s.machines
+                .iter()
+                .find(|m| m.id == id)
+                .map(|m| m.name.clone())
+                .unwrap_or_else(|| id.to_string())
+        };
+        let who = |x: &crate::fleet::sessions::SessionInfo| {
+            if x.agent_name.is_empty() {
+                "会话".to_string()
+            } else {
+                x.agent_name.clone()
+            }
+        };
+        let running: Vec<&crate::fleet::model::Operation> = s
+            .operations
+            .iter()
+            .filter(|o| o.status == "running" && o.kind != "logs")
+            .collect();
+        let needs_you = s
+            .sessions
+            .iter()
+            .find(|x| matches!(x.attention.as_deref(), Some("bell" | "waiting")));
+        let working: Vec<&crate::fleet::sessions::SessionInfo> = s
+            .sessions
+            .iter()
+            .filter(|x| x.busy && x.status == "running")
+            .collect();
+        let github_trouble = s.github.configured
+            && (!s.github.live || s.github.scopes.iter().any(|sc| sc.error.is_some()));
         let mut progress = None;
         let (color, title, detail, click) = if let Some(op) = running.first() {
             progress = op.progress.clone();
             let detail = match (&op.progress, running.len()) {
                 (Some(p), 1) => super::activity::progress_text(p),
-                (Some(p), n) => format!("{} · {} more", super::activity::progress_text(p), n - 1),
-                (None, 1) => "Running…".to_string(),
-                (None, n) => format!("{} more running", n - 1),
+                (Some(p), n) => {
+                    format!("{} · 另有 {} 项", super::activity::progress_text(p), n - 1)
+                }
+                (None, 1) => "正在运行…".to_string(),
+                (None, n) => format!("另有 {} 项正在运行", n - 1),
             };
             (theme.accent, op.title.clone(), detail, Click::Op(op.id))
         } else if let Some(x) = needs_you {
-            (theme.warning, format!("{} on {} needs you", who(x), machine_name(&x.machine_id)), x.title.clone(), Click::Session(x.id.clone()))
+            (
+                theme.warning,
+                format!("{}（{}）等待你处理", who(x), machine_name(&x.machine_id)),
+                x.title.clone(),
+                Click::Session(x.id.clone()),
+            )
         } else if let Some(x) = working.first() {
             let title = match working.len() {
-                1 => format!("{} is working on {}", who(x), machine_name(&x.machine_id)),
-                n => format!("{n} agents are working"),
+                1 => format!("{} 正在 {} 上工作", who(x), machine_name(&x.machine_id)),
+                n => format!("{n} 个智能体正在工作"),
             };
-            (theme.accent, title, x.title.clone(), Click::Session(x.id.clone()))
+            (
+                theme.accent,
+                title,
+                x.title.clone(),
+                Click::Session(x.id.clone()),
+            )
         } else if github_trouble {
             let (color, title) = github_status(theme, s);
-            (color, title, "Runner status from GitHub".to_string(), Click::Settings)
+            (
+                color,
+                title,
+                "来自 GitHub 的 Runner 状态".to_string(),
+                Click::Settings,
+            )
         } else {
             let total = s.machines.iter().filter(|m| !m.host.is_empty()).count();
             let offline = s.machines.iter().filter(|m| m.status == "offline").count();
             // Off or asleep, versus on but needing something (a key, Remote Login, ...).
-            let off = s.machines.iter().filter(|m| format::is_just_offline(m)).count();
+            let off = s
+                .machines
+                .iter()
+                .filter(|m| format::is_just_offline(m))
+                .count();
             let stuck = offline - off;
             let title = match (total, offline) {
-                (0, _) => "No machines yet".to_string(),
-                (1, 0) => "Your machine is online".to_string(),
-                (n, 0) => format!("All {n} machines online"),
+                (0, _) => "尚未添加机器".to_string(),
+                (1, 0) => "你的机器在线".to_string(),
+                (n, 0) => format!("全部 {n} 台机器在线"),
                 (n, _) => {
-                    let mut parts = vec![format!("{} online", n - offline)];
+                    let mut parts = vec![format!("{} 台在线", n - offline)];
                     if off > 0 {
-                        parts.push(format!("{off} offline"));
+                        parts.push(format!("{off} 台离线"));
                     }
                     if stuck > 0 {
-                        parts.push(format!("{stuck} can't connect"));
+                        parts.push(format!("{stuck} 台无法连接"));
                     }
                     parts.join(" · ")
                 }
             };
             let detail = if s.check.running {
-                "Refreshing…".to_string()
+                "正在刷新…".to_string()
             } else {
                 match s.check.finished_at {
-                    Some(t) => format!("Updated {}", format::ago(Some(t))),
-                    None => "Not updated yet".to_string(),
+                    Some(t) => format!("更新于 {}", format::ago(Some(t))),
+                    None => "尚未更新".to_string(),
                 }
             };
-            let color = if offline > 0 { theme.warning } else if total > 0 { theme.success } else { theme.text_placeholder };
+            let color = if offline > 0 {
+                theme.warning
+            } else if total > 0 {
+                theme.success
+            } else {
+                theme.text_placeholder
+            };
             (color, title, detail, Click::Check)
         };
         // Outer and inner padding, border, dot and gap.
         let text_w = self.sidebar_width - 60.;
-        div().flex_none().p(px(10.)).border_t_1().border_color(theme.border_variant).child(
-            div()
-                .id("connection")
-                .flex()
-                .items_start()
-                .gap(px(10.))
-                .px(px(10.))
-                .py(px(9.))
-                .rounded(crate::ui::kit::corner(10.))
-                .border_1()
-                .border_color(theme.border_variant)
-                .bg(theme.surface)
-                .cursor_pointer()
-                .hover(|st| st.border_color(theme.border))
-                .child(div().pt(px(4.)).child(kit::dot(color, 8.)))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_w(px(0.))
-                        .gap(px(2.))
-                        .child(div().w(px(text_w)).truncate().text_size(px(12.5)).text_color(theme.text).child(title))
-                        .child(div().w(px(text_w)).truncate().text_size(px(11.)).text_color(theme.text_placeholder).child(detail))
-                        .children(progress.map(|p| div().w(px(text_w)).pt(px(3.)).child(super::activity::progress_bar(theme, &p)))),
-                )
-                .on_click(cx.listener(move |this, _, window, cx| match &click {
-                    Click::Op(id) => this.show_operation(*id, cx),
-                    Click::Session(id) => this.navigate(Route::Session(id.clone()), window, cx),
-                    Click::Settings => this.navigate(Route::Settings, window, cx),
-                    Click::Check => this.engine.trigger_check(None),
-                })),
-        )
+        div()
+            .flex_none()
+            .p(px(10.))
+            .border_t_1()
+            .border_color(theme.border_variant)
+            .child(
+                div()
+                    .id("connection")
+                    .flex()
+                    .items_start()
+                    .gap(px(10.))
+                    .px(px(10.))
+                    .py(px(9.))
+                    .rounded(crate::ui::kit::corner(10.))
+                    .border_1()
+                    .border_color(theme.border_variant)
+                    .bg(theme.surface)
+                    .cursor_pointer()
+                    .hover(|st| st.border_color(theme.border))
+                    .child(div().pt(px(4.)).child(kit::dot(color, 8.)))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .gap(px(2.))
+                            .child(
+                                div()
+                                    .w(px(text_w))
+                                    .truncate()
+                                    .text_size(px(12.5))
+                                    .text_color(theme.text)
+                                    .child(title),
+                            )
+                            .child(
+                                div()
+                                    .w(px(text_w))
+                                    .truncate()
+                                    .text_size(px(11.))
+                                    .text_color(theme.text_placeholder)
+                                    .child(detail),
+                            )
+                            .children(progress.map(|p| {
+                                div()
+                                    .w(px(text_w))
+                                    .pt(px(3.))
+                                    .child(super::activity::progress_bar(theme, &p))
+                            })),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| match &click {
+                        Click::Op(id) => this.show_operation(*id, cx),
+                        Click::Session(id) => this.navigate(Route::Session(id.clone()), window, cx),
+                        Click::Settings => this.navigate(Route::Settings, window, cx),
+                        Click::Check => this.engine.trigger_check(None),
+                    })),
+            )
     }
 
     /// Settings and About, with the version, at the bottom of the sidebar.
     fn sidebar_footer(&self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let footer_button = |id: &'static str, icon_name: &'static str, label: &'static str, route: Route, cx: &mut Context<Self>| {
-            let active = self.route == route;
-            div()
-                .id(id)
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .h(px(26.))
-                .px(px(8.))
-                .rounded(crate::ui::kit::corner(7.))
-                .cursor_pointer()
-                .text_size(px(12.5))
-                .text_color(if active { theme.text } else { theme.text_muted })
-                .when(active, |d| d.bg(theme.element_selected))
-                .when(!active, |d| d.hover(|st| st.bg(theme.ghost_hover).text_color(theme.text)))
-                .child(kit::color_icon(theme, icon_name, 13., if active { theme.text } else { theme.text_placeholder }))
-                .child(label)
-                .on_click(cx.listener(move |this, _, window, cx| this.navigate(route.clone(), window, cx)))
-        };
+        let footer_button =
+            |id: &'static str,
+             icon_name: &'static str,
+             label: &'static str,
+             route: Route,
+             cx: &mut Context<Self>| {
+                let active = self.route == route;
+                div()
+                    .id(id)
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .h(px(26.))
+                    .px(px(8.))
+                    .rounded(crate::ui::kit::corner(7.))
+                    .cursor_pointer()
+                    .text_size(px(12.5))
+                    .text_color(if active { theme.text } else { theme.text_muted })
+                    .when(active, |d| d.bg(theme.element_selected))
+                    .when(!active, |d| {
+                        d.hover(|st| st.bg(theme.ghost_hover).text_color(theme.text))
+                    })
+                    .child(kit::color_icon(
+                        theme,
+                        icon_name,
+                        13.,
+                        if active {
+                            theme.text
+                        } else {
+                            theme.text_placeholder
+                        },
+                    ))
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.navigate(route.clone(), window, cx)
+                    }))
+            };
         let footer = div()
             .flex()
             .items_center()
             .gap(px(2.))
             .pt(px(8.))
-            .child(footer_button("footer-settings", "settings", "Settings", Route::Settings, cx))
-            .child(footer_button("footer-about", "info", "About", Route::About, cx))
+            .child(footer_button(
+                "footer-settings",
+                "settings",
+                "设置",
+                Route::Settings,
+                cx,
+            ))
+            .child(footer_button(
+                "footer-about",
+                "info",
+                "关于",
+                Route::About,
+                cx,
+            ))
             .child(div().flex_1())
             .child(match super::updates::get(cx).latest {
                 // A newer version: says so, and About says how to get it.
@@ -3104,13 +4316,33 @@ impl Root {
                     .text_color(theme.text_accent)
                     .hover(|st| st.bg(theme.ghost_hover))
                     .child(kit::dot(theme.accent, 6.))
-                    .child(format!("{} is out", update.version))
-                    .tooltip(move |window, cx| kit::Tooltip::view(format!("Muxin {} is out. See how to update.", update.version).into(), window, cx))
-                    .on_click(cx.listener(|this, _, window, cx| this.navigate(Route::About, window, cx)))
+                    .child(format!("{} 已发布", update.version))
+                    .tooltip(move |window, cx| {
+                        kit::Tooltip::view(
+                            format!("KStudio {} 已发布。查看更新方式。", update.version).into(),
+                            window,
+                            cx,
+                        )
+                    })
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.navigate(Route::About, window, cx)),
+                    )
                     .into_any_element(),
-                None => div().pr(px(6.)).font_family(mono_font()).text_size(px(11.)).text_color(theme.text_placeholder).child(format!("v{}", env!("CARGO_PKG_VERSION"))).into_any_element(),
+                None => div()
+                    .pr(px(6.))
+                    .font_family(mono_font())
+                    .text_size(px(11.))
+                    .text_color(theme.text_placeholder)
+                    .child(format!("v{}", env!("CARGO_PKG_VERSION")))
+                    .into_any_element(),
             });
-        div().flex_none().px(px(10.)).pb(px(10.)).border_t_1().border_color(theme.border_variant).child(footer)
+        div()
+            .flex_none()
+            .px(px(10.))
+            .pb(px(10.))
+            .border_t_1()
+            .border_color(theme.border_variant)
+            .child(footer)
     }
 
     // -----------------------------------------------------------------------
@@ -3127,15 +4359,10 @@ impl Root {
     fn render_toolbar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let s = self.snapshot.clone();
-        let (section, mut title) = route_title(&s, &self.route);
-        // A shared machine goes by its name.
-        if let Route::Shared(id) = &self.route
-            && let Some(j) = self.joined.iter().find(|j| &j.id == id && j.info.whole_machine)
-        {
-            title = j.info.title.clone();
-        }
+        let (section, title) = route_title(&s, &self.route);
         // Without the sidebar, the macOS window buttons sit on this bar.
-        let traffic_lights = self.sidebar_hidden && cfg!(target_os = "macos") && !window.is_fullscreen();
+        let traffic_lights =
+            self.sidebar_hidden && cfg!(target_os = "macos") && !window.is_fullscreen();
         div()
             .id("toolbar")
             .flex()
@@ -3148,11 +4375,24 @@ impl Root {
             .border_b_1()
             .border_color(theme.border_variant)
             // The whole bar moves the window (except its buttons), like a title bar.
-            .on_mouse_down(gpui::MouseButton::Left, |e: &gpui::MouseDownEvent, window, _| super::title_bar_press(e, window))
-            .on_mouse_down(gpui::MouseButton::Right, |e: &gpui::MouseDownEvent, window, _| super::frame::title_bar_menu(e, window))
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                |e: &gpui::MouseDownEvent, window, _| super::title_bar_press(e, window),
+            )
+            .on_mouse_down(
+                gpui::MouseButton::Right,
+                |e: &gpui::MouseDownEvent, window, _| super::frame::title_bar_menu(e, window),
+            )
             .child(
                 Button::icon_only("toggle-sidebar", "panel-left")
-                    .tooltip(tip(if self.sidebar_hidden { "Show sidebar" } else { "Hide sidebar" }, &super::shortcuts::label_for(cx, "sidebar")))
+                    .tooltip(tip(
+                        if self.sidebar_hidden {
+                            "显示侧边栏"
+                        } else {
+                            "隐藏侧边栏"
+                        },
+                        &super::shortcuts::label_for(cx, "sidebar"),
+                    ))
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
             )
             .child(
@@ -3161,15 +4401,21 @@ impl Root {
                     .gap(px(2.))
                     .child(
                         Button::icon_only("back", "arrow-left")
-                            .tooltip(tip("Back", &super::shortcuts::label_for(cx, "back")))
+                            .tooltip(tip("后退", &super::shortcuts::label_for(cx, "back")))
                             .disabled(self.back.is_empty())
-                            .on_click(cx.listener(|this, _, window, cx| this.go_back(&GoBack, window, cx))),
+                            .on_click(
+                                cx.listener(|this, _, window, cx| {
+                                    this.go_back(&GoBack, window, cx)
+                                }),
+                            ),
                     )
                     .child(
                         Button::icon_only("forward", "arrow-right")
-                            .tooltip(tip("Forward", &super::shortcuts::label_for(cx, "forward")))
+                            .tooltip(tip("前进", &super::shortcuts::label_for(cx, "forward")))
                             .disabled(self.forward.is_empty())
-                            .on_click(cx.listener(|this, _, window, cx| this.go_forward(&GoForward, window, cx))),
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.go_forward(&GoForward, window, cx)
+                            })),
                     ),
             )
             .child(
@@ -3180,14 +4426,21 @@ impl Root {
                     .min_w(px(0.))
                     .text_size(px(13.5))
                     .when_some(section, |d, sec| {
-                        d.child(div().text_color(theme.text_placeholder).child(sec)).child(div().text_color(theme.text_placeholder).child("›"))
+                        d.child(div().text_color(theme.text_placeholder).child(sec))
+                            .child(div().text_color(theme.text_placeholder).child("›"))
                     })
-                    .child(div().truncate().font_weight(FontWeight::SEMIBOLD).text_color(theme.text).child(title)),
+                    .child(
+                        div()
+                            .truncate()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme.text)
+                            .child(title),
+                    ),
             )
             .child(div().flex_1())
             // GitHub and the machine checks run by themselves; ⇧⌘R, ⌘R and the menu still force them.
             .child(
-                Button::new("toolbar-add-machine", "Add machine")
+                Button::new("toolbar-add-machine", "添加机器")
                     .style(ButtonStyle::Primary)
                     .icon("plus")
                     .map(|b| match super::shortcuts::label_for(cx, "add-machine") {
@@ -3222,8 +4475,21 @@ impl Root {
                         .when(!crate::ui::kit::square(), |d| d.shadow_lg())
                         .text_size(px(12.5))
                         .text_color(theme.text)
-                        .child(div().flex_none().w(px(3.)).h(px(16.)).rounded_full().bg(color))
-                        .child(div().flex_1().min_w(px(0.)).whitespace_normal().child(n.text.clone())),
+                        .child(
+                            div()
+                                .flex_none()
+                                .w(px(3.))
+                                .h(px(16.))
+                                .rounded_full()
+                                .bg(color),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.))
+                                .whitespace_normal()
+                                .child(n.text.clone()),
+                        ),
                 )
                 .into_any_element(),
         )
@@ -3231,33 +4497,46 @@ impl Root {
 
     /// A machine's desktop: its toolbar (status, network, resolution, open in
     /// a window, close), then the screen.
-    fn render_desktop(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn render_desktop(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         if !self.desktops.contains_key(id) {
             self.on_route_changed(window, cx);
         }
-        let Some(view) = self.desktops.get(id).cloned() else { return div().into_any_element() };
+        let Some(view) = self.desktops.get(id).cloned() else {
+            return div().into_any_element();
+        };
         let (pop, close) = (id.to_string(), id.to_string());
         let machine = self.snapshot.machines.iter().find(|m| m.id == id);
         let shown = view.read(cx).display().map(str::to_string);
-        let virtual_shown = shown.clone().filter(|d| machine.is_some_and(|m| m.displays.iter().any(|x| &x.id == d && x.is_virtual)));
+        let virtual_shown = shown.clone().filter(|d| {
+            machine.is_some_and(|m| m.displays.iter().any(|x| &x.id == d && x.is_virtual))
+        });
         let can_add = machine.is_some() && !self.snapshot.demo;
         let mut extra = Vec::new();
         if let Some(display) = virtual_shown {
             let mid = id.to_string();
             extra.push(
-                Button::new("desktop-remove-monitor", "Remove monitor")
+                Button::new("desktop-remove-monitor", "移除显示器")
                     .style(ButtonStyle::Ghost)
                     .icon("trash-2")
-                    .on_click(cx.listener(move |this, _, window, cx| this.remove_display(mid.clone(), display.clone(), window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.remove_display(mid.clone(), display.clone(), window, cx)
+                    }))
                     .into_any_element(),
             );
         } else if can_add {
             let mid = id.to_string();
             extra.push(
-                Button::new("desktop-add-monitor", "Add monitor")
+                Button::new("desktop-add-monitor", "添加显示器")
                     .style(ButtonStyle::Ghost)
                     .icon("plus")
-                    .on_click(cx.listener(move |this, _, window, cx| this.show_add_display(mid.clone(), window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.show_add_display(mid.clone(), window, cx)
+                    }))
                     .into_any_element(),
             );
         }
@@ -3265,50 +4544,75 @@ impl Root {
         if machine.is_some() && !self.snapshot.demo {
             let mid = id.to_string();
             extra.push(
-                Button::new("desktop-apps", "Apps")
+                Button::new("desktop-apps", "应用")
                     .style(ButtonStyle::Ghost)
                     .icon("layout-grid")
-                    .tooltip("Open one of its apps in a window of its own")
-                    .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| this.show_apps(&mid, e.position(), cx)))
+                    .tooltip("在独立窗口中打开其中一个应用")
+                    .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| {
+                        this.show_apps(&mid, e.position(), cx)
+                    }))
                     .into_any_element(),
             );
         }
         extra.extend(vec![
-            Button::new("desktop-window", "Open in window")
+            Button::new("desktop-window", "在窗口中打开")
                 .style(ButtonStyle::Ghost)
                 .icon("external-link")
-                .on_click(cx.listener(move |this, _, window, cx| this.pop_out_desktop(&pop, window, cx)))
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.pop_out_desktop(&pop, window, cx)),
+                )
                 .into_any_element(),
-            Button::new("desktop-close", "Close")
+            Button::new("desktop-close", "关闭")
                 .style(ButtonStyle::Ghost)
                 .icon("x")
-                .on_click(cx.listener(move |this, _, window, cx| this.close_desktop(&close, window, cx)))
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.close_desktop(&close, window, cx)),
+                )
                 .into_any_element(),
         ]);
         let root = cx.entity().downgrade();
-        let menu: super::desktop::DisplayMenu = std::rc::Rc::new(move |machine: &str, display: &str, at, _window, cx| {
-            let target = super::menu::MenuTarget::Display { machine: machine.to_string(), display: display.to_string() };
-            let _ = root.update(cx, |this, cx| this.open_menu(target, at, cx));
-        });
+        let menu: super::desktop::DisplayMenu =
+            std::rc::Rc::new(move |machine: &str, display: &str, at, _window, cx| {
+                let target = super::menu::MenuTarget::Display {
+                    machine: machine.to_string(),
+                    display: display.to_string(),
+                };
+                let _ = root.update(cx, |this, cx| this.open_menu(target, at, cx));
+            });
         div()
             .size_full()
             .flex()
             .flex_col()
-            .child(super::desktop::toolbar_with_menu(&view, extra, Some(menu), cx))
+            .child(super::desktop::toolbar_with_menu(
+                &view,
+                extra,
+                Some(menu),
+                cx,
+            ))
             .child(div().flex_1().min_h(px(0.)).child(view))
             .into_any_element()
     }
 
     /// Lists a machine's desktop in the sidebar, under the machine.
     fn pin_desktop(&mut self, machine_id: &str, cx: &mut Context<Self>) {
-        if !cx.global::<super::theme::Appearance>().desktops.iter().any(|d| d == machine_id) {
+        if !cx
+            .global::<super::theme::Appearance>()
+            .desktops
+            .iter()
+            .any(|d| d == machine_id)
+        {
             let id = machine_id.to_string();
             super::theme::remember(cx, |a| a.desktops.push(id));
         }
     }
 
     /// Closes a desktop: out of the sidebar, its stream stopped.
-    pub(super) fn close_desktop(&mut self, machine_id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_desktop(
+        &mut self,
+        machine_id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let id = machine_id.to_string();
         super::theme::remember(cx, |a| a.desktops.retain(|d| *d != id));
         self.desktops.remove(machine_id);
@@ -3321,7 +4625,12 @@ impl Root {
 
     /// The desktop beside a session's terminal becomes its own item in the
     /// sidebar (the same stream: nothing reconnects).
-    pub(super) fn desktop_to_sidebar(&mut self, session_id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn desktop_to_sidebar(
+        &mut self,
+        session_id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let machine = session_id.split('/').next().unwrap_or_default().to_string();
         self.pin_desktop(&machine, cx);
         if let Some(key) = self.page_split(session_id) {
@@ -3331,15 +4640,29 @@ impl Root {
     }
 
     /// A desktop's item in the sidebar, under its machine.
-    fn desktop_row(&self, theme: &Theme, m: &Machine, selected: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn desktop_row(
+        &self,
+        theme: &Theme,
+        m: &Machine,
+        selected: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let (open, close) = (m.id.clone(), m.id.clone());
         let (from, to) = format::machine_tile(m);
         // Its main monitor: the size, and its menu on right-click (no Remove: it's real).
         let main = m.displays.iter().find(|d| d.main && d.id != "all").cloned();
-        let size = main.as_ref().map(|d| format!("{}×{}", d.width as u32, d.height as u32));
+        let size = main
+            .as_ref()
+            .map(|d| format!("{}×{}", d.width as u32, d.height as u32));
         let right_click = main.map(|d| {
             let (machine, display) = (m.id.clone(), d.id);
-            super::menu::on_right_click(move || super::menu::MenuTarget::Display { machine: machine.clone(), display: display.clone() }, cx)
+            super::menu::on_right_click(
+                move || super::menu::MenuTarget::Display {
+                    machine: machine.clone(),
+                    display: display.clone(),
+                },
+                cx,
+            )
         });
         div()
             .id(SharedString::from(format!("side-d-{}", m.id)))
@@ -3357,10 +4680,28 @@ impl Root {
             .when(selected, |d| d.bg(theme.element_selected))
             .when(!selected, |d| d.hover(|st| st.bg(theme.ghost_hover)))
             .child(kit::tile("monitor", from, to, 16.))
-            .child(div().flex_1().text_size(px(12.5)).text_color(if selected { theme.text } else { theme.text_muted }).child("Desktop"))
+            .child(
+                div()
+                    .flex_1()
+                    .text_size(px(12.5))
+                    .text_color(if selected {
+                        theme.text
+                    } else {
+                        theme.text_muted
+                    })
+                    .child("桌面"),
+            )
             // The size lines up with the monitors' below; the close button
             // takes its place on hover.
-            .children(size.map(|s| div().flex_none().font_family(mono_font()).text_size(px(10.5)).text_color(theme.text_placeholder).group_hover("desktop-row", |st| st.invisible()).child(s)))
+            .children(size.map(|s| {
+                div()
+                    .flex_none()
+                    .font_family(mono_font())
+                    .text_size(px(10.5))
+                    .text_color(theme.text_placeholder)
+                    .group_hover("desktop-row", |st| st.invisible())
+                    .child(s)
+            }))
             .child(
                 div()
                     .id(SharedString::from(format!("side-d-x-{}", m.id)))
@@ -3368,7 +4709,7 @@ impl Root {
                     .right(px(8.))
                     .invisible()
                     .group_hover("desktop-row", |st| st.visible())
-                    .tooltip(|window, cx| kit::Tooltip::view("Close the desktop".into(), window, cx))
+                    .tooltip(|window, cx| kit::Tooltip::view("关闭桌面".into(), window, cx))
                     .child(icon("x", 12., theme.text_placeholder))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
@@ -3377,13 +4718,24 @@ impl Root {
             )
             .when_some(right_click, |el, f| el.on_mouse_down(MouseButton::Right, f))
             // Its main monitor (the virtual ones are listed below it).
-            .on_click(cx.listener(move |this, _, window, cx| this.show_display(open.clone(), None, window, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.show_display(open.clone(), None, window, cx)
+            }))
     }
 
     /// A machine's open Logs or Services page in the sidebar (with what it
     /// shows, when there's something to say); × closes it.
     #[allow(clippy::too_many_arguments)]
-    fn tool_row(&self, theme: &Theme, m: &Machine, route: Route, icon_name: &'static str, label: &'static str, shown: Option<String>, cx: &mut Context<Self>) -> impl IntoElement {
+    fn tool_row(
+        &self,
+        theme: &Theme,
+        m: &Machine,
+        route: Route,
+        icon_name: &'static str,
+        label: &'static str,
+        shown: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let selected = self.route == route;
         let (open, close) = (route.clone(), route);
         let (from, to) = format::machine_tile(m);
@@ -3405,12 +4757,34 @@ impl Root {
             .when(selected, |d| d.bg(theme.element_selected))
             .when(!selected, |d| d.hover(|st| st.bg(theme.ghost_hover)))
             .child(kit::tile(icon_name, from, to, 16.))
-            .child(div().flex_none().text_size(px(12.5)).text_color(if selected { theme.text } else { theme.text_muted }).child(label))
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(px(12.5))
+                    .text_color(if selected {
+                        theme.text
+                    } else {
+                        theme.text_muted
+                    })
+                    .child(label),
+            )
             .child(div().flex_1())
             .children(shown.map(|s| {
                 let w = (self.row_width() - 20. - 30. - 16. - 16. - 60. - 16.).max(30.);
                 let hover = hover.clone();
-                div().w(px(w)).flex().justify_end().group_hover(hover, |st| st.invisible()).child(div().max_w(px(w)).truncate().text_size(px(11.)).text_color(theme.text_placeholder).child(s))
+                div()
+                    .w(px(w))
+                    .flex()
+                    .justify_end()
+                    .group_hover(hover, |st| st.invisible())
+                    .child(
+                        div()
+                            .max_w(px(w))
+                            .truncate()
+                            .text_size(px(11.))
+                            .text_color(theme.text_placeholder)
+                            .child(s),
+                    )
             }))
             .child(
                 div()
@@ -3419,18 +4793,31 @@ impl Root {
                     .right(px(8.))
                     .invisible()
                     .group_hover(group, |st| st.visible())
-                    .tooltip(move |window, cx| kit::Tooltip::view(format!("Close {}", label.to_lowercase()).into(), window, cx))
+                    .tooltip(move |window, cx| {
+                        kit::Tooltip::view(
+                            format!("关闭{}", label.to_lowercase()).into(),
+                            window,
+                            cx,
+                        )
+                    })
                     .child(icon("x", 12., theme.text_placeholder))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         this.close_tool(&close, window, cx)
                     })),
             )
-            .on_click(cx.listener(move |this, _, window, cx| this.navigate(open.clone(), window, cx)))
+            .on_click(
+                cx.listener(move |this, _, window, cx| this.navigate(open.clone(), window, cx)),
+            )
     }
 
     /// Closes a machine's Logs or Services page (logs stop following).
-    pub(super) fn close_tool(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_tool(
+        &mut self,
+        route: &Route,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let machine = match route {
             Route::Logs(id) => {
                 self.logs.remove(id);
@@ -3449,14 +4836,31 @@ impl Root {
     }
 
     /// The machine's log viewer, opened if it isn't.
-    pub(super) fn logs_view(&mut self, machine: &str, window: &mut Window, cx: &mut Context<Self>) -> Entity<super::logs::LogsView> {
+    pub(super) fn logs_view(
+        &mut self,
+        machine: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<super::logs::LogsView> {
         let engine = self.engine.clone();
-        self.logs.entry(machine.to_string()).or_insert_with(|| cx.new(|cx| super::logs::LogsView::new(engine, machine.to_string(), window, cx))).clone()
+        self.logs
+            .entry(machine.to_string())
+            .or_insert_with(|| {
+                cx.new(|cx| super::logs::LogsView::new(engine, machine.to_string(), window, cx))
+            })
+            .clone()
     }
 
     /// A virtual monitor's item in the sidebar, under its machine: opens the
     /// desktop page on it.
-    fn monitor_row(&self, theme: &Theme, m: &Machine, d: &crate::fleet::model::DisplayInfo, selected: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn monitor_row(
+        &self,
+        theme: &Theme,
+        m: &Machine,
+        d: &crate::fleet::model::DisplayInfo,
+        selected: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let (machine, display) = (m.id.clone(), d.id.clone());
         let remove = (m.id.clone(), d.id.clone());
         let (from, to) = format::machine_tile(m);
@@ -3477,11 +4881,32 @@ impl Root {
             .when(!selected, |el| el.hover(|st| st.bg(theme.ghost_hover)))
             .child(kit::tile("monitor", from, to, 16.))
             // An explicit width: GPUI 0.2 only ellipsizes text whose width it knows.
-            .child(div().w(px((self.row_width() - 20. - 30. - 16. - 16. - 74. - 52.).max(40.))).truncate().text_size(px(12.5)).text_color(if selected { theme.text } else { theme.text_muted }).child(d.name.clone()))
+            .child(
+                div()
+                    .w(px(
+                        (self.row_width() - 20. - 30. - 16. - 16. - 74. - 52.).max(40.)
+                    ))
+                    .truncate()
+                    .text_size(px(12.5))
+                    .text_color(if selected {
+                        theme.text
+                    } else {
+                        theme.text_muted
+                    })
+                    .child(d.name.clone()),
+            )
             .child(div().flex_1())
-            // Which ones Muxin added (and the × takes away).
-            .child(kit::pill("virtual", theme.accent))
-            .child(div().flex_none().font_family(mono_font()).text_size(px(10.5)).text_color(theme.text_placeholder).group_hover("monitor-row", |st| st.invisible()).child(format!("{}×{}", d.width as u32, d.height as u32)))
+            // Which ones KStudio added (and the × takes away).
+            .child(kit::pill("虚拟", theme.accent))
+            .child(
+                div()
+                    .flex_none()
+                    .font_family(mono_font())
+                    .text_size(px(10.5))
+                    .text_color(theme.text_placeholder)
+                    .group_hover("monitor-row", |st| st.invisible())
+                    .child(format!("{}×{}", d.width as u32, d.height as u32)),
+            )
             // On hover, in place of the size: unplug it.
             .child(
                 div()
@@ -3490,7 +4915,7 @@ impl Root {
                     .right(px(8.))
                     .invisible()
                     .group_hover("monitor-row", |st| st.visible())
-                    .tooltip(|window, cx| kit::Tooltip::view("Remove this virtual monitor".into(), window, cx))
+                    .tooltip(|window, cx| kit::Tooltip::view("移除此虚拟显示器".into(), window, cx))
                     .child(icon("x", 12., theme.text_placeholder))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
@@ -3499,15 +4924,32 @@ impl Root {
             )
             .on_mouse_down(MouseButton::Right, {
                 let (machine, display) = (m.id.clone(), d.id.clone());
-                super::menu::on_right_click(move || super::menu::MenuTarget::Display { machine: machine.clone(), display: display.clone() }, cx)
+                super::menu::on_right_click(
+                    move || super::menu::MenuTarget::Display {
+                        machine: machine.clone(),
+                        display: display.clone(),
+                    },
+                    cx,
+                )
             })
-            .on_click(cx.listener(move |this, _, window, cx| this.show_display(machine.clone(), Some(display.clone()), window, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.show_display(machine.clone(), Some(display.clone()), window, cx)
+            }))
     }
 
     /// The Apps menu for a machine: its apps' windows, looked up as it opens.
-    pub(super) fn show_apps(&mut self, machine_id: &str, position: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
+    pub(super) fn show_apps(
+        &mut self,
+        machine_id: &str,
+        position: gpui::Point<gpui::Pixels>,
+        cx: &mut Context<Self>,
+    ) {
         self.app_windows.insert(machine_id.to_string(), None);
-        self.open_menu(super::menu::MenuTarget::Apps(machine_id.to_string()), position, cx);
+        self.open_menu(
+            super::menu::MenuTarget::Apps(machine_id.to_string()),
+            position,
+            cx,
+        );
         let (engine, id) = (self.engine.clone(), machine_id.to_string());
         let job = engine.runtime().spawn({
             let (engine, id) = (engine.clone(), id.clone());
@@ -3524,19 +4966,50 @@ impl Root {
     }
 
     /// Opens one of a machine's apps' windows as a window of its own here.
-    pub(super) fn open_app_window(&mut self, machine_id: String, app: crate::fleet::desktop::AppWindowInfo, cx: &mut Context<Self>) {
-        let name = self.snapshot.machines.iter().find(|m| m.id == machine_id).map(|m| m.name.clone()).unwrap_or_else(|| machine_id.clone());
+    pub(super) fn open_app_window(
+        &mut self,
+        machine_id: String,
+        app: crate::fleet::desktop::AppWindowInfo,
+        cx: &mut Context<Self>,
+    ) {
+        let name = self
+            .snapshot
+            .machines
+            .iter()
+            .find(|m| m.id == machine_id)
+            .map(|m| m.name.clone())
+            .unwrap_or_else(|| machine_id.clone());
         super::desktop::open_app_window(self.engine.clone(), machine_id, app, name, cx);
     }
 
     /// Moves a machine's desktop into a window of its own (and out of this one).
-    pub(super) fn pop_out_desktop(&mut self, machine_id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let display = self.desktops.get(machine_id).and_then(|v| v.read(cx).display().map(str::to_string));
+    pub(super) fn pop_out_desktop(
+        &mut self,
+        machine_id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let display = self
+            .desktops
+            .get(machine_id)
+            .and_then(|v| v.read(cx).display().map(str::to_string));
         let id = machine_id.to_string();
         super::theme::remember(cx, |a| a.desktops.retain(|d| *d != id));
         self.desktops.remove(machine_id);
-        let name = self.snapshot.machines.iter().find(|m| m.id == machine_id).map(|m| m.name.clone()).unwrap_or_else(|| machine_id.to_string());
-        super::desktop::open_window(self.engine.clone(), machine_id.to_string(), display, name, cx);
+        let name = self
+            .snapshot
+            .machines
+            .iter()
+            .find(|m| m.id == machine_id)
+            .map(|m| m.name.clone())
+            .unwrap_or_else(|| machine_id.to_string());
+        super::desktop::open_window(
+            self.engine.clone(),
+            machine_id.to_string(),
+            display,
+            name,
+            cx,
+        );
         match self.route.clone() {
             Route::Desktop(_) => self.navigate(Route::Machine(machine_id.to_string()), window, cx),
             Route::Session(sid) => {
@@ -3550,7 +5023,12 @@ impl Root {
     }
 
     /// Shows or hides a machine's desktop next to a session's terminal.
-    pub(super) fn toggle_split(&mut self, session_id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_split(
+        &mut self,
+        session_id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match self.page_split(session_id) {
             Some(key) => {
                 self.split.remove(&key);
@@ -3563,9 +5041,14 @@ impl Root {
     }
 
     /// The desktop shown next to a session's terminal, if it's split.
-    pub(super) fn split_desktop(&self, session_id: &str) -> Option<Entity<super::desktop::DesktopView>> {
+    pub(super) fn split_desktop(
+        &self,
+        session_id: &str,
+    ) -> Option<Entity<super::desktop::DesktopView>> {
         self.page_split(session_id)?;
-        self.desktops.get(session_id.split('/').next().unwrap_or_default()).cloned()
+        self.desktops
+            .get(session_id.split('/').next().unwrap_or_default())
+            .cloned()
     }
 
     fn render_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -3598,8 +5081,9 @@ impl Root {
                 }
             },
             Route::About => self.render_about(cx),
-            Route::Shared(id) => self.render_joined(&id, cx),
-            Route::Github | Route::GithubRepo(_) | Route::GithubItem(..) => self.render_github(window, cx),
+            Route::Github | Route::GithubRepo(_) | Route::GithubItem(..) => {
+                self.render_github(window, cx)
+            }
             Route::Settings => match &self.settings {
                 Some(page) => page.clone().into_any_element(),
                 None => {
@@ -3613,9 +5097,6 @@ impl Root {
 
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if let Some(link) = self.pending_join.take() {
-            let _ = self.show_join(Some(link), window, cx);
-        }
         let theme = cx.theme();
         // A drag released outside the window never reaches `on_drop`.
         if self.sidebar_resizing && !cx.has_active_drag() {
@@ -3624,7 +5105,13 @@ impl Render for Root {
         if self.split_resizing && !cx.has_active_drag() {
             self.finish_split_resize(cx);
         }
-        self.content_width = f32::from(window.viewport_size().width) - if self.sidebar_hidden { 0. } else { self.sidebar_width } - 56.;
+        self.content_width = f32::from(window.viewport_size().width)
+            - if self.sidebar_hidden {
+                0.
+            } else {
+                self.sidebar_width
+            }
+            - 56.;
         // Switching away with ⌘ held (⌘Tab): its release never arrives here.
         let was_active = std::mem::replace(&mut self.window_active, window.is_window_active());
         if was_active && !self.window_active {
@@ -3634,7 +5121,9 @@ impl Render for Root {
         if std::mem::take(&mut self.refocus) {
             // Moved to another pane of a split: its terminal; else the page.
             match &self.route {
-                Route::Session(id) if self.terminals.contains_key(id) => window.focus(&self.terminals[id].focus_handle(cx)),
+                Route::Session(id) if self.terminals.contains_key(id) => {
+                    window.focus(&self.terminals[id].focus_handle(cx))
+                }
                 _ => window.focus(&self.focus),
             }
         }
@@ -3643,8 +5132,6 @@ impl Render for Root {
         let modal_top = if window_height > 800. { 96. } else { 40. };
         let modal_max_height = (window_height - modal_top - 24.).max(200.);
         let page = self.render_page(window, cx);
-        // Someone asking to join a share: over whatever page shows.
-        let knocks = self.knock_cards(cx);
         let modal = self.modal.as_ref().map(|m| match m {
             Modal::AddMachine(d) => d.clone().into_any_element(),
             Modal::Install(d) => d.clone().into_any_element(),
@@ -3661,8 +5148,6 @@ impl Render for Root {
             Modal::AddDisplay(d) => d.clone().into_any_element(),
             Modal::MonitorPassword(d) => d.clone().into_any_element(),
             Modal::Power(d) => d.clone().into_any_element(),
-            Modal::Share(d) => d.clone().into_any_element(),
-            Modal::Join(d) => d.clone().into_any_element(),
             Modal::Licenses(d) => d.clone().into_any_element(),
         });
         let notice = self.render_notice(&theme);
@@ -3677,21 +5162,51 @@ impl Render for Root {
             .on_action(cx.listener(Self::sync_github))
             .on_action(cx.listener(Self::show_overview))
             .on_action(cx.listener(Self::show_jobs))
-            .on_action(cx.listener(|this, _: &ShowWorkspaces, window, cx| this.navigate(Route::Workspaces, window, cx)))
-            .on_action(cx.listener(|this, _: &ShowBoxes, window, cx| this.navigate(Route::Boxes, window, cx)))
-            .on_action(cx.listener(|this, _: &ShowGithub, window, cx| this.navigate(Route::Github, window, cx)))
-            .on_action(cx.listener(|this, _: &ShowUsage, window, cx| this.navigate(Route::Usage, window, cx)))
-            .on_action(cx.listener(|this, _: &ShowRun, window, cx| this.navigate(Route::Run, window, cx)))
-            .on_action(cx.listener(|this, _: &ShowSchedules, window, cx| this.navigate(Route::Schedules, window, cx)))
-            .on_action(cx.listener(|this, _: &GoToMachine1, window, cx| this.go_to_machine(1, window, cx)))
-            .on_action(cx.listener(|this, _: &GoToMachine2, window, cx| this.go_to_machine(2, window, cx)))
-            .on_action(cx.listener(|this, _: &GoToMachine3, window, cx| this.go_to_machine(3, window, cx)))
-            .on_action(cx.listener(|this, _: &GoToMachine4, window, cx| this.go_to_machine(4, window, cx)))
-            .on_action(cx.listener(|this, _: &GoToMachine5, window, cx| this.go_to_machine(5, window, cx)))
-            .on_action(cx.listener(|this, _: &GoToMachine6, window, cx| this.go_to_machine(6, window, cx)))
-            .on_action(cx.listener(|this, _: &GoToMachine7, window, cx| this.go_to_machine(7, window, cx)))
-            .on_action(cx.listener(|this, _: &GoToMachine8, window, cx| this.go_to_machine(8, window, cx)))
-            .on_action(cx.listener(|this, _: &GoToMachine9, window, cx| this.go_to_machine(9, window, cx)))
+            .on_action(cx.listener(|this, _: &ShowWorkspaces, window, cx| {
+                this.navigate(Route::Workspaces, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ShowBoxes, window, cx| {
+                this.navigate(Route::Boxes, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ShowGithub, window, cx| {
+                this.navigate(Route::Github, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ShowUsage, window, cx| {
+                this.navigate(Route::Usage, window, cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &ShowRun, window, cx| this.navigate(Route::Run, window, cx)),
+            )
+            .on_action(cx.listener(|this, _: &ShowSchedules, window, cx| {
+                this.navigate(Route::Schedules, window, cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &GoToMachine1, window, cx| this.go_to_machine(1, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &GoToMachine2, window, cx| this.go_to_machine(2, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &GoToMachine3, window, cx| this.go_to_machine(3, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &GoToMachine4, window, cx| this.go_to_machine(4, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &GoToMachine5, window, cx| this.go_to_machine(5, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &GoToMachine6, window, cx| this.go_to_machine(6, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &GoToMachine7, window, cx| this.go_to_machine(7, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &GoToMachine8, window, cx| this.go_to_machine(8, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &GoToMachine9, window, cx| this.go_to_machine(9, window, cx)),
+            )
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
             .on_action(cx.listener(Self::open_settings))
             .on_action(cx.listener(Self::check_for_updates))
@@ -3701,23 +5216,48 @@ impl Render for Root {
             .on_action(cx.listener(Self::go_forward))
             .on_action(cx.listener(Self::toggle_activity))
             .on_action(cx.listener(Self::add_machine))
-            .on_action(cx.listener(Self::join_share))
             .on_action(cx.listener(Self::new_session))
-            .on_action(cx.listener(|this, _: &SplitRight, window, cx| this.split_session(false, window, cx)))
-            .on_action(cx.listener(|this, _: &SplitDown, window, cx| this.split_session(true, window, cx)))
+            .on_action(
+                cx.listener(|this, _: &SplitRight, window, cx| {
+                    this.split_session(false, window, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &SplitDown, window, cx| this.split_session(true, window, cx)),
+            )
             .on_action(cx.listener(|this, _: &NextPane, window, cx| this.step_pane(1, window, cx)))
-            .on_action(cx.listener(|this, _: &PreviousPane, window, cx| this.step_pane(-1, window, cx)))
-            .on_action(cx.listener(|this, _: &QuickOpen, window, cx| this.open_palette(false, window, cx)))
-            .on_action(cx.listener(|this, _: &CommandPalette, window, cx| this.open_palette(true, window, cx)))
-            .on_action(cx.listener(|this, _: &ShowAbout, window, cx| this.navigate(Route::About, window, cx)))
+            .on_action(
+                cx.listener(|this, _: &PreviousPane, window, cx| this.step_pane(-1, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &QuickOpen, window, cx| this.open_palette(false, window, cx)),
+            )
+            .on_action(cx.listener(|this, _: &CommandPalette, window, cx| {
+                this.open_palette(true, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ShowAbout, window, cx| {
+                this.navigate(Route::About, window, cx)
+            }))
             .on_action(cx.listener(|this, _: &SignInGitHub, window, cx| {
                 // GitHub CLI's browser sign-in, in a terminal on this computer.
-                match this.snapshot.machines.iter().find(|m| m.host == "local").map(|m| m.id.clone()) {
+                match this
+                    .snapshot
+                    .machines
+                    .iter()
+                    .find(|m| m.host == "local")
+                    .map(|m| m.id.clone())
+                {
                     Some(id) => this.gh_cli_sign_in(&id, window, cx),
-                    None => this.notify_user("Add this computer as a machine first (host \"local\"), or run `gh auth login` in a terminal.", true, cx),
+                    None => this.notify_user(
+                        "请先将此电脑添加为机器（主机为 `local`），或在终端运行 `gh auth login`。",
+                        true,
+                        cx,
+                    ),
                 }
             }))
-            .on_action(cx.listener(|this, _: &GrantGitHubAccess, window, cx| this.run_gh_fix("auth refresh -h github.com -s admin:org", window, cx)))
+            .on_action(cx.listener(|this, _: &GrantGitHubAccess, window, cx| {
+                this.run_gh_fix("auth refresh -h github.com -s admin:org", window, cx)
+            }))
             .on_action(cx.listener(Self::dismiss))
             .on_drag_move(cx.listener(Self::resize_sidebar))
             .on_drop(cx.listener(|this, _: &DraggedSidebar, _, cx| {
@@ -3728,11 +5268,15 @@ impl Render for Root {
             .flex()
             .size_full()
             .bg(theme.canvas)
-            .when(super::frame::bordered(window), |d| d.border_1().border_color(theme.border))
+            .when(super::frame::bordered(window), |d| {
+                d.border_1().border_color(theme.border)
+            })
             .text_color(theme.text)
             .font_family(ui_font())
             .text_size(px(13.))
-            .when(!self.sidebar_hidden, |d| d.child(self.render_sidebar(window, cx)))
+            .when(!self.sidebar_hidden, |d| {
+                d.child(self.render_sidebar(window, cx))
+            })
             .child(
                 div()
                     .flex()
@@ -3740,16 +5284,11 @@ impl Render for Root {
                     .flex_1()
                     .min_w(px(0.))
                     .child(self.render_toolbar(window, cx))
-                    .child(
-                        div()
-                            .relative()
-                            .flex_1()
-                            .min_h(px(0.))
-                            .child(page)
-                            .when(!knocks.is_empty(), |d| d.child(div().absolute().top_0().left_0().right_0().flex().flex_col().children(knocks))),
-                    ),
+                    .child(div().relative().flex_1().min_h(px(0.)).child(page)),
             )
-            .when(!self.sidebar_hidden, |d| d.child(self.sidebar_handle(&theme, cx)))
+            .when(!self.sidebar_hidden, |d| {
+                d.child(self.sidebar_handle(&theme, cx))
+            })
             .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
             .children(notice)
             .children(menu)
@@ -3767,7 +5306,14 @@ impl Render for Root {
                         // Blocks the page; a click beside the dialog doesn't close it
                         // (and lose what was typed): Cancel, Escape or finishing it do.
                         .occlude()
-                        .child(div().id("modal").max_h(px(modal_max_height)).overflow_y_scroll().rounded(crate::ui::kit::corner(10.)).child(modal)),
+                        .child(
+                            div()
+                                .id("modal")
+                                .max_h(px(modal_max_height))
+                                .overflow_y_scroll()
+                                .rounded(crate::ui::kit::corner(10.))
+                                .child(modal),
+                        ),
                 )
             })
             // Over everything, dialogs too: the edges to resize the window from.
@@ -3785,67 +5331,133 @@ impl Focusable for Root {
 #[derive(Clone, Copy)]
 enum SectionAdd {
     Machine,
-    Share,
 }
 
 pub(super) fn github_status(theme: &Theme, s: &Snapshot) -> (gpui::Hsla, String) {
     let g = &s.github;
     if g.token_source.is_empty() && !s.demo {
-        (theme.warning, "GitHub not connected".into())
+        (theme.warning, "GitHub 未连接".into())
     } else if !g.configured {
-        (theme.warning, "No GitHub org · using last check".into())
+        (
+            theme.warning,
+            "未设置 GitHub 组织 · 使用上次检查结果".into(),
+        )
     } else if g.scopes.iter().all(|sc| sc.error.is_some()) && !g.scopes.is_empty() {
-        (theme.error, g.error.clone().unwrap_or_else(|| "GitHub error".into()))
+        (
+            theme.error,
+            g.error.clone().unwrap_or_else(|| "GitHub 错误".into()),
+        )
     } else if g.live {
-        (theme.success, format!("Live · synced {}", format::ago(g.last_sync_at)))
+        (
+            theme.success,
+            format!("实时 · 同步于 {}", format::ago(g.last_sync_at)),
+        )
     } else {
-        (theme.text_placeholder, "Connecting to GitHub…".into())
+        (theme.text_placeholder, "正在连接 GitHub…".into())
     }
 }
 
 /// (section, title) for the toolbar.
 fn route_title(s: &Snapshot, route: &Route) -> (Option<&'static str>, String) {
     match route {
-        Route::Overview => (None, "Overview".into()),
-        Route::Jobs => (None, "Jobs".into()),
-        Route::Workspaces => (Some("Boxes"), "Agents' workspaces".into()),
-        Route::Boxes => (None, "Boxes".into()),
-        Route::Activity => (None, "Activity".into()),
-        Route::Usage => (None, "Usage".into()),
-        Route::Run => (None, "Run".into()),
-        Route::Schedules => (None, "Schedules".into()),
-        Route::Workspace(id) => (Some("Agents' workspaces"), s.workspaces.iter().find(|w| &w.id == id).map(|w| w.name.clone()).unwrap_or_else(|| id.clone())),
-        Route::Settings => (None, "Settings".into()),
-        Route::About => (None, "About".into()),
-        Route::Shared(_) => (Some("Shared with you"), "Session".into()),
+        Route::Overview => (None, "概览".into()),
+        Route::Jobs => (None, "任务".into()),
+        Route::Workspaces => (Some("智能体任务"), "智能体工作区".into()),
+        Route::Boxes => (None, "智能体任务".into()),
+        Route::Activity => (None, "动态".into()),
+        Route::Usage => (None, "用量".into()),
+        Route::Run => (None, "运行".into()),
+        Route::Schedules => (None, "定时任务".into()),
+        Route::Workspace(id) => (
+            Some("智能体工作区"),
+            s.workspaces
+                .iter()
+                .find(|w| &w.id == id)
+                .map(|w| w.name.clone())
+                .unwrap_or_else(|| id.clone()),
+        ),
+        Route::Settings => (None, "设置".into()),
+        Route::About => (None, "关于".into()),
         Route::Github => (None, "GitHub".into()),
         Route::GithubRepo(name) => (Some("GitHub"), name.clone()),
         Route::GithubItem(repo, n) => (Some("GitHub"), format!("{repo} #{n}")),
-        Route::Machine(id) => (Some("Machines"), s.machines.iter().find(|m| &m.id == id).map(|m| m.name.clone()).unwrap_or_else(|| id.clone())),
+        Route::Machine(id) => (
+            Some("机器"),
+            s.machines
+                .iter()
+                .find(|m| &m.id == id)
+                .map(|m| m.name.clone())
+                .unwrap_or_else(|| id.clone()),
+        ),
         Route::Session(id) => {
             let x = s.sessions.iter().find(|x| &x.id == id);
-            let section = if x.is_some_and(|x| x.box_id.is_some()) { "Boxes" } else { "Sessions" };
-            (Some(section), x.map(|x| x.title.clone()).unwrap_or_else(|| id.clone()))
+            let section = if x.is_some_and(|x| x.box_id.is_some()) {
+                "智能体任务"
+            } else {
+                "会话"
+            };
+            (
+                Some(section),
+                x.map(|x| x.title.clone()).unwrap_or_else(|| id.clone()),
+            )
         }
-        Route::Desktop(id) => (Some("Desktop"), s.machines.iter().find(|m| &m.id == id).map(|m| m.name.clone()).unwrap_or_else(|| id.clone())),
-        Route::Logs(id) => (Some("Logs"), s.machines.iter().find(|m| &m.id == id).map(|m| m.name.clone()).unwrap_or_else(|| id.clone())),
-        Route::Services(id) => (Some("Services"), s.machines.iter().find(|m| &m.id == id).map(|m| m.name.clone()).unwrap_or_else(|| id.clone())),
+        Route::Desktop(id) => (
+            Some("桌面"),
+            s.machines
+                .iter()
+                .find(|m| &m.id == id)
+                .map(|m| m.name.clone())
+                .unwrap_or_else(|| id.clone()),
+        ),
+        Route::Logs(id) => (
+            Some("日志"),
+            s.machines
+                .iter()
+                .find(|m| &m.id == id)
+                .map(|m| m.name.clone())
+                .unwrap_or_else(|| id.clone()),
+        ),
+        Route::Services(id) => (
+            Some("服务"),
+            s.machines
+                .iter()
+                .find(|m| &m.id == id)
+                .map(|m| m.name.clone())
+                .unwrap_or_else(|| id.clone()),
+        ),
         Route::Runner(id) => {
             let r = s.runners.iter().find(|r| &r.id == id);
-            let machine = r.and_then(|r| r.machine_id.as_deref()).and_then(|mid| s.machines.iter().find(|m| m.id == mid));
-            (Some(if machine.is_some() { "Runners" } else { "GitHub" }), r.map(|r| r.name.clone()).unwrap_or_else(|| id.clone()))
+            let machine = r
+                .and_then(|r| r.machine_id.as_deref())
+                .and_then(|mid| s.machines.iter().find(|m| m.id == mid));
+            (
+                Some(if machine.is_some() {
+                    "Runner"
+                } else {
+                    "GitHub"
+                }),
+                r.map(|r| r.name.clone()).unwrap_or_else(|| id.clone()),
+            )
         }
     }
 }
 
 /// "build (macos-arm64)" -> "build (macos-arm6…" when longer than `max` characters.
 fn ellipsize(s: &str, max: usize) -> String {
-    if s.chars().count() <= max { s.to_string() } else { format!("{}…", s.chars().take(max - 1).collect::<String>()) }
+    if s.chars().count() <= max {
+        s.to_string()
+    } else {
+        format!("{}…", s.chars().take(max - 1).collect::<String>())
+    }
 }
 
-/// A tooltip with its shortcut, when it has one: "Back  ⌘[".
+/// A tooltip with its shortcut, when it has one: "返回  ⌘[".
 fn tip(text: &str, keys: &str) -> String {
-    if keys.is_empty() { text.to_string() } else { format!("{text}  {keys}") }
+    if keys.is_empty() {
+        text.to_string()
+    } else {
+        format!("{text}  {keys}")
+    }
 }
 
 /// The sidebar's tree: each machine's line runs down from the middle of its
@@ -3897,18 +5509,28 @@ fn sidebar_tree(s: &Snapshot, order: &[&Machine]) -> HashMap<String, TreePos> {
     let host = |m: &Machine| Root::host_in_sidebar(s, m);
     let mut out: HashMap<String, TreePos> = HashMap::new();
     for m in order {
-        let mut pos = TreePos { has_kids: order.iter().any(|c| host(c).as_deref() == Some(m.id.as_str())), ..Default::default() };
+        let mut pos = TreePos {
+            has_kids: order
+                .iter()
+                .any(|c| host(c).as_deref() == Some(m.id.as_str())),
+            ..Default::default()
+        };
         if let Some(h) = host(m)
             && let Some(hp) = out.get(&h).cloned()
         {
-            let siblings: Vec<&&Machine> = order.iter().filter(|c| host(c).as_deref() == Some(h.as_str())).collect();
+            let siblings: Vec<&&Machine> = order
+                .iter()
+                .filter(|c| host(c).as_deref() == Some(h.as_str()))
+                .collect();
             pos.depth = hp.depth + 1;
             pos.last = siblings.last().is_some_and(|c| c.id == m.id);
             pos.rails = hp.rails.clone();
             if hp.depth > 0 && !hp.last {
                 pos.rails.push(hp.depth - 1);
             }
-            pos.ancestors = std::iter::once(h.clone()).chain(hp.ancestors.iter().cloned()).collect();
+            pos.ancestors = std::iter::once(h.clone())
+                .chain(hp.ancestors.iter().cloned())
+                .collect();
         }
         out.insert(m.id.clone(), pos);
     }
@@ -3918,13 +5540,28 @@ fn sidebar_tree(s: &Snapshot, order: &[&Machine]) -> HashMap<String, TreePos> {
 /// A sidebar row in the tree: indented, with the lines of the machines
 /// above passing by on its left, and the branch from its machine's line
 /// into it (`elbow`: that line's level, and whether it's the last row there).
-fn tree_row(theme: &Theme, row: AnyElement, indent: f32, rails: &[usize], elbow: Option<(usize, bool)>, height: f32) -> AnyElement {
+fn tree_row(
+    theme: &Theme,
+    row: AnyElement,
+    indent: f32,
+    rails: &[usize],
+    elbow: Option<(usize, bool)>,
+    height: f32,
+) -> AnyElement {
     if indent == 0. && rails.is_empty() && elbow.is_none() {
         return row;
     }
     let x = tree_x;
     let color = tree_color(theme);
-    let line = |left: f32| div().absolute().left(px(left)).top_0().bottom_0().w(px(1.)).bg(color);
+    let line = |left: f32| {
+        div()
+            .absolute()
+            .left(px(left))
+            .top_0()
+            .bottom_0()
+            .w(px(1.))
+            .bg(color)
+    };
     div()
         .relative()
         .pl(px(indent))
@@ -3944,7 +5581,17 @@ fn tree_row(theme: &Theme, row: AnyElement, indent: f32, rails: &[usize], elbow:
                 .rounded_bl(crate::ui::kit::corner(5.))
                 .border_color(color)
                 // Not the last: the line goes on down past it.
-                .when(!last, |d| d.child(div().absolute().left(px(-1.)).top(px(mid)).w(px(1.)).h(px(height - mid)).bg(color)))
+                .when(!last, |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .left(px(-1.))
+                            .top(px(mid))
+                            .w(px(1.))
+                            .h(px(height - mid))
+                            .bg(color),
+                    )
+                })
                 .into_any_element()
         }))
         .into_any_element()

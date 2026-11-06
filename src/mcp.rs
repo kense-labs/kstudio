@@ -1,4 +1,4 @@
-//! `muxin mcp`: a Model Context Protocol server over stdio, so agents
+//! `kstudio mcp`: a Model Context Protocol server over stdio, so agents
 //! (Claude Code, Codex, any MCP client) can see and work with the user's machines.
 //!
 //! Transport: newline-delimited JSON-RPC 2.0 on stdin/stdout. Stdout carries
@@ -18,58 +18,22 @@ use crate::fleet::Engine;
 
 const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 
-const INSTRUCTIONS: &str = "\
-Muxin is one app for all of the user's machines (reached with the system ssh, or directly for \
-host \"local\"): agent sessions, desktops, files, GitHub, workspaces, cloud machines, and the \
-self-hosted GitHub Actions runners on them.
+const INSTRUCTIONS: &str = r#"KStudio 是统一管理用户所有机器的控制台（通过系统 SSH 连接，host 为 "local" 时直接操作本机），涵盖智能体会话、桌面、文件、GitHub、工作区、云机器及机器上的自托管 GitHub Actions Runner。
 
-Start with status and read its `attention` list first; it names the problems worth fixing \
-and the machine/runner they're about. Ids: machines are slugs like \"mac-studio\"; runners are \
-\"<machine-id>/<runner-name>\", or \"github/<name>\" for a runner GitHub knows but no machine lists.
+先调用 status，并优先阅读其中的 `attention` 列表；它列出需要处理的问题及相关机器或 Runner。ID 规则：机器使用 "mac-studio" 这样的 slug；Runner 使用 "<machine-id>/<runner-name>"，仅存在于 GitHub 而未列入机器的 Runner 使用 "github/<name>"。
 
-Read-only: status, get_machine, list_runners, list_jobs, check_machines (runs a read-only \
-check over ssh), get_operation, list_operations, get_settings, list_ssh_hosts, list_files.
-Changes things: add_machine / remove_machine edit config.toml (remove_machine also unpairs a \
-machine paired for direct connections from this app). install_runners and \
-runner_action run commands on real machines and register or deregister runners on GitHub; \
-confirm with the user before stopping, removing or installing unless they asked for exactly that.
+只读工具：status、get_machine、list_runners、list_jobs、check_machines（通过 SSH 执行只读检查）、get_operation、list_operations、get_settings、list_ssh_hosts、list_files。
+会修改状态的工具：add_machine / remove_machine 会编辑 config.toml（remove_machine 还会解除该机器与此应用的直接连接配对）。install_runners 和 runner_action 会在真实机器上执行命令，并在 GitHub 注册或注销 Runner；除非用户明确要求，停止、移除或安装前必须征得用户确认。
 
-install_runners and runner_action wait for the operation by default and return a log tail; pass \
-wait=false to get an operation_id and poll get_operation. Errors have a `code` (not_found, \
-invalid, busy, github, unreachable, operation_failed, internal) and often a `hint` with the exact \
-command that fixes the problem; show hints to the user rather than guessing.
+install_runners 和 runner_action 默认等待操作完成并返回日志末尾；传入 wait=false 可获取 operation_id，再轮询 get_operation。错误包含 `code`（not_found、invalid、busy、github、unreachable、operation_failed、internal），通常还包含 `hint`，其中给出解决问题的准确命令；请将提示如实展示给用户，不要猜测。
 
-Workspaces: you can also check out one of the user's machines as your own work environment. \
-workspace_create makes a persistent folder there (optionally cloning a repo at a ref) and returns \
-a workspace_id; workspace_exec runs shell commands in it with the machine user's login environment \
-(use background=true for servers, then read the log file it returns); workspace_read_file, \
-workspace_write_file and workspace_list_files work with its files; workspace_changes shows git \
-status and diff; workspace_sync moves code between the user's local checkout and the workspace. \
-Prefer one workspace per task, reuse it across steps, and call workspace_destroy when the task is \
-done: nothing is deleted automatically. Commands run as the user on a real machine, so don't do \
-anything there you wouldn't do in their own terminal without asking.
+工作区：可以把用户的一台机器作为自己的工作环境。workspace_create 在机器上创建持久文件夹（可选在指定 ref 克隆仓库）并返回 workspace_id；workspace_exec 使用机器用户的登录环境运行 shell 命令（服务器使用 background=true，再读取返回的日志文件）；workspace_read_file、workspace_write_file 和 workspace_list_files 用于处理文件；workspace_changes 显示 Git 状态和差异；workspace_sync 在用户的本地检出与工作区之间同步代码。每个任务优先使用一个工作区并跨步骤复用，完成后调用 workspace_destroy；系统不会自动删除任何内容。命令以真实机器上的用户身份运行，未经同意不要执行用户在自己的终端中也不会允许的操作。
 
-Agent sessions: long-running terminals on the user's machines, each running an AI agent CLI (Claude \
-Code, Codex, OpenCode, Gemini CLI, Amp, Pi) or a plain shell, kept alive by Muxin's agent on \
-the machine so they survive disconnects. The user watches and types into them in the Muxin app. session_list shows them \
-(and which agents each machine has); session_start starts one, optionally with a first prompt; \
-session_read returns its screen as text; session_send types into it; session_stop ends it. \
-Sessions belong to the user: only start, type into or stop one when they asked you to.
+智能体会话：用户机器上的持久终端，每个终端运行一种 AI 智能体 CLI（Claude Code、Codex、OpenCode、Gemini CLI、Amp、Pi）或普通 shell，由机器上的 KStudio 代理保持运行，断线后仍可保留。用户在 KStudio 应用中查看并输入。session_list 列出会话及各机器可用的智能体；session_start 启动会话，可选提供首条提示；session_read 以文本返回屏幕；session_send 向会话输入；session_stop 结束会话。会话属于用户：仅在用户明确要求时才能启动、输入或停止。
 
-Boxes: a task handed to an agent CLI that works on it by itself, in a container of its own on one \
-of the user's machines (Docker), on a new branch of a fresh checkout, with its permission prompts \
-off since the container is its sandbox. box_create makes one (repo, prompt, agent); box_list \
-shows them (running, paused, git); box_send asks one more, starting it again when it's paused \
-(a box pauses by itself when its agent has been quiet for a while); session_read and \
-session_question work on a running box's session_id; box_destroy deletes one with its unpushed \
-work. Only make or destroy boxes when the user asked.
+任务箱：把任务交给独立工作的智能体 CLI，在用户某台机器的独立 Docker 容器中运行，使用新检出的仓库和新分支；容器充当沙箱，因此关闭权限提示。box_create 创建任务箱（repo、prompt、agent）；box_list 列出任务箱（running、paused、git）；box_send 追加要求，已暂停时会恢复（智能体一段时间没有输出时会自动暂停）；session_read 和 session_question 可用于运行中任务箱的 session_id；box_destroy 删除任务箱及其中尚未推送的工作。仅在用户明确要求时创建或销毁任务箱。
 
-GitHub: github_inbox (review requests, assigned issues, the user's PRs), github_repos (favorites first), github_repo \
-(open issues and PRs, Actions runs, and where it's checked out on the machines), github_item (an \
-issue or PR in full, by URL or owner/name#123). A fork's `parent` names the repository it came from, \
-often where its issues and PRs are: call github_repo on that. local_checkouts lists git checkouts on \
-the machines; git_sync fetches, pulls or pushes one. To fix an issue, start a session in a checkout of \
-its repo with the issue as the prompt; when `can_push` is false and the user has a fork, in the fork.";
+GitHub：github_inbox（审查请求、分配的议题、用户的 PR）、github_repos（收藏优先）、github_repo（开放议题和 PR、Actions 运行及机器上的检出位置）、github_item（通过 URL 或 owner/name#123 获取议题或 PR 完整内容）。派生仓库的 `parent` 指明来源仓库，议题和 PR 通常也在来源仓库，应对其调用 github_repo。local_checkouts 列出机器上的 Git 检出；git_sync 执行获取、拉取或推送。修复议题时，在该仓库检出中启动会话并把议题作为提示；当 `can_push` 为 false 且用户有派生仓库时，在派生仓库中处理。"#;
 
 /// Per-connection state: who the client is, so workspaces and commands record their owner.
 #[derive(Default)]
@@ -78,16 +42,22 @@ pub struct Session {
 }
 
 impl Session {
-    /// A session for an app calling the tools in-process (Muxin for iPad):
+    /// A session for an app calling the tools in-process (KStudio for iPad):
     /// what it makes is the user's, "app", as the Mac app's is.
     #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
     pub fn named(client: &str) -> Session {
-        Session { client: Mutex::new(Some(client.to_string())) }
+        Session {
+            client: Mutex::new(Some(client.to_string())),
+        }
     }
 
     /// The MCP client's name from `initialize` (e.g. "claude-code"), else "mcp".
     pub fn owner(&self) -> String {
-        self.client.lock().unwrap().clone().unwrap_or_else(|| "mcp".into())
+        self.client
+            .lock()
+            .unwrap()
+            .clone()
+            .unwrap_or_else(|| "mcp".into())
     }
 }
 
@@ -127,15 +97,23 @@ where
         let msg: Value = match serde_json::from_str(text) {
             Ok(v) => v,
             Err(e) => {
-                let _ = tx.send(error_response(Value::Null, -32700, &format!("Parse error: {e}")));
+                let _ = tx.send(error_response(
+                    Value::Null,
+                    -32700,
+                    &format!("解析错误：{e}"),
+                ));
                 continue;
             }
         };
         let Some(obj) = msg.as_object() else {
-            let _ = tx.send(error_response(Value::Null, -32600, "Expected a JSON-RPC object"));
+            let _ = tx.send(error_response(Value::Null, -32600, "需要 JSON-RPC 对象"));
             continue;
         };
-        let method = obj.get("method").and_then(Value::as_str).unwrap_or_default().to_string();
+        let method = obj
+            .get("method")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
         let params = obj.get("params").cloned().unwrap_or(Value::Null);
         let Some(id) = obj.get("id").cloned() else {
             // Notifications (initialized, cancelled, ...) need no reply.
@@ -165,35 +143,58 @@ fn error_response(id: Value, code: i64, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
 
-async fn handle(engine: &Arc<Engine>, session: &Session, method: &str, params: Value) -> Result<Value, (i64, String)> {
+async fn handle(
+    engine: &Arc<Engine>,
+    session: &Session,
+    method: &str,
+    params: Value,
+) -> Result<Value, (i64, String)> {
     match method {
         "initialize" => {
-            let client = params.pointer("/clientInfo/name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty());
+            let client = params
+                .pointer("/clientInfo/name")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|n| !n.is_empty());
             if let Some(name) = client {
                 *session.client.lock().unwrap() = Some(name.chars().take(64).collect());
             }
-            let requested = params.get("protocolVersion").and_then(Value::as_str).unwrap_or_default();
-            let version = PROTOCOL_VERSIONS.iter().find(|v| **v == requested).copied().unwrap_or(PROTOCOL_VERSIONS[0]);
+            let requested = params
+                .get("protocolVersion")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let version = PROTOCOL_VERSIONS
+                .iter()
+                .find(|v| **v == requested)
+                .copied()
+                .unwrap_or(PROTOCOL_VERSIONS[0]);
             Ok(json!({
                 "protocolVersion": version,
                 "capabilities": { "tools": { "listChanged": false } },
-                "serverInfo": { "name": "muxin", "title": "Muxin", "version": env!("CARGO_PKG_VERSION") },
+                "serverInfo": { "name": "kstudio", "title": "KStudio", "version": env!("CARGO_PKG_VERSION") },
                 "instructions": INSTRUCTIONS,
             }))
         }
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({ "tools": tools() })),
         "tools/call" => {
-            let name = params.get("name").and_then(Value::as_str).ok_or((-32602, "tools/call needs a tool name".to_string()))?;
+            let name = params
+                .get("name")
+                .and_then(Value::as_str)
+                .ok_or((-32602, "tools/call 需要工具名称".to_string()))?;
             if !tools().iter().any(|t| t["name"] == name) {
-                return Err((-32602, format!("Unknown tool: {name}")));
+                return Err((-32602, format!("未知工具：{name}")));
             }
-            let args = params.get("arguments").cloned().filter(|a| !a.is_null()).unwrap_or_else(|| json!({}));
+            let args = params
+                .get("arguments")
+                .cloned()
+                .filter(|a| !a.is_null())
+                .unwrap_or_else(|| json!({}));
             Ok(call_tool(engine, session, name, args).await)
         }
         "resources/list" => Ok(json!({ "resources": [] })),
         "prompts/list" => Ok(json!({ "prompts": [] })),
-        _ => Err((-32601, format!("Method not found: {method}"))),
+        _ => Err((-32601, format!("未找到方法：{method}"))),
     }
 }
 
@@ -208,7 +209,7 @@ pub async fn call_tool(engine: &Arc<Engine>, session: &Session, name: &str, args
             Ok(shot) => {
                 use base64::Engine as _;
                 let about = format!(
-                    "{}×{} screenshot of {machine} (screen {}×{}). desktop_input coordinates are in these pixels.",
+                    "{machine} 的截图：{}×{}（屏幕 {}×{}）。desktop_input 使用此图像的像素坐标。",
                     shot.width, shot.height, shot.screen_width, shot.screen_height
                 );
                 json!({
@@ -240,19 +241,28 @@ fn readable_text(tool: &str, v: &Value) -> Option<String> {
     match tool {
         "workspace_exec" => {
             let mut out = if let Some(pid) = v.get("background_pid").and_then(Value::as_u64) {
-                format!("started in the background (pid {pid}), log: {}\n", str_of("log_path"))
+                format!("已在后台启动（PID {pid}），日志：{}\n", str_of("log_path"))
             } else if v.get("timed_out").and_then(Value::as_bool) == Some(true) {
-                format!("timed out after {} ms\n", v["duration_ms"])
+                format!("{} 毫秒后超时\n", v["duration_ms"])
             } else {
-                format!("exit code: {} ({} ms)\n", v.get("exit_code").map(|c| c.to_string()).unwrap_or_else(|| "null".into()), v["duration_ms"])
+                format!(
+                    "退出码：{}（{} 毫秒）\n",
+                    v.get("exit_code")
+                        .map(|c| c.to_string())
+                        .unwrap_or_else(|| "空".into()),
+                    v["duration_ms"]
+                )
             };
             if v.get("truncated").and_then(Value::as_bool) == Some(true) {
-                out.push_str("(output truncated: the middle was dropped)\n");
+                out.push_str("（输出已截断：中间部分已省略）\n");
             }
             for stream in ["stdout", "stderr"] {
                 let text = str_of(stream);
                 if !text.is_empty() {
-                    out.push_str(&format!("\n{stream}:\n```\n{}\n```\n", text.trim_end_matches('\n')));
+                    out.push_str(&format!(
+                        "\n{stream}:\n```\n{}\n```\n",
+                        text.trim_end_matches('\n')
+                    ));
                 }
             }
             if let Some(next) = v.get("next").and_then(Value::as_str) {
@@ -261,22 +271,43 @@ fn readable_text(tool: &str, v: &Value) -> Option<String> {
             Some(out)
         }
         "workspace_read_file" => {
-            let mut out = format!("{} ({} bytes{})\n", str_of("path"), v["size"], if v["truncated"] == true { ", truncated" } else { "" });
+            let mut out = format!(
+                "{} ({} bytes{})\n",
+                str_of("path"),
+                v["size"],
+                if v["truncated"] == true {
+                    "，已截断"
+                } else {
+                    ""
+                }
+            );
             if v["binary"] == true {
-                out.push_str("(binary file; content not shown)\n");
+                out.push_str("（二进制文件，未显示内容）\n");
             } else {
-                out.push_str(&format!("```\n{}\n```\n", str_of("content").trim_end_matches('\n')));
+                out.push_str(&format!(
+                    "```\n{}\n```\n",
+                    str_of("content").trim_end_matches('\n')
+                ));
             }
             Some(out)
         }
         "workspace_changes" => Some(str_of("changes").to_string()),
         "session_read" => {
             let state = match (str_of("status"), v.get("busy").and_then(Value::as_bool)) {
-                ("exited", _) => format!("exited (code {})", v.get("exit_code").map(|c| c.to_string()).unwrap_or_else(|| "?".into())),
-                (_, Some(true)) => "running, working".into(),
-                _ => "running, idle".into(),
+                ("exited", _) => format!(
+                    "已退出（退出码 {}）",
+                    v.get("exit_code")
+                        .map(|c| c.to_string())
+                        .unwrap_or_else(|| "?".into())
+                ),
+                (_, Some(true)) => "运行中，正在工作".into(),
+                _ => "运行中，空闲".into(),
             };
-            Some(format!("{} — {state}\n```\n{}\n```\n", str_of("session_id"), str_of("text")))
+            Some(format!(
+                "{} — {state}\n```\n{}\n```\n",
+                str_of("session_id"),
+                str_of("text")
+            ))
         }
         _ => None,
     }
@@ -292,14 +323,19 @@ fn tool_result(value: Value, text: Option<String>, is_error: bool) -> Value {
 }
 
 fn args<T: DeserializeOwned>(value: Value) -> Result<T, ApiError> {
-    serde_json::from_value(value).map_err(|e| ApiError::invalid(format!("Bad arguments: {e}")))
+    serde_json::from_value(value).map_err(|e| ApiError::invalid(format!("参数无效：{e}")))
 }
 
 fn ok<T: Serialize>(value: T) -> Result<Value, ApiError> {
     serde_json::to_value(value).map_err(|e| ApiError::invalid(e.to_string()))
 }
 
-async fn dispatch(engine: &Arc<Engine>, session: &Session, name: &str, a: Value) -> Result<Value, ApiError> {
+async fn dispatch(
+    engine: &Arc<Engine>,
+    session: &Session,
+    name: &str,
+    a: Value,
+) -> Result<Value, ApiError> {
     match name {
         "status" | "fleet_status" => ok(api::status(engine, args(a)?, Surface::Mcp).await?),
         "get_machine" => ok(api::machine(engine, args(a)?).await?),
@@ -309,8 +345,12 @@ async fn dispatch(engine: &Arc<Engine>, session: &Session, name: &str, a: Value)
         "add_machine" => ok(api::add_machine(engine, args(a)?, Surface::Mcp).await?),
         "remove_machine" => ok(json!({ "removed": api::remove_machine(engine, args(a)?).await? })),
         "rename_machine" => ok(json!({ "renamed": api::rename_machine(engine, args(a)?).await? })),
-        "connect_machine" => ok(json!({ "machine": api::connect_machine(engine, args(a)?).await? })),
-        "install_runners" => ok(api::install_runners(engine, args(a)?, Surface::Mcp, |_| {}).await?),
+        "connect_machine" => {
+            ok(json!({ "machine": api::connect_machine(engine, args(a)?).await? }))
+        }
+        "install_runners" => {
+            ok(api::install_runners(engine, args(a)?, Surface::Mcp, |_| {}).await?)
+        }
         "runner_action" => ok(api::runner_action(engine, args(a)?, Surface::Mcp, |_| {}).await?),
         "cancel_run" => ok(api::cancel_run(engine, args(a)?, Surface::Mcp, |_| {}).await?),
         "cloud_options" => ok(api::cloud_options(engine).await),
@@ -341,13 +381,23 @@ async fn dispatch(engine: &Arc<Engine>, session: &Session, name: &str, a: Value)
         "get_settings" => ok(api::settings(engine)),
         "update_settings" => ok(api::update_settings(engine, args(a)?)?),
         "list_ssh_hosts" => ok(api::ssh_hosts(engine).await),
-        "workspace_create" => ok(api::workspace_create(engine, args(a)?, &session.owner(), Surface::Mcp).await?),
+        "workspace_create" => {
+            ok(api::workspace_create(engine, args(a)?, &session.owner(), Surface::Mcp).await?)
+        }
         "workspace_list" => ok(api::workspaces_list(engine).await),
         "workspace_get" => ok(api::workspace_get(engine, args(a)?, Surface::Mcp)?),
-        "workspace_exec" => ok(api::workspace_exec(engine, args(a)?, &session.owner(), Surface::Mcp).await?),
-        "workspace_read_file" => ok(api::workspace_read_file(engine, args(a)?, Surface::Mcp).await?),
-        "workspace_write_file" => ok(api::workspace_write_file(engine, args(a)?, Surface::Mcp).await?),
-        "workspace_list_files" => ok(api::workspace_list_files(engine, args(a)?, Surface::Mcp).await?),
+        "workspace_exec" => {
+            ok(api::workspace_exec(engine, args(a)?, &session.owner(), Surface::Mcp).await?)
+        }
+        "workspace_read_file" => {
+            ok(api::workspace_read_file(engine, args(a)?, Surface::Mcp).await?)
+        }
+        "workspace_write_file" => {
+            ok(api::workspace_write_file(engine, args(a)?, Surface::Mcp).await?)
+        }
+        "workspace_list_files" => {
+            ok(api::workspace_list_files(engine, args(a)?, Surface::Mcp).await?)
+        }
         "workspace_changes" => ok(api::workspace_changes(engine, args(a)?, Surface::Mcp).await?),
         "workspace_sync" => ok(api::workspace_sync(engine, args(a)?, Surface::Mcp).await?),
         "workspace_destroy" => ok(api::workspace_destroy(engine, args(a)?, Surface::Mcp).await?),
@@ -364,7 +414,9 @@ async fn dispatch(engine: &Arc<Engine>, session: &Session, name: &str, a: Value)
         "session_rename" => ok(api::session_rename(engine, args(a)?).await?),
         "session_handoff" => ok(api::session_handoff(engine, args(a)?).await?),
         "github_inbox" => ok(api::github_inbox(engine).await?),
-        "github_repos" => ok(json!({ "repos": api::github_repos(engine).await?, "favorites": engine.settings().favorite_repos })),
+        "github_repos" => ok(
+            json!({ "repos": api::github_repos(engine).await?, "favorites": engine.settings().favorite_repos }),
+        ),
         "github_favorite" => ok(api::github_favorite(engine, args(a)?)?),
         "github_accounts" => ok(api::github_accounts(engine).await?),
         "github_use_account" => ok(api::github_use_account(engine, args(a)?).await?),
@@ -372,11 +424,21 @@ async fn dispatch(engine: &Arc<Engine>, session: &Session, name: &str, a: Value)
         "github_item" => ok(api::github_item(engine, args(a)?).await?),
         "local_checkouts" => ok(json!({ "checkouts": api::checkouts(engine, args(a)?).await? })),
         "git_sync" => ok(api::checkout_git(engine, args(a)?).await?),
-        "git_status" => ok(api::git_status(engine, &args::<api::GitStatusRequest>(a)?.machine_id).await?),
-        "machine_connection" => ok(api::machine_connection(engine, &args::<api::GitStatusRequest>(a)?.machine_id).await?),
+        "git_status" => {
+            ok(api::git_status(engine, &args::<api::GitStatusRequest>(a)?.machine_id).await?)
+        }
+        "machine_connection" => ok(api::machine_connection(
+            engine,
+            &args::<api::GitStatusRequest>(a)?.machine_id,
+        )
+        .await?),
         "desktop_input" => ok(api::desktop_input(engine, args(a)?).await?),
-        "desktop_displays" => ok(json!({ "displays": api::desktop_displays(engine, args(a)?).await? })),
-        "desktop_windows" => ok(json!({ "windows": api::desktop_windows(engine, args(a)?).await? })),
+        "desktop_displays" => {
+            ok(json!({ "displays": api::desktop_displays(engine, args(a)?).await? }))
+        }
+        "desktop_windows" => {
+            ok(json!({ "windows": api::desktop_windows(engine, args(a)?).await? }))
+        }
         "desktop_add_display" => ok(api::desktop_add_display(engine, args(a)?).await?),
         "desktop_remove_display" => ok(api::desktop_remove_display(engine, args(a)?).await?),
         "desktop_set_display" => ok(api::desktop_set_display(engine, args(a)?).await?),
@@ -396,11 +458,17 @@ async fn dispatch(engine: &Arc<Engine>, session: &Session, name: &str, a: Value)
         "wake_machine" => ok(api::wake_machine(engine, args(a)?).await?),
         "direct_connection" => ok(api::set_direct(engine, args(a)?).await?),
         "git_setup" => ok(api::git_setup(engine, args(a)?).await?),
-        other => Err(ApiError::not_found(format!("Unknown tool: {other}"))),
+        other => Err(ApiError::not_found(format!("未知工具：{other}"))),
     }
 }
 
-fn annotations(title: &str, read_only: bool, destructive: bool, idempotent: bool, open_world: bool) -> Value {
+fn annotations(
+    title: &str,
+    read_only: bool,
+    destructive: bool,
+    idempotent: bool,
+    open_world: bool,
+) -> Value {
     json!({
         "title": title,
         "readOnlyHint": read_only,
@@ -414,9 +482,10 @@ fn schema(properties: Value, required: &[&str]) -> Value {
     json!({ "type": "object", "properties": properties, "required": required, "additionalProperties": false })
 }
 
-const MACHINE_ID: &str = "Machine id (a slug like \"mac-studio\"; the display name also works).";
+const MACHINE_ID: &str = "机器 ID（例如 \"mac-studio\" 的 slug，也可使用显示名称）。";
 const DISPLAY_ID: &str = "One of the machine's displays, by its id from desktop_displays, or one app's window as \"window:<id>\" (an id from desktop_windows). Default: the whole desktop (Linux) or the main display (a Mac).";
-const WORKSPACE_ID: &str = "Workspace id from workspace_create or workspace_list, e.g. \"ws-7f3a2c\".";
+const WORKSPACE_ID: &str =
+    "workspace_create 或 workspace_list 返回的工作区 ID，例如 \"ws-7f3a2c\"。";
 const WS_PATH: &str = "Path relative to the workspace folder, e.g. \"src/main.rs\". Absolute paths and \"..\" escapes are rejected.";
 const SESSION_ID: &str = "Session id from session_list or session_start: \"<machine-id>/<name>\", e.g. \"beelink/claude-3f9a\". A bare name works when unique.";
 const RUNNER_ID: &str = "Runner id: \"<machine-id>/<runner-name>\", or \"github/<name>\" for a runner no machine lists. A bare runner name works when unique.";
@@ -461,7 +530,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "add_machine",
-            "description": "Add a machine to Muxin (written to config.toml, comments preserved) and check it. `host` is anything the system ssh accepts (user@host, an ~/.ssh/config alias; see list_ssh_hosts) or \"local\" for this computer. Key-based ssh must work without a password prompt. Doesn't install anything.",
+            "description": "Add a machine to KStudio (written to config.toml, comments preserved) and check it. `host` is anything the system ssh accepts (user@host, an ~/.ssh/config alias; see list_ssh_hosts) or \"local\" for this computer. Key-based ssh must work without a password prompt. Doesn't install anything.",
             "inputSchema": schema(json!({
                 "name": { "type": "string", "description": "Display name, e.g. \"Mac Studio\"." },
                 "host": { "type": "string", "description": "ssh destination or \"local\"." },
@@ -486,7 +555,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "connect_machine",
-            "description": "Disconnect from a machine (connected: false) or connect to it again. Disconnected, Muxin closes its connection and stops checking it and reading its sessions (status \"disconnected\"); its sessions keep running there, and anything that would reach it fails with \"<name> is disconnected\". Connecting checks it again. Saved in config.toml; nothing on the machine changes. Only when asked.",
+            "description": "Disconnect from a machine (connected: false) or connect to it again. Disconnected, KStudio closes its connection and stops checking it and reading its sessions (status \"disconnected\"); its sessions keep running there, and anything that would reach it fails with \"<name> is disconnected\". Connecting checks it again. Saved in config.toml; nothing on the machine changes. Only when asked.",
             "inputSchema": schema(json!({
                 "machine_id": { "type": "string", "description": MACHINE_ID },
                 "connected": { "type": "boolean", "description": "false disconnects; true (the default) connects." }
@@ -526,24 +595,33 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "cloud_options",
-            "description": "The user's DigitalOcean sign-in, regions, sizes (with hourly and monthly prices) and the defaults for a new cloud machine. Read-only.",
+            "description": "The selected provider's sign-in, regions, sizes with hourly prices, and defaults. For Alibaba Cloud also zones, Ubuntu images, VPCs, vSwitches and security groups. Read-only.",
             "inputSchema": schema(json!({}), &[]),
             "annotations": annotations("Cloud options", true, false, true, true),
         }),
         json!({
             "name": "cloud_usage",
-            "description": "What the user's cloud machines cost: each droplet's hourly rate, monthly cap, cost this month and since it was created (destroyed ones this month too), the totals now / this month / by the month's end, and the DigitalOcean account's month-to-date bill when the sign-in may read it. Droplets are billed while they exist, powered off too; only destroying one stops the charges. Read-only.",
+            "description": "What the selected provider's cloud machines cost: hourly rate, monthly cap or ECS 730-hour estimate, cost this month and since creation (including machines destroyed this month), and totals now / this month / by month end. DigitalOcean also includes its account bill when permitted. Both providers bill while an instance exists, powered off too; disks, traffic, EIPs and snapshots may be separate on Alibaba Cloud. Read-only.",
             "inputSchema": schema(json!({}), &[]),
             "annotations": annotations("Cloud usage", true, false, true, true),
         }),
         json!({
             "name": "cloud_create",
-            "description": "Create a DigitalOcean droplet in the user's account, set it up (their user and SSH key, git, and the extras chosen: Docker, GitHub CLI, languages like Go, Rust, Python or PHP, agent CLIs, Tailscale), and add it to the user's machines. It COSTS MONEY every hour it exists: tell the user the size and price (cloud_options) and get their OK first. Takes a few minutes.",
+            "description": "Create a DigitalOcean droplet or post-paid Alibaba Cloud ECS instance, set it up with cloud-init, and add it to the user's machines. It COSTS MONEY every hour it exists: tell the user the provider, size, currency and price (cloud_options) and get their OK first. ECS disks, traffic, EIPs and snapshots may be billed separately. Takes a few minutes.",
             "inputSchema": schema(json!({
                 "name": { "type": "string" },
-                "region": { "type": "string", "description": "Region slug, e.g. nyc3. Default: the user's setting, else the nearest." },
-                "size": { "type": "string", "description": "Size slug, e.g. s-2vcpu-4gb. Default: the user's setting." },
-                "install": { "type": "array", "items": { "type": "string", "enum": crate::cloud::setup::EXTRAS.iter().map(|(id, _)| *id).collect::<Vec<_>>() }, "description": "What it comes with besides git: tools, languages (node, python, go, rust, php, ruby, java, bun, deno, dotnet), agent CLIs, tailscale. Default: the user's setting." },
+                "provider": { "type": "string", "enum": ["digitalocean", "aliyun"], "description": "Default: the user's selected provider." },
+                "region": { "type": "string", "description": "Region slug, e.g. nyc3 or cn-hangzhou. Default: the user's setting." },
+                "size": { "type": "string", "description": "Size slug, e.g. s-2vcpu-4gb or an ECS instance type from cloud_options." },
+                "zone": { "type": "string", "description": "Alibaba Cloud zone id." },
+                "image": { "type": "string", "description": "Alibaba Cloud Ubuntu image id from cloud_options." },
+                "vpc": { "type": "string", "description": "Alibaba Cloud VPC id." },
+                "vswitch": { "type": "string", "description": "Alibaba Cloud vSwitch id; must match zone and VPC." },
+                "security_group": { "type": "string", "description": "Alibaba Cloud security group id in the same VPC; restrict SSH to trusted sources." },
+                "system_disk_category": { "type": "string", "description": "Alibaba Cloud system disk category. Default cloud_essd." },
+                "system_disk_size": { "type": "integer", "minimum": 20, "maximum": 2048 },
+                "internet_max_bandwidth_out": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Public bandwidth in Mbit/s, charged by traffic." },
+                "install": { "type": "array", "items": { "type": "string", "enum": crate::cloud::setup::EXTRAS.iter().map(|(id, _)| *id).collect::<Vec<_>>() }, "description": "Tools, languages, agent CLIs and tailscale. Default: the user's setting." },
                 "wait": { "type": "boolean", "description": "Wait until it's ready. Default true." },
                 "timeout_secs": { "type": "integer", "minimum": 1 }
             }), &["name"]),
@@ -551,25 +629,25 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "cloud_destroy",
-            "description": "Destroy a cloud machine Muxin created: deletes the droplet (everything on it is lost) and removes it from Muxin. Confirm with the user first; make sure work there is pushed.",
+            "description": "Destroy a cloud machine KStudio created: deletes the DigitalOcean droplet or Alibaba Cloud ECS instance (everything on it is lost) and removes it from KStudio. Independent disks, snapshots and EIPs may remain billed by the provider. Confirm with the user first; make sure work there is pushed.",
             "inputSchema": schema(json!({ "machine_id": { "type": "string" }, "wait": { "type": "boolean" } }), &["machine_id"]),
             "annotations": annotations("Destroy cloud machine", false, true, true, true),
         }),
         json!({
             "name": "cloud_power",
-            "description": "Power a cloud machine on or off. DigitalOcean still bills a droplet while it's off; only cloud_destroy stops the cost.",
+            "description": "Power a cloud machine on or off. DigitalOcean bills stopped droplets, and KStudio creates ECS with KeepCharging, so both continue instance charges while stopped. Only cloud_destroy stops instance charges; independent provider resources may remain billed.",
             "inputSchema": schema(json!({ "machine_id": { "type": "string" }, "power": { "type": "string", "enum": ["on", "off"] }, "wait": { "type": "boolean" } }), &["machine_id", "power"]),
             "annotations": annotations("Cloud power", false, false, true, true),
         }),
         json!({
             "name": "machine_power",
-            "description": "Power a machine on or off, or restart it. A cloud machine: on and off go through its provider (as cloud_power), restart through its own system. A VM or container that runs in Docker on another of the user's machines (get_machine's `parent` names the machine and its `container`): starts, stops or restarts that container there; stopping gives it two minutes to shut down cleanly, and starting or restarting waits until it answers ssh. Any other machine: off and restart ask its own system (they may need sudo: when it wants a password, this fails with a hint to use the Muxin app, which asks for it), and the operation follows it going down and coming back; `on` isn't possible, so use wake_machine. Its agent sessions and running jobs end. A shut-down machine stays off until someone is at it or it wakes over the network. It doesn't act on this computer. It changes the user's machines: only when asked.",
+            "description": "Power a machine on or off, or restart it. A cloud machine: on and off go through its provider (as cloud_power), restart through its own system. A VM or container that runs in Docker on another of the user's machines (get_machine's `parent` names the machine and its `container`): starts, stops or restarts that container there; stopping gives it two minutes to shut down cleanly, and starting or restarting waits until it answers ssh. Any other machine: off and restart ask its own system (they may need sudo: when it wants a password, this fails with a hint to use the KStudio app, which asks for it), and the operation follows it going down and coming back; `on` isn't possible, so use wake_machine. Its agent sessions and running jobs end. A shut-down machine stays off until someone is at it or it wakes over the network. It doesn't act on this computer. It changes the user's machines: only when asked.",
             "inputSchema": schema(json!({ "machine_id": { "type": "string", "description": MACHINE_ID }, "power": { "type": "string", "enum": ["on", "off", "restart"] }, "wait": { "type": "boolean" } }), &["machine_id", "power"]),
             "annotations": annotations("Power a machine on or off, or restart it", false, true, true, true),
         }),
         json!({
             "name": "schedule_list",
-            "description": "Schedules on the user's machines (or one): commands or agent sessions that run there at set times, kept and run by Muxin's agent through the machine's own scheduler (cron, launchd, Task Scheduler), so they run whether or not Muxin is open. Each with `when` (and `when_text`, in the machine's own time), `what`, `enabled`, `running` and `last_run` (ok, exit_code, or the agent session it started). `problem` says when a machine can't run them (no cron). Read-only.",
+            "description": "Schedules on the user's machines (or one): commands or agent sessions that run there at set times, kept and run by KStudio's agent through the machine's own scheduler (cron, launchd, Task Scheduler), so they run whether or not KStudio is open. Each with `when` (and `when_text`, in the machine's own time), `what`, `enabled`, `running` and `last_run` (ok, exit_code, or the agent session it started). `problem` says when a machine can't run them (no cron). Read-only.",
             "inputSchema": schema(json!({ "machine_id": { "type": "string", "description": MACHINE_ID } }), &[]),
             "annotations": annotations("List schedules", true, false, true, false),
         }),
@@ -620,9 +698,9 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "vm_create",
-            "description": "Create a VM on one of the user's machines and add it to them (shown under that machine). Windows (dockur/windows with KVM) downloads and installs itself, 15-30 minutes the first time: call with wait: false and poll get_operation. Linux is a container with ssh, ready in under a minute (it shares the host's kernel, no systemd). Muxin sets up ssh with this computer's key and its agent, so sessions, files, workspace_exec and the desktop work like on any machine. `host` defaults to the machine with the most free memory that can run it. The result names the new machine_id. It uses the user's machine and disk: only when asked, or when the task needs a fresh machine; destroy it when done unless they want to keep it.",
+            "description": "Create a VM on one of the user's machines and add it to them (shown under that machine). Windows (dockur/windows with KVM) downloads and installs itself, 15-30 minutes the first time: call with wait: false and poll get_operation. Linux is a container with ssh, ready in under a minute (it shares the host's kernel, no systemd). KStudio sets up ssh with this computer's key and its agent, so sessions, files, workspace_exec and the desktop work like on any machine. `host` defaults to the machine with the most free memory that can run it. The result names the new machine_id. It uses the user's machine and disk: only when asked, or when the task needs a fresh machine; destroy it when done unless they want to keep it.",
             "inputSchema": schema(json!({
-                "name": { "type": "string", "description": "Its name in Muxin, e.g. \"win-test\"." },
+                "name": { "type": "string", "description": "Its name in KStudio, e.g. \"win-test\"." },
                 "system": { "type": "string", "description": "A system id from vm_options, e.g. windows-11 or ubuntu-24.04." },
                 "host": { "type": "string", "description": MACHINE_ID },
                 "cpus": { "type": "integer", "minimum": 1, "description": "Default 4." },
@@ -636,7 +714,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "vm_destroy",
-            "description": "Destroy a VM Muxin made (vm_create): removes its container and disk on its host (everything in it is lost) and the machine from Muxin. Confirm with the user first unless they asked for it, or you made it for the task; copy out anything worth keeping. machine_power stops one without deleting it.",
+            "description": "Destroy a VM KStudio made (vm_create): removes its container and disk on its host (everything in it is lost) and the machine from KStudio. Confirm with the user first unless they asked for it, or you made it for the task; copy out anything worth keeping. machine_power stops one without deleting it.",
             "inputSchema": schema(json!({ "machine_id": { "type": "string", "description": MACHINE_ID }, "wait": { "type": "boolean" } }), &["machine_id"]),
             "annotations": annotations("Destroy VM", false, true, true, true),
         }),
@@ -648,7 +726,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "box_create",
-            "description": "Hand a task to an agent in a new box: Muxin clones the repo onto a new branch in a container of its own on one of the user's machines (one with Docker; the first box there builds Muxin's image, a few minutes), runs the repo's .agents/setup, and starts the agent CLI there on the prompt with its permission prompts off (the container is its sandbox). It can push and open pull requests with the user's GitHub login. The box pauses by itself when its agent has been quiet for a while; box_send picks it up again. Waits until the agent has started (wait: false returns an operation_id to poll). Only when the user asked for it.",
+            "description": "Hand a task to an agent in a new box: KStudio clones the repo onto a new branch in a container of its own on one of the user's machines (one with Docker; the first box there builds KStudio's image, a few minutes), runs the repo's .agents/setup, and starts the agent CLI there on the prompt with its permission prompts off (the container is its sandbox). It can push and open pull requests with the user's GitHub login. The box pauses by itself when its agent has been quiet for a while; box_send picks it up again. Waits until the agent has started (wait: false returns an operation_id to poll). Only when the user asked for it.",
             "inputSchema": schema(json!({
                 "repo": { "type": "string", "description": "owner/name on GitHub, a git URL, or a checkout's folder on machine_id (see local_checkouts): the box starts from that checkout with its uncommitted changes." },
                 "prompt": { "type": "string", "description": "The task: what the agent is asked to do (an issue's URL and text works well)." },
@@ -698,7 +776,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "get_operation",
-            "description": "Status and output of an install or runner action started by this server (use after wait=false or a timeout). Lines starting with \"▸ \" are Muxin's steps, \"✓ \" successes, \"error: \" problems.",
+            "description": "Status and output of an install or runner action started by this server (use after wait=false or a timeout). Lines starting with \"▸ \" are KStudio's steps, \"✓ \" successes, \"error: \" problems.",
             "inputSchema": schema(json!({
                 "operation_id": { "type": "integer" },
                 "tail": { "type": "integer", "minimum": 0, "description": "Log lines from the end. Default 80." }
@@ -722,7 +800,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "copy_files",
-            "description": "Copies files and folders from one of the user's machines to another (this computer included), through Muxin: the machines don't need to reach each other. Folders come along whole, with permissions. Files with the same names in the destination folder are replaced, so check it with list_files first and confirm with the user before overwriting. Waits by default and returns the operation(s) with a log; with wait=false poll get_operation, and cancel_operation stops a copy.",
+            "description": "Copies files and folders from one of the user's machines to another (this computer included), through KStudio: the machines don't need to reach each other. Folders come along whole, with permissions. Files with the same names in the destination folder are replaced, so check it with list_files first and confirm with the user before overwriting. Waits by default and returns the operation(s) with a log; with wait=false poll get_operation, and cancel_operation stops a copy.",
             "inputSchema": schema(json!({
                 "from": { "type": "string", "description": "Machine with the files." },
                 "paths": { "type": "array", "items": { "type": "string" }, "description": "Files or folders on it, e.g. [\"~/build/app.tar.gz\", \"~/reports\"]." },
@@ -767,15 +845,15 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "list_ssh_hosts",
-            "description": "Hosts to suggest for add_machine: aliases from the user's ~/.ssh/config; computers on their Tailscale network (`tailnet`, when Tailscale is on here: each with the `host` to add it by, whether Tailscale sees it online, and `machine_id` when it's already in Muxin; a machine added by its tailnet name is reachable from anywhere); and computers on this local network that aren't in Muxin yet (`network`: `ssh: false` means a Mac with Remote Login off, which the user turns on in System Settings › General › Sharing). Listens on the network for a few seconds.",
+            "description": "Hosts to suggest for add_machine: aliases from the user's ~/.ssh/config; computers on their Tailscale network (`tailnet`, when Tailscale is on here: each with the `host` to add it by, whether Tailscale sees it online, and `machine_id` when it's already in KStudio; a machine added by its tailnet name is reachable from anywhere); and computers on this local network that aren't in KStudio yet (`network`: `ssh: false` means a Mac with Remote Login off, which the user turns on in System Settings › General › Sharing). Listens on the network for a few seconds.",
             "inputSchema": schema(json!({}), &[]),
             "annotations": annotations("List ssh hosts", true, false, true, false),
         }),
         json!({
             "name": "workspace_create",
-            "description": "Check out one of the user's own machines as your work environment, like a remote dev box: creates a persistent folder there (optionally cloning a git repo at a ref, or creating a new branch) and returns a workspace_id for the other workspace_* tools. Omit machine_id to get the least-loaded online machine that allows workspaces, filtered by `platform` (e.g. \"linux\" to run tests on Linux). Use one workspace per task and reuse it across steps. Nothing is deleted automatically: call workspace_destroy when done. Private GitHub repos are cloned with the user's gh login. To work on a repository that's already checked out on a machine (local_checkouts), pass its folder as `worktree_of`: the workspace is then a git worktree of it on its own branch, quicker than a clone, and several agents can work on that repository side by side; workspace_destroy removes the worktree and keeps the branch.",
+            "description": "Check out one of the user's own machines as your work environment, like a remote dev box: creates a persistent folder there (optionally cloning a git repo at a ref, or creating a new branch) and returns a workspace_id for the other workspace_* tools. Omit machine_id to get the least-loaded online machine that 允许工作区, filtered by `platform` (e.g. \"linux\" to run tests on Linux). Use one workspace per task and reuse it across steps. Nothing is deleted automatically: call workspace_destroy when done. Private GitHub repos are cloned with the user's gh login. To work on a repository that's already checked out on a machine (local_checkouts), pass its folder as `worktree_of`: the workspace is then a git worktree of it on its own branch, quicker than a clone, and several agents can work on that repository side by side; workspace_destroy removes the worktree and keeps the branch.",
             "inputSchema": schema(json!({
-                "machine_id": { "type": "string", "description": "Machine to use; omit to let Muxin pick." },
+                "machine_id": { "type": "string", "description": "Machine to use; omit to let KStudio pick." },
                 "platform": { "type": "string", "description": "When picking: platform prefix such as \"linux\", \"linux-x64\", \"darwin-arm64\", \"windows\"." },
                 "name": { "type": "string", "description": "Short label, e.g. \"api-tests\". Defaults to the repo name." },
                 "repo": { "type": "string", "description": "Git URL, or \"owner/repo\" for GitHub, to clone into the workspace." },
@@ -881,13 +959,13 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "session_list",
-            "description": "Agent sessions on the user's machines: terminals running Claude Code, Codex, OpenCode, Gemini CLI, Amp, Pi or a shell, kept alive by Muxin's agent on the machine. Each has an id (<machine-id>/<name>), agent, title, folder, status (running/exited), busy (printed output in the last few seconds, i.e. the agent is working) and the command a human can paste to attach. Also lists, per machine, the agent CLIs installed. Reads the machines over ssh, so it's always current (and sets up Muxin's agent on a machine the first time).",
+            "description": "Agent sessions on the user's machines: terminals running Claude Code, Codex, OpenCode, Gemini CLI, Amp, Pi or a shell, kept alive by KStudio's agent on the machine. Each has an id (<machine-id>/<name>), agent, title, folder, status (running/exited), busy (printed output in the last few seconds, i.e. the agent is working) and the command a human can paste to attach. Also lists, per machine, the agent CLIs installed. Reads the machines over ssh, so it's always current (and sets up KStudio's agent on a machine the first time).",
             "inputSchema": schema(json!({ "machine_id": { "type": "string", "description": MACHINE_ID } }), &[]),
             "annotations": annotations("List agent sessions", true, false, true, true),
         }),
         json!({
             "name": "session_start",
-            "description": "Start an agent CLI (or a shell) in a new session on a machine, in a folder there, optionally with a first prompt. It keeps running until stopped; the user can watch and type into it from the Muxin app. Returns the session. Only start sessions the user asked for.",
+            "description": "Start an agent CLI (or a shell) in a new session on a machine, in a folder there, optionally with a first prompt. It keeps running until stopped; the user can watch and type into it from the KStudio app. Returns the session. Only start sessions the user asked for.",
             "inputSchema": schema(json!({
                 "machine_id": { "type": "string", "description": MACHINE_ID },
                 "agent": { "type": "string", "enum": ["claude", "codex", "opencode", "gemini", "agy", "amp", "pi", "shell"], "description": "Which CLI to run. session_list shows which are installed on each machine." },
@@ -918,7 +996,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "session_action",
-            "description": "Ask a session's agent to do one of Muxin's session actions, by typing that action's prompt (the user may have changed it in Settings) into it: commit (commit its changes, don't push), commit_push, pull_request (push and open or update the branch's pull request), review (review the branch against the default branch, no code changes), fix_comments (address the pull request's review comments), conflicts (bring the branch up to date and resolve conflicts) or recap (summarize the session). session_list's `git` says which fit: a branch, a pull request. Only when the user asked for it.",
+            "description": "Ask a session's agent to do one of KStudio's session actions, by typing that action's prompt (the user may have changed it in Settings) into it: commit (commit its changes, don't push), commit_push, pull_request (push and open or update the branch's pull request), review (review the branch against the default branch, no code changes), fix_comments (address the pull request's review comments), conflicts (bring the branch up to date and resolve conflicts) or recap (summarize the session). session_list's `git` says which fit: a branch, a pull request. Only when the user asked for it.",
             "inputSchema": schema(json!({
                 "session_id": { "type": "string", "description": SESSION_ID },
                 "action": { "type": "string", "enum": ["commit", "commit_push", "pull_request", "review", "fix_comments", "conflicts", "recap"], "description": "Which action." }
@@ -954,7 +1032,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "session_rename",
-            "description": "Give a session a new title (what the app's sidebar and session_list show). The agent on its machine keeps it, so it sticks for every Muxin. An empty title goes back to the one it started with. Doesn't touch what runs in it.",
+            "description": "Give a session a new title (what the app's sidebar and session_list show). The agent on its machine keeps it, so it sticks for every KStudio. An empty title goes back to the one it started with. Doesn't touch what runs in it.",
             "inputSchema": schema(json!({
                 "session_id": { "type": "string", "description": SESSION_ID },
                 "title": { "type": "string", "description": "The new title, e.g. \"API server\"." }
@@ -963,7 +1041,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "session_handoff",
-            "description": "Hand a session's work to another agent (Claude Code to Codex, say), or a box's to another agent in the box: Muxin writes .muxin/handoff.md in its folder (where the git work stands, the agent's to-do list, and the conversation so far from the agent's own transcript: Claude Code, Codex, Gemini CLI and Pi; else what its terminal showed), starts the new agent there asked to read it first, and ends the old session unless keep. With machine_id the work moves to that machine first (git checkouts only; the folder it left stays as it was). Returns the new session, the note's path and what it was made from (`source`). Only when the user asked.",
+            "description": "Hand a session's work to another agent (Claude Code to Codex, say), or a box's to another agent in the box: KStudio writes .kstudio/handoff.md in its folder (where the git work stands, the agent's to-do list, and the conversation so far from the agent's own transcript: Claude Code, Codex, Gemini CLI and Pi; else what its terminal showed), starts the new agent there asked to read it first, and ends the old session unless keep. With machine_id the work moves to that machine first (git checkouts only; the folder it left stays as it was). Returns the new session, the note's path and what it was made from (`source`). Only when the user asked.",
             "inputSchema": schema(json!({
                 "session_id": { "type": "string", "description": "A session id, or a box id (box-7k2m9q)." },
                 "agent": { "type": "string", "description": "The agent to hand it to: claude, codex, opencode, gemini, agy, amp or pi." },
@@ -986,13 +1064,13 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "github_accounts",
-            "description": "The GitHub accounts Muxin can use: the ones the GitHub CLI (gh) here is signed in to, plus each other machine's gh login (`machines`, e.g. a work laptop's work account). `using` (and `machine_id` when it's a machine's login) says which one Muxin uses for GitHub data, managing runners, and cloning into workspaces.",
+            "description": "The GitHub accounts KStudio can use: the ones the GitHub CLI (gh) here is signed in to, plus each other machine's gh login (`machines`, e.g. a work laptop's work account). `using` (and `machine_id` when it's a machine's login) says which one KStudio uses for GitHub data, managing runners, and cloning into workspaces.",
             "inputSchema": schema(json!({}), &[]),
             "annotations": annotations("GitHub accounts", true, false, true, false),
         }),
         json!({
             "name": "github_use_account",
-            "description": "Switch which GitHub account Muxin uses: one the GitHub CLI here is signed in to (login), or another machine's gh login (machine_id). Changes whose repositories, inbox and runners Muxin sees and manages; doesn't change the account gh uses in the user's terminal. Only when asked. To add an account the user runs `gh auth login`.",
+            "description": "Switch which GitHub account KStudio uses: one the GitHub CLI here is signed in to (login), or another machine's gh login (machine_id). Changes whose repositories, inbox and runners KStudio sees and manages; doesn't change the account gh uses in the user's terminal. Only when asked. To add an account the user runs `gh auth login`.",
             "inputSchema": schema(json!({
                 "login": { "type": "string", "description": "A login from github_accounts (optional with machine_id)." },
                 "machine_id": { "type": "string", "description": "Use this machine's gh login (from github_accounts.machines)." }
@@ -1001,7 +1079,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "github_favorite",
-            "description": "Add a repository to the user's favorites in Muxin (listed first in the app and in github_repos), or remove it with favorite: false. Only when asked.",
+            "description": "Add a repository to the user's favorites in KStudio (listed first in the app and in github_repos), or remove it with favorite: false. Only when asked.",
             "inputSchema": schema(json!({
                 "repo": { "type": "string", "description": "\"owner/name\" or a GitHub URL." },
                 "favorite": { "type": "boolean", "description": "false removes it. Default true." }
@@ -1031,7 +1109,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "machine_connection",
-            "description": "How Muxin reaches a machine right now: directly over QUIC (once paired), over a live ssh link, or not at all; with a measured round trip to its agent.",
+            "description": "How KStudio reaches a machine right now: directly over QUIC (once paired), over a live ssh link, or not at all; with a measured round trip to its agent.",
             "inputSchema": schema(json!({ "machine_id": { "type": "string", "description": MACHINE_ID } }), &["machine_id"]),
             "annotations": annotations("Machine connection", true, false, true, false),
         }),
@@ -1046,7 +1124,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "desktop_screenshot",
-            "description": "A picture of a machine's screen (Linux with an X11 desktop, a Mac, or Windows), or of one of its displays. The account Muxin connects as must be signed in there; when nobody is, it says so (the user can open the machine's own Remote Desktop or Screen Sharing from its menu in the app). Coordinates for desktop_input are in its pixels.",
+            "description": "A picture of a machine's screen (Linux with an X11 desktop, a Mac, or Windows), or of one of its displays. The account KStudio connects as must be signed in there; when nobody is, it says so (the user can open the machine's own Remote Desktop or Screen Sharing from its menu in the app). Coordinates for desktop_input are in its pixels.",
             "inputSchema": schema(json!({
                 "machine_id": { "type": "string", "description": MACHINE_ID },
                 "display": { "type": "string", "description": DISPLAY_ID }
@@ -1065,7 +1143,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "desktop_displays",
-            "description": "A machine's monitors: real ones and virtual ones Muxin added (virtual: true), each with an id to pass as `display`, its name, size and place on the desktop. On Linux, \"all\" is the whole desktop.",
+            "description": "A machine's monitors: real ones and virtual ones KStudio added (virtual: true), each with an id to pass as `display`, its name, size and place on the desktop. On Linux, \"all\" is the whole desktop.",
             "inputSchema": schema(json!({ "machine_id": { "type": "string", "description": MACHINE_ID } }), &["machine_id"]),
             "annotations": annotations("List displays", true, false, true, false),
         }),
@@ -1077,7 +1155,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "desktop_add_display",
-            "description": "Add a virtual monitor to a machine's desktop, like plugging in another screen (no screen needed): windows can move there, and you can screenshot and use it on its own (pass its id as `display`). Linux (X11) and macOS. On Linux it takes root: when sudo there wants a password, this fails and the user adds the monitor from the Muxin app, which asks for it. Stays until removed or the machine restarts. Only when asked.",
+            "description": "Add a virtual monitor to a machine's desktop, like plugging in another screen (no screen needed): windows can move there, and you can screenshot and use it on its own (pass its id as `display`). Linux (X11) and macOS. On Linux it takes root: when sudo there wants a password, this fails and the user adds the monitor from the KStudio app, which asks for it. Stays until removed or the machine restarts. Only when asked.",
             "inputSchema": schema(json!({
                 "machine_id": { "type": "string", "description": MACHINE_ID },
                 "width": { "type": "integer", "minimum": 640, "maximum": 7680, "description": "Default: the main monitor's width." },
@@ -1088,7 +1166,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "desktop_remove_display",
-            "description": "Remove a virtual monitor Muxin added (desktop_displays shows them as virtual: true). Windows on it move to the other monitors.",
+            "description": "Remove a virtual monitor KStudio added (desktop_displays shows them as virtual: true). Windows on it move to the other monitors.",
             "inputSchema": schema(json!({
                 "machine_id": { "type": "string", "description": MACHINE_ID },
                 "display": { "type": "string", "description": DISPLAY_ID }
@@ -1134,7 +1212,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "service_action",
-            "description": "Start, stop or restart a service or container on a machine; enable or disable whether a systemd service starts at boot. The system's services need root: when sudo there wants a password this fails, and the user does it from the Muxin app (which asks). Stopping ssh, tailscaled or the network can cut the machine off. It changes the user's machine: only when asked.",
+            "description": "Start, stop or restart a service or container on a machine; enable or disable whether a systemd service starts at boot. The system's services need root: when sudo there wants a password this fails, and the user does it from the KStudio app (which asks). Stopping ssh, tailscaled or the network can cut the machine off. It changes the user's machine: only when asked.",
             "inputSchema": schema(json!({
                 "machine_id": { "type": "string", "description": MACHINE_ID },
                 "name": { "type": "string", "description": "The service's or container's name, as machine_services lists it (e.g. nginx, postgres)." },
@@ -1171,13 +1249,13 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "machine_processes",
-            "description": "A machine's processes, the busiest few hundred: pid, user, name, command line, cpu (percent of one core), memory (bytes), how long it has run, GPU memory when NVIDIA says, and yours (owned by the user Muxin runs as); and its GPUs (NVIDIA, AMD on Linux, Apple): name, busy percent, memory used and total, temperature and power when known. Read-only.",
+            "description": "A machine's processes, the busiest few hundred: pid, user, name, command line, cpu (percent of one core), memory (bytes), how long it has run, GPU memory when NVIDIA says, and yours (owned by the user KStudio runs as); and its GPUs (NVIDIA, AMD on Linux, Apple): name, busy percent, memory used and total, temperature and power when known. Read-only.",
             "inputSchema": schema(json!({ "machine_id": { "type": "string", "description": MACHINE_ID } }), &["machine_id"]),
             "annotations": annotations("List a machine's processes and GPUs", true, false, true, false),
         }),
         json!({
             "name": "process_signal",
-            "description": "Stop (SIGTERM, the default) or kill (SIGKILL) a process on a machine, by pid from machine_processes. Another user's process needs root: when sudo wants a password it fails with a hint to use the Muxin app. It ends something on the user's machine: only when asked, and say which process first.",
+            "description": "Stop (SIGTERM, the default) or kill (SIGKILL) a process on a machine, by pid from machine_processes. Another user's process needs root: when sudo wants a password it fails with a hint to use the KStudio app. It ends something on the user's machine: only when asked, and say which process first.",
             "inputSchema": schema(json!({
                 "machine_id": { "type": "string", "description": MACHINE_ID },
                 "pid": { "type": "integer" },
@@ -1198,7 +1276,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "wake_machine",
-            "description": "Wake a machine that's asleep or shut down (Wake on LAN), when its network card is known (Muxin learns it while the machine is on) and it's set up to wake that way. The signal goes from this computer and from online machines on the same network. Muxin checks it again after 20 and 40 seconds.",
+            "description": "Wake a machine that's asleep or shut down (Wake on LAN), when its network card is known (KStudio learns it while the machine is on) and it's set up to wake that way. The signal goes from this computer and from online machines on the same network. KStudio checks it again after 20 and 40 seconds.",
             "inputSchema": schema(json!({ "machine_id": { "type": "string", "description": MACHINE_ID } }), &["machine_id"]),
             "annotations": annotations("Wake a machine", false, false, true, true),
         }),
@@ -1213,7 +1291,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "machine_ports",
-            "description": "What's listening on a machine: each TCP port (port, address it listens on, host to connect to) with its program or Docker container, and for web servers (web: true) the status and title of their front page. Read-only. The user opens them on their computer from the Muxin app (machine page › Servers), or with `muxin forward <machine> <port>`.",
+            "description": "What's listening on a machine: each TCP port (port, address it listens on, host to connect to) with its program or Docker container, and for web servers (web: true) the status and title of their front page. Read-only. The user opens them on their computer from the KStudio app (machine page › Servers), or with `kstudio forward <machine> <port>`.",
             "inputSchema": schema(json!({ "machine_id": { "type": "string", "description": MACHINE_ID } }), &["machine_id"]),
             "annotations": annotations("List a machine's servers", true, false, true, false),
         }),
@@ -1275,15 +1353,15 @@ pub fn print_config() -> String {
         .ok()
         .and_then(|p| p.canonicalize().ok())
         .map(|p| p.display().to_string())
-        .unwrap_or_else(|| "muxin".into());
+        .unwrap_or_else(|| "kstudio".into());
     let json_block = serde_json::to_string_pretty(&json!({
-        "mcpServers": { "muxin": { "command": exe, "args": ["mcp"] } }
+        "mcpServers": { "kstudio": { "command": exe, "args": ["mcp"] } }
     }))
     .unwrap_or_default();
     format!(
-        "# Claude Code\nclaude mcp add muxin -- {exe} mcp\n\n\
-         # Antigravity CLI\nagy mcp add muxin -- {exe} mcp\n\n\
-         # Codex (~/.codex/config.toml)\n[mcp_servers.muxin]\ncommand = \"{exe}\"\nargs = [\"mcp\"]\n\n\
+        "# Claude Code\nclaude mcp add kstudio -- {exe} mcp\n\n\
+         # Antigravity CLI\nagy mcp add kstudio -- {exe} mcp\n\n\
+         # Codex (~/.codex/config.toml)\n[mcp_servers.kstudio]\ncommand = \"{exe}\"\nargs = [\"mcp\"]\n\n\
          # Other MCP clients (Claude Desktop, Cursor, ...)\n{json_block}\n\n\
          # Try it safely first with simulated machines: add \"--demo\" after \"mcp\".\n"
     )
@@ -1296,7 +1374,10 @@ mod tests {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
     fn demo() -> Arc<Engine> {
-        Engine::new(Paths::resolve(Some(std::env::temp_dir().join("muxen-mcp-test")), None), true)
+        Engine::new(
+            Paths::resolve(Some(std::env::temp_dir().join("kstudio-mcp-test")), None),
+            true,
+        )
     }
 
     #[test]
@@ -1309,11 +1390,19 @@ mod tests {
         assert_eq!(names.len(), tools.len(), "duplicate tool names");
         for t in &tools {
             let name = t["name"].as_str().unwrap();
-            assert!(name.chars().all(|c| c.is_ascii_lowercase() || c == '_'), "{name}");
+            assert!(
+                name.chars().all(|c| c.is_ascii_lowercase() || c == '_'),
+                "{name}"
+            );
             assert!(t["description"].as_str().unwrap().len() > 40, "{name}");
             assert_eq!(t["inputSchema"]["type"], "object", "{name}");
             for req in t["inputSchema"]["required"].as_array().unwrap() {
-                assert!(t["inputSchema"]["properties"].get(req.as_str().unwrap()).is_some(), "{name}: {req}");
+                assert!(
+                    t["inputSchema"]["properties"]
+                        .get(req.as_str().unwrap())
+                        .is_some(),
+                    "{name}: {req}"
+                );
             }
             assert!(t["annotations"]["readOnlyHint"].is_boolean());
             assert_eq!(t["inputSchema"]["additionalProperties"], false, "{name}");
@@ -1323,18 +1412,54 @@ mod tests {
     #[test]
     fn workspace_tools_are_annotated_for_what_they_do() {
         let tools = tools();
-        let get = |n: &str| tools.iter().find(|t| t["name"] == n).unwrap_or_else(|| panic!("missing {n}")).clone();
-        for read_only in ["workspace_list", "workspace_get", "workspace_read_file", "workspace_list_files", "workspace_changes"] {
-            assert_eq!(get(read_only)["annotations"]["readOnlyHint"], true, "{read_only}");
+        let get = |n: &str| {
+            tools
+                .iter()
+                .find(|t| t["name"] == n)
+                .unwrap_or_else(|| panic!("missing {n}"))
+                .clone()
+        };
+        for read_only in [
+            "workspace_list",
+            "workspace_get",
+            "workspace_read_file",
+            "workspace_list_files",
+            "workspace_changes",
+        ] {
+            assert_eq!(
+                get(read_only)["annotations"]["readOnlyHint"],
+                true,
+                "{read_only}"
+            );
         }
-        for changes in ["workspace_create", "workspace_exec", "workspace_write_file", "workspace_sync", "workspace_destroy", "workspace_allow"] {
-            assert_eq!(get(changes)["annotations"]["readOnlyHint"], false, "{changes}");
+        for changes in [
+            "workspace_create",
+            "workspace_exec",
+            "workspace_write_file",
+            "workspace_sync",
+            "workspace_destroy",
+            "workspace_allow",
+        ] {
+            assert_eq!(
+                get(changes)["annotations"]["readOnlyHint"],
+                false,
+                "{changes}"
+            );
         }
-        assert_eq!(get("workspace_destroy")["annotations"]["destructiveHint"], true);
+        assert_eq!(
+            get("workspace_destroy")["annotations"]["destructiveHint"],
+            true
+        );
         let exec = get("workspace_exec");
-        assert_eq!(exec["inputSchema"]["required"], json!(["workspace_id", "command"]));
+        assert_eq!(
+            exec["inputSchema"]["required"],
+            json!(["workspace_id", "command"])
+        );
         assert_eq!(exec["inputSchema"]["properties"]["env"]["type"], "object");
-        assert_eq!(get("workspace_sync")["inputSchema"]["properties"]["direction"]["enum"], json!(["push", "pull"]));
+        assert_eq!(
+            get("workspace_sync")["inputSchema"]["properties"]["direction"]["enum"],
+            json!(["push", "pull"])
+        );
         assert!(INSTRUCTIONS.contains("workspace_create"));
     }
 
@@ -1345,10 +1470,17 @@ mod tests {
             &json!({ "exit_code": 1, "duration_ms": 1200, "stdout": "ok\n", "stderr": "boom", "timed_out": false, "truncated": false, "background_pid": null }),
         )
         .unwrap();
-        assert!(text.starts_with("exit code: 1 (1200 ms)"), "{text}");
-        assert!(text.contains("stdout:\n```\nok\n```") && text.contains("stderr:\n```\nboom\n```"), "{text}");
-        let bg = readable_text("workspace_exec", &json!({ "background_pid": 42, "log_path": ".muxen/logs/1.log", "duration_ms": 5 })).unwrap();
-        assert!(bg.contains("pid 42") && bg.contains(".muxen/logs/1.log"));
+        assert!(text.starts_with("退出码：1（1200 毫秒）"), "{text}");
+        assert!(
+            text.contains("stdout:\n```\nok\n```") && text.contains("stderr:\n```\nboom\n```"),
+            "{text}"
+        );
+        let bg = readable_text(
+            "workspace_exec",
+            &json!({ "background_pid": 42, "log_path": ".kstudio/logs/1.log", "duration_ms": 5 }),
+        )
+        .unwrap();
+        assert!(bg.contains("PID 42") && bg.contains(".kstudio/logs/1.log"));
         assert!(readable_text("status", &json!({})).is_none());
     }
 
@@ -1357,13 +1489,22 @@ mod tests {
         let engine = demo();
         let session = Session::default();
         for repo in ["zed-industries/zed", "acme/api"] {
-            let starred = call_tool(&engine, &session, "github_favorite", json!({ "repo": repo })).await;
+            let starred = call_tool(
+                &engine,
+                &session,
+                "github_favorite",
+                json!({ "repo": repo }),
+            )
+            .await;
             assert_eq!(starred["isError"], false, "{starred}");
         }
         let out = call_tool(&engine, &session, "github_repos", json!({})).await;
         assert_eq!(out["isError"], false, "{out}");
         let result = &out["structuredContent"];
-        assert_eq!(result["favorites"], json!(["zed-industries/zed", "acme/api"]));
+        assert_eq!(
+            result["favorites"],
+            json!(["zed-industries/zed", "acme/api"])
+        );
         // What was there before stays: the list itself, with the flag on the ones it has.
         let repos = result["repos"].as_array().unwrap();
         assert!(!repos.iter().any(|r| r["full_name"] == "zed-industries/zed"));
@@ -1387,15 +1528,48 @@ mod tests {
         let engine = demo();
         engine.run_check(None).await;
         let session = Session::default();
-        handle(&engine, &session, "initialize", json!({"clientInfo":{"name":"codex"}})).await.unwrap();
-        let created = call_tool(&engine, &session, "workspace_create", json!({"platform":"linux","repo":"acme/api"})).await;
+        handle(
+            &engine,
+            &session,
+            "initialize",
+            json!({"clientInfo":{"name":"codex"}}),
+        )
+        .await
+        .unwrap();
+        let created = call_tool(
+            &engine,
+            &session,
+            "workspace_create",
+            json!({"platform":"linux","repo":"acme/api"}),
+        )
+        .await;
         assert_eq!(created["isError"], false, "{created}");
-        let id = created["structuredContent"]["workspace"]["id"].as_str().unwrap().to_string();
+        let id = created["structuredContent"]["workspace"]["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
         assert_eq!(created["structuredContent"]["workspace"]["owner"], "codex");
-        let ran = call_tool(&engine, &session, "workspace_exec", json!({"workspace_id": id, "command": "pwd"})).await;
+        let ran = call_tool(
+            &engine,
+            &session,
+            "workspace_exec",
+            json!({"workspace_id": id, "command": "pwd"}),
+        )
+        .await;
         assert_eq!(ran["isError"], false, "{ran}");
-        assert!(ran["content"][0]["text"].as_str().unwrap().starts_with("exit code: 0"));
-        let destroyed = call_tool(&engine, &session, "workspace_destroy", json!({"workspace_id": id})).await;
+        assert!(
+            ran["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .starts_with("退出码：0")
+        );
+        let destroyed = call_tool(
+            &engine,
+            &session,
+            "workspace_destroy",
+            json!({"workspace_id": id}),
+        )
+        .await;
         assert_eq!(destroyed["isError"], false, "{destroyed}");
     }
 
@@ -1408,7 +1582,9 @@ mod tests {
         let (client_read, mut client_write) = tokio::io::split(client);
         let mut lines = BufReader::new(client_read).lines();
         let mut recv = async || -> Value {
-            let line = tokio::time::timeout(std::time::Duration::from_secs(30), lines.next_line()).await.expect("reply in time");
+            let line = tokio::time::timeout(std::time::Duration::from_secs(30), lines.next_line())
+                .await
+                .expect("reply in time");
             serde_json::from_str(&line.unwrap().unwrap()).unwrap()
         };
 
@@ -1421,41 +1597,72 @@ mod tests {
         let init: Value = recv().await;
         assert_eq!(init["id"], 1);
         assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
-        assert_eq!(init["result"]["serverInfo"]["name"], "muxin");
-        assert!(init["result"]["instructions"].as_str().unwrap().contains("Start with status"));
+        assert_eq!(init["result"]["serverInfo"]["name"], "kstudio");
+        assert!(
+            init["result"]["instructions"]
+                .as_str()
+                .unwrap()
+                .contains("先调用 status")
+        );
 
         send(json!({"jsonrpc":"2.0","method":"notifications/initialized"})).await;
         send(json!({"jsonrpc":"2.0","id":2,"method":"tools/list"})).await;
         let list: Value = recv().await;
-        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), tools().len());
+        assert_eq!(
+            list["result"]["tools"].as_array().unwrap().len(),
+            tools().len()
+        );
 
         send(json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"status","arguments":{}}})).await;
         let status: Value = recv().await;
         assert_eq!(status["result"]["isError"], false);
-        assert_eq!(status["result"]["structuredContent"]["counts"]["machines"], 9);
-        assert!(status["result"]["content"][0]["text"].as_str().unwrap().contains("\"summary\""));
+        assert_eq!(
+            status["result"]["structuredContent"]["counts"]["machines"],
+            9
+        );
+        assert!(
+            status["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("\"summary\"")
+        );
 
         // Tool failures are results with isError, carrying a code an agent can branch on.
         send(json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_machine","arguments":{"machine_id":"nope"}}})).await;
         let missing: Value = recv().await;
         assert_eq!(missing["result"]["isError"], true);
-        assert_eq!(missing["result"]["structuredContent"]["error"]["code"], "not_found");
+        assert_eq!(
+            missing["result"]["structuredContent"]["error"]["code"],
+            "not_found"
+        );
 
         send(json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"runner_action","arguments":{"runner_id":"x","action":"explode"}}})).await;
         let bad: Value = recv().await;
-        assert_eq!(bad["result"]["structuredContent"]["error"]["code"], "invalid");
+        assert_eq!(
+            bad["result"]["structuredContent"]["error"]["code"],
+            "invalid"
+        );
 
         // Workspace arguments are validated before anything runs.
         send(json!({"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"workspace_read_file","arguments":{"workspace_id":"ws-x","path":"../../etc/passwd"}}})).await;
         let escape: Value = recv().await;
         assert_eq!(escape["result"]["isError"], true);
-        assert_eq!(escape["result"]["structuredContent"]["error"]["code"], "invalid");
+        assert_eq!(
+            escape["result"]["structuredContent"]["error"]["code"],
+            "invalid"
+        );
         send(json!({"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"workspace_exec","arguments":{"workspace_id":"ws-x"}}})).await;
         let missing_arg: Value = recv().await;
-        assert_eq!(missing_arg["result"]["structuredContent"]["error"]["code"], "invalid");
+        assert_eq!(
+            missing_arg["result"]["structuredContent"]["error"]["code"],
+            "invalid"
+        );
         send(json!({"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"workspace_get","arguments":{"workspace_id":"ws-nope"}}})).await;
         let unknown_ws: Value = recv().await;
-        assert_eq!(unknown_ws["result"]["structuredContent"]["error"]["code"], "not_found");
+        assert_eq!(
+            unknown_ws["result"]["structuredContent"]["error"]["code"],
+            "not_found"
+        );
 
         send(json!({"jsonrpc":"2.0","id":6,"method":"nope/nothing"})).await;
         let unknown: Value = recv().await;
@@ -1470,6 +1677,10 @@ mod tests {
         drop(recv);
         drop(client_write);
         drop(lines);
-        tokio::time::timeout(std::time::Duration::from_secs(10), task).await.expect("server exits on EOF").unwrap().unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(10), task)
+            .await
+            .expect("server exits on EOF")
+            .unwrap()
+            .unwrap();
     }
 }

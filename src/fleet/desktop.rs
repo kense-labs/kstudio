@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use super::link::{self, Link};
 use super::Engine;
+use super::link::{self, Link};
 use super::model::DisplayInfo;
 
 /// Desktop frames and input on a link channel.
@@ -69,7 +69,10 @@ impl AppWindowInfo {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
 pub enum DesktopEvent {
-    Move { x: f64, y: f64 },
+    Move {
+        x: f64,
+        y: f64,
+    },
     Click {
         x: f64,
         y: f64,
@@ -80,12 +83,22 @@ pub enum DesktopEvent {
         double: bool,
     },
     /// Positive `dy` scrolls down.
-    Scroll { x: f64, y: f64, dy: i64 },
+    Scroll {
+        x: f64,
+        y: f64,
+        dy: i64,
+    },
     /// One key or a combination: "enter", "ctrl+c", "ctrl+shift+t", "alt+tab".
-    Key { key: String },
-    Text { text: String },
+    Key {
+        key: String,
+    },
+    Text {
+        text: String,
+    },
     /// A pause between steps, in milliseconds (at most 5000).
-    Wait { ms: u64 },
+    Wait {
+        ms: u64,
+    },
 }
 
 /// An X keysym for a key name ("a", "enter", "f5", ...).
@@ -115,7 +128,9 @@ pub fn keysym(key: &str) -> Option<u32> {
         "ctrl" | "control" => 0xffe3,
         "alt" | "option" => 0xffe9,
         "super" | "meta" | "cmd" | "win" => 0xffeb,
-        f if f.starts_with('f') && f[1..].parse::<u32>().is_ok_and(|n| (1..=12).contains(&n)) => 0xffbe + f[1..].parse::<u32>().ok()? - 1,
+        f if f.starts_with('f') && f[1..].parse::<u32>().is_ok_and(|n| (1..=12).contains(&n)) => {
+            0xffbe + f[1..].parse::<u32>().ok()? - 1
+        }
         _ => return None,
     })
 }
@@ -130,7 +145,11 @@ struct Opened {
 
 impl Opened {
     fn input(&self, event: Value) {
-        self.link.send(self.channel, INPUT, &serde_json::to_vec(&event).unwrap_or_default());
+        self.link.send(
+            self.channel,
+            INPUT,
+            &serde_json::to_vec(&event).unwrap_or_default(),
+        );
     }
 }
 
@@ -141,19 +160,36 @@ impl Drop for Opened {
 }
 
 impl Engine {
-    async fn open_desktop(self: &Arc<Self>, machine_id: &str, display: Option<&str>, fps: u32) -> Result<Opened, String> {
-        let (spec, _) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    async fn open_desktop(
+        self: &Arc<Self>,
+        machine_id: &str,
+        display: Option<&str>,
+        fps: u32,
+    ) -> Result<Opened, String> {
+        let (spec, _) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if self.demo_world().is_some() {
-            return Err("The demo has no desktops to show.".into());
+            return Err("演示模式没有可显示的桌面。".into());
         }
-        let link = link::get(&spec).await.ok_or_else(|| format!("Can't reach the agent on {}.", spec.name))?;
+        let link = link::get(&spec)
+            .await
+            .ok_or_else(|| format!("无法连接 {} 上的代理。", spec.name))?;
         let (channel, frames) = link.open_channel();
         let reply = link.request(json!({ "op": "desktop", "channel": channel, "fps": fps, "quality": 75, "max_width": 1920, "display": display.unwrap_or("") }), Duration::from_secs(20)).await;
         match reply {
-            Ok(r) if r["ok"].as_bool() == Some(true) => Ok(Opened { link, channel, frames, info: r }),
+            Ok(r) if r["ok"].as_bool() == Some(true) => Ok(Opened {
+                link,
+                channel,
+                frames,
+                info: r,
+            }),
             Ok(r) => {
                 link.close_channel(channel);
-                Err(r["error"].as_str().unwrap_or("The machine can't show its desktop.").to_string())
+                Err(r["error"]
+                    .as_str()
+                    .unwrap_or("此机器无法显示其桌面。")
+                    .to_string())
             }
             Err(e) => {
                 link.close_channel(channel);
@@ -163,10 +199,19 @@ impl Engine {
     }
 
     /// What's on the machine's screen right now (or one of its displays), as a JPEG.
-    pub async fn desktop_screenshot(self: &Arc<Self>, machine_id: &str, display: Option<&str>) -> Result<Screenshot, String> {
+    pub async fn desktop_screenshot(
+        self: &Arc<Self>,
+        machine_id: &str,
+        display: Option<&str>,
+    ) -> Result<Screenshot, String> {
         let mut d = self.open_desktop(machine_id, display, 2).await?;
         let size = |k: &str| d.info[k].as_u64().unwrap_or(0) as u32;
-        let (width, height, screen_width, screen_height) = (size("width"), size("height"), size("screen_width"), size("screen_height"));
+        let (width, height, screen_width, screen_height) = (
+            size("width"),
+            size("height"),
+            size("screen_width"),
+            size("screen_height"),
+        );
         let first = tokio::time::timeout(Duration::from_secs(15), async {
             while let Some((kind, bytes)) = d.frames.recv().await {
                 if kind == FRAME && bytes.len() > 4 {
@@ -177,24 +222,40 @@ impl Engine {
         })
         .await;
         match first {
-            Ok(Some(jpeg)) => Ok(Screenshot { jpeg, width, height, screen_width, screen_height }),
-            Ok(None) => Err("The screen capture stopped before sending a picture.".into()),
-            Err(_) => Err("No picture of the screen within 15s.".into()),
+            Ok(Some(jpeg)) => Ok(Screenshot {
+                jpeg,
+                width,
+                height,
+                screen_width,
+                screen_height,
+            }),
+            Ok(None) => Err("屏幕捕获在发送图像前停止了。".into()),
+            Err(_) => Err("15 秒内未收到屏幕图像。".into()),
         }
     }
 
     /// Moves, clicks, scrolls and types on the machine's desktop (or one of
     /// its displays), in order.
-    pub async fn desktop_input(self: &Arc<Self>, machine_id: &str, display: Option<&str>, events: &[DesktopEvent]) -> Result<usize, String> {
+    pub async fn desktop_input(
+        self: &Arc<Self>,
+        machine_id: &str,
+        display: Option<&str>,
+        events: &[DesktopEvent],
+    ) -> Result<usize, String> {
         if events.is_empty() {
-            return Err("Give at least one event.".into());
+            return Err("请至少提供一个事件。".into());
         }
         let d = self.open_desktop(machine_id, display, 1).await?;
         let pause = || tokio::time::sleep(Duration::from_millis(40));
         for e in events {
             match e {
                 DesktopEvent::Move { x, y } => d.input(json!({ "t": "move", "x": x, "y": y })),
-                DesktopEvent::Click { x, y, button, double } => {
+                DesktopEvent::Click {
+                    x,
+                    y,
+                    button,
+                    double,
+                } => {
                     let b = match button.as_deref().unwrap_or("left") {
                         "right" => 3,
                         "middle" => 2,
@@ -205,9 +266,16 @@ impl Engine {
                         d.input(json!({ "t": "button", "b": b, "down": false, "x": x, "y": y }));
                     }
                 }
-                DesktopEvent::Scroll { x, y, dy } => d.input(json!({ "t": "scroll", "dy": dy, "dx": 0, "x": x, "y": y })),
+                DesktopEvent::Scroll { x, y, dy } => {
+                    d.input(json!({ "t": "scroll", "dy": dy, "dx": 0, "x": x, "y": y }))
+                }
                 DesktopEvent::Key { key } => {
-                    let syms: Vec<u32> = key.split('+').map(|k| keysym(k.trim()).ok_or_else(|| format!("Unknown key \"{}\".", k.trim()))).collect::<Result<_, _>>()?;
+                    let syms: Vec<u32> = key
+                        .split('+')
+                        .map(|k| {
+                            keysym(k.trim()).ok_or_else(|| format!("未知按键“{}”。", k.trim()))
+                        })
+                        .collect::<Result<_, _>>()?;
                     for s in &syms {
                         d.input(json!({ "t": "key", "keysym": s, "down": true }));
                     }
@@ -216,7 +284,9 @@ impl Engine {
                     }
                 }
                 DesktopEvent::Text { text } => d.input(json!({ "t": "text", "s": text })),
-                DesktopEvent::Wait { ms } => tokio::time::sleep(Duration::from_millis((*ms).min(5000))).await,
+                DesktopEvent::Wait { ms } => {
+                    tokio::time::sleep(Duration::from_millis((*ms).min(5000))).await
+                }
             }
             pause().await;
         }
@@ -228,67 +298,108 @@ impl Engine {
 
     /// The machine's monitors, virtual ones included (and remembers them).
     pub async fn displays(self: &Arc<Self>, machine_id: &str) -> Result<Vec<DisplayInfo>, String> {
-        let (spec, probe) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+        let (spec, probe) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         let found = if self.demo_world().is_some() {
             demo_displays(&spec.id)
         } else {
             super::sessions::agent::ensure(&spec, probe.as_ref()).await?;
             let reply = super::sessions::agent::ctl(&spec, &json!({ "op": "displays" })).await?;
-            serde_json::from_value(reply["displays"].clone()).map_err(|_| format!("{} gave a list of displays Muxin can't read.", spec.name))?
+            serde_json::from_value(reply["displays"].clone())
+                .map_err(|_| format!("{} 返回的显示器列表无法由 KStudio 读取。", spec.name))?
         };
         self.set_displays(&spec.id, found.clone());
         Ok(found)
     }
 
     /// The apps' windows on the machine's desktop, front first.
-    pub async fn app_windows(self: &Arc<Self>, machine_id: &str) -> Result<Vec<AppWindowInfo>, String> {
-        let (spec, probe) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    pub async fn app_windows(
+        self: &Arc<Self>,
+        machine_id: &str,
+    ) -> Result<Vec<AppWindowInfo>, String> {
+        let (spec, probe) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if self.demo_world().is_some() {
-            return Err("The demo has no apps to show.".into());
+            return Err("演示模式没有可显示的应用。".into());
         }
         super::sessions::agent::ensure(&spec, probe.as_ref()).await?;
         let reply = super::sessions::agent::ctl(&spec, &json!({ "op": "windows" })).await?;
-        serde_json::from_value(reply["windows"].clone()).map_err(|_| format!("{} gave a list of windows Muxin can't read.", spec.name))
+        serde_json::from_value(reply["windows"].clone())
+            .map_err(|_| format!("{} 返回的窗口列表无法由 KStudio 读取。", spec.name))
     }
 
     /// Adds a virtual monitor (`width`×`height`) to the machine's desktop.
-    pub async fn add_display(self: &Arc<Self>, machine_id: &str, width: u32, height: u32, name: Option<&str>) -> Result<DisplayInfo, AddDisplayError> {
-        let (spec, probe) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    pub async fn add_display(
+        self: &Arc<Self>,
+        machine_id: &str,
+        width: u32,
+        height: u32,
+        name: Option<&str>,
+    ) -> Result<DisplayInfo, AddDisplayError> {
+        let (spec, probe) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if self.demo_world().is_some() {
-            return Err("The demo doesn't add monitors.".into());
+            return Err("演示模式不能添加显示器。".into());
         }
         super::sessions::agent::ensure(&spec, probe.as_ref()).await?;
         let password = password_for(&spec.id);
         let request = json!({ "op": "display_create", "width": width, "height": height, "label": name.unwrap_or(""), "password": password.as_deref().unwrap_or("") });
         let reply = super::sessions::agent::ctl_reply(&spec, &request).await?;
         if reply["ok"].as_bool() != Some(true) {
-            return Err(refusal(&spec.id, &reply, "The machine couldn't add a monitor."));
+            return Err(refusal(&spec.id, &reply, "机器无法添加显示器。"));
         }
-        let id = reply["display"]["id"].as_str().unwrap_or_default().to_string();
+        let id = reply["display"]["id"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
         // Its place on the desktop and its name, as the machine lists it now.
         let all = self.displays(&spec.id).await.unwrap_or_default();
-        all.into_iter().find(|d| d.id == id).ok_or_else(|| format!("The new monitor didn't show up on {}.", spec.name).into())
+        all.into_iter()
+            .find(|d| d.id == id)
+            .ok_or_else(|| format!("新显示器未在 {} 上出现。", spec.name).into())
     }
 
     /// What to call one of a machine's displays (kept on the machine, so every
-    /// Muxin sees it). An empty name goes back to its own.
-    pub async fn rename_display(self: &Arc<Self>, machine_id: &str, display: &str, name: &str) -> Result<(), String> {
-        let (spec, probe) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    /// KStudio sees it). An empty name goes back to its own.
+    pub async fn rename_display(
+        self: &Arc<Self>,
+        machine_id: &str,
+        display: &str,
+        name: &str,
+    ) -> Result<(), String> {
+        let (spec, probe) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if self.demo_world().is_some() {
-            return Err("The demo doesn't rename monitors.".into());
+            return Err("演示模式不能重命名显示器。".into());
         }
         super::sessions::agent::ensure(&spec, probe.as_ref()).await?;
-        super::sessions::agent::ctl(&spec, &json!({ "op": "display_rename", "display": display, "name": name })).await?;
+        super::sessions::agent::ctl(
+            &spec,
+            &json!({ "op": "display_rename", "display": display, "name": name }),
+        )
+        .await?;
         let _ = self.displays(&spec.id).await;
         Ok(())
     }
 
     /// Sets a monitor's size, or how much the desktop scales things up on it
     /// (on X11, one scale for all its monitors).
-    pub async fn set_display(self: &Arc<Self>, machine_id: &str, display: &str, size: Option<(u32, u32)>, scale: Option<f64>) -> Result<(), String> {
-        let (spec, probe) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    pub async fn set_display(
+        self: &Arc<Self>,
+        machine_id: &str,
+        display: &str,
+        size: Option<(u32, u32)>,
+        scale: Option<f64>,
+    ) -> Result<(), String> {
+        let (spec, probe) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if self.demo_world().is_some() {
-            return Err("The demo doesn't change monitors.".into());
+            return Err("演示模式不能更改显示器。".into());
         }
         super::sessions::agent::ensure(&spec, probe.as_ref()).await?;
         let mut request = json!({ "op": "display_set", "display": display });
@@ -305,23 +416,32 @@ impl Engine {
     }
 
     /// The user's password on a machine, for adding and removing its virtual
-    /// monitors (Linux asks sudo). Kept in memory while Muxin runs, nowhere else.
+    /// monitors (Linux asks sudo). Kept in memory while KStudio runs, nowhere else.
     pub fn remember_password(&self, machine_id: &str, password: String) {
-        passwords().lock().unwrap().insert(machine_id.to_string(), password);
+        passwords()
+            .lock()
+            .unwrap()
+            .insert(machine_id.to_string(), password);
     }
 
-    /// Removes a virtual monitor Muxin added.
-    pub async fn remove_display(self: &Arc<Self>, machine_id: &str, display: &str) -> Result<(), AddDisplayError> {
-        let (spec, probe) = self.machine(machine_id).ok_or_else(|| format!("No machine called {machine_id}."))?;
+    /// Removes a virtual monitor KStudio added.
+    pub async fn remove_display(
+        self: &Arc<Self>,
+        machine_id: &str,
+        display: &str,
+    ) -> Result<(), AddDisplayError> {
+        let (spec, probe) = self
+            .machine(machine_id)
+            .ok_or_else(|| format!("没有名为 {machine_id} 的机器。"))?;
         if self.demo_world().is_some() {
-            return Err("The demo doesn't remove monitors.".into());
+            return Err("演示模式不能移除显示器。".into());
         }
         super::sessions::agent::ensure(&spec, probe.as_ref()).await?;
         let password = password_for(&spec.id);
         let request = json!({ "op": "display_remove", "display": display, "password": password.as_deref().unwrap_or("") });
         let reply = super::sessions::agent::ctl_reply(&spec, &request).await?;
         if reply["ok"].as_bool() != Some(true) {
-            return Err(refusal(&spec.id, &reply, "The machine couldn't remove the monitor."));
+            return Err(refusal(&spec.id, &reply, "机器无法移除显示器。"));
         }
         let _ = self.displays(&spec.id).await;
         Ok(())
@@ -330,7 +450,9 @@ impl Engine {
 
 /// Passwords the user gave this session, by machine (see `remember_password`).
 fn passwords() -> &'static std::sync::Mutex<std::collections::HashMap<String, String>> {
-    static PASSWORDS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, String>>> = std::sync::OnceLock::new();
+    static PASSWORDS: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<String, String>>,
+    > = std::sync::OnceLock::new();
     PASSWORDS.get_or_init(Default::default)
 }
 
@@ -394,8 +516,11 @@ fn demo_displays(machine_id: &str) -> Vec<DisplayInfo> {
         scales: Vec::new(),
     };
     match machine_id {
-        "forge" => vec![one("1", "Studio Display", 0., 2560., 1440., true), one("2", "Built-in display", 2560., 1512., 982., false)],
-        "orbit" | "harbor" => vec![one("1", "Built-in display", 0., 1728., 1117., true)],
+        "forge" => vec![
+            one("1", "Studio Display", 0., 2560., 1440., true),
+            one("2", "内置显示器", 2560., 1512., 982., false),
+        ],
+        "orbit" | "harbor" => vec![one("1", "内置显示器", 0., 1728., 1117., true)],
         "pebble" => vec![one("eDP-1", "eDP-1", 0., 1920., 1200., true)],
         _ => Vec::new(),
     }

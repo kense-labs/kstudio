@@ -1,16 +1,16 @@
-//! The share server, from either side: where the two meet before they talk
-//! directly (share-server/ in this repository, and muxin.dev's own). HTTP
-//! and JSON under `<server>/share/v1`; a room is a share's id:
+//! The pairing server, from either side: where the two meet before they talk
+//! directly (share-server/ in this repository, and kstudio.dev's own). HTTP
+//! and JSON under `<server>/share/v1`; a room is a pairing's one-off id:
 //!
-//! - `POST /rooms/{room}/host`, with `X-Muxin-Host: <key>`: the sharing app
-//!   checks in (every couple of seconds) and takes the guests' offers
+//! - `POST /rooms/{room}/host`, with `X-KStudio-Host: <key>`: the Mac
+//!   checks in (every couple of seconds) and takes the iPad's offers
 //!   waiting: `{ice, offers: [{id, sdp}]}`. 409 when another computer holds
 //!   the room.
 //! - `POST /rooms/{room}/offers/{id}/answer` (the host): `{sdp}`.
-//! - `DELETE /rooms/{room}` (the host): the share ended.
-//! - `GET /rooms/{room}`: `{open, ice}`, for a guest.
-//! - `POST /rooms/{room}/offers`: a guest's `{sdp}`, answered `{id}`.
-//! - `GET /rooms/{room}/offers/{id}`: `{answer, open}`, polled by the guest.
+//! - `DELETE /rooms/{room}` (the host): pairing ended.
+//! - `GET /rooms/{room}`: `{open, ice}`, for an iPad.
+//! - `POST /rooms/{room}/offers`: an iPad's `{sdp}`, answered `{id}`.
+//! - `GET /rooms/{room}/offers/{id}`: `{answer, open}`, polled by the iPad.
 //!
 //! Errors are `{error}` with a status. Descriptions go whole, every
 //! candidate in them (no trickling), and `ice` names the STUN and TURN
@@ -26,9 +26,9 @@ use serde_json::{Value, json};
 /// How the server answered when it wasn't a yes.
 #[derive(Debug)]
 pub enum Error {
-    /// Another computer holds this share's room.
+    /// Another computer holds this pairing's room.
     Taken,
-    /// Not there (the share isn't open, the offer expired).
+    /// Not there (pairing isn't open, the offer expired).
     Gone(String),
     Other(String),
 }
@@ -36,7 +36,7 @@ pub enum Error {
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Error::Taken => f.write_str("That share is open on another computer."),
+            Error::Taken => f.write_str("此配对已在另一台电脑上打开。"),
             Error::Gone(e) | Error::Other(e) => f.write_str(e),
         }
     }
@@ -56,17 +56,33 @@ pub fn host_key() -> String {
 }
 
 impl Server {
-    /// The server at `origin` (`https://muxin.dev`).
+    /// The server at `origin` (`https://kstudio.dev`).
     pub fn new(origin: &str) -> Server {
-        let http = reqwest::Client::builder().timeout(Duration::from_secs(15)).connect_timeout(Duration::from_secs(8)).build().unwrap_or_default();
-        Server { base: format!("{}/share/v1", origin.trim_end_matches('/')), http }
+        let http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(15))
+            .connect_timeout(Duration::from_secs(8))
+            .build()
+            .unwrap_or_default();
+        Server {
+            base: format!("{}/share/v1", origin.trim_end_matches('/')),
+            http,
+        }
     }
 
     async fn call(&self, req: reqwest::RequestBuilder) -> Result<Value, Error> {
-        let res = req.header("Accept", "application/json").send().await.map_err(|e| Error::Other(format!("Couldn't reach the share server: {}", short(e))))?;
+        let res = req
+            .header("Accept", "application/json")
+            .send()
+            .await
+            .map_err(|e| Error::Other(format!("无法连接配对服务器：{}", short(e))))?;
         let status = res.status();
         let body: Value = res.json().await.unwrap_or(Value::Null);
-        let why = || body["error"].as_str().map(str::to_string).unwrap_or_else(|| format!("The share server said {status}."));
+        let why = || {
+            body["error"]
+                .as_str()
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("共享服务器返回状态 {status}。"))
+        };
         match status.as_u16() {
             200..=299 => Ok(body),
             409 => Err(Error::Taken),
@@ -76,42 +92,90 @@ impl Server {
     }
 
     /// The host checks in: the STUN/TURN servers, and the offers waiting.
-    pub async fn check_in(&self, room: &str, key: &str) -> Result<(Value, Vec<(String, String)>), Error> {
-        let v = self.call(self.http.post(format!("{}/rooms/{room}/host", self.base)).header("X-Muxin-Host", key).json(&json!({}))).await?;
+    pub async fn check_in(
+        &self,
+        room: &str,
+        key: &str,
+    ) -> Result<(Value, Vec<(String, String)>), Error> {
+        let v = self
+            .call(
+                self.http
+                    .post(format!("{}/rooms/{room}/host", self.base))
+                    .header("X-KStudio-Host", key)
+                    .json(&json!({})),
+            )
+            .await?;
         let offers = v["offers"]
             .as_array()
             .into_iter()
             .flatten()
-            .filter_map(|o| Some((o["id"].as_str()?.to_string(), o["sdp"].as_str()?.to_string())))
+            .filter_map(|o| {
+                Some((
+                    o["id"].as_str()?.to_string(),
+                    o["sdp"].as_str()?.to_string(),
+                ))
+            })
             .collect();
         Ok((v["ice"].clone(), offers))
     }
 
     pub async fn answer(&self, room: &str, key: &str, id: &str, sdp: &str) -> Result<(), Error> {
-        self.call(self.http.post(format!("{}/rooms/{room}/offers/{id}/answer", self.base)).header("X-Muxin-Host", key).json(&json!({ "sdp": sdp }))).await.map(|_| ())
+        self.call(
+            self.http
+                .post(format!("{}/rooms/{room}/offers/{id}/answer", self.base))
+                .header("X-KStudio-Host", key)
+                .json(&json!({ "sdp": sdp })),
+        )
+        .await
+        .map(|_| ())
     }
 
     /// The share ended: guests still knocking hear so.
     pub async fn close(&self, room: &str, key: &str) {
-        let _ = self.call(self.http.delete(format!("{}/rooms/{room}", self.base)).header("X-Muxin-Host", key)).await;
+        let _ = self
+            .call(
+                self.http
+                    .delete(format!("{}/rooms/{room}", self.base))
+                    .header("X-KStudio-Host", key),
+            )
+            .await;
     }
 
     /// Whether the share is open, and the STUN/TURN servers to use.
     pub async fn room(&self, room: &str) -> Result<(bool, Value), Error> {
-        let v = self.call(self.http.get(format!("{}/rooms/{room}", self.base))).await?;
+        let v = self
+            .call(self.http.get(format!("{}/rooms/{room}", self.base)))
+            .await?;
         Ok((v["open"].as_bool() == Some(true), v["ice"].clone()))
     }
 
-    /// Leaves a guest's offer; its id, to wait for the answer with.
+    /// Leaves an iPad's offer; its id, to wait for the answer with.
     pub async fn offer(&self, room: &str, sdp: &str) -> Result<String, Error> {
-        let v = self.call(self.http.post(format!("{}/rooms/{room}/offers", self.base)).json(&json!({ "sdp": sdp }))).await?;
-        v["id"].as_str().map(str::to_string).ok_or_else(|| Error::Other("The share server sent something odd.".into()))
+        let v = self
+            .call(
+                self.http
+                    .post(format!("{}/rooms/{room}/offers", self.base))
+                    .json(&json!({ "sdp": sdp })),
+            )
+            .await?;
+        v["id"]
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| Error::Other("共享服务器返回了无效内容。".into()))
     }
 
     /// The answer to an offer, once there is one, and whether the share is still open.
     pub async fn answer_to(&self, room: &str, id: &str) -> Result<(Option<String>, bool), Error> {
-        let v = self.call(self.http.get(format!("{}/rooms/{room}/offers/{id}", self.base))).await?;
-        Ok((v["answer"].as_str().map(str::to_string), v["open"].as_bool() != Some(false)))
+        let v = self
+            .call(
+                self.http
+                    .get(format!("{}/rooms/{room}/offers/{id}", self.base)),
+            )
+            .await?;
+        Ok((
+            v["answer"].as_str().map(str::to_string),
+            v["open"].as_bool() != Some(false),
+        ))
     }
 }
 

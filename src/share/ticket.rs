@@ -1,8 +1,6 @@
-//! A share's link and what it proves: `https://<server>/s#1.<ticket>`, the
-//! ticket being base64url of the share's id (16 bytes), secret (32) and
-//! certificate fingerprint (32). Muxin also takes `muxin://join?server=
-//! <server>#1.<ticket>` (the link's page opening the app), and pairing an
-//! iPad uses `muxin://pair?server=<server>#1.<ticket>` (`pair.rs`).
+//! An iPad pairing link and what it proves:
+//! `kstudio://pair?server=<server>#1.<ticket>`. The ticket is base64url of the
+//! pairing id (16 bytes), secret (32) and certificate fingerprint (32).
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -13,7 +11,7 @@ const VERSION: &str = "1";
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Ticket {
-    /// Where the two sides meet: `https://muxin.dev` (http only for
+    /// Where the two sides meet: `https://kstudio.dev` (http only for
     /// this computer's own addresses, while developing).
     pub server: String,
     pub id: [u8; 16],
@@ -25,7 +23,10 @@ pub struct Ticket {
 impl std::fmt::Debug for Ticket {
     // Never the secret, in logs or errors.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Ticket").field("server", &self.server).field("room", &self.room()).finish_non_exhaustive()
+        f.debug_struct("Ticket")
+            .field("server", &self.server)
+            .field("room", &self.room())
+            .finish_non_exhaustive()
     }
 }
 
@@ -37,18 +38,22 @@ impl Ticket {
         let (mut id, mut secret) = ([0u8; 16], [0u8; 32]);
         rng.fill(&mut id).map_err(|_| "no randomness")?;
         rng.fill(&mut secret).map_err(|_| "no randomness")?;
-        Ok(Ticket { server, id, secret, fingerprint })
-    }
-
-    /// The link to give out.
-    pub fn link(&self) -> String {
-        format!("{}/s#{}", self.server, self.fragment())
+        Ok(Ticket {
+            server,
+            id,
+            secret,
+            fingerprint,
+        })
     }
 
     /// The link an iPad opens to pair (shown as a QR code): the app's own
-    /// form, so the iPad's camera opens Muxin with it.
+    /// form, so the iPad's camera opens KStudio with it.
     pub fn pair_link(&self) -> String {
-        format!("muxin://pair?server={}#{}", self.server.replace(':', "%3A").replace('/', "%2F"), self.fragment())
+        format!(
+            "kstudio://pair?server={}#{}",
+            self.server.replace(':', "%3A").replace('/', "%2F"),
+            self.fragment()
+        )
     }
 
     /// The part after `#`.
@@ -60,30 +65,41 @@ impl Ticket {
         format!("{VERSION}.{}", URL_SAFE_NO_PAD.encode(bytes))
     }
 
-    /// Reads a link (or the app's own form of one).
+    /// Reads an iPad pairing link.
     pub fn parse(link: &str) -> Result<Ticket, String> {
         let link = link.trim();
-        let (before, fragment) = link.split_once('#').ok_or("That isn't a Muxin share link.")?;
-        let server = if let Some(query) = before.strip_prefix("muxin://join").or_else(|| before.strip_prefix("muxin://pair")) {
-            let query = query.trim_start_matches('/').trim_start_matches('?');
-            let value = query.split('&').find_map(|kv| kv.strip_prefix("server=")).ok_or("That link doesn't say where to connect.")?;
-            percent_decode(value)
-        } else {
-            let after_scheme = before.split_once("://").map(|(_, rest)| rest).ok_or("That isn't a Muxin share link.")?;
-            let host = after_scheme.split('/').next().unwrap_or("");
-            let scheme = before.split_once("://").map(|(s, _)| s).unwrap_or("");
-            format!("{scheme}://{host}")
-        };
-        let server = origin(&server)?;
-        let (version, data) = fragment.split_once('.').ok_or("That share link is cut short.")?;
+        let (before, fragment) = link
+            .split_once('#')
+            .ok_or("That isn't a KStudio pairing link.")?;
+        let query = before
+            .strip_prefix("kstudio://pair")
+            .ok_or("That isn't a KStudio pairing link.")?;
+        let query = query.trim_start_matches('/').trim_start_matches('?');
+        let value = query
+            .split('&')
+            .find_map(|kv| kv.strip_prefix("server="))
+            .ok_or("That link doesn't say where to connect.")?;
+        let server = origin(&percent_decode(value))?;
+        let (version, data) = fragment
+            .split_once('.')
+            .ok_or("That pairing link is cut short.")?;
         if version != VERSION {
-            return Err("That share link is from a newer Muxin. Update Muxin to open it.".into());
+            return Err(
+                "That pairing link is from a newer KStudio. Update KStudio to open it.".into(),
+            );
         }
-        let bytes = URL_SAFE_NO_PAD.decode(data.trim()).map_err(|_| "That share link is damaged.")?;
+        let bytes = URL_SAFE_NO_PAD
+            .decode(data.trim())
+            .map_err(|_| "That pairing link is damaged.")?;
         if bytes.len() != 80 {
-            return Err("That share link is cut short.".into());
+            return Err("That pairing link is cut short.".into());
         }
-        let mut t = Ticket { server, id: [0; 16], secret: [0; 32], fingerprint: [0; 32] };
+        let mut t = Ticket {
+            server,
+            id: [0; 16],
+            secret: [0; 32],
+            fingerprint: [0; 32],
+        };
         t.id.copy_from_slice(&bytes[..16]);
         t.secret.copy_from_slice(&bytes[16..48]);
         t.fingerprint.copy_from_slice(&bytes[48..]);
@@ -99,35 +115,51 @@ impl Ticket {
     /// two certificates (fingerprints as lowercase hex).
     pub fn proof(&self, host_fp: &str, guest_fp: &str) -> String {
         let key = hmac::Key::new(hmac::HMAC_SHA256, &self.secret);
-        hex(hmac::sign(&key, format!("muxin-share-v1\n{host_fp}\n{guest_fp}").as_bytes()).as_ref())
+        hex(hmac::sign(
+            &key,
+            format!("kstudio-share-v1\n{host_fp}\n{guest_fp}").as_bytes(),
+        )
+        .as_ref())
     }
 
     /// Whether a guest's proof is right (in constant time).
     pub fn check_proof(&self, host_fp: &str, guest_fp: &str, proof: &str) -> bool {
-        let Some(tag) = unhex(proof) else { return false };
+        let Some(tag) = unhex(proof) else {
+            return false;
+        };
         let key = hmac::Key::new(hmac::HMAC_SHA256, &self.secret);
-        hmac::verify(&key, format!("muxin-share-v1\n{host_fp}\n{guest_fp}").as_bytes(), &tag).is_ok()
+        hmac::verify(
+            &key,
+            format!("kstudio-share-v1\n{host_fp}\n{guest_fp}").as_bytes(),
+            &tag,
+        )
+        .is_ok()
     }
 
     /// The 6-digit code both sides show for a guest's connection.
     pub fn code(&self, guest_fp: &str) -> String {
         let key = hmac::Key::new(hmac::HMAC_SHA256, &self.secret);
-        let tag = hmac::sign(&key, format!("muxin-share-code-v1\n{guest_fp}").as_bytes());
-        let n = u32::from_be_bytes([tag.as_ref()[0], tag.as_ref()[1], tag.as_ref()[2], tag.as_ref()[3]]) % 1_000_000;
+        let tag = hmac::sign(
+            &key,
+            format!("kstudio-share-code-v1\n{guest_fp}").as_bytes(),
+        );
+        let n = u32::from_be_bytes([
+            tag.as_ref()[0],
+            tag.as_ref()[1],
+            tag.as_ref()[2],
+            tag.as_ref()[3],
+        ]) % 1_000_000;
         format!("{n:06}")
     }
-}
-
-/// Whether a link is for pairing an iPad (not for joining a share).
-pub fn is_pair_link(link: &str) -> bool {
-    link.trim().starts_with("muxin://pair")
 }
 
 /// `scheme://host[:port]` of a server, refusing plain http except to this
 /// computer (a server run while developing).
 fn origin(server: &str) -> Result<String, String> {
     let s = server.trim().trim_end_matches('/');
-    let (scheme, rest) = s.split_once("://").ok_or("The share server needs to be an https:// address.")?;
+    let (scheme, rest) = s
+        .split_once("://")
+        .ok_or("The share server needs to be an https:// address.")?;
     let host = rest.split('/').next().unwrap_or("");
     if host.is_empty() || host.contains(['@', ' ', '?', '#']) {
         return Err("The share server's address isn't valid.".into());
@@ -159,7 +191,10 @@ fn unhex(s: &str) -> Option<Vec<u8>> {
     if s.len() % 2 != 0 {
         return None;
     }
-    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok()).collect()
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok())
+        .collect()
 }
 
 fn percent_decode(s: &str) -> String {
@@ -167,7 +202,11 @@ fn percent_decode(s: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' && let Some(b) = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok()) {
+        if bytes[i] == b'%'
+            && let Some(b) = s
+                .get(i + 1..i + 3)
+                .and_then(|h| u8::from_str_radix(h, 16).ok())
+        {
             out.push(b);
             i += 3;
         } else {
@@ -183,21 +222,27 @@ mod tests {
     use super::*;
 
     fn sample() -> Ticket {
-        Ticket { server: "https://share.example.com".into(), id: [1; 16], secret: [2; 32], fingerprint: [3; 32] }
+        Ticket {
+            server: "https://share.example.com".into(),
+            id: [1; 16],
+            secret: [2; 32],
+            fingerprint: [3; 32],
+        }
     }
 
     #[test]
-    fn links_round_trip() {
+    fn pairing_links_round_trip() {
         let t = Ticket::new("https://share.example.com/", [9; 32]).unwrap();
-        let link = t.link();
-        assert!(link.starts_with("https://share.example.com/s#1."));
-        assert_eq!(Ticket::parse(&link).unwrap(), t);
-        let app = format!("muxin://join?server=https%3A%2F%2Fshare.example.com#{}", t.fragment());
-        assert_eq!(Ticket::parse(&app).unwrap(), t);
         let pair = t.pair_link();
-        assert!(pair.starts_with("muxin://pair?server=https%3A%2F%2Fshare.example.com#1."));
-        assert!(is_pair_link(&pair) && !is_pair_link(&link));
+        assert!(pair.starts_with("kstudio://pair?server=https%3A%2F%2Fshare.example.com#1."));
         assert_eq!(Ticket::parse(&pair).unwrap(), t);
+    }
+
+    #[test]
+    fn accepts_only_pairing_links() {
+        let t = sample();
+        let fragment = t.fragment();
+        assert!(Ticket::parse(&format!("https://share.example.com/s#{fragment}")).is_err());
     }
 
     #[test]
@@ -206,22 +251,20 @@ mod tests {
         assert!(Ticket::new("ftp://x", [0; 32]).is_err());
         let local = Ticket::new("http://127.0.0.1:8787", [0; 32]).unwrap();
         assert_eq!(local.server, "http://127.0.0.1:8787");
+        assert_eq!(Ticket::parse(&local.pair_link()).unwrap(), local);
         assert!(Ticket::new("http://localhost:8787", [0; 32]).is_ok());
         assert!(Ticket::new("http://[::1]:8787", [0; 32]).is_ok());
         // A look-alike host isn't this computer.
         assert!(Ticket::new("http://localhost.evil.com", [0; 32]).is_err());
-        let mut t = sample();
-        t.server = "http://share.example.com".into();
-        assert!(Ticket::parse(&format!("http://share.example.com/s#{}", t.fragment())).is_err());
     }
 
     #[test]
-    fn rejects_damaged_links() {
+    fn rejects_damaged_pairing_links() {
         let t = sample();
-        let link = t.link();
+        let link = t.pair_link();
         assert!(Ticket::parse(&link[..link.len() - 4]).is_err());
         assert!(Ticket::parse(&link.replace("#1.", "#2.")).is_err());
-        assert!(Ticket::parse("https://share.example.com/s").is_err());
+        assert!(Ticket::parse("kstudio://pair?server=https%3A%2F%2Fshare.example.com").is_err());
         assert!(!format!("{t:?}").contains(&hex(&t.secret)));
     }
 
@@ -239,7 +282,7 @@ mod tests {
     }
 
     #[test]
-    fn codes_are_six_digits_per_guest() {
+    fn codes_are_six_digits_per_device() {
         let t = sample();
         let c = t.code("bb");
         assert_eq!(c.len(), 6);

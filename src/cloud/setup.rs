@@ -1,11 +1,11 @@
 //! What a new cloud machine runs on its first boot (cloud-init `user_data`):
 //! the user's account with sudo and their SSH key, git, then each extra the
-//! user picked. Progress goes to /var/log/muxen-setup.log as "muxen-step: ..."
-//! lines, and /var/lib/muxen/ready marks the end. A failing extra doesn't stop
+//! user picked. Progress goes to /var/log/kstudio-setup.log as "kstudio-step: ..."
+//! lines, and /var/lib/kstudio/ready marks the end. A failing extra doesn't stop
 //! the rest.
 
-pub const READY: &str = "/var/lib/muxen/ready";
-pub const LOG: &str = "/var/log/muxen-setup.log";
+pub const READY: &str = "/var/lib/kstudio/ready";
+pub const LOG: &str = "/var/log/kstudio-setup.log";
 
 /// What a new machine can come with: (id, name).
 pub const EXTRAS: &[(&str, &str)] = &[
@@ -33,19 +33,33 @@ pub const EXTRAS: &[(&str, &str)] = &[
 /// The extras in groups, for choosing them: (group, ids).
 pub const GROUPS: &[(&str, &[&str])] = &[
     ("Tools", &["docker", "gh"]),
-    ("Languages", &["node", "python", "go", "rust", "php", "ruby", "java", "bun", "deno", "dotnet"]),
-    ("Agent CLIs", &["claude", "codex", "gemini", "opencode", "amp", "pi"]),
+    (
+        "Languages",
+        &[
+            "node", "python", "go", "rust", "php", "ruby", "java", "bun", "deno", "dotnet",
+        ],
+    ),
+    (
+        "Agent CLIs",
+        &["claude", "codex", "gemini", "opencode", "amp", "pi"],
+    ),
     ("Network", &["tailscale"]),
 ];
 
 /// An extra's name, by id.
 pub fn extra_name(id: &str) -> &'static str {
-    EXTRAS.iter().find(|(i, _)| *i == id).map(|(_, n)| *n).unwrap_or("")
+    EXTRAS
+        .iter()
+        .find(|(i, _)| *i == id)
+        .map(|(_, n)| *n)
+        .unwrap_or("")
 }
 
 /// The extras new machines come with unless the user picks otherwise.
 pub fn default_extras() -> Vec<String> {
-    ["docker", "gh", "node", "claude", "codex", "tailscale"].map(String::from).to_vec()
+    ["docker", "gh", "node", "claude", "codex", "tailscale"]
+        .map(String::from)
+        .to_vec()
 }
 
 /// npm packages of the agent CLIs (they need Node.js).
@@ -65,47 +79,72 @@ pub(crate) fn npm_package(id: &str) -> Option<&'static str> {
 /// The extras as they'll install: known ones only, in catalog order, with
 /// Node.js added when an agent CLI needs it.
 pub fn resolve(picked: &[String]) -> Vec<&'static str> {
-    let wants = |id: &str| picked.iter().any(|p| p == id) || (id == "node" && picked.iter().any(|p| npm_package(p).is_some()));
-    EXTRAS.iter().map(|(id, _)| *id).filter(|id| wants(id)).collect()
+    let wants = |id: &str| {
+        picked.iter().any(|p| p == id)
+            || (id == "node" && picked.iter().any(|p| npm_package(p).is_some()))
+    };
+    EXTRAS
+        .iter()
+        .map(|(id, _)| *id)
+        .filter(|id| wants(id))
+        .collect()
 }
 
 /// A Linux user name for `name` (this computer's user, usually).
 pub fn user_name(name: &str) -> String {
-    let clean: String = name.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').take(32).collect();
+    let clean: String = name
+        .to_lowercase()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .take(32)
+        .collect();
     match clean.chars().next() {
         Some(c) if c.is_ascii_lowercase() || c == '_' => clean,
-        _ => "muxen".into(),
+        _ => "kstudio".into(),
     }
 }
 
 pub fn script(user: &str, extras: &[String]) -> String {
+    script_with_key(user, extras, None)
+}
+
+/// `public_key` is used by providers where KStudio doesn't create a separate
+/// account key-pair resource (Alibaba Cloud ECS). Base64 keeps shell quoting out.
+pub fn script_with_key(user: &str, extras: &[String], public_key: Option<&str>) -> String {
+    use base64::Engine as _;
     let extras = resolve(extras);
     let mut s = String::from(
         r#"#!/bin/bash
-# Set up by Muxin. Progress: /var/log/muxen-setup.log
-exec >>/var/log/muxen-setup.log 2>&1
+# Set up by KStudio. Progress: /var/log/kstudio-setup.log
+exec >>/var/log/kstudio-setup.log 2>&1
 export DEBIAN_FRONTEND=noninteractive
-step() { echo "muxen-step: $*"; }
-extra() { name="$1"; shift; ( set -e; "$@" ) || echo "muxen-warn: $name didn't install"; }
+step() { echo "kstudio-step: $*"; }
+extra() { name="$1"; shift; ( set -e; "$@" ) || echo "kstudio-warn: $name didn't install"; }
 apt_install() { apt-get -o DPkg::Lock::Timeout=600 install -y "$@"; }
 as_user() { sudo -u "$USER_NAME" -H bash -lc "$1"; }
 "#,
     );
     s.push_str(&format!("USER_NAME='{user}'\n"));
+    if let Some(key) = public_key.filter(|k| !k.trim().is_empty()) {
+        let encoded = base64::engine::general_purpose::STANDARD.encode(key.trim());
+        s.push_str(&format!(
+            "install -d -m 700 /root/.ssh\nprintf '%s' '{encoded}' | base64 -d > /root/.ssh/authorized_keys\nchmod 600 /root/.ssh/authorized_keys\n"
+        ));
+    }
     s.push_str(
         r#"
-step "Creating your account"
+step "正在创建你的账户"
 id -u "$USER_NAME" >/dev/null 2>&1 || useradd -m -s /bin/bash -G sudo "$USER_NAME"
-echo "$USER_NAME ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/90-muxen && chmod 440 /etc/sudoers.d/90-muxen
+echo "$USER_NAME ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/90-kstudio && chmod 440 /etc/sudoers.d/90-kstudio
 install -d -m 700 -o "$USER_NAME" -g "$USER_NAME" "/home/$USER_NAME/.ssh"
 install -m 600 -o "$USER_NAME" -g "$USER_NAME" /root/.ssh/authorized_keys "/home/$USER_NAME/.ssh/authorized_keys"
 
-step "Updating packages and installing git"
+step "正在更新软件包并安装 Git"
 apt-get -o DPkg::Lock::Timeout=600 update -y
 apt_install git curl ca-certificates unzip jq build-essential
 
 # Every login shell (terminals, agent sessions) finds what's installed below.
-cat > /etc/profile.d/muxen-paths.sh <<'PATHS'
+cat > /etc/profile.d/kstudio-paths.sh <<'PATHS'
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.bun/bin:$HOME/.deno/bin:/usr/local/go/bin:$HOME/go/bin:$PATH"
 PATHS
 "#,
@@ -113,13 +152,13 @@ PATHS
     for id in &extras {
         let block = match *id {
             "docker" => r#"
-step "Installing Docker"
+step "正在安装 Docker"
 docker_() { curl -fsSL https://get.docker.com | sh; usermod -aG docker "$USER_NAME"; }
 extra Docker docker_
 "#
             .to_string(),
             "gh" => r#"
-step "Installing the GitHub CLI"
+step "正在安装 GitHub CLI"
 gh_() {
   install -d -m 755 /etc/apt/keyrings
   curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg
@@ -132,19 +171,19 @@ extra "GitHub CLI" gh_
 "#
             .to_string(),
             "node" => r#"
-step "Installing Node.js"
+step "正在安装 Node.js"
 node_() { curl -fsSL https://deb.nodesource.com/setup_22.x | bash -; apt_install nodejs; }
 extra Node.js node_
 "#
             .to_string(),
             "python" => r#"
-step "Installing Python tools"
+step "正在安装 Python 工具"
 python_() { apt_install python3 python3-pip python3-venv python3-dev; as_user 'curl -LsSf https://astral.sh/uv/install.sh | sh'; }
 extra Python python_
 "#
             .to_string(),
             "go" => r#"
-step "Installing Go"
+step "正在安装 Go"
 go_() {
   v=$(curl -fsSL 'https://go.dev/dl/?mode=json' | jq -r '.[0].version')
   arch=$(dpkg --print-architecture)
@@ -154,13 +193,13 @@ extra Go go_
 "#
             .to_string(),
             "rust" => r#"
-step "Installing Rust"
+step "正在安装 Rust"
 rust_() { as_user 'curl --proto =https --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y'; }
 extra Rust rust_
 "#
             .to_string(),
             "php" => r#"
-step "Installing PHP and Composer"
+step "正在安装 PHP 和 Composer"
 php_() {
   apt_install php-cli php-mbstring php-xml php-curl php-zip php-sqlite3 php-intl
   curl -fsSL https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
@@ -169,25 +208,25 @@ extra PHP php_
 "#
             .to_string(),
             "ruby" => r#"
-step "Installing Ruby"
+step "正在安装 Ruby"
 ruby_() { apt_install ruby-full; }
 extra Ruby ruby_
 "#
             .to_string(),
             "java" => r#"
-step "Installing Java"
+step "正在安装 Java"
 java_() { apt_install default-jdk-headless maven; }
 extra Java java_
 "#
             .to_string(),
             "bun" => r#"
-step "Installing Bun"
+step "正在安装 Bun"
 bun_() { as_user 'curl -fsSL https://bun.sh/install | bash'; }
 extra Bun bun_
 "#
             .to_string(),
             "deno" => r#"
-step "Installing Deno"
+step "正在安装 Deno"
 deno_() { as_user 'curl -fsSL https://deno.land/install.sh | sh -s -- -y'; }
 extra Deno deno_
 "#
@@ -199,7 +238,7 @@ extra .NET dotnet_
 "#
             .to_string(),
             "tailscale" => r#"
-step "Installing Tailscale"
+step "正在安装 Tailscale"
 tailscale_() { curl -fsSL https://tailscale.com/install.sh | sh; }
 extra Tailscale tailscale_
 "#
@@ -214,7 +253,7 @@ extra Tailscale tailscale_
     s.push_str(
         r#"
 step "Ready"
-mkdir -p /var/lib/muxen && touch /var/lib/muxen/ready
+mkdir -p /var/lib/kstudio && touch /var/lib/kstudio/ready
 "#,
     );
     s
@@ -228,17 +267,48 @@ mod tests {
     fn user_names_and_extras() {
         assert_eq!(user_name("adibhanna"), "adibhanna");
         assert_eq!(user_name("Adib Hanna"), "adibhanna");
-        assert_eq!(user_name("9lives"), "muxen");
+        assert_eq!(user_name("9lives"), "kstudio");
         let langs = script("me", &["go", "rust", "php"].map(String::from));
-        assert!(langs.contains("go.dev/dl") && langs.contains("sh.rustup.rs") && langs.contains("getcomposer.org"));
-        assert!(GROUPS.iter().flat_map(|(_, ids)| ids.iter()).count() == EXTRAS.len(), "every extra is in a group");
+        assert!(
+            langs.contains("go.dev/dl")
+                && langs.contains("sh.rustup.rs")
+                && langs.contains("getcomposer.org")
+        );
+        assert!(
+            GROUPS.iter().flat_map(|(_, ids)| ids.iter()).count() == EXTRAS.len(),
+            "every extra is in a group"
+        );
         let picked: Vec<String> = ["codex", "tailscale", "bogus"].map(String::from).to_vec();
-        assert_eq!(resolve(&picked), vec!["node", "codex", "tailscale"], "an agent CLI brings Node.js; unknown ones are dropped");
+        assert_eq!(
+            resolve(&picked),
+            vec!["node", "codex", "tailscale"],
+            "an agent CLI brings Node.js; unknown ones are dropped"
+        );
         let all = script("me", &picked);
-        assert!(all.contains("@openai/codex") && all.contains("tailscale.com/install.sh") && all.contains("nodesource"));
+        assert!(
+            all.contains("@openai/codex")
+                && all.contains("tailscale.com/install.sh")
+                && all.contains("nodesource")
+        );
         assert!(!all.contains("get.docker.com") && !all.contains("claude-code"));
         let bare = script("me", &[]);
         assert!(bare.contains("install git") || bare.contains("installing git"));
-        assert!(!bare.contains("docker") && bare.contains("/var/lib/muxen/ready"));
+        assert!(!bare.contains("docker") && bare.contains("/var/lib/kstudio/ready"));
+    }
+
+    #[test]
+    fn injects_an_ssh_key_without_shell_interpolation() {
+        use base64::Engine as _;
+        let key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITest dev's key";
+        let script = script_with_key("me", &[], Some(key));
+        let encoded = base64::engine::general_purpose::STANDARD.encode(key);
+        assert!(script.contains(&format!(
+            "printf '%s' '{encoded}' | base64 -d > /root/.ssh/authorized_keys"
+        )));
+        assert!(!script.contains(key));
+        assert!(script.contains(
+            "install -m 600 -o \"$USER_NAME\" -g \"$USER_NAME\" /root/.ssh/authorized_keys"
+        ));
+        assert!(!super::script("me", &[]).contains(&encoded));
     }
 }

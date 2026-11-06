@@ -5,7 +5,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::{AnyElement, ClipboardItem, Context, Focusable, FontWeight, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, ClipboardItem, Context, Focusable, FontWeight, SharedString, Window, div,
+    prelude::*, px,
+};
 
 use super::dialogs::{ConfirmDialog, NewSessionDialog};
 use super::format;
@@ -14,8 +17,8 @@ use super::panes::Panes;
 use super::root::{Modal, Root, Route};
 use super::terminal::{TerminalEvent, TerminalView};
 use super::theme::{ActiveTheme, Theme, mono_font};
-use crate::fleet::model::{Machine, Snapshot};
 use crate::fleet::model::Machine as FleetMachine;
+use crate::fleet::model::{Machine, Snapshot};
 use crate::fleet::sessions::git::GitStatus;
 use crate::fleet::sessions::{AGENTS, Control, SessionInfo, StartSession};
 
@@ -23,7 +26,12 @@ use crate::fleet::sessions::{AGENTS, Control, SessionInfo, StartSession};
 const CHROME_HEIGHT: f32 = 52. + 60.;
 
 impl Root {
-    pub(super) fn show_new_session(&mut self, machine: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_new_session(
+        &mut self,
+        machine: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.show_new_session_with(machine, None, window, cx);
     }
 
@@ -44,25 +52,48 @@ impl Root {
     }
 
     /// A session in a workspace's folder; for a Docker workspace, a shell in its container.
-    pub(super) fn new_workspace_session(&mut self, w: &crate::fleet::model::WorkspaceInfo, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn new_workspace_session(
+        &mut self,
+        w: &crate::fleet::model::WorkspaceInfo,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let prefill = match w.container.clone().filter(|_| w.isolation == "docker") {
             Some(c) => super::dialogs::Prefill {
-                title: Some(format!("{} (container)", w.name)),
+                title: Some(format!("{}（容器）", w.name)),
                 command: Some((
                     format!(
                         "docker start {c} >/dev/null 2>&1; exec docker exec -it -w /workspace {c} sh -c 'if command -v bash >/dev/null 2>&1; then exec bash -l; else exec sh -l; fi'"
                     ),
-                    format!("A shell inside the workspace's container ({}).", w.image.clone().unwrap_or_else(|| "Docker".into())),
+                    format!(
+                        "工作区容器内的 Shell（{}）。",
+                        w.image.clone().unwrap_or_else(|| "Docker".into())
+                    ),
                 )),
                 ..Default::default()
             },
-            None => super::dialogs::Prefill { title: Some(w.name.clone()), ..Default::default() },
+            None => super::dialogs::Prefill {
+                title: Some(w.name.clone()),
+                ..Default::default()
+            },
         };
-        self.show_new_session_prefilled(Some(w.machine_id.clone()), Some(w.path.clone()), prefill, window, cx);
+        self.show_new_session_prefilled(
+            Some(w.machine_id.clone()),
+            Some(w.path.clone()),
+            prefill,
+            window,
+            cx,
+        );
     }
 
     /// The New Session dialog, optionally with the agent already chosen.
-    pub(super) fn show_new_session_with(&mut self, machine: Option<String>, agent: Option<&'static str>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_new_session_with(
+        &mut self,
+        machine: Option<String>,
+        agent: Option<&'static str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // Learn what's installed while the dialog is open.
         if let Some(id) = machine.clone() {
             let engine = self.engine.clone();
@@ -79,7 +110,8 @@ impl Root {
             }
         });
         self.show_modal(Modal::NewSession(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
     /// Starts a session sized to the page, then opens it.
@@ -93,36 +125,81 @@ impl Root {
     }
 
     /// The size of a pane with this share of the page (under its title bar).
-    fn fit_share(&self, id: &str, (w, h): (f32, f32), window: &mut Window, cx: &mut Context<Self>) -> (u16, u16) {
+    fn fit_share(
+        &self,
+        id: &str,
+        (w, h): (f32, f32),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (u16, u16) {
         self.fit_area(id, w, h, window, cx)
     }
 
-    fn fit_area(&self, id: &str, w: f32, h: f32, window: &mut Window, cx: &mut Context<Self>) -> (u16, u16) {
+    fn fit_area(
+        &self,
+        id: &str,
+        w: f32,
+        h: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (u16, u16) {
         let viewport = window.viewport_size();
-        let sidebar = if self.sidebar_hidden { 0. } else { self.sidebar_width };
+        let sidebar = if self.sidebar_hidden {
+            0.
+        } else {
+            self.sidebar_width
+        };
         let mut width = f32::from(viewport.width) - sidebar;
         if self.page_split(id).is_some() {
             width *= self.split_ratio;
         }
         let height = f32::from(viewport.height) - CHROME_HEIGHT;
         // A pane: its share, less its border and title bar.
-        let (width, height) = if (w, h) == (1., 1.) && self.pane_layout(id).is_none() { (width, height) } else { (width * w - 2., height * h - 26.) };
+        let (width, height) = if (w, h) == (1., 1.) && self.pane_layout(id).is_none() {
+            (width, height)
+        } else {
+            (width * w - 2., height * h - 26.)
+        };
         TerminalView::fit(width, height, window, cx)
     }
 
-    pub(super) fn start_session(&mut self, req: StartSession, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn start_session(
+        &mut self,
+        req: StartSession,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.start_session_then(req, None, window, cx);
     }
 
     /// Starts a session, then shows `then` (what to do in it), if any.
-    pub(super) fn start_session_then(&mut self, mut req: StartSession, then: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn start_session_then(
+        &mut self,
+        mut req: StartSession,
+        then: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let viewport = window.viewport_size();
-        let (cols, rows) = TerminalView::fit(f32::from(viewport.width) - self.sidebar_width, f32::from(viewport.height) - CHROME_HEIGHT, window, cx);
+        let (cols, rows) = TerminalView::fit(
+            f32::from(viewport.width) - self.sidebar_width,
+            f32::from(viewport.height) - CHROME_HEIGHT,
+            window,
+            cx,
+        );
         req.cols = cols;
         req.rows = rows;
-        let agent = crate::fleet::sessions::agent(&req.agent).map(|a| a.name).unwrap_or("Session");
-        let machine = self.snapshot.machines.iter().find(|m| m.id == req.machine_id).map(|m| m.name.clone()).unwrap_or_default();
-        self.notify_user(format!("Starting {agent} on {machine}…"), false, cx);
+        let agent = crate::fleet::sessions::agent(&req.agent)
+            .map(|a| a.name)
+            .unwrap_or("会话");
+        let machine = self
+            .snapshot
+            .machines
+            .iter()
+            .find(|m| m.id == req.machine_id)
+            .map(|m| m.name.clone())
+            .unwrap_or_default();
+        self.notify_user(format!("正在 {machine} 上启动 {agent}…"), false, cx);
         let engine = self.engine.clone();
         let job = engine.runtime().spawn({
             let engine = engine.clone();
@@ -156,16 +233,29 @@ impl Root {
                 return;
             }
         }
-        let persistent = self.snapshot.sessions.iter().find(|s| s.id == id).is_none_or(|s| s.persistent);
+        let persistent = self
+            .snapshot
+            .sessions
+            .iter()
+            .find(|s| s.id == id)
+            .is_none_or(|s| s.persistent);
         if !persistent {
             self.engine.set_direct_status(id, "running");
         }
         let mut failed = None;
         let (machine_id, name) = id.split_once('/').unwrap_or((id, ""));
         // Over the machine's live link when it's up: no ssh of its own.
-        let link = persistent.then(|| crate::fleet::link::current(machine_id)).flatten();
+        let link = persistent
+            .then(|| crate::fleet::link::current(machine_id))
+            .flatten();
         let view = if self.engine.is_demo() {
-            let agent = self.snapshot.sessions.iter().find(|s| s.id == id).map(|s| s.agent.clone()).unwrap_or_default();
+            let agent = self
+                .snapshot
+                .sessions
+                .iter()
+                .find(|s| s.id == id)
+                .map(|s| s.agent.clone())
+                .unwrap_or_default();
             cx.new(|cx| TerminalView::replay(&demo_screen(&agent), window, cx))
         } else if let Some(link) = link {
             // The size it will have, so the session is redrawn for it exactly.
@@ -175,7 +265,8 @@ impl Root {
         } else {
             let command = self.engine.attach_command(id);
             cx.new(|cx| {
-                let spawned = command.and_then(|c| TerminalView::spawn(c.program, c.args, window, cx));
+                let spawned =
+                    command.and_then(|c| TerminalView::spawn(c.program, c.args, window, cx));
                 spawned.unwrap_or_else(|e| {
                     failed = Some(e);
                     TerminalView::replay(b"", window, cx)
@@ -189,22 +280,32 @@ impl Root {
         // When the attach ends (detached, the session ended, the network dropped), re-read the machine.
         let machine = id.split('/').next().unwrap_or_default().to_string();
         let sid = id.to_string();
-        let shell = self.snapshot.sessions.iter().find(|s| s.id == id).is_some_and(|s| s.agent == "shell");
-        self._subscriptions.push(cx.subscribe(&view, move |this, _, event: &TerminalEvent, cx| match event {
-            TerminalEvent::Exited(code) => {
-                // A session without the agent ends with its terminal: a shell that
-                // exits or an agent that quits cleanly closes; a crash stays.
-                if !persistent {
-                    if shell || *code == Some(0) {
-                        this.engine.remove_direct(&sid);
-                    } else {
-                        this.engine.set_direct_status(&sid, "exited");
+        let shell = self
+            .snapshot
+            .sessions
+            .iter()
+            .find(|s| s.id == id)
+            .is_some_and(|s| s.agent == "shell");
+        self._subscriptions.push(
+            cx.subscribe(
+                &view,
+                move |this, _, event: &TerminalEvent, cx| match event {
+                    TerminalEvent::Exited(code) => {
+                        // A session without the agent ends with its terminal: a shell that
+                        // exits or an agent that quits cleanly closes; a crash stays.
+                        if !persistent {
+                            if shell || *code == Some(0) {
+                                this.engine.remove_direct(&sid);
+                            } else {
+                                this.engine.set_direct_status(&sid, "已退出");
+                            }
+                        }
+                        this.refresh_machine_sessions(&machine);
+                        cx.notify();
                     }
-                }
-                this.refresh_machine_sessions(&machine);
-                cx.notify();
-            }
-        }));
+                },
+            ),
+        );
         if shown {
             window.focus(&view.focus_handle(cx));
         }
@@ -224,7 +325,11 @@ impl Root {
     /// another pane of its layout.
     pub(super) fn page_split(&self, id: &str) -> Option<String> {
         match self.pane_layout(id) {
-            Some(p) => p.ids().into_iter().find(|x| self.split.contains(*x)).map(str::to_string),
+            Some(p) => p
+                .ids()
+                .into_iter()
+                .find(|x| self.split.contains(*x))
+                .map(str::to_string),
             None => self.split.contains(id).then(|| id.to_string()),
         }
     }
@@ -236,19 +341,38 @@ impl Root {
 
     /// Splits the shown session's pane: a new shell on its machine, in its
     /// folder, to its right or below it.
-    pub(super) fn split_session(&mut self, down: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Route::Session(id) = self.route.clone() else { return };
-        let Some(info) = self.snapshot.sessions.iter().find(|s| s.id == id).cloned() else { return };
+    pub(super) fn split_session(
+        &mut self,
+        down: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Route::Session(id) = self.route.clone() else {
+            return;
+        };
+        let Some(info) = self.snapshot.sessions.iter().find(|s| s.id == id).cloned() else {
+            return;
+        };
         if !info.persistent || self.engine.is_demo() {
-            self.notify_user("This session can't be split.", true, cx);
+            self.notify_user("此会话无法分屏。", true, cx);
             return;
         }
         // Exactly the size its pane will have (half of this one), so the shell
         // isn't resized while it starts (zsh would mark its prompts with a stray %).
-        let (w, h) = self.pane_layout(&id).and_then(|p| p.share(&id)).unwrap_or((1., 1.));
+        let (w, h) = self
+            .pane_layout(&id)
+            .and_then(|p| p.share(&id))
+            .unwrap_or((1., 1.));
         let share = if down { (w, h / 2.) } else { (w / 2., h) };
         let (cols, rows) = self.fit_share(&id, share, window, cx);
-        let req = StartSession { machine_id: info.machine_id.clone(), agent: "shell".into(), cwd: info.cwd.clone(), cols, rows, ..Default::default() };
+        let req = StartSession {
+            machine_id: info.machine_id.clone(),
+            agent: "shell".into(),
+            cwd: info.cwd.clone(),
+            cols,
+            rows,
+            ..Default::default()
+        };
         let engine = self.engine.clone();
         // Beside a box's agent (or shell): a shell in the box.
         let in_box = info.box_id.clone();
@@ -296,8 +420,15 @@ impl Root {
 
     /// The next (or previous) pane of the shown layout.
     pub(super) fn step_pane(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
-        let Route::Session(id) = self.route.clone() else { return };
-        let Some(ids) = self.pane_layout(&id).map(|p| p.ids().into_iter().map(str::to_string).collect::<Vec<_>>()) else { return };
+        let Route::Session(id) = self.route.clone() else {
+            return;
+        };
+        let Some(ids) = self
+            .pane_layout(&id)
+            .map(|p| p.ids().into_iter().map(str::to_string).collect::<Vec<_>>())
+        else {
+            return;
+        };
         let at = ids.iter().position(|x| *x == id).unwrap_or(0) as isize;
         let next = ids[(at + step).rem_euclid(ids.len() as isize) as usize].clone();
         self.focus_pane(&next, window, cx);
@@ -305,10 +436,14 @@ impl Root {
 
     /// Takes a pane out of its layout; the session goes on (in the sidebar).
     fn close_pane(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(i) = self.panes.iter().position(|p| p.contains(id)) else { return };
+        let Some(i) = self.panes.iter().position(|p| p.contains(id)) else {
+            return;
+        };
         let layout = self.panes.remove(i);
         let rest = layout.without(id);
-        let next = rest.as_ref().and_then(|p| p.ids().first().map(|x| x.to_string()));
+        let next = rest
+            .as_ref()
+            .and_then(|p| p.ids().first().map(|x| x.to_string()));
         if let Some(rest) = rest.filter(|p| p.ids().len() > 1) {
             self.panes.insert(i, rest);
         }
@@ -327,14 +462,19 @@ impl Root {
         let engine = self.engine.clone();
         let gone = |id: &str| {
             let machine = id.split('/').next().unwrap_or_default();
-            !snapshot.sessions.iter().any(|s| s.id == id) && engine.sessions_of(machine).is_some_and(|f| f.checked_at.is_some())
+            !snapshot.sessions.iter().any(|s| s.id == id)
+                && engine
+                    .sessions_of(machine)
+                    .is_some_and(|f| f.checked_at.is_some())
         };
         let before = self.panes.clone();
         self.panes = std::mem::take(&mut self.panes)
             .into_iter()
             .filter_map(|p| {
                 let ids: Vec<String> = p.ids().into_iter().map(str::to_string).collect();
-                ids.iter().filter(|id| gone(id)).try_fold(p, |p, id| p.without(id))
+                ids.iter()
+                    .filter(|id| gone(id))
+                    .try_fold(p, |p, id| p.without(id))
             })
             .filter(|p| p.ids().len() > 1)
             .collect();
@@ -378,7 +518,12 @@ impl Root {
                     *waiting = false;
                 }
                 // Still cut off (and still on screen): attach again.
-                if linked && this.terminals.get(&sid).is_some_and(|t| t.read(cx).exited()) {
+                if linked
+                    && this
+                        .terminals
+                        .get(&sid)
+                        .is_some_and(|t| t.read(cx).exited())
+                {
                     this.open_terminal(&sid, window, cx);
                 }
                 cx.notify();
@@ -396,7 +541,12 @@ impl Root {
         });
     }
 
-    pub(super) fn restart_session(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn restart_session(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let engine = self.engine.clone();
         let sid = id.to_string();
         let job = engine.runtime().spawn({
@@ -414,7 +564,12 @@ impl Root {
         self.track(task);
     }
 
-    pub(super) fn confirm_end_session(&mut self, s: &SessionInfo, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn confirm_end_session(
+        &mut self,
+        s: &SessionInfo,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // A box's agent: ending it pauses the box, which Resume undoes (a
         // shell in the box just ends).
         if let Some(b) = s.box_id.clone().filter(|b| *b == s.name) {
@@ -423,15 +578,18 @@ impl Root {
         }
         let sid = s.id.clone();
         let detail = if s.agent == "shell" || s.agent.is_empty() {
-            "The shell and anything still running in it stop.".to_string()
+            "Shell 及其中仍在运行的程序都会停止。".to_string()
         } else {
-            format!("{} and anything it started in this terminal stop. Its conversation ends.", s.agent_name)
+            format!(
+                "{} 及其在此终端中启动的程序都会停止，对话也将结束。",
+                s.agent_name
+            )
         };
         let dialog = cx.new(|cx| {
             ConfirmDialog::new(
-                format!("End {}?", s.title),
+                format!("结束 {}？", s.title),
                 detail,
-                "End session",
+                "结束会话",
                 None,
                 move |_, engine| {
                     let engine = engine.clone();
@@ -449,19 +607,28 @@ impl Root {
             )
         });
         self.show_modal(Modal::Confirm(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
     // -----------------------------------------------------------------------
     // The page
 
-    pub(super) fn render_session(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_session(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = cx.theme();
         let s = self.snapshot.clone();
         let Some(info) = s.sessions.iter().find(|x| x.id == id).cloned() else {
             // Sessions are discovered over ssh; until then, don't call it ended.
             let machine = id.split('/').next().unwrap_or_default();
-            let known = self.engine.sessions_of(machine).is_some_and(|f| f.checked_at.is_some());
+            let known = self
+                .engine
+                .sessions_of(machine)
+                .is_some_and(|f| f.checked_at.is_some());
             if !known {
                 if self.sessions_requested.insert(machine.to_string()) {
                     self.refresh_machine_sessions(machine);
@@ -469,13 +636,21 @@ impl Root {
                 return looking(&theme);
             }
             // A box's agent isn't running while the box is paused.
-            if let Some(b) = s.boxes.iter().find(|b| id == format!("{}/{}", b.machine_id, b.id)).cloned() {
+            if let Some(b) = s
+                .boxes
+                .iter()
+                .find(|b| id == format!("{}/{}", b.machine_id, b.id))
+                .cloned()
+            {
                 return self.paused_box(&theme, &b, cx);
             }
             return ended(&theme, id, cx);
         };
         // Attaching to a machine that's offline only waits for ssh to give up.
-        let reachable = s.machines.iter().any(|m| m.id == info.machine_id && !m.is_down());
+        let reachable = s
+            .machines
+            .iter()
+            .any(|m| m.id == info.machine_id && !m.is_down());
         if !self.terminals.contains_key(id) && reachable {
             self.open_terminal(id, window, cx);
         }
@@ -485,10 +660,16 @@ impl Root {
         let host = s.machines.iter().find(|m| m.id == info.machine_id).cloned();
         // Can't reach the machine: what we show is from before, and nothing runs we can see.
         let offline = host.as_ref().filter(|m| m.is_down()).cloned();
-        let machine = host.as_ref().map(|m| m.name.clone()).unwrap_or_else(|| info.machine_id.clone());
+        let machine = host
+            .as_ref()
+            .map(|m| m.name.clone())
+            .unwrap_or_else(|| info.machine_id.clone());
         let machine_id = info.machine_id.clone();
         // Desktops: Linux (X11) machines so far.
-        let desktop_capable = info.persistent && s.machines.iter().any(|m| m.id == info.machine_id && format::has_desktop(m) && !m.local);
+        let desktop_capable = info.persistent
+            && s.machines
+                .iter()
+                .any(|m| m.id == info.machine_id && format::has_desktop(m) && !m.local);
         let split = self.page_split(&info.id).is_some();
         let (icon_name, (from, to)) = kit::agent_look(&info.agent);
         let exited = info.status == "exited";
@@ -498,7 +679,16 @@ impl Root {
         let box_agent = info.box_id.as_deref() == Some(info.name.as_str());
 
         let status = if exited {
-            kit::pill(format!("Exited{}", info.exit_code.map(|c| format!(" ({c})")).unwrap_or_default()), theme.text_placeholder).into_any_element()
+            kit::pill(
+                format!(
+                    "已退出{}",
+                    info.exit_code
+                        .map(|c| format!(" ({c})"))
+                        .unwrap_or_default()
+                ),
+                theme.text_placeholder,
+            )
+            .into_any_element()
         } else if let Some(m) = &offline {
             kit::pill(format::unreachable_word(m), theme.machine_status(m)).into_any_element()
         } else if info.busy {
@@ -509,10 +699,18 @@ impl Root {
                 .text_size(px(12.))
                 .text_color(theme.text_accent)
                 .child(spinner("session-busy", 12., theme.accent))
-                .child("Working")
+                .child("工作中")
                 .into_any_element()
         } else {
-            div().text_size(px(12.)).text_color(theme.text_placeholder).child(if info.agent == "shell" { "Idle" } else { "Waiting for you" }).into_any_element()
+            div()
+                .text_size(px(12.))
+                .text_color(theme.text_placeholder)
+                .child(if info.agent == "shell" {
+                    "空闲"
+                } else {
+                    "等待你处理"
+                })
+                .into_any_element()
         };
 
         let attach = info.attach_command.clone();
@@ -540,7 +738,13 @@ impl Root {
                             .flex()
                             .items_center()
                             .gap(px(8.))
-                            .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(theme.text).child(info.title.clone()))
+                            .child(
+                                div()
+                                    .text_size(px(14.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(theme.text)
+                                    .child(info.title.clone()),
+                            )
                             .when(in_box, |d| {
                                 d.child(
                                     div()
@@ -557,8 +761,10 @@ impl Root {
                                         .cursor_pointer()
                                         .hover(|st| st.bg(theme.accent.opacity(0.2)))
                                         .child(kit::icon("box", 11., theme.text_accent))
-                                        .child("Box")
-                                        .on_click(cx.listener(|this, _, window, cx| this.navigate(Route::Boxes, window, cx))),
+                                        .child("任务箱")
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.navigate(Route::Boxes, window, cx)
+                                        })),
                                 )
                             }),
                     )
@@ -575,7 +781,11 @@ impl Root {
                             .text_color(theme.text_placeholder)
                             .child(info.agent_name.clone())
                             .child("·")
-                            .child(if in_box { format!("in a container on {machine}") } else { machine })
+                            .child(if in_box {
+                                format!("在 {machine} 上的容器中")
+                            } else {
+                                machine
+                            })
                             .when(!info.cwd.is_empty(), |d| {
                                 d.child(
                                     div()
@@ -583,43 +793,82 @@ impl Root {
                                         .items_start()
                                         .gap(px(4.))
                                         .min_w(px(0.))
-                                        .child(kit::icon("folder", 12., theme.text_placeholder).flex_none().mt(px(2.)))
-                                        .child(div().flex_1().min_w(px(0.)).font_family(mono_font()).text_size(px(11.5)).child(info.cwd.clone())),
+                                        .child(
+                                            kit::icon("folder", 12., theme.text_placeholder)
+                                                .flex_none()
+                                                .mt(px(2.)),
+                                        )
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w(px(0.))
+                                                .font_family(mono_font())
+                                                .text_size(px(11.5))
+                                                .child(info.cwd.clone()),
+                                        ),
                                 )
                             }),
                     )
-                    .children(info.git.as_ref().map(|g| git_line(&theme, &info.id, g, true).mt(px(2.)))),
+                    .children(
+                        info.git
+                            .as_ref()
+                            .map(|g| git_line(&theme, &info.id, g, true).mt(px(2.))),
+                    ),
             )
-            .when(!info.persistent, |d| d.child(kit::pill("Ends when you close Muxin", theme.warning)))
+            .when(!info.persistent, |d| {
+                d.child(kit::pill("关闭 KStudio 时结束", theme.warning))
+            })
             .child(status)
-            .when(info.agent != "shell" && !info.agent.is_empty() && !exited && offline.is_none(), |d| {
-                let sid = info.id.clone();
-                d.child(
-                    Button::new("session-actions", "Actions")
-                        .icon("zap")
-                        .tooltip("Ask the agent to commit, open a pull request, review its work…")
-                        .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| this.open_menu(super::menu::MenuTarget::SessionActions(sid.clone()), e.position(), cx))),
-                )
-            })
+            .when(
+                info.agent != "shell" && !info.agent.is_empty() && !exited && offline.is_none(),
+                |d| {
+                    let sid = info.id.clone();
+                    d.child(
+                        Button::new("session-actions", "操作")
+                            .icon("zap")
+                            .tooltip("让智能体提交代码、创建拉取请求、审查工作…")
+                            .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| {
+                                this.open_menu(
+                                    super::menu::MenuTarget::SessionActions(sid.clone()),
+                                    e.position(),
+                                    cx,
+                                )
+                            })),
+                    )
+                },
+            )
             // Another agent takes over (an exited one's work too: it may have run out of usage).
-            .when(info.agent != "shell" && !info.agent.is_empty() && info.persistent && offline.is_none() && (!in_box || box_agent), |d| {
-                let sid = info.id.clone();
-                let handing = self.handing_off.contains(&info.id);
-                d.child(
-                    Button::new("session-handoff", "Hand off")
-                        .icon("arrow-right-left")
-                        .loading(handing)
-                        .tooltip("Another agent takes over, with a note of the conversation so far and where the code stands")
-                        .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| this.open_menu(super::menu::MenuTarget::Handoff(sid.clone()), e.position(), cx))),
-                )
-            })
+            .when(
+                info.agent != "shell"
+                    && !info.agent.is_empty()
+                    && info.persistent
+                    && offline.is_none()
+                    && (!in_box || box_agent),
+                |d| {
+                    let sid = info.id.clone();
+                    let handing = self.handing_off.contains(&info.id);
+                    d.child(
+                        Button::new("session-handoff", "交接")
+                            .icon("arrow-right-left")
+                            .loading(handing)
+                            .tooltip("由另一个智能体接手，并附上目前的对话记录和代码状态")
+                            .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| {
+                                this.open_menu(
+                                    super::menu::MenuTarget::Handoff(sid.clone()),
+                                    e.position(),
+                                    cx,
+                                )
+                            })),
+                    )
+                },
+            )
             .when(info.persistent, |d| {
                 d.child(
                     Button::icon_only("session-copy-attach", "copy")
-                        .tooltip("Copy the command to open it in your own terminal")
+                        .tooltip("复制在你自己的终端中打开会话的命令")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(attach.clone()));
-                            this.notify_user("Copied. Paste it into any terminal to attach.", false, cx);
+                            this.notify_user("已复制。粘贴到任意终端即可接入会话。", false, cx);
                         })),
                 )
             })
@@ -628,52 +877,86 @@ impl Root {
                 let (mid, cwd) = (info.machine_id.clone(), info.cwd.clone());
                 d.child(
                     Button::icon_only("session-editor", "code")
-                        .tooltip(format!("Open {} in an editor", info.cwd))
-                        .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| this.pick_editor(&mid, &cwd, e.position(), cx))),
+                        .tooltip(format!("在编辑器中打开 {}", info.cwd))
+                        .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| {
+                            this.pick_editor(&mid, &cwd, e.position(), cx)
+                        })),
                 )
             })
             // Another shell beside it or below it, like splitting a terminal.
-            .when(info.persistent && offline.is_none() && !self.engine.is_demo(), |d| {
-                let (right, down) = if in_box { ("Split right (⌘D): a shell in the box", "Split down (⇧⌘D): a shell in the box") } else { ("Split right (⌘D)", "Split down (⇧⌘D)") };
-                d.child(
-                    Button::icon_only("session-split-right", "columns-2")
-                        .tooltip(right)
-                        .on_click(cx.listener(|this, _, window, cx| this.split_session(false, window, cx))),
-                )
-                .child(
-                    Button::icon_only("session-split-down", "rows-2")
-                        .tooltip(down)
-                        .on_click(cx.listener(|this, _, window, cx| this.split_session(true, window, cx))),
-                )
-            })
+            .when(
+                info.persistent && offline.is_none() && !self.engine.is_demo(),
+                |d| {
+                    let (right, down) = if in_box {
+                        (
+                            "向右分屏（⌘D）：在任务箱中打开 Shell",
+                            "向下分屏（⇧⌘D）：在任务箱中打开 Shell",
+                        )
+                    } else {
+                        ("向右分屏（⌘D）", "向下分屏（⇧⌘D）")
+                    };
+                    d.child(
+                        Button::icon_only("session-split-right", "columns-2")
+                            .tooltip(right)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.split_session(false, window, cx)
+                            })),
+                    )
+                    .child(
+                        Button::icon_only("session-split-down", "rows-2")
+                            .tooltip(down)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.split_session(true, window, cx)
+                            })),
+                    )
+                },
+            )
             .when(exited, |d| {
                 d.child(
-                    Button::new("session-restart", "Restart")
+                    Button::new("session-restart", "重新启动")
                         .icon("rotate-ccw")
-                        .on_click(cx.listener(move |this, _, window, cx| this.restart_session(&sid, window, cx))),
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.restart_session(&sid, window, cx)
+                        })),
                 )
             })
             // The machine's desktop beside the terminal, to check what the agent did.
             .when(desktop_capable, |d| {
                 let sid = info.id.clone();
                 d.child(
-                    Button::new("session-desktop", "Desktop")
+                    Button::new("session-desktop", "桌面")
                         .icon("panel-right")
-                        .style(if split { ButtonStyle::Outlined } else { ButtonStyle::Ghost })
-                        .tooltip(if split { "Hide the desktop" } else { "Show the machine's desktop beside the terminal" })
-                        .on_click(cx.listener(move |this, _, window, cx| this.toggle_split(&sid, window, cx))),
+                        .style(if split {
+                            ButtonStyle::Outlined
+                        } else {
+                            ButtonStyle::Ghost
+                        })
+                        .tooltip(if split {
+                            "隐藏桌面"
+                        } else {
+                            "在终端旁显示机器桌面"
+                        })
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.toggle_split(&sid, window, cx)
+                        })),
                 )
             })
-            // Others watching (or typing) by link, peer to peer.
-            .when(info.persistent && !exited && offline.is_none() && !self.engine.is_demo(), |d| d.child(self.share_button(&info, cx)))
             .child(
-                Button::new("session-end", if box_agent { "Pause" } else { "End" })
+                Button::new("session-end", if box_agent { "暂停" } else { "结束" })
                     .icon(if box_agent { "pause" } else { "power" })
                     .style(ButtonStyle::Ghost)
                     .disabled(offline.is_some())
-                    .when(box_agent, |b| b.tooltip("Pause the box: its agent and container stop, its files and conversation stay. Resume picks it up again."))
+                    .when(box_agent, |b| {
+                        b.tooltip("暂停任务箱：智能体和容器会停止，文件与对话会保留，可随时恢复。")
+                    })
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        if let Some(s) = this.snapshot.sessions.iter().find(|x| x.id == sid2).cloned() {
+                        if let Some(s) = this
+                            .snapshot
+                            .sessions
+                            .iter()
+                            .find(|x| x.id == sid2)
+                            .cloned()
+                        {
                             this.confirm_end_session(&s, window, cx);
                         }
                     })),
@@ -684,24 +967,37 @@ impl Root {
             Some(layout) => self.render_panes(&layout, id, window, cx),
             None => self.session_body(&info, window, cx).into_any_element(),
         };
-        let body = div().relative().flex_1().min_w(px(0.)).min_h(px(0.)).flex().child(body);
+        let body = div()
+            .relative()
+            .flex_1()
+            .min_w(px(0.))
+            .min_h(px(0.))
+            .flex()
+            .child(body);
         let panel = self.split_desktop(&info.id).map(|view| {
             let (pop, close) = (machine_id.clone(), info.id.clone());
             let to_sidebar = info.id.clone();
-            let extra = vec![
-                Button::icon_only("split-sidebar", "panel-left")
-                    .tooltip("Move to the sidebar")
-                    .on_click(cx.listener(move |this, _, window, cx| this.desktop_to_sidebar(&to_sidebar, window, cx)))
-                    .into_any_element(),
-                Button::icon_only("split-window", "external-link")
-                    .tooltip("Open in a window")
-                    .on_click(cx.listener(move |this, _, window, cx| this.pop_out_desktop(&pop, window, cx)))
-                    .into_any_element(),
-                Button::icon_only("split-close", "x")
-                    .tooltip("Hide the desktop")
-                    .on_click(cx.listener(move |this, _, window, cx| this.toggle_split(&close, window, cx)))
-                    .into_any_element(),
-            ];
+            let extra =
+                vec![
+                    Button::icon_only("split-sidebar", "panel-left")
+                        .tooltip("移到侧边栏")
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.desktop_to_sidebar(&to_sidebar, window, cx)
+                        }))
+                        .into_any_element(),
+                    Button::icon_only("split-window", "external-link")
+                        .tooltip("在窗口中打开")
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.pop_out_desktop(&pop, window, cx)
+                        }))
+                        .into_any_element(),
+                    Button::icon_only("split-close", "x")
+                        .tooltip("隐藏桌面")
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.toggle_split(&close, window, cx)
+                        }))
+                        .into_any_element(),
+                ];
             div()
                 .flex_1()
                 .min_w(px(0.))
@@ -730,9 +1026,14 @@ impl Root {
                             .w(px(if resizing { 2. } else { 1. }))
                             .h_full()
                             .when(resizing, |d| d.bg(theme.accent))
-                            .when(!resizing, |d| d.bg(theme.border_variant).group_hover("split-divider", |st| st.bg(hover).w(px(2.)))),
+                            .when(!resizing, |d| {
+                                d.bg(theme.border_variant)
+                                    .group_hover("split-divider", |st| st.bg(hover).w(px(2.)))
+                            }),
                     )
-                    .on_drag(super::root::DraggedSplit, |_, _, _, cx| cx.new(|_| super::root::DraggedSplit))
+                    .on_drag(super::root::DraggedSplit, |_, _, _, cx| {
+                        cx.new(|_| super::root::DraggedSplit)
+                    })
                     .on_click(cx.listener(|this, e: &gpui::ClickEvent, _, cx| {
                         if e.click_count() == 2 {
                             this.split_ratio = 0.5;
@@ -744,10 +1045,16 @@ impl Root {
                     .min_h(px(0.))
                     .flex()
                     .on_drag_move(cx.listener(Self::resize_split))
-                    .on_drop(cx.listener(|this, _: &super::root::DraggedSplit, _, cx| this.finish_split_resize(cx)))
+                    .on_drop(cx.listener(|this, _: &super::root::DraggedSplit, _, cx| {
+                        this.finish_split_resize(cx)
+                    }))
                     // The terminal pane was made to fill the page (flex_1: a zero basis);
                     // in a split its basis is its share of the width.
-                    .child(body.flex_none().flex_basis(gpui::relative(self.split_ratio)).min_w(px(0.)))
+                    .child(
+                        body.flex_none()
+                            .flex_basis(gpui::relative(self.split_ratio))
+                            .min_w(px(0.)),
+                    )
                     .child(divider)
                     .child(panel)
                     .into_any_element()
@@ -755,18 +1062,37 @@ impl Root {
             None => body.into_any_element(),
         };
         let body = div().flex_1().min_h(px(0.)).flex().child(body);
-        div().size_full().flex().flex_col().child(header).child(body).into_any_element()
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(header)
+            .child(body)
+            .into_any_element()
     }
 
     /// A session's terminal, under what covers it while it can't be used
     /// (its machine offline, reconnecting, disconnected).
-    fn session_body(&mut self, info: &SessionInfo, window: &mut Window, cx: &mut Context<Self>) -> gpui::Div {
+    fn session_body(
+        &mut self,
+        info: &SessionInfo,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
         let theme = cx.theme();
         let s = self.snapshot.clone();
-        if !self.terminals.contains_key(&info.id) && s.machines.iter().any(|m| m.id == info.machine_id && !m.is_down()) {
+        if !self.terminals.contains_key(&info.id)
+            && s.machines
+                .iter()
+                .any(|m| m.id == info.machine_id && !m.is_down())
+        {
             self.open_terminal(&info.id, window, cx);
         }
-        let offline = s.machines.iter().find(|m| m.id == info.machine_id && m.is_down()).cloned();
+        let offline = s
+            .machines
+            .iter()
+            .find(|m| m.id == info.machine_id && m.is_down())
+            .cloned();
         let terminal = self.terminals.get(&info.id).cloned();
         let detached = terminal.as_ref().is_some_and(|t| t.read(cx).exited());
         let exited = info.status == "exited";
@@ -788,7 +1114,7 @@ impl Root {
             .children(terminal.map(|t| t.into_any_element()))
             .when_some(offline.clone().filter(|_| !exited && info.persistent), |d, m| {
                 let disconnected = m.is_disconnected();
-                let title = if disconnected { format!("Disconnected from {}", m.name) } else { m.unreachable.as_ref().map(|u| u.title.clone()).unwrap_or_else(|| format!("Can't reach {}", m.name)) };
+                let title = if disconnected { format!("已断开与 {} 的连接", m.name) } else { m.unreachable.as_ref().map(|u| u.title.clone()).unwrap_or_else(|| format!("无法连接 {}", m.name)) };
                 let mid = m.id.clone();
                 d.child(
                     div().absolute().inset_0().bg(theme.scrim).flex().items_center().justify_center().child(
@@ -801,14 +1127,14 @@ impl Root {
                             .child(kit::color_tile(if format::is_just_offline(&m) { "power" } else { "unplug" }, 36.))
                             .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(title))
                             .child(div().text_size(px(12.5)).text_color(theme.text_muted).text_center().child(if disconnected {
-                                "This session keeps running there. Connect to see it again."
+                                "此会话仍在机器上运行。重新连接后即可查看。"
                             } else {
-                                "Shut down: this session ended. Asleep: it's still there."
+                                "若机器已关机，会话会结束；若只是休眠，会话仍会保留。"
                             }))
                             .child(if disconnected {
-                                Button::new("session-connect", "Connect").icon("plug").on_click(cx.listener(move |this, _, _, cx| this.set_machine_connected(&mid, true, cx)))
+                                Button::new("session-connect", "连接").icon("plug").on_click(cx.listener(move |this, _, _, cx| this.set_machine_connected(&mid, true, cx)))
                             } else {
-                                Button::new("session-offline-check", "Try again")
+                                Button::new("session-offline-check", "重试")
                                     .icon("refresh-cw")
                                     .loading(m.checking)
                                     .on_click(cx.listener(move |this, _, _, _| this.engine.trigger_check(Some(mid.clone()))))
@@ -832,7 +1158,7 @@ impl Root {
                             .text_size(px(12.5))
                             .text_color(theme.text_muted)
                             .child(spinner("session-resume", 13., theme.text_muted))
-                            .child("Reconnecting…"),
+                            .child("正在重新连接…"),
                     ),
                 )
             })
@@ -845,15 +1171,15 @@ impl Root {
                             .p(px(20.))
                             .bg(theme.elevated)
                             .child(kit::color_tile("unplug", 36.))
-                            .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child("Disconnected"))
+                            .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child("连接已断开"))
                             .child(
                                 div()
                                     .text_size(px(12.5))
                                     .text_color(theme.text_muted)
-                                    .child("The session is still running on the machine."),
+                                    .child("会话仍在机器上运行。"),
                             )
                             .child(
-                                Button::new("session-reconnect", "Reconnect")
+                                Button::new("session-reconnect", "重新连接")
                                     .icon("plug")
                                     .style(ButtonStyle::Primary)
                                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -868,11 +1194,18 @@ impl Root {
 
     /// A layout of panes: each session's terminal under a slim title bar, the
     /// one keys go to outlined. A click picks a pane.
-    fn render_panes(&mut self, layout: &Panes, focused: &str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn render_panes(
+        &mut self,
+        layout: &Panes,
+        focused: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = cx.theme();
         match layout {
             Panes::One(id) => {
-                let Some(info) = self.snapshot.sessions.iter().find(|s| &s.id == id).cloned() else {
+                let Some(info) = self.snapshot.sessions.iter().find(|s| &s.id == id).cloned()
+                else {
                     return div().flex_1().into_any_element();
                 };
                 let on = id == focused;
@@ -890,8 +1223,19 @@ impl Root {
                     .border_b_1()
                     .border_color(theme.border_variant)
                     .text_size(px(11.5))
-                    .text_color(if on { theme.text } else { theme.text_placeholder })
-                    .child(div().flex_1().min_w(px(0.)).overflow_hidden().whitespace_nowrap().child(info.title.clone()))
+                    .text_color(if on {
+                        theme.text
+                    } else {
+                        theme.text_placeholder
+                    })
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .child(info.title.clone()),
+                    )
                     .child(
                         div()
                             .id(SharedString::from(format!("pane-close-{id}")))
@@ -900,7 +1244,9 @@ impl Root {
                             .rounded(crate::ui::kit::corner(4.))
                             .cursor_pointer()
                             .hover(|st| st.bg(theme.ghost_hover))
-                            .tooltip(|window, cx| kit::Tooltip::view("Close the pane (the session keeps running)".into(), window, cx))
+                            .tooltip(|window, cx| {
+                                kit::Tooltip::view("关闭窗格（会话继续运行）".into(), window, cx)
+                            })
                             .child(icon("x", 11., theme.text_placeholder))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
@@ -914,18 +1260,42 @@ impl Root {
                     .flex()
                     .flex_col()
                     .border_1()
-                    .border_color(if on { theme.accent.opacity(0.55) } else { gpui::transparent_black() })
-                    .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, _, window, cx| this.focus_pane(&pick, window, cx)))
+                    .border_color(if on {
+                        theme.accent.opacity(0.55)
+                    } else {
+                        gpui::transparent_black()
+                    })
+                    .on_mouse_down(
+                        gpui::MouseButton::Left,
+                        cx.listener(move |this, _, window, cx| this.focus_pane(&pick, window, cx)),
+                    )
                     .child(bar)
                     .child(body)
                     .into_any_element()
             }
             Panes::Split { down, a, b } => {
-                let (a, b) = (self.render_panes(a, focused, window, cx), self.render_panes(b, focused, window, cx));
+                let (a, b) = (
+                    self.render_panes(a, focused, window, cx),
+                    self.render_panes(b, focused, window, cx),
+                );
                 let line = div().flex_none().bg(theme.border_variant);
-                let line = if *down { line.h(px(1.)).w_full() } else { line.w(px(1.)).h_full() };
-                let half = |el: AnyElement| div().flex_1().min_w(px(0.)).min_h(px(0.)).flex().child(el);
-                div().flex_1().min_w(px(0.)).min_h(px(0.)).flex().when(*down, |d| d.flex_col()).child(half(a)).child(line).child(half(b)).into_any_element()
+                let line = if *down {
+                    line.h(px(1.)).w_full()
+                } else {
+                    line.w(px(1.)).h_full()
+                };
+                let half =
+                    |el: AnyElement| div().flex_1().min_w(px(0.)).min_h(px(0.)).flex().child(el);
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .min_h(px(0.))
+                    .flex()
+                    .when(*down, |d| d.flex_col())
+                    .child(half(a))
+                    .child(line)
+                    .child(half(b))
+                    .into_any_element()
             }
         }
     }
@@ -933,17 +1303,35 @@ impl Root {
     // -----------------------------------------------------------------------
     // Sidebar
 
-    pub(super) fn session_row(&self, theme: &Theme, s: &SessionInfo, selected: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn session_row(
+        &self,
+        theme: &Theme,
+        s: &SessionInfo,
+        selected: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let id = s.id.clone();
         let (icon_name, (from, to)) = kit::agent_look(&s.agent);
         let exited = s.status == "exited";
-        let offline = self.snapshot.machines.iter().any(|m| m.id == s.machine_id && m.is_down());
+        let offline = self
+            .snapshot
+            .machines
+            .iter()
+            .any(|m| m.id == s.machine_id && m.is_down());
         // Explicit width: GPUI 0.2 only ellipsizes text whose width it knows up front.
-        let shared = self.share_of(&s.id);
-        let knocking = shared.is_some_and(|sh| sh.guests.iter().any(|g| g.state == "waiting"));
-        let watched = shared.is_some_and(|sh| sh.guests.iter().any(|g| g.state == "in"));
-        let trailing = if exited { 40. } else if s.busy || s.attention.is_some() { 20. } else { 0. } + if knocking || watched { 18. } else { 0. };
-        let trailing = trailing + if exited && s.attention.is_some() { 14. } else { 0. };
+        let trailing = if exited {
+            40.
+        } else if s.busy || s.attention.is_some() {
+            20.
+        } else {
+            0.
+        };
+        let trailing = trailing
+            + if exited && s.attention.is_some() {
+                14.
+            } else {
+                0.
+            };
         let text_w = (self.row_width() - 20. - 22. - 8. - 16. - 8. - trailing).max(40.);
         div()
             .id(SharedString::from(format!("side-s-{}", s.id)))
@@ -964,48 +1352,93 @@ impl Root {
                     .w(px(text_w))
                     .truncate()
                     .text_size(px(12.5))
-                    .text_color(if exited || offline { theme.text_placeholder } else if selected { theme.text } else { theme.text_muted })
+                    .text_color(if exited || offline {
+                        theme.text_placeholder
+                    } else if selected {
+                        theme.text
+                    } else {
+                        theme.text_muted
+                    })
                     .child(s.title.clone()),
             )
             .child(div().flex_1())
-            // Shared: someone's asking to join, or watching.
-            .when(watched && !knocking, |d| d.child(kit::icon("eye", 12., theme.text_accent)))
-            .when(knocking, |d| d.child(div().size(px(8.)).rounded_full().bg(theme.accent)))
-            .when(s.busy && !exited, |d| d.child(spinner(SharedString::from(format!("side-s-spin-{}", s.id)), 11., theme.accent)))
+            .when(s.busy && !exited, |d| {
+                d.child(spinner(
+                    SharedString::from(format!("side-s-spin-{}", s.id)),
+                    11.,
+                    theme.accent,
+                ))
+            })
             // Unread: it finished, rang the bell, or exited. Cleared by opening it.
-            .when(!s.busy && !selected, |d| d.children(s.attention.as_deref().map(|kind| attention_dot(theme, kind, s.exit_code))))
-            .when(exited, |d| d.child(div().text_size(px(11.)).text_color(theme.text_placeholder).child("exited")))
+            .when(!s.busy && !selected, |d| {
+                d.children(
+                    s.attention
+                        .as_deref()
+                        .map(|kind| attention_dot(theme, kind, s.exit_code)),
+                )
+            })
+            .when(exited, |d| {
+                d.child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(theme.text_placeholder)
+                        .child("已退出"),
+                )
+            })
             .on_mouse_down(gpui::MouseButton::Right, {
                 let sid = s.id.clone();
-                super::menu::on_right_click(move || super::menu::MenuTarget::Session(sid.clone()), cx)
+                super::menu::on_right_click(
+                    move || super::menu::MenuTarget::Session(sid.clone()),
+                    cx,
+                )
             })
-            .on_click(cx.listener(move |this, _, window, cx| this.navigate(Route::Session(id.clone()), window, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.navigate(Route::Session(id.clone()), window, cx)
+            }))
     }
 }
 
 impl Root {
     /// The machine page's list of agent sessions, with a way to start one.
-    pub(super) fn machine_sessions(&self, theme: &Theme, s: &Snapshot, m: &Machine, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn machine_sessions(
+        &self,
+        theme: &Theme,
+        s: &Snapshot,
+        m: &Machine,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         // Boxes' agents are on the Boxes page.
-        let sessions: Vec<&SessionInfo> = s.sessions.iter().filter(|x| x.machine_id == m.id && x.box_id.is_none()).collect();
-        let installed: Vec<&str> = AGENTS.iter().filter(|a| m.agents.iter().any(|i| i == a.id)).map(|a| a.name).collect();
+        let sessions: Vec<&SessionInfo> = s
+            .sessions
+            .iter()
+            .filter(|x| x.machine_id == m.id && x.box_id.is_none())
+            .collect();
+        let installed: Vec<&str> = AGENTS
+            .iter()
+            .filter(|a| m.agents.iter().any(|i| i == a.id))
+            .map(|a| a.name)
+            .collect();
         let mid = m.id.clone();
         let title = div()
             .flex()
             .items_center()
-            .child(section_title(theme, "Agent sessions", Some(sessions.len())))
+            .child(section_title(theme, "智能体会话", Some(sessions.len())))
             .child(div().flex_1())
             .when(!installed.is_empty(), |d| {
-                d.child(div().text_size(px(11.5)).text_color(theme.text_placeholder).child(format!("Installed: {}", installed.join(", "))))
+                d.child(
+                    div()
+                        .text_size(px(11.5))
+                        .text_color(theme.text_placeholder)
+                        .child(format!("已安装：{}", installed.join(", "))),
+                )
             });
-
 
         let content = if sessions.is_empty() {
             let text = match runs_in_app(m) {
-                _ if m.is_disconnected() => format!("Connect to {} to start Claude Code, Codex or a shell there.", m.name),
-                _ if m.is_down() => format!("Start Claude Code, Codex or a shell here once {} is back.", m.name),
-                true => format!("Run Claude Code, Codex or a shell here. {} so sessions run while Muxin is open.", m.sessions_error.clone().unwrap_or_default().trim_end_matches('.')),
-                false => "Run Claude Code, Codex, OpenCode or a shell here. Sessions keep working on the machine after you close Muxin.".to_string(),
+                _ if m.is_disconnected() => format!("连接到 {} 后，即可启动 Claude Code、Codex 或 Shell。", m.name),
+                _ if m.is_down() => format!("{} 恢复在线后，即可在此启动 Claude Code、Codex 或 Shell。", m.name),
+                true => format!("可在此运行 Claude Code、Codex 或 Shell。{}；会话会在 KStudio 打开期间运行。", m.sessions_error.clone().unwrap_or_default().trim_end_matches('.')),
+                false => "可在此运行 Claude Code、Codex、OpenCode 或 Shell。关闭 KStudio 后，会话仍会在机器上继续运行。".to_string(),
             };
             card(theme)
                 .p(px(16.))
@@ -1013,31 +1446,91 @@ impl Root {
                 .items_center()
                 .gap(px(12.))
                 .child(kit::color_tile("square-terminal", 28.))
-                .child(div().flex_1().min_w(px(0.)).text_size(px(12.5)).text_color(theme.text_muted).child(text))
                 .child(
-                    Button::new("m-session-empty", "New session")
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .text_size(px(12.5))
+                        .text_color(theme.text_muted)
+                        .child(text),
+                )
+                .child(
+                    Button::new("m-session-empty", "新建会话")
                         .icon("plus")
                         .disabled(m.is_down())
-                        .on_click(cx.listener(move |this, _, window, cx| this.show_new_session(Some(mid.clone()), window, cx))),
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.show_new_session(Some(mid.clone()), window, cx)
+                        })),
                 )
                 .into_any_element()
         } else {
-            let rows: Vec<AnyElement> = sessions.iter().enumerate().map(|(i, x)| self.machine_session_row(theme, x, i, false, cx)).collect();
+            let rows: Vec<AnyElement> = sessions
+                .iter()
+                .enumerate()
+                .map(|(i, x)| self.machine_session_row(theme, x, i, false, cx))
+                .collect();
             card(theme).children(rows).into_any_element()
         };
-        div().flex().flex_col().gap(px(10.)).child(title).child(content).into_any_element()
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(title)
+            .child(content)
+            .into_any_element()
     }
 
     /// A session in a list; `with_machine` names its machine too (lists that span machines).
-    pub(super) fn machine_session_row(&self, theme: &Theme, x: &SessionInfo, i: usize, with_machine: bool, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn machine_session_row(
+        &self,
+        theme: &Theme,
+        x: &SessionInfo,
+        i: usize,
+        with_machine: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let id = x.id.clone();
-        let machine = with_machine.then(|| self.snapshot.machines.iter().find(|m| m.id == x.machine_id).map(|m| m.name.clone())).flatten();
+        let machine = with_machine
+            .then(|| {
+                self.snapshot
+                    .machines
+                    .iter()
+                    .find(|m| m.id == x.machine_id)
+                    .map(|m| m.name.clone())
+            })
+            .flatten();
         let (icon_name, (from, to)) = kit::agent_look(&x.agent);
-        let offline = self.snapshot.machines.iter().any(|m| m.id == x.machine_id && m.is_down());
+        let offline = self
+            .snapshot
+            .machines
+            .iter()
+            .any(|m| m.id == x.machine_id && m.is_down());
         let state = if x.status == "exited" {
-            div().text_size(px(12.)).text_color(theme.text_placeholder).child(format!("Exited{}", x.exit_code.map(|c| format!(" ({c})")).unwrap_or_default())).into_any_element()
+            div()
+                .text_size(px(12.))
+                .text_color(theme.text_placeholder)
+                .child(format!(
+                    "已退出{}",
+                    x.exit_code.map(|c| format!(" ({c})")).unwrap_or_default()
+                ))
+                .into_any_element()
         } else if offline {
-            div().text_size(px(12.)).text_color(theme.text_placeholder).child(if self.snapshot.machines.iter().any(|m| m.id == x.machine_id && m.is_disconnected()) { "Disconnected" } else { "Machine offline" }).into_any_element()
+            div()
+                .text_size(px(12.))
+                .text_color(theme.text_placeholder)
+                .child(
+                    if self
+                        .snapshot
+                        .machines
+                        .iter()
+                        .any(|m| m.id == x.machine_id && m.is_disconnected())
+                    {
+                        "连接已断开"
+                    } else {
+                        "机器离线"
+                    },
+                )
+                .into_any_element()
         } else if x.busy {
             div()
                 .flex()
@@ -1045,8 +1538,12 @@ impl Root {
                 .gap(px(6.))
                 .text_size(px(12.))
                 .text_color(theme.text_accent)
-                .child(spinner(SharedString::from(format!("ms-spin-{}", x.id)), 12., theme.accent))
-                .child("Working")
+                .child(spinner(
+                    SharedString::from(format!("ms-spin-{}", x.id)),
+                    12.,
+                    theme.accent,
+                ))
+                .child("工作中")
                 .into_any_element()
         } else if let Some(kind) = x.attention.as_deref() {
             div()
@@ -1056,10 +1553,22 @@ impl Root {
                 .text_size(px(12.))
                 .text_color(theme.text)
                 .child(attention_dot(theme, kind, x.exit_code))
-                .child(if kind == "bell" { "Needs you" } else { "Waiting for you" })
+                .child(if kind == "bell" {
+                    "需要你处理"
+                } else {
+                    "等待你处理"
+                })
                 .into_any_element()
         } else {
-            div().text_size(px(12.)).text_color(theme.text_placeholder).child(if x.agent == "shell" { "Idle" } else { "Waiting for you" }).into_any_element()
+            div()
+                .text_size(px(12.))
+                .text_color(theme.text_placeholder)
+                .child(if x.agent == "shell" {
+                    "空闲"
+                } else {
+                    "等待你处理"
+                })
+                .into_any_element()
         };
         div()
             .id(SharedString::from(format!("ms-{}", x.id)))
@@ -1079,7 +1588,13 @@ impl Root {
                     .flex_1()
                     .min_w(px(0.))
                     .gap(px(1.))
-                    .child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).text_color(theme.text).child(x.title.clone()))
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(theme.text)
+                            .child(x.title.clone()),
+                    )
                     .child(
                         div()
                             .flex()
@@ -1092,25 +1607,37 @@ impl Root {
                             .child("·")
                             .child(div().font_family(mono_font()).child(x.cwd.clone()))
                             .child("·")
-                            .child(format!("started {}", format::ago(x.created_at))),
+                            .child(format!("启动于 {}", format::ago(x.created_at))),
                     )
-                    .children(x.git.as_ref().map(|g| git_line(theme, &format!("row-{}", x.id), g, false).mt(px(3.)))),
+                    .children(
+                        x.git.as_ref().map(|g| {
+                            git_line(theme, &format!("row-{}", x.id), g, false).mt(px(3.))
+                        }),
+                    ),
             )
             .child(state)
             .child(icon("chevron-right", 14., theme.text_placeholder))
             .on_mouse_down(gpui::MouseButton::Right, {
                 let sid = x.id.clone();
-                super::menu::on_right_click(move || super::menu::MenuTarget::Session(sid.clone()), cx)
+                super::menu::on_right_click(
+                    move || super::menu::MenuTarget::Session(sid.clone()),
+                    cx,
+                )
             })
-            .on_click(cx.listener(move |this, _, window, cx| this.navigate(Route::Session(id.clone()), window, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.navigate(Route::Session(id.clone()), window, cx)
+            }))
             .into_any_element()
     }
 }
 
-/// Sessions here can't live in Muxin's agent (a platform it has no build
+/// Sessions here can't live in KStudio's agent (a platform it has no build
 /// for), so they run in this window and end with it.
 pub(super) fn runs_in_app(m: &FleetMachine) -> bool {
-    m.agent_version.is_none() && m.sessions_error.as_deref().is_some_and(|e| e.contains("no agent"))
+    m.agent_version.is_none()
+        && m.sessions_error
+            .as_deref()
+            .is_some_and(|e| e.contains("无智能体"))
 }
 
 /// The unread marker: amber when the agent rang for you, the accent when it
@@ -1118,8 +1645,8 @@ pub(super) fn runs_in_app(m: &FleetMachine) -> bool {
 pub(super) fn attention_dot(theme: &Theme, kind: &str, exit_code: Option<i32>) -> gpui::Div {
     let color = match kind {
         "bell" => theme.warning,
-        "exited" if exit_code.is_some_and(|c| c != 0) => theme.error,
-        "exited" => theme.text_placeholder,
+        "已退出" if exit_code.is_some_and(|c| c != 0) => theme.error,
+        "已退出" => theme.text_placeholder,
         _ => theme.accent,
     };
     kit::dot(color, 8.).flex_none()
@@ -1136,7 +1663,7 @@ fn looking(theme: &Theme) -> AnyElement {
         .text_size(px(12.5))
         .text_color(theme.text_muted)
         .child(spinner("session-looking", 14., theme.text_muted))
-        .child("Looking for the session on the machine…")
+        .child("正在机器上查找会话…")
         .into_any_element()
 }
 
@@ -1145,7 +1672,12 @@ impl Root {
     /// requests): who it's signed in as, or a way to sign in.
     /// The machine page's Git card: whether commits and pushes to GitHub work
     /// there, with a button for each fix.
-    pub(super) fn machine_git(&mut self, theme: &Theme, m: &Machine, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn machine_git(
+        &mut self,
+        theme: &Theme,
+        m: &Machine,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         use super::github::Load;
         if !self.machine_git.contains_key(&m.id) {
             self.load_machine_git(&m.id, cx);
@@ -1157,11 +1689,19 @@ impl Root {
             .items_center()
             .child(section_title(theme, "Git", None))
             .child(div().flex_1())
-            .child(Button::icon_only("m-git-refresh", "refresh-cw").tooltip("Refresh").on_click(cx.listener({
-                let mid = mid.clone();
-                move |this, _, _, cx| this.load_machine_git(&mid, cx)
-            })));
-        let row = |glyph: &'static str, name: &'static str, ok: Option<bool>, value: String, detail: Option<String>| {
+            .child(
+                Button::icon_only("m-git-refresh", "refresh-cw")
+                    .tooltip("刷新")
+                    .on_click(cx.listener({
+                        let mid = mid.clone();
+                        move |this, _, _, cx| this.load_machine_git(&mid, cx)
+                    })),
+            );
+        let row = |glyph: &'static str,
+                   name: &'static str,
+                   ok: Option<bool>,
+                   value: String,
+                   detail: Option<String>| {
             let (mark, color) = match ok {
                 Some(true) => ("circle-check", theme.success),
                 Some(false) => ("circle-alert", theme.warning),
@@ -1174,7 +1714,14 @@ impl Root {
                 .px(px(14.))
                 .py(px(10.))
                 .child(kit::color_tile(glyph, 22.))
-                .child(div().w(px(130.)).flex_none().text_size(px(12.5)).text_color(theme.text_muted).child(name))
+                .child(
+                    div()
+                        .w(px(130.))
+                        .flex_none()
+                        .text_size(px(12.5))
+                        .text_color(theme.text_muted)
+                        .child(name),
+                )
                 .child(
                     div()
                         .flex()
@@ -1182,66 +1729,182 @@ impl Root {
                         .flex_1()
                         .min_w(px(0.))
                         .gap(px(2.))
-                        .child(div().flex().items_center().gap(px(6.)).child(icon(mark, 13., color)).child(div().text_size(px(13.)).text_color(theme.text).child(value)))
-                        .children(detail.map(|d| div().text_size(px(11.5)).text_color(theme.text_placeholder).child(d))),
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .child(icon(mark, 13., color))
+                                .child(
+                                    div().text_size(px(13.)).text_color(theme.text).child(value),
+                                ),
+                        )
+                        .children(detail.map(|d| {
+                            div()
+                                .text_size(px(11.5))
+                                .text_color(theme.text_placeholder)
+                                .child(d)
+                        })),
                 )
         };
 
         // The GitHub CLI there: what pushes and agents use for GitHub.
         let gh = m.gh.clone();
-        let gh_row = match gh.as_ref().map(|g| (g.installed, g.logged_in, g.account.clone())) {
-            Some((true, true, Some(a))) => row("agent-github", "GitHub CLI", Some(true), format!("Signed in as @{a}"), None).into_any_element(),
-            Some((true, _, _)) => row("agent-github", "GitHub CLI", Some(false), "Not signed in".into(), Some("Pushes and agents there use it to reach GitHub.".into()))
-                .child(Button::new("m-gh-login", "Sign in").on_click(cx.listener({
-                    let mid = mid.clone();
-                    move |this, _, window, cx| this.gh_cli_sign_in(&mid, window, cx)
-                })))
-                .into_any_element(),
-            Some((false, _, _)) => row("agent-github", "GitHub CLI", None, "Not installed".into(), Some("Install it from cli.github.com to push and use GitHub from here.".into())).into_any_element(),
-            None => row("agent-github", "GitHub CLI", None, "Checking…".into(), None).into_any_element(),
+        let gh_row = match gh
+            .as_ref()
+            .map(|g| (g.installed, g.logged_in, g.account.clone()))
+        {
+            Some((true, true, Some(a))) => row(
+                "agent-github",
+                "GitHub CLI",
+                Some(true),
+                format!("已登录为 @{a}"),
+                None,
+            )
+            .into_any_element(),
+            Some((true, _, _)) => row(
+                "agent-github",
+                "GitHub CLI",
+                Some(false),
+                "未登录".into(),
+                Some("推送和智能体会通过它访问 GitHub。".into()),
+            )
+            .child(Button::new("m-gh-login", "登录").on_click(cx.listener({
+                let mid = mid.clone();
+                move |this, _, window, cx| this.gh_cli_sign_in(&mid, window, cx)
+            })))
+            .into_any_element(),
+            Some((false, _, _)) => row(
+                "agent-github",
+                "GitHub CLI",
+                None,
+                "未安装".into(),
+                Some("请从 cli.github.com 安装，以便推送和使用 GitHub。".into()),
+            )
+            .into_any_element(),
+            None => {
+                row("agent-github", "GitHub CLI", None, "正在检查…".into(), None).into_any_element()
+            }
         };
         let gh_signed_in = gh.as_ref().is_some_and(|g| g.logged_in);
 
         let rows: Vec<AnyElement> = match self.machine_git.get(&m.id) {
             Some(Load::Ready(g)) if g.setup.git.is_none() => {
-                vec![row("git-branch", "git", Some(false), format!("git isn't installed on {}", m.name), Some("Install it with the system's package manager.".into())).into_any_element()]
+                vec![
+                    row(
+                        "git-branch",
+                        "git",
+                        Some(false),
+                        format!("{} 上未安装 Git", m.name),
+                        Some("请使用系统包管理器安装。".into()),
+                    )
+                    .into_any_element(),
+                ]
             }
             Some(Load::Ready(g)) => {
                 let identity = match (&g.setup.name, &g.setup.email) {
-                    (Some(n), Some(e)) => row("git-branch", "Commits as", Some(true), format!("{n} <{e}>"), None).into_any_element(),
+                    (Some(n), Some(e)) => row(
+                        "git-branch",
+                        "提交身份",
+                        Some(true),
+                        format!("{n} <{e}>"),
+                        None,
+                    )
+                    .into_any_element(),
                     _ => {
                         let sets = match (&g.suggested_name, &g.suggested_email) {
-                            (Some(n), Some(e)) => format!("Sets {n} <{e}>, GitHub's private address for you."),
-                            _ => "Uses your GitHub name and private address.".into(),
+                            (Some(n), Some(e)) => {
+                                format!("将设置为 {n} <{e}>，即你的 GitHub 隐私邮箱。")
+                            }
+                            _ => "使用你的 GitHub 名称和隐私邮箱。".into(),
                         };
-                        row("git-branch", "Commits as", Some(false), "No name or email: commits will fail".into(), Some(sets))
-                            .child(Button::new("m-git-identity", "Use my GitHub identity").loading(fixing).on_click(cx.listener({
-                                let mid = mid.clone();
-                                move |this, _, _, cx| this.fix_machine_git(&mid, true, false, cx)
-                            })))
-                            .into_any_element()
+                        row(
+                            "git-branch",
+                            "提交身份",
+                            Some(false),
+                            "未配置姓名或邮箱，提交将失败".into(),
+                            Some(sets),
+                        )
+                        .child(
+                            Button::new("m-git-identity", "使用我的 GitHub 身份")
+                                .loading(fixing)
+                                .on_click(cx.listener({
+                                    let mid = mid.clone();
+                                    move |this, _, _, cx| {
+                                        this.fix_machine_git(&mid, true, false, cx)
+                                    }
+                                })),
+                        )
+                        .into_any_element()
                     }
                 };
                 let push = match g.push.as_str() {
-                    "gh" => row("arrow-up", "Pushes to GitHub", Some(true), "With the GitHub CLI's login".into(), None).into_any_element(),
+                    "gh" => row(
+                        "arrow-up",
+                        "推送到 GitHub",
+                        Some(true),
+                        "使用 GitHub CLI 登录凭据".into(),
+                        None,
+                    )
+                    .into_any_element(),
                     other => {
                         let (value, ok) = match other {
-                            "other" => (format!("With {}", g.setup.helpers.iter().chain(g.setup.ssh_keys.iter()).cloned().collect::<Vec<_>>().join(", ")), None),
-                            _ => ("No GitHub login: pushes will fail".to_string(), Some(false)),
+                            "other" => (
+                                format!(
+                                    "使用 {}",
+                                    g.setup
+                                        .helpers
+                                        .iter()
+                                        .chain(g.setup.ssh_keys.iter())
+                                        .cloned()
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
+                                ),
+                                None,
+                            ),
+                            _ => ("未登录 GitHub，推送将失败".to_string(), Some(false)),
                         };
-                        let detail = if gh_signed_in { "Using the GitHub CLI's login works for any GitHub repository." } else { "Sign in to the GitHub CLI first, then git can use its login." };
-                        row("arrow-up", "Pushes to GitHub", ok, value, Some(detail.into()))
-                            .child(Button::new("m-git-credentials", "Use the GitHub CLI").disabled(!gh_signed_in).loading(fixing).on_click(cx.listener({
-                                let mid = mid.clone();
-                                move |this, _, _, cx| this.fix_machine_git(&mid, false, true, cx)
-                            })))
+                        let detail = if gh_signed_in {
+                            "GitHub CLI 登录凭据可用于任意 GitHub 仓库。"
+                        } else {
+                            "请先登录 GitHub CLI，Git 即可使用其凭据。"
+                        };
+                        row("arrow-up", "推送到 GitHub", ok, value, Some(detail.into()))
+                            .child(
+                                Button::new("m-git-credentials", "使用 GitHub CLI")
+                                    .disabled(!gh_signed_in)
+                                    .loading(fixing)
+                                    .on_click(cx.listener({
+                                        let mid = mid.clone();
+                                        move |this, _, _, cx| {
+                                            this.fix_machine_git(&mid, false, true, cx)
+                                        }
+                                    })),
+                            )
                             .into_any_element()
                     }
                 };
                 vec![identity, push]
             }
-            Some(Load::Failed(e)) => vec![row("git-branch", "git", None, e.clone(), None).into_any_element()],
-            _ => vec![div().flex().items_center().gap(px(10.)).px(px(14.)).py(px(10.)).child(spinner("m-git-spin", 13., theme.text_muted)).child(div().text_size(px(12.5)).text_color(theme.text_muted).child("Checking git…")).into_any_element()],
+            Some(Load::Failed(e)) => {
+                vec![row("git-branch", "git", None, e.clone(), None).into_any_element()]
+            }
+            _ => vec![
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .px(px(14.))
+                    .py(px(10.))
+                    .child(spinner("m-git-spin", 13., theme.text_muted))
+                    .child(
+                        div()
+                            .text_size(px(12.5))
+                            .text_color(theme.text_muted)
+                            .child("正在检查 Git…"),
+                    )
+                    .into_any_element(),
+            ],
         };
         let all: Vec<AnyElement> = std::iter::once(gh_row).chain(rows).collect();
         let count = all.len();
@@ -1250,13 +1913,26 @@ impl Root {
             .flex_col()
             .gap(px(10.))
             .child(title)
-            .child(card(theme).children(all.into_iter().enumerate().map(|(i, r)| div().when(i > 0 && i < count, |d| d.border_t_1().border_color(theme.border_variant)).child(r))))
+            .child(
+                card(theme).children(all.into_iter().enumerate().map(|(i, r)| {
+                    div()
+                        .when(i > 0 && i < count, |d| {
+                            d.border_t_1().border_color(theme.border_variant)
+                        })
+                        .child(r)
+                })),
+            )
             .into_any_element()
     }
 
     /// The machine page's Connection card: direct (QUIC) or over ssh, how fast,
     /// and turning direct connections on or off.
-    pub(super) fn machine_connection(&mut self, theme: &Theme, m: &Machine, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn machine_connection(
+        &mut self,
+        theme: &Theme,
+        m: &Machine,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         use super::github::Load;
         if !self.machine_conn.contains_key(&m.id) {
             self.load_machine_connection(&m.id, cx);
@@ -1267,41 +1943,73 @@ impl Root {
         let via = m.parent.as_ref().map(|p| p.name.clone());
         let (glyph, value, detail, direct) = match self.machine_conn.get(&m.id) {
             Some(Load::Ready(c)) => {
-                let speed = c.latency_ms.map(|ms| format!(" · {ms} ms")).unwrap_or_default();
+                let speed = c
+                    .latency_ms
+                    .map(|ms| format!(" · {ms} ms"))
+                    .unwrap_or_default();
                 // Through Tailscale: straight to the machine, or through its relay.
-                let path = match (c.network.as_deref(), c.tailnet.as_ref().map(|d| d.path.as_str())) {
-                    (Some("Tailscale"), Some("direct")) => " · peer-to-peer",
-                    (Some("Tailscale"), Some("relay")) => " · through a relay",
+                let path = match (
+                    c.network.as_deref(),
+                    c.tailnet.as_ref().map(|d| d.path.as_str()),
+                ) {
+                    (Some("Tailscale"), Some("direct")) => " · 点对点",
+                    (Some("Tailscale"), Some("relay")) => " · 通过中继",
                     _ => "",
                 };
-                let net = c.network.clone().map(|n| format!(" · {n}{path}")).unwrap_or_default();
-                let at = c.peer.clone().map(|p| format!(" ({p})")).unwrap_or_default();
-                // A port its host forwards to it: "adib-ser:47822 (UDP, forwarded)".
-                let forwarded = c.address.as_deref().filter(|a| a.ends_with("forwarded)")).and_then(|a| a.split_whitespace().next()).and_then(|a| a.rsplit_once(':')).map(|(_, port)| port.to_string());
+                let net = c
+                    .network
+                    .clone()
+                    .map(|n| format!(" · {n}{path}"))
+                    .unwrap_or_default();
+                let at = c
+                    .peer
+                    .clone()
+                    .map(|p| format!(" ({p})"))
+                    .unwrap_or_default();
+                // A port its host forwards to it: "adib-ser:47822（UDP，已转发）".
+                let forwarded = c
+                    .address
+                    .as_deref()
+                    .filter(|a| a.ends_with("forwarded)"))
+                    .and_then(|a| a.split_whitespace().next())
+                    .and_then(|a| a.rsplit_once(':'))
+                    .map(|(_, port)| port.to_string());
                 match c.via.as_str() {
                     "direct" => (
                         "zap",
-                        format!("Direct{net}{speed}"),
+                        format!("直连{net}{speed}"),
                         c.note.clone().unwrap_or_else(|| match (&via, forwarded) {
-                            (Some(v), Some(port)) => format!("QUIC through {v}'s forwarded port {port}, no ssh in between."),
-                            _ => format!("QUIC to {}{at}, no ssh in between.", c.address.clone().unwrap_or_default()),
+                            (Some(v), Some(port)) => {
+                                format!("通过 {v} 转发的端口 {port} 使用 QUIC，无需 SSH 中转。")
+                            }
+                            _ => format!(
+                                "通过 QUIC 连接 {}{at}，无需 SSH 中转。",
+                                c.address.clone().unwrap_or_default()
+                            ),
                         }),
                         true,
                     ),
                     "ssh" => (
                         "network",
-                        format!("Over ssh{net}{speed}"),
+                        format!("SSH 连接{net}{speed}"),
                         c.note.clone().unwrap_or_else(|| match &via {
-                            Some(v) => format!("One ssh connection through {v}, kept open."),
-                            None => "One ssh connection, kept open.".into(),
+                            Some(v) => format!("通过 {v} 保持一个 SSH 长连接。"),
+                            None => "保持一个 SSH 长连接。".into(),
                         }),
                         c.direct,
                     ),
-                    _ => ("unplug", "Not connected".into(), c.note.clone().unwrap_or_else(|| "The agent there didn't answer.".into()), c.direct),
+                    _ => (
+                        "unplug",
+                        "未连接".into(),
+                        c.note
+                            .clone()
+                            .unwrap_or_else(|| "机器上的代理没有响应。".into()),
+                        c.direct,
+                    ),
                 }
             }
-            Some(Load::Failed(e)) => ("unplug", "Not connected".into(), e.clone(), false),
-            _ => ("network", "Checking…".into(), String::new(), false),
+            Some(Load::Failed(e)) => ("unplug", "未连接".into(), e.clone(), false),
+            _ => ("network", "正在检查…".into(), String::new(), false),
         };
         // Not on the tailnet (while this computer is): offer to set it up there.
         let offer_tailscale = m.platform.starts_with("linux")
@@ -1310,10 +2018,14 @@ impl Root {
         // Whether it's reachable away from its own network.
         let tailnet_line = match self.machine_conn.get(&m.id) {
             Some(Load::Ready(c)) => match (&c.tailnet, &c.tailscale) {
-                (Some(d), _) => Some(format!("On your tailnet as {}.", d.name)),
+                (Some(d), _) => Some(format!("在你的 tailnet 中显示为 {}。", d.name)),
                 // Where it can be reached is up to the machine it's reached through.
-                (None, _) if via.is_some() => via.as_ref().map(|v| format!("Through {v}: reachable wherever {v} is.")),
-                (None, Some(t)) if t.running => Some("Not on your tailnet: reachable only on its network.".to_string()),
+                (None, _) if via.is_some() => via
+                    .as_ref()
+                    .map(|v| format!("通过 {v} 连接，只要 {v} 可达即可访问。")),
+                (None, Some(t)) if t.running => {
+                    Some("未加入你的 tailnet，仅能在其所在网络中访问。".to_string())
+                }
                 _ => None,
             },
             _ => None,
@@ -1323,15 +2035,24 @@ impl Root {
         let button = if shut_in && !direct {
             None
         } else if direct {
-            Some(Button::new("m-direct-off", "Use ssh only").style(ButtonStyle::Ghost).loading(changing).on_click(cx.listener({
-                let mid = mid.clone();
-                move |this, _, _, cx| this.set_machine_direct(&mid, false, cx)
-            })))
+            Some(
+                Button::new("m-direct-off", "仅使用 SSH")
+                    .style(ButtonStyle::Ghost)
+                    .loading(changing)
+                    .on_click(cx.listener({
+                        let mid = mid.clone();
+                        move |this, _, _, cx| this.set_machine_direct(&mid, false, cx)
+                    })),
+            )
         } else {
-            Some(Button::new("m-direct-on", "Connect directly").loading(changing).on_click(cx.listener({
-                let mid = mid.clone();
-                move |this, _, _, cx| this.set_machine_direct(&mid, true, cx)
-            })))
+            Some(
+                Button::new("m-direct-on", "直接连接")
+                    .loading(changing)
+                    .on_click(cx.listener({
+                        let mid = mid.clone();
+                        move |this, _, _, cx| this.set_machine_direct(&mid, true, cx)
+                    })),
+            )
         };
         div()
             .flex()
@@ -1341,16 +2062,26 @@ impl Root {
                 div()
                     .flex()
                     .items_center()
-                    .child(section_title(theme, "Connection", None))
+                    .child(section_title(theme, "连接", None))
                     .child(div().flex_1())
-                    .child(Button::new("m-disconnect", "Disconnect").icon("unplug").style(ButtonStyle::Ghost).tooltip("Stop connecting to it until you connect again. Its sessions keep running there.").on_click(cx.listener({
-                        let mid = mid.clone();
-                        move |this, _, _, cx| this.set_machine_connected(&mid, false, cx)
-                    })))
-                    .child(Button::icon_only("m-conn-refresh", "refresh-cw").tooltip("Refresh").on_click(cx.listener({
-                        let mid = mid.clone();
-                        move |this, _, _, cx| this.load_machine_connection(&mid, cx)
-                    }))),
+                    .child(
+                        Button::new("m-disconnect", "断开连接")
+                            .icon("unplug")
+                            .style(ButtonStyle::Ghost)
+                            .tooltip("停止连接此机器，直到你重新连接；其会话会继续运行。")
+                            .on_click(cx.listener({
+                                let mid = mid.clone();
+                                move |this, _, _, cx| this.set_machine_connected(&mid, false, cx)
+                            })),
+                    )
+                    .child(
+                        Button::icon_only("m-conn-refresh", "refresh-cw")
+                            .tooltip("刷新")
+                            .on_click(cx.listener({
+                                let mid = mid.clone();
+                                move |this, _, _, cx| this.load_machine_connection(&mid, cx)
+                            })),
+                    ),
             )
             .child(
                 card(theme)
@@ -1368,14 +2099,32 @@ impl Root {
                             .min_w(px(0.))
                             .gap(px(2.))
                             .child(div().text_size(px(13.)).text_color(theme.text).child(value))
-                            .when(!detail.is_empty(), |d| d.child(div().text_size(px(11.5)).text_color(theme.text_placeholder).child(detail)))
-                            .children(tailnet_line.map(|t| div().text_size(px(11.5)).text_color(theme.text_placeholder).child(t))),
+                            .when(!detail.is_empty(), |d| {
+                                d.child(
+                                    div()
+                                        .text_size(px(11.5))
+                                        .text_color(theme.text_placeholder)
+                                        .child(detail),
+                                )
+                            })
+                            .children(tailnet_line.map(|t| {
+                                div()
+                                    .text_size(px(11.5))
+                                    .text_color(theme.text_placeholder)
+                                    .child(t)
+                            })),
                     )
                     .when(offer_tailscale, |d| {
-                        d.child(Button::new("m-tailscale", "Set up Tailscale").style(ButtonStyle::Ghost).on_click(cx.listener({
-                            let mid = mid.clone();
-                            move |this, _, window, cx| this.setup_tailscale(&mid, window, cx)
-                        })))
+                        d.child(
+                            Button::new("m-tailscale", "设置 Tailscale")
+                                .style(ButtonStyle::Ghost)
+                                .on_click(cx.listener({
+                                    let mid = mid.clone();
+                                    move |this, _, window, cx| {
+                                        this.setup_tailscale(&mid, window, cx)
+                                    }
+                                })),
+                        )
                     })
                     .children(button),
             )
@@ -1384,7 +2133,9 @@ impl Root {
 
     fn load_machine_connection(&mut self, machine_id: &str, cx: &mut Context<Self>) {
         use super::github::Load;
-        self.machine_conn.entry(machine_id.to_string()).or_insert(Load::Loading);
+        self.machine_conn
+            .entry(machine_id.to_string())
+            .or_insert(Load::Loading);
         let (engine, id) = (self.engine.clone(), machine_id.to_string());
         let job = engine.runtime().spawn({
             let (engine, id) = (engine.clone(), id.clone());
@@ -1393,10 +2144,13 @@ impl Root {
         let task = cx.spawn(async move |this, cx| {
             let result = job.await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update(cx, |this, cx| {
-                this.machine_conn.insert(id, match result {
-                    Ok(c) => Load::Ready(c),
-                    Err(e) => Load::Failed(e),
-                });
+                this.machine_conn.insert(
+                    id,
+                    match result {
+                        Ok(c) => Load::Ready(c),
+                        Err(e) => Load::Failed(e),
+                    },
+                );
                 cx.notify()
             });
         });
@@ -1422,9 +2176,11 @@ impl Root {
                 match result {
                     Ok(c) => {
                         let text = match (enabled, c.via.as_str()) {
-                            (true, "direct") => "Connected directly.".to_string(),
-                            (true, _) => c.note.clone().unwrap_or_else(|| "Set up, but the direct connection didn't come up; using ssh.".into()),
-                            (false, _) => "Back to ssh only; the listener there was removed.".to_string(),
+                            (true, "direct") => "已直接连接。".to_string(),
+                            (true, _) => c.note.clone().unwrap_or_else(|| {
+                                "已完成设置，但直连未建立，目前使用 SSH。".into()
+                            }),
+                            (false, _) => "已恢复为仅使用 SSH，机器上的监听器已移除。".to_string(),
                         };
                         this.notify_user(text, enabled && c.via != "direct", cx);
                         this.machine_conn.insert(id, Load::Ready(c));
@@ -1439,7 +2195,8 @@ impl Root {
     fn load_machine_git(&mut self, machine_id: &str, cx: &mut Context<Self>) {
         use super::github::Load;
         if !self.machine_git.contains_key(machine_id) {
-            self.machine_git.insert(machine_id.to_string(), Load::Loading);
+            self.machine_git
+                .insert(machine_id.to_string(), Load::Loading);
         }
         let (engine, id) = (self.engine.clone(), machine_id.to_string());
         let job = engine.runtime().spawn({
@@ -1447,12 +2204,17 @@ impl Root {
             async move { crate::api::git_status(&engine, &id).await }
         });
         let task = cx.spawn(async move |this, cx| {
-            let result = job.await.unwrap_or_else(|e| Err(crate::api::ApiError::invalid(e.to_string())));
+            let result = job
+                .await
+                .unwrap_or_else(|e| Err(crate::api::ApiError::invalid(e.to_string())));
             let _ = this.update(cx, |this, cx| {
-                this.machine_git.insert(id, match result {
-                    Ok(g) => Load::Ready(g),
-                    Err(e) => Load::Failed(e.message),
-                });
+                this.machine_git.insert(
+                    id,
+                    match result {
+                        Ok(g) => Load::Ready(g),
+                        Err(e) => Load::Failed(e.message),
+                    },
+                );
                 cx.notify()
             });
         });
@@ -1460,25 +2222,43 @@ impl Root {
     }
 
     /// Sets git's identity (from the GitHub account) and/or its GitHub login (the GitHub CLI's).
-    fn fix_machine_git(&mut self, machine_id: &str, identity: bool, credentials: bool, cx: &mut Context<Self>) {
+    fn fix_machine_git(
+        &mut self,
+        machine_id: &str,
+        identity: bool,
+        credentials: bool,
+        cx: &mut Context<Self>,
+    ) {
         use super::github::Load;
         if !self.git_fixing.insert(machine_id.to_string()) {
             return;
         }
         cx.notify();
         let (engine, id) = (self.engine.clone(), machine_id.to_string());
-        let req = crate::api::GitSetupRequest { machine_id: id.clone(), identity, name: None, email: None, credentials };
+        let req = crate::api::GitSetupRequest {
+            machine_id: id.clone(),
+            identity,
+            name: None,
+            email: None,
+            credentials,
+        };
         let job = engine.runtime().spawn({
             let engine = engine.clone();
             async move { crate::api::git_setup(&engine, req).await }
         });
         let task = cx.spawn(async move |this, cx| {
-            let result = job.await.unwrap_or_else(|e| Err(crate::api::ApiError::invalid(e.to_string())));
+            let result = job
+                .await
+                .unwrap_or_else(|e| Err(crate::api::ApiError::invalid(e.to_string())));
             let _ = this.update(cx, |this, cx| {
                 this.git_fixing.remove(&id);
                 match result {
                     Ok(g) => {
-                        let done = if identity { "Commits there now carry your GitHub identity." } else { "git there now uses the GitHub CLI's login." };
+                        let done = if identity {
+                            "此机器上的提交现已使用你的 GitHub 身份。"
+                        } else {
+                            "此机器上的 Git 现已使用 GitHub CLI 登录凭据。"
+                        };
                         this.machine_git.insert(id, Load::Ready(g));
                         this.notify_user(done, false, cx)
                     }
@@ -1491,21 +2271,49 @@ impl Root {
 
     /// Opens a terminal on the machine running `gh auth login` in the browser
     /// flow (it shows a code to enter at github.com/login/device).
-    pub(super) fn gh_cli_sign_in(&mut self, machine_id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.gh_cli_run(machine_id, "auth login --hostname github.com --git-protocol https --web", "Sign in to GitHub", window, cx);
+    pub(super) fn gh_cli_sign_in(
+        &mut self,
+        machine_id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.gh_cli_run(
+            machine_id,
+            "auth login --hostname github.com --git-protocol https --web",
+            "登录 GitHub",
+            window,
+            cx,
+        );
     }
 
     /// Runs a GitHub CLI command (sign-in, granting a permission) in a terminal
     /// on a machine, where its browser steps can be followed.
-    pub(super) fn gh_cli_run(&mut self, machine_id: &str, args: &str, title: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn gh_cli_run(
+        &mut self,
+        machine_id: &str,
+        args: &str,
+        title: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // Windows runs it in PowerShell, which has no printf or read; and gh
         // by the path the agent found it at, in case the shell's PATH is older.
-        let windows = self.snapshot.machines.iter().any(|m| m.id == machine_id && m.platform.starts_with("windows"));
+        let windows = self
+            .snapshot
+            .machines
+            .iter()
+            .any(|m| m.id == machine_id && m.platform.starts_with("windows"));
         let command = if windows {
-            let gh = self.engine.sessions_of(machine_id).and_then(|s| s.gh).and_then(|g| g.path).map(|p| crate::ops::remote::ps_quote(&p)).unwrap_or_else(|| "gh".into());
-            format!("& {gh} {args}; Write-Host ''; [void](Read-Host 'Press Enter to close')")
+            let gh = self
+                .engine
+                .sessions_of(machine_id)
+                .and_then(|s| s.gh)
+                .and_then(|g| g.path)
+                .map(|p| crate::ops::remote::ps_quote(&p))
+                .unwrap_or_else(|| "gh".into());
+            format!("& {gh} {args}; Write-Host ''; [void](Read-Host '按回车键关闭')")
         } else {
-            format!("gh {args}; printf '\\nPress Enter to close.'; read _")
+            format!("gh {args}; printf '\\n按回车键关闭。'; read _")
         };
         let req = StartSession {
             machine_id: machine_id.to_string(),
@@ -1515,21 +2323,38 @@ impl Root {
             command: Some(command),
             ..Default::default()
         };
-        self.notify_user("Follow the steps in the terminal: copy the code, then open github.com/login/device.", false, cx);
+        self.notify_user(
+            "请按终端中的步骤操作：复制验证码，然后打开 github.com/login/device。",
+            false,
+            cx,
+        );
         self.start_session(req, window, cx);
     }
 
     /// Gives a machine this computer's ssh key: a terminal here with
     /// `ssh-copy-id` typed in (making a key first if there's none), for the
     /// user to run and type their password for that machine once.
-    pub(super) fn setup_ssh_access(&mut self, machine_id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((spec, probe)) = self.engine.machine(machine_id) else { return };
+    pub(super) fn setup_ssh_access(
+        &mut self,
+        machine_id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((spec, probe)) = self.engine.machine(machine_id) else {
+            return;
+        };
         // The account to sign in as, so ssh-copy-id doesn't guess another one.
         let user = crate::probe::ssh_user(&spec, probe.as_ref());
-        let Some(local) = self.snapshot.machines.iter().find(|m| m.local).map(|m| m.id.clone()) else {
+        let Some(local) = self
+            .snapshot
+            .machines
+            .iter()
+            .find(|m| m.local)
+            .map(|m| m.id.clone())
+        else {
             let cmd = crate::probe::copy_id_command(&spec, user.as_deref(), None);
             cx.write_to_clipboard(ClipboardItem::new_string(cmd));
-            self.notify_user("Copied. Run it in Terminal, then check again.", false, cx);
+            self.notify_user("已复制。请在终端中运行，然后重新检查。", false, cx);
             return;
         };
         let job = self.engine.runtime().spawn({
@@ -1542,7 +2367,11 @@ impl Root {
                 Some(k) => crate::probe::copy_id_command(&spec, user.as_deref(), Some(&k)),
                 None => format!(
                     "ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N '' && {}",
-                    crate::probe::copy_id_command(&spec, user.as_deref(), Some("~/.ssh/id_ed25519.pub"))
+                    crate::probe::copy_id_command(
+                        &spec,
+                        user.as_deref(),
+                        Some("~/.ssh/id_ed25519.pub")
+                    )
                 ),
             };
             let _ = this.update_in(cx, |this, window, cx| {
@@ -1550,13 +2379,15 @@ impl Root {
                     machine_id: local,
                     agent: "shell".into(),
                     cwd: "~".into(),
-                    title: Some(format!("Set up access to {}", spec.name)),
+                    title: Some(format!("设置对 {} 的访问", spec.name)),
                     typed: Some(typed),
                     ..Default::default()
                 };
                 let then = match &user {
-                    Some(u) => format!("Press Enter and type your password for {u} on {}, then check again.", spec.name),
-                    None => format!("Press Enter and type your password for {}, then check again.", spec.name),
+                    Some(u) => {
+                        format!("按回车，输入 {u} 在 {} 上的密码，然后重新检查。", spec.name)
+                    }
+                    None => format!("按回车，输入你在 {} 上的密码，然后重新检查。", spec.name),
                 };
                 this.start_session_then(req, Some(then), window, cx);
             });
@@ -1567,16 +2398,23 @@ impl Root {
     /// Opens a shell on a Linux machine with Tailscale's install command typed
     /// in, for the user to run: it asks for their password there, then shows
     /// a link to sign in to their tailnet.
-    pub(super) fn setup_tailscale(&mut self, machine_id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn setup_tailscale(
+        &mut self,
+        machine_id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let req = StartSession {
             machine_id: machine_id.to_string(),
             agent: "shell".into(),
             cwd: "~".into(),
-            title: Some("Set up Tailscale".into()),
-            typed: Some("curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up".into()),
+            title: Some("设置 Tailscale".into()),
+            typed: Some(
+                "curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up".into(),
+            ),
             ..Default::default()
         };
-        let then = "Press Enter to install Tailscale, then follow the sign-in link.";
+        let then = "按回车安装 Tailscale，然后打开登录链接完成操作。";
         self.start_session_then(req, Some(then.into()), window, cx);
     }
 
@@ -1586,7 +2424,11 @@ impl Root {
         if !chosen.is_empty() && self.snapshot.machines.iter().any(|m| m.id == chosen) {
             return Some(chosen);
         }
-        self.snapshot.machines.iter().find(|m| m.host == "local").map(|m| m.id.clone())
+        self.snapshot
+            .machines
+            .iter()
+            .find(|m| m.host == "local")
+            .map(|m| m.id.clone())
     }
 }
 
@@ -1598,14 +2440,16 @@ struct LinkIo {
 
 impl super::terminal::RemoteIo for LinkIo {
     fn write(&self, bytes: &[u8]) {
-        self.link.send(self.channel, crate::fleet::link::DATA, bytes);
+        self.link
+            .send(self.channel, crate::fleet::link::DATA, bytes);
     }
 
     fn resize(&self, cols: u16, rows: u16) {
         let mut size = Vec::with_capacity(4);
         size.extend(cols.to_be_bytes());
         size.extend(rows.to_be_bytes());
-        self.link.send(self.channel, crate::fleet::link::RESIZE, &size);
+        self.link
+            .send(self.channel, crate::fleet::link::RESIZE, &size);
     }
 
     fn close(&self) {
@@ -1620,7 +2464,10 @@ fn attach_over_link(
     link: Arc<crate::fleet::link::Link>,
     name: &str,
     (cols, rows): (u16, u16),
-) -> (Arc<dyn super::terminal::RemoteIo>, futures::channel::mpsc::UnboundedReceiver<super::terminal::RemoteOutput>) {
+) -> (
+    Arc<dyn super::terminal::RemoteIo>,
+    futures::channel::mpsc::UnboundedReceiver<super::terminal::RemoteOutput>,
+) {
     use super::terminal::RemoteOutput;
     use crate::fleet::link::{DATA, EXIT};
     let (channel, mut frames) = link.open_channel();
@@ -1633,7 +2480,8 @@ fn attach_over_link(
                     let _ = tx.unbounded_send(RemoteOutput::Bytes(bytes));
                 }
                 EXIT => {
-                    let code = (bytes.len() == 4).then(|| i32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]));
+                    let code = (bytes.len() == 4)
+                        .then(|| i32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]));
                     let _ = tx.unbounded_send(RemoteOutput::Ended(code));
                     return;
                 }
@@ -1646,7 +2494,10 @@ fn attach_over_link(
     let request = serde_json::json!({ "op": "attach", "name": name, "channel": channel, "cols": cols, "rows": rows });
     let attaching = link.clone();
     rt.spawn(async move {
-        let ok = attaching.request(request, std::time::Duration::from_secs(15)).await.is_ok_and(|r| r["ok"].as_bool() == Some(true));
+        let ok = attaching
+            .request(request, std::time::Duration::from_secs(15))
+            .await
+            .is_ok_and(|r| r["ok"].as_bool() == Some(true));
         if !ok {
             attaching.close_channel(channel);
         }
@@ -1666,12 +2517,25 @@ fn ended(theme: &Theme, id: &str, cx: &mut Context<Root>) -> AnyElement {
         .gap(px(10.))
         .pb(px(80.))
         .child(kit::color_tile("square-terminal", 44.))
-        .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).text_color(theme.text).child("This session has ended"))
-        .child(div().text_size(px(12.5)).text_color(theme.text_muted).child(id.to_string()))
         .child(
-            Button::new("session-back", "Back to the machine")
+            div()
+                .text_size(px(15.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(theme.text)
+                .child("此会话已结束"),
+        )
+        .child(
+            div()
+                .text_size(px(12.5))
+                .text_color(theme.text_muted)
+                .child(id.to_string()),
+        )
+        .child(
+            Button::new("session-back", "返回机器页面")
                 .icon("arrow-left")
-                .on_click(cx.listener(move |this, _, window, cx| this.navigate(Route::Machine(machine.clone()), window, cx))),
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.navigate(Route::Machine(machine.clone()), window, cx)
+                })),
         )
         .into_any_element()
 }
@@ -1686,43 +2550,51 @@ fn demo_screen(agent: &str) -> Vec<u8> {
     let lines: Vec<String> = match agent {
         "claude" => vec![
             format!("{orange}╭───────────────────────────────────────────────────╮{reset}"),
-            format!("{orange}│{reset} {orange}✻{reset} Welcome to {bold}Claude Code{reset}!                         {orange}│{reset}"),
-            format!("{orange}│{reset}   {dim}cwd: /Users/ci/code/checkout{reset}                    {orange}│{reset}"),
+            format!(
+                "{orange}│{reset} {orange}✻{reset} 欢迎使用 {bold}Claude Code{reset}！                         {orange}│{reset}"
+            ),
+            format!(
+                "{orange}│{reset}   {dim}cwd: /Users/ci/code/checkout{reset}                    {orange}│{reset}"
+            ),
             format!("{orange}╰───────────────────────────────────────────────────╯{reset}"),
             String::new(),
-            format!("{dim}>{reset} Fix the flaky checkout test"),
+            format!("{dim}>{reset} 修复偶发失败的结账测试"),
             String::new(),
-            format!("{green}⏺{reset} Read({bold}e2e/checkout.spec.ts{reset})"),
-            format!("  {dim}⎿  Read 84 lines{reset}"),
+            format!("{green}⏺{reset} 读取({bold}e2e/checkout.spec.ts{reset})"),
+            format!("  {dim}⎿  已读取 84 行{reset}"),
             String::new(),
-            "⏺ The discount is applied after tax in applyCoupon(); the test".into(),
-            "  expects it before. Moving the discount ahead of the tax step.".into(),
+            "⏺ applyCoupon() 目前在税后计算折扣，但测试期望税前计算。".into(),
+            "  我将把折扣步骤移到计税之前。".into(),
             String::new(),
-            format!("{green}⏺{reset} Update({bold}src/cart/applyCoupon.ts{reset})"),
-            format!("  {dim}⎿  Updated with 3 additions and 2 removals{reset}"),
+            format!("{green}⏺{reset} 更新({bold}src/cart/applyCoupon.ts{reset})"),
+            format!("  {dim}⎿  已更新：新增 3 行，删除 2 行{reset}"),
             String::new(),
             format!("{green}⏺{reset} Bash(npm test -- e2e/checkout.spec.ts)"),
-            format!("  {dim}⎿{reset}  {green}✓{reset} 12 passed {dim}(4.1s){reset}"),
+            format!("  {dim}⎿{reset}  {green}✓{reset} 12 项通过 {dim}（4.1 秒）{reset}"),
             String::new(),
-            format!("{orange}✻ Thinking… {dim}(12s · ↓ 1.2k tokens · esc to interrupt){reset}"),
+            format!("{orange}✻ 正在思考… {dim}（12 秒 · ↓ 1.2k 令牌 · 按 Esc 中断）{reset}"),
             String::new(),
             format!("{dim}╭───────────────────────────────────────────────────╮{reset}"),
-            format!("{dim}│{reset} >                                                 {dim}│{reset}"),
+            format!(
+                "{dim}│{reset} >                                                 {dim}│{reset}"
+            ),
             format!("{dim}╰───────────────────────────────────────────────────╯{reset}"),
-            format!("  {dim}? for shortcuts{reset}"),
+            format!("  {dim}? 查看快捷键{reset}"),
         ],
         "codex" => vec![
-            format!("{bold}>_ OpenAI Codex{reset} {dim}(research preview){reset}"),
-            format!("{dim}model: gpt-5-codex   directory: ~/code/ios-app{reset}"),
+            format!("{bold}>_ OpenAI Codex{reset} {dim}（研究预览版）{reset}"),
+            format!("{dim}模型：gpt-5-codex   目录：~/code/ios-app{reset}"),
             String::new(),
-            format!("{bold}›{reset} Add a dark mode toggle to Settings"),
+            format!("{bold}›{reset} 在设置中添加深色模式开关"),
             String::new(),
-            format!("{green}•{reset} Explored SettingsView.swift, AppTheme.swift"),
-            format!("{green}•{reset} Edited SettingsView.swift {green}+42{reset} \x1b[31m-3{reset}"),
-            format!("{green}•{reset} Ran xcodebuild -scheme App build {dim}— succeeded{reset}"),
+            format!("{green}•{reset} 已查看 SettingsView.swift、AppTheme.swift"),
+            format!(
+                "{green}•{reset} 已编辑 SettingsView.swift {green}+42{reset} \x1b[31m-3{reset}"
+            ),
+            format!("{green}•{reset} 已运行 xcodebuild -scheme App build {dim}— 成功{reset}"),
             String::new(),
-            "Added a Toggle bound to @AppStorage(\"darkMode\") and applied".into(),
-            ".preferredColorScheme at the root view.".into(),
+            "已添加绑定到 @AppStorage(\"darkMode\") 的 Toggle，并在根视图上".into(),
+            "应用 .preferredColorScheme。".into(),
             String::new(),
             format!("{bold}›{reset} "),
         ],
@@ -1737,7 +2609,7 @@ fn demo_screen(agent: &str) -> Vec<u8> {
             String::new(),
             format!("{bold}  opencode{reset}  {dim}v0.15{reset}"),
             String::new(),
-            format!("{dim}  Ask anything… {reset}"),
+            format!("{dim}  请输入问题… {reset}"),
         ],
     };
     lines.join("\r\n").into_bytes()
@@ -1747,30 +2619,63 @@ impl Root {
     /// Asks a session's agent to do one of the session actions (commit, open
     /// a pull request, ...): its prompt is typed in.
     /// The Move dialog: a session's work to another machine.
-    pub(super) fn show_move_dialog(&mut self, id: &str, machine: String, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(s) = self.snapshot.sessions.iter().find(|s| s.id == id).cloned() else { return };
+    pub(super) fn show_move_dialog(
+        &mut self,
+        id: &str,
+        machine: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(s) = self.snapshot.sessions.iter().find(|s| s.id == id).cloned() else {
+            return;
+        };
         let engine = self.engine.clone();
         let dialog = cx.new(|cx| super::move_dialog::MoveDialog::new(engine, s, machine, cx));
         self.show_modal(super::root::Modal::Move(dialog.clone()), window, cx);
-        self._subscriptions.push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
     }
 
     /// Hands a session's work to another agent (see fleet::sessions::handoff),
     /// on another machine with `machine`, then shows the new agent's session.
-    pub(super) fn handoff_session(&mut self, id: &str, to: &'static str, machine: Option<String>, keep: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn handoff_session(
+        &mut self,
+        id: &str,
+        to: &'static str,
+        machine: Option<String>,
+        keep: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.handing_off.insert(id.to_string()) {
             return;
         }
         if let Some(m) = &machine {
-            let name = self.snapshot.machines.iter().find(|x| &x.id == m).map(|x| x.name.clone()).unwrap_or_else(|| m.clone());
-            self.notify_user(format!("Moving it to {name}. Activity shows each step."), false, cx);
+            let name = self
+                .snapshot
+                .machines
+                .iter()
+                .find(|x| &x.id == m)
+                .map(|x| x.name.clone())
+                .unwrap_or_else(|| m.clone());
+            self.notify_user(
+                format!("正在将其移至 {name}，可在动态中查看各步骤。"),
+                false,
+                cx,
+            );
         }
         cx.notify();
         let (engine, id) = (self.engine.clone(), id.to_string());
-        let name = crate::fleet::sessions::agent(to).map(|k| k.name).unwrap_or(to);
+        let name = crate::fleet::sessions::agent(to)
+            .map(|k| k.name)
+            .unwrap_or(to);
         let job = engine.runtime().spawn({
             let (engine, id) = (engine.clone(), id.clone());
-            async move { engine.handoff_session(&id, to, keep, machine.as_deref()).await }
+            async move {
+                engine
+                    .handoff_session(&id, to, keep, machine.as_deref())
+                    .await
+            }
         });
         let task = cx.spawn_in(window, async move |this, cx| {
             let result = job.await.unwrap_or_else(|e| Err(e.to_string()));
@@ -1779,13 +2684,24 @@ impl Root {
                 match result {
                     Ok(h) => {
                         let from = match h.source.as_str() {
-                            "transcript" => "the conversation so far",
-                            "terminal" => "what the terminal showed (Muxin can't read this agent's transcript)",
-                            _ => "where the code stands (Muxin found no conversation)",
+                            "transcript" => "目前的对话记录",
+                            "terminal" => "终端显示的内容（KStudio 无法读取此智能体的对话记录）",
+                            _ => "当前代码状态（KStudio 未找到对话记录）",
                         };
                         this.navigate(Route::Session(h.session.id.clone()), window, cx);
-                        let warn = h.warnings.first().map(|w| format!(" {w}")).unwrap_or_default();
-                        this.notify_user(format!("{name} took over, with a note of {from}: {}{warn}", crate::fleet::sessions::handoff::NOTE), !h.warnings.is_empty(), cx);
+                        let warn = h
+                            .warnings
+                            .first()
+                            .map(|w| format!(" {w}"))
+                            .unwrap_or_default();
+                        this.notify_user(
+                            format!(
+                                "{name} 已接手，交接说明包含{from}：{}{warn}",
+                                crate::fleet::sessions::handoff::NOTE
+                            ),
+                            !h.warnings.is_empty(),
+                            cx,
+                        );
                     }
                     Err(e) => this.notify_user(e, true, cx),
                 }
@@ -1795,9 +2711,16 @@ impl Root {
         self.track(task);
     }
 
-    pub(super) fn run_session_action(&mut self, id: &str, action: &'static str, cx: &mut Context<Self>) {
+    pub(super) fn run_session_action(
+        &mut self,
+        id: &str,
+        action: &'static str,
+        cx: &mut Context<Self>,
+    ) {
         let (engine, id) = (self.engine.clone(), id.to_string());
-        let label = crate::fleet::sessions::actions::action(action).map(|a| a.label).unwrap_or(action);
+        let label = crate::fleet::sessions::actions::action(action)
+            .map(|a| a.label)
+            .unwrap_or(action);
         let job = engine.runtime().spawn({
             let engine = engine.clone();
             async move { engine.session_action(&id, action).await }
@@ -1805,7 +2728,11 @@ impl Root {
         let task = cx.spawn(async move |this, cx| {
             let result = job.await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update(cx, |this, cx| match result {
-                Ok(_) => this.notify_user(format!("Asked the agent: {}.", label.to_lowercase()), false, cx),
+                Ok(_) => this.notify_user(
+                    format!("已要求智能体：{}。", label.to_lowercase()),
+                    false,
+                    cx,
+                ),
                 Err(e) => this.notify_user(e, true, cx),
             });
         });
@@ -1816,10 +2743,27 @@ impl Root {
 /// What a session's (or a workspace's) work changed, in a line: its branch,
 /// lines added and removed, and its pull request with its checks (a click
 /// opens it on GitHub). `full` adds files, commits and uncommitted files.
-pub(super) fn git_line(theme: &Theme, key: &str, g: &GitStatus, full: bool) -> gpui::Stateful<gpui::Div> {
+pub(super) fn git_line(
+    theme: &Theme,
+    key: &str,
+    g: &GitStatus,
+    full: bool,
+) -> gpui::Stateful<gpui::Div> {
     let muted = theme.text_placeholder;
-    let small = |text: String, color| div().flex_none().text_size(px(11.5)).text_color(color).child(text);
-    let mut row = div().id(SharedString::from(format!("git-{key}"))).flex().items_center().gap(px(8.)).min_w(px(0.)).overflow_hidden();
+    let small = |text: String, color| {
+        div()
+            .flex_none()
+            .text_size(px(11.5))
+            .text_color(color)
+            .child(text)
+    };
+    let mut row = div()
+        .id(SharedString::from(format!("git-{key}")))
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .min_w(px(0.))
+        .overflow_hidden();
     // The branch (a worktree's, marked so).
     row = row.child(
         div()
@@ -1828,43 +2772,99 @@ pub(super) fn git_line(theme: &Theme, key: &str, g: &GitStatus, full: bool) -> g
             .gap(px(4.))
             .min_w(px(0.))
             .child(icon("git-branch", 12., muted).flex_none())
-            .child(div().min_w(px(0.)).truncate().font_family(mono_font()).text_size(px(11.5)).text_color(theme.text_muted).child(if g.branch.is_empty() { "no branch".to_string() } else { g.branch.clone() })),
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .truncate()
+                    .font_family(mono_font())
+                    .text_size(px(11.5))
+                    .text_color(theme.text_muted)
+                    .child(if g.branch.is_empty() {
+                        "无分支".to_string()
+                    } else {
+                        g.branch.clone()
+                    }),
+            ),
     );
     if g.worktree {
-        row = row.child(kit::pill("worktree", theme.info));
+        row = row.child(kit::pill("工作树", theme.info));
     }
     let changed = g.added > 0 || g.removed > 0;
     if changed {
-        row = row.child(div().flex().flex_none().gap(px(4.)).font_family(mono_font()).text_size(px(11.5)).child(div().text_color(theme.success).child(format!("+{}", g.added))).child(div().text_color(theme.error).child(format!("−{}", g.removed))));
+        row = row.child(
+            div()
+                .flex()
+                .flex_none()
+                .gap(px(4.))
+                .font_family(mono_font())
+                .text_size(px(11.5))
+                .child(
+                    div()
+                        .text_color(theme.success)
+                        .child(format!("+{}", g.added)),
+                )
+                .child(
+                    div()
+                        .text_color(theme.error)
+                        .child(format!("−{}", g.removed)),
+                ),
+        );
     } else if g.files > 0 {
-        row = row.child(small(format!("{} new file{}", g.files, if g.files == 1 { "" } else { "s" }), muted));
+        row = row.child(small(format!("{} 个新文件", g.files), muted));
     } else if !g.on_base() {
-        row = row.child(small("no changes yet".into(), muted));
+        row = row.child(small("尚无更改".into(), muted));
     }
     if full {
         if changed && g.files > 0 {
-            row = row.child(small(format!("in {} file{}", g.files, if g.files == 1 { "" } else { "s" }), muted));
+            row = row.child(small(format!("涉及 {} 个文件", g.files), muted));
         }
         if g.commits > 0 {
-            row = row.child(small(format!("{} commit{}", g.commits, if g.commits == 1 { "" } else { "s" }), muted));
+            row = row.child(small(format!("{} 次提交", g.commits), muted));
         }
         if g.uncommitted > 0 {
-            row = row.child(small(format!("{} uncommitted", g.uncommitted), theme.warning));
+            row = row.child(small(
+                format!("{} 个未提交文件", g.uncommitted),
+                theme.warning,
+            ));
         }
     }
     if let Some(p) = &g.pull {
         let (color, state) = match p.state.as_str() {
-            "merged" => (theme.accent2, " merged"),
-            "closed" => (theme.error, " closed"),
-            "draft" => (muted, " draft"),
+            "merged" => (theme.accent2, " 已合并"),
+            "closed" => (theme.error, " 已关闭"),
+            "draft" => (muted, " 草稿"),
             _ => (theme.success, ""),
         };
         let c = &p.checks;
         let checks = match (c.failed, c.pending, c.total) {
             (0, 0, 0) => None,
-            (f, _, _) if f > 0 => Some(("circle-x", theme.error, if full { format!("{f} failing") } else { f.to_string() })),
-            (_, p, _) if p > 0 => Some(("clock", theme.warning, if full { "checks running".to_string() } else { String::new() })),
-            _ => Some(("circle-check", theme.success, if full { "checks pass".to_string() } else { String::new() })),
+            (f, _, _) if f > 0 => Some((
+                "circle-x",
+                theme.error,
+                if full {
+                    format!("{f} 项检查失败")
+                } else {
+                    f.to_string()
+                },
+            )),
+            (_, p, _) if p > 0 => Some((
+                "clock",
+                theme.warning,
+                if full {
+                    "检查进行中".to_string()
+                } else {
+                    String::new()
+                },
+            )),
+            _ => Some((
+                "circle-check",
+                theme.success,
+                if full {
+                    "检查通过".to_string()
+                } else {
+                    String::new()
+                },
+            )),
         };
         let url = p.url.clone();
         row = row.child(
@@ -1880,9 +2880,34 @@ pub(super) fn git_line(theme: &Theme, key: &str, g: &GitStatus, full: bool) -> g
                 .bg(color.opacity(0.12))
                 .cursor_pointer()
                 .hover(|st| st.bg(color.opacity(0.22)))
-                .child(icon(if p.state == "merged" { "git-merge" } else if p.state == "draft" { "git-pull-request-draft" } else { "git-pull-request" }, 11., color))
-                .child(div().text_size(px(11.)).font_weight(FontWeight::MEDIUM).text_color(color).child(format!("#{}{state}", p.number)))
-                .children(checks.map(|(glyph, color, text)| div().flex().items_center().gap(px(3.)).child(icon(glyph, 11., color)).when(!text.is_empty(), |d| d.child(div().text_size(px(11.)).text_color(color).child(text)))))
+                .child(icon(
+                    if p.state == "merged" {
+                        "git-merge"
+                    } else if p.state == "draft" {
+                        "git-pull-request-draft"
+                    } else {
+                        "git-pull-request"
+                    },
+                    11.,
+                    color,
+                ))
+                .child(
+                    div()
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(color)
+                        .child(format!("#{}{state}", p.number)),
+                )
+                .children(checks.map(|(glyph, color, text)| {
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(3.))
+                        .child(icon(glyph, 11., color))
+                        .when(!text.is_empty(), |d| {
+                            d.child(div().text_size(px(11.)).text_color(color).child(text))
+                        })
+                }))
                 .on_click(move |_, _, cx| cx.open_url(&url)),
         );
     }

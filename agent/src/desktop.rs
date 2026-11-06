@@ -1,8 +1,8 @@
-//! The machine's screen, for Muxen's desktop view: frames out, mouse and
+//! The machine's screen, for KStudio's desktop view: frames out, mouse and
 //! keyboard in. Linux desktops on X11, and Macs (ScreenCaptureKit, see
 //! mac_screen.m).
 //!
-//! A link starts `muxen-agent screen` (on Linux with the desktop session's
+//! A link starts `kstudio-agent screen` (on Linux with the desktop session's
 //! DISPLAY and XAUTHORITY) and relays between it and a link channel:
 //!
 //! ```text
@@ -35,7 +35,7 @@ pub const META: u8 = 24;
 /// Why an app's window can't be shown: it's gone (its window in the app closes too).
 pub const WINDOW_CLOSED: &str = "That window is closed.";
 
-/// `muxen-agent windows`: the apps' windows on this desktop, front first,
+/// `kstudio-agent windows`: the apps' windows on this desktop, front first,
 /// each with the id to show it by (`window:<id>` as the display).
 pub fn windows() -> Value {
     #[cfg(target_os = "linux")]
@@ -50,7 +50,13 @@ pub fn windows() -> Value {
 /// (x, y, w, h): `drags` is asked about a grid of points across its top
 /// `band` (None when it can't say), and neighbouring answers merge.
 #[cfg(any(windows, target_os = "macos"))]
-pub(crate) fn drag_grid(w: i32, h: i32, step: i32, band: i32, mut drags: impl FnMut(i32, i32) -> Option<bool>) -> Option<Vec<[i32; 4]>> {
+pub(crate) fn drag_grid(
+    w: i32,
+    h: i32,
+    step: i32,
+    band: i32,
+    mut drags: impl FnMut(i32, i32) -> Option<bool>,
+) -> Option<Vec<[i32; 4]>> {
     let mut areas: Vec<[i32; 4]> = Vec::new();
     for y in (step / 2..band.min(h)).step_by(step.max(1) as usize) {
         let mut from = None;
@@ -61,7 +67,10 @@ pub(crate) fn drag_grid(w: i32, h: i32, step: i32, band: i32, mut drags: impl Fn
                 (false, Some(start)) => {
                     let (x0, x1) = (start, (x - step / 2).min(w));
                     // Under the same span of the row above: one taller area.
-                    match areas.iter_mut().find(|a| a[0] == x0 && a[2] == x1 - x0 && a[1] + a[3] == y - step / 2) {
+                    match areas
+                        .iter_mut()
+                        .find(|a| a[0] == x0 && a[2] == x1 - x0 && a[1] + a[3] == y - step / 2)
+                    {
                         Some(a) => a[3] += step,
                         None => areas.push([x0, y - step / 2, x1 - x0, step]),
                     }
@@ -77,7 +86,11 @@ pub(crate) fn drag_grid(w: i32, h: i32, step: i32, band: i32, mut drags: impl Fn
 /// Where a window `w`×`h` at (`x`, `y`) goes to stay inside `area` (left,
 /// top, right, bottom): moved left and up just enough, when it fits there.
 #[cfg(any(windows, test))]
-pub(crate) fn kept_inside((left, top, right, bottom): (i32, i32, i32, i32), (x, y): (i32, i32), (w, h): (i32, i32)) -> (i32, i32) {
+pub(crate) fn kept_inside(
+    (left, top, right, bottom): (i32, i32, i32, i32),
+    (x, y): (i32, i32),
+    (w, h): (i32, i32),
+) -> (i32, i32) {
     (x.min(right - w).max(left), y.min(bottom - h).max(top))
 }
 
@@ -87,8 +100,14 @@ mod kept_inside_tests {
     fn moves_a_window_back_onto_its_screen() {
         let screen = (0, 0, 1280, 752);
         // Grown past the right edge: back left just enough; fine as it was: where it was.
-        assert_eq!(super::kept_inside(screen, (700, 60), (1010, 633)), (270, 60));
-        assert_eq!(super::kept_inside(screen, (100, 60), (1010, 633)), (100, 60));
+        assert_eq!(
+            super::kept_inside(screen, (700, 60), (1010, 633)),
+            (270, 60)
+        );
+        assert_eq!(
+            super::kept_inside(screen, (100, 60), (1010, 633)),
+            (100, 60)
+        );
         // Bigger than the screen: its top left stays on it.
         assert_eq!(super::kept_inside(screen, (300, 200), (1500, 900)), (0, 0));
     }
@@ -116,7 +135,11 @@ pub(crate) struct LevelHelp {
 #[cfg(any(target_os = "linux", test))]
 pub(crate) fn level_help(level: u8, shift_held: bool, exact: bool) -> LevelHelp {
     let wants_shift = level & 1 == 1;
-    LevelHelp { lift_shift: exact && shift_held && !wants_shift, press_shift: wants_shift && !shift_held, altgr: level >= 2 }
+    LevelHelp {
+        lift_shift: exact && shift_held && !wants_shift,
+        press_shift: wants_shift && !shift_held,
+        altgr: level >= 2,
+    }
 }
 
 /// How Windows types a "key" event's character.
@@ -136,8 +159,18 @@ pub(crate) enum WinPress {
 /// `scan`: `VkKeyScanExW`'s answer for the character. `dead`: its key waits for
 /// the next one. `shortcut`: Ctrl, Alt or Win is held. `exact`: see `level_help`.
 #[cfg(any(windows, test))]
-pub(crate) fn win_press(scan: i16, dead: bool, shift_held: bool, shortcut: bool, exact: bool) -> WinPress {
-    let char_or_nothing = if shortcut { WinPress::Nothing } else { WinPress::Char };
+pub(crate) fn win_press(
+    scan: i16,
+    dead: bool,
+    shift_held: bool,
+    shortcut: bool,
+    exact: bool,
+) -> WinPress {
+    let char_or_nothing = if shortcut {
+        WinPress::Nothing
+    } else {
+        WinPress::Char
+    };
     // Ctrl and Alt in its high byte are AltGr: no key a shortcut can use, and
     // apps read the Alt in it as a shortcut when they're pressed by hand.
     if scan == -1 || scan as u16 & 0x600 != 0 {
@@ -145,9 +178,17 @@ pub(crate) fn win_press(scan: i16, dead: bool, shift_held: bool, shortcut: bool,
     }
     let (vk, wants_shift) = (scan as u16 & 0xff, scan as u16 & 0x100 != 0);
     if wants_shift == shift_held || (shift_held && !exact) {
-        return if dead && !shortcut { WinPress::Char } else { WinPress::Key(vk) };
+        return if dead && !shortcut {
+            WinPress::Char
+        } else {
+            WinPress::Key(vk)
+        };
     }
-    if shortcut { WinPress::Tap(vk, wants_shift) } else { WinPress::Char }
+    if shortcut {
+        WinPress::Tap(vk, wants_shift)
+    } else {
+        WinPress::Char
+    }
 }
 
 #[cfg(test)]
@@ -160,13 +201,27 @@ mod key_tests {
             assert_eq!(typed_char(c as u32), Some(c as u16), "{c}");
         }
         // Letters are keys, Shift comes on its own. So are space and named keys.
-        for sym in ['a' as u32, 'z' as u32, 0x20, 0x7f, 0xa0, 0xff0d, 0xffe1, 0xffbe, 0x0100_0451] {
+        for sym in [
+            'a' as u32,
+            'z' as u32,
+            0x20,
+            0x7f,
+            0xa0,
+            0xff0d,
+            0xffe1,
+            0xffbe,
+            0x0100_0451,
+        ] {
             assert_eq!(typed_char(sym), None, "{sym:#x}");
         }
     }
 
     fn help(lift_shift: bool, press_shift: bool, altgr: bool) -> LevelHelp {
-        LevelHelp { lift_shift, press_shift, altgr }
+        LevelHelp {
+            lift_shift,
+            press_shift,
+            altgr,
+        }
     }
 
     #[test]
@@ -186,7 +241,7 @@ mod key_tests {
 
     #[test]
     fn levels_on_x11_with_the_key_as_what_counts() {
-        // `muxin desktop input` "shift+2", an iPad's Shift+2: Shift and that key.
+        // `kstudio desktop input` "shift+2", an iPad's Shift+2: Shift and that key.
         assert_eq!(level_help(0, true, false), LevelHelp::default());
         assert_eq!(level_help(1, true, false), LevelHelp::default());
         // "@" by itself, or an older app, which lets go of Shift first.
@@ -201,10 +256,19 @@ mod key_tests {
     #[test]
     fn windows_presses_the_key_when_shift_already_matches() {
         // US Mac's Shift+2 on a US machine, and a plain 2: real keys, held and repeating.
-        assert_eq!(win_press(SHIFT | VK_2, false, true, false, true), WinPress::Key(0x32));
-        assert_eq!(win_press(VK_2, false, false, false, true), WinPress::Key(0x32));
+        assert_eq!(
+            win_press(SHIFT | VK_2, false, true, false, true),
+            WinPress::Key(0x32)
+        );
+        assert_eq!(
+            win_press(VK_2, false, false, false, true),
+            WinPress::Key(0x32)
+        );
         // Ctrl+Shift+2 there.
-        assert_eq!(win_press(SHIFT | VK_2, false, true, true, true), WinPress::Key(0x32));
+        assert_eq!(
+            win_press(SHIFT | VK_2, false, true, true, true),
+            WinPress::Key(0x32)
+        );
     }
 
     #[test]
@@ -212,9 +276,15 @@ mod key_tests {
         // German Mac's Shift+7 (`/`) on a US machine: Shift's down, the key wants it up.
         assert_eq!(win_press(0xbf, false, true, false, true), WinPress::Char);
         // A German Mac's `#`, no Shift there, on a US machine.
-        assert_eq!(win_press(SHIFT | 0x33, false, false, false, true), WinPress::Char);
+        assert_eq!(
+            win_press(SHIFT | 0x33, false, false, false, true),
+            WinPress::Char
+        );
         // US Mac's Shift+2 (`@`) on a German machine: AltGr+Q.
-        assert_eq!(win_press(ALTGR | 0x51, false, true, false, true), WinPress::Char);
+        assert_eq!(
+            win_press(ALTGR | 0x51, false, true, false, true),
+            WinPress::Char
+        );
         // Not on this keyboard, and a key that waits for the next one (German `^`).
         assert_eq!(win_press(-1, false, true, false, true), WinPress::Char);
         assert_eq!(win_press(0xdc, true, false, false, true), WinPress::Char);
@@ -223,23 +293,44 @@ mod key_tests {
     #[test]
     fn windows_shortcuts_stay_keys_with_shift_corrected_just_for_them() {
         // German Mac's Ctrl+Shift+7 on a US machine is Ctrl+/.
-        assert_eq!(win_press(0xbf, false, true, true, true), WinPress::Tap(0xbf, false));
+        assert_eq!(
+            win_press(0xbf, false, true, true, true),
+            WinPress::Tap(0xbf, false)
+        );
         // A German Mac's Ctrl+# on a US machine is Ctrl+Shift+3.
-        assert_eq!(win_press(SHIFT | 0x33, false, false, true, true), WinPress::Tap(0x33, true));
+        assert_eq!(
+            win_press(SHIFT | 0x33, false, false, true, true),
+            WinPress::Tap(0x33, true)
+        );
         // A dead key isn't waiting when it's a shortcut.
-        assert_eq!(win_press(0xdc, true, false, true, true), WinPress::Key(0xdc));
+        assert_eq!(
+            win_press(0xdc, true, false, true, true),
+            WinPress::Key(0xdc)
+        );
         // No key to use: nothing, rather than typing `@` over a shortcut.
-        assert_eq!(win_press(ALTGR | 0x51, false, true, true, true), WinPress::Nothing);
+        assert_eq!(
+            win_press(ALTGR | 0x51, false, true, true, true),
+            WinPress::Nothing
+        );
         assert_eq!(win_press(-1, false, false, true, true), WinPress::Nothing);
     }
 
     #[test]
     fn windows_keeps_shift_and_a_key_when_the_key_is_what_counts() {
-        // `muxin desktop input` "shift+2": Shift and that key, whatever it types.
-        assert_eq!(win_press(VK_2, false, true, false, false), WinPress::Key(0x32));
+        // `kstudio desktop input` "shift+2": Shift and that key, whatever it types.
+        assert_eq!(
+            win_press(VK_2, false, true, false, false),
+            WinPress::Key(0x32)
+        );
         // "@" by itself, or an older app, which lets go of Shift first.
-        assert_eq!(win_press(SHIFT | VK_2, false, false, false, false), WinPress::Char);
-        assert_eq!(win_press(SHIFT | VK_2, false, false, true, false), WinPress::Tap(0x32, true));
+        assert_eq!(
+            win_press(SHIFT | VK_2, false, false, false, false),
+            WinPress::Char
+        );
+        assert_eq!(
+            win_press(SHIFT | VK_2, false, false, true, false),
+            WinPress::Tap(0x32, true)
+        );
     }
 }
 
@@ -282,7 +373,10 @@ mod drag_tests {
     #[test]
     fn merges_a_title_bar_into_areas() {
         // A 100×40 window whose top 20 drags, but for a button at x 60..80.
-        let areas = super::drag_grid(100, 40, 10, 40, |x, y| Some(y < 20 && !(60..80).contains(&x))).unwrap();
+        let areas = super::drag_grid(100, 40, 10, 40, |x, y| {
+            Some(y < 20 && !(60..80).contains(&x))
+        })
+        .unwrap();
         assert_eq!(areas, vec![[0, 0, 60, 20], [80, 0, 20, 20]]);
         // An app that doesn't answer: no areas at all, rather than wrong ones.
         assert_eq!(super::drag_grid(100, 40, 10, 40, |_, _| None), None);
@@ -327,17 +421,28 @@ pub fn session_env() -> Option<Vec<(String, String)>> {
     let entries = std::fs::read_dir("/proc").ok()?;
     for entry in entries.flatten() {
         let path = entry.path();
-        if !path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.chars().all(|c| c.is_ascii_digit())) {
+        if !path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
+        {
             continue;
         }
         use std::os::unix::fs::MetadataExt;
         if std::fs::metadata(&path).map(|m| m.uid()).ok() != Some(uid) {
             continue;
         }
-        let Ok(raw) = std::fs::read(path.join("environ")) else { continue };
+        let Ok(raw) = std::fs::read(path.join("environ")) else {
+            continue;
+        };
         let vars: Vec<(String, String)> = raw
             .split(|b| *b == 0)
-            .filter_map(|kv| std::str::from_utf8(kv).ok()?.split_once('=').map(|(k, v)| (k.to_string(), v.to_string())))
+            .filter_map(|kv| {
+                std::str::from_utf8(kv)
+                    .ok()?
+                    .split_once('=')
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+            })
             .filter(|(k, _)| k == "DISPLAY" || k == "XAUTHORITY")
             .collect();
         if vars.iter().any(|(k, v)| k == "DISPLAY" && !v.is_empty()) {
@@ -346,7 +451,12 @@ pub fn session_env() -> Option<Vec<(String, String)>> {
     }
     let home = std::env::var("HOME").map(PathBuf::from).ok()?;
     let auth = home.join(".Xauthority");
-    auth.exists().then(|| vec![("DISPLAY".into(), ":0".into()), ("XAUTHORITY".into(), auth.display().to_string())])
+    auth.exists().then(|| {
+        vec![
+            ("DISPLAY".into(), ":0".into()),
+            ("XAUTHORITY".into(), auth.display().to_string()),
+        ]
+    })
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -375,9 +485,15 @@ pub fn no_session() -> Option<String> {
         if pw.is_null() || (*pw).pw_name.is_null() {
             return format!("user {uid}");
         }
-        std::ffi::CStr::from_ptr((*pw).pw_name).to_string_lossy().into_owned()
+        std::ffi::CStr::from_ptr((*pw).pw_name)
+            .to_string_lossy()
+            .into_owned()
     };
-    Some(format!("{} is using this Mac's screen, not {}. Muxin shows the screen of the account it connects as.", name(owner), name(me)))
+    Some(format!(
+        "{} is using this Mac's screen, not {}. KStudio shows the screen of the account it connects as.",
+        name(owner),
+        name(me)
+    ))
 }
 
 #[cfg(windows)]
@@ -394,15 +510,26 @@ pub fn no_session() -> Option<String> {
     None
 }
 
-/// `muxen-agent screen [fps] [quality] [max_width] [tiles|frames] [display]`:
+/// `kstudio-agent screen [fps] [quality] [max_width] [tiles|frames] [display]`:
 /// streams a screen on stdout and applies input from stdin until either
 /// closes. `display` is one from `displays` (see displays.rs); without it, the
 /// whole desktop (Linux) or the main display (a Mac).
 pub fn run(args: &[String]) -> i32 {
-    let num = |i: usize, default: u32| args.get(i).and_then(|a| a.parse::<u32>().ok()).unwrap_or(default);
-    let (fps, quality, max_width) = (num(0, 30).clamp(1, 60), num(1, 75).clamp(20, 95), num(2, 1920).max(320));
+    let num = |i: usize, default: u32| {
+        args.get(i)
+            .and_then(|a| a.parse::<u32>().ok())
+            .unwrap_or(default)
+    };
+    let (fps, quality, max_width) = (
+        num(0, 30).clamp(1, 60),
+        num(1, 75).clamp(20, 95),
+        num(2, 1920).max(320),
+    );
     let tiles = args.get(3).map(String::as_str) == Some("tiles");
-    let display = args.get(4).map(String::as_str).filter(|d| !d.is_empty() && *d != "main");
+    let display = args
+        .get(4)
+        .map(String::as_str)
+        .filter(|d| !d.is_empty() && *d != "main");
     #[cfg(target_os = "linux")]
     {
         match x11::X11::open(display) {
@@ -421,7 +548,12 @@ pub fn run(args: &[String]) -> i32 {
         let id = match display.map(|d| d.parse::<u32>()) {
             None => 0,
             Some(Ok(id)) => id,
-            Some(Err(_)) => return refused(format!("No display called {}.", display.unwrap_or_default())),
+            Some(Err(_)) => {
+                return refused(format!(
+                    "No display called {}.",
+                    display.unwrap_or_default()
+                ));
+            }
         };
         match mac::Mac::open(fps, max_width, id) {
             Ok(screen) => stream(screen, fps, quality as u8, max_width, tiles),
@@ -440,7 +572,11 @@ pub fn run(args: &[String]) -> i32 {
 fn hello(value: &Value) {
     use std::io::Write;
     let mut out = std::io::stdout().lock();
-    let _ = crate::proto::write_frame(&mut out, HELLO, &serde_json::to_vec(value).unwrap_or_default());
+    let _ = crate::proto::write_frame(
+        &mut out,
+        HELLO,
+        &serde_json::to_vec(value).unwrap_or_default(),
+    );
     let _ = out.flush();
 }
 
@@ -493,8 +629,17 @@ mod frames {
 
     impl Scaler {
         pub fn new(sw: usize, sh: usize, fw: usize, fh: usize) -> Scaler {
-            let edges = |src: usize, out: usize| (0..=out).map(|i| (i * src / out).min(src)).collect::<Vec<_>>();
-            Scaler { sw, fw, xs: edges(sw, fw), ys: edges(sh, fh) }
+            let edges = |src: usize, out: usize| {
+                (0..=out)
+                    .map(|i| (i * src / out).min(src))
+                    .collect::<Vec<_>>()
+            };
+            Scaler {
+                sw,
+                fw,
+                xs: edges(sw, fw),
+                ys: edges(sh, fh),
+            }
         }
 
         /// Frame rows `y0..y1` from the screen into `out` (BGRA, `fw * 4` a row).
@@ -542,14 +687,24 @@ mod frames {
         pub jpeg: Vec<u8>,
     }
 
-    pub fn encode(buf: &[u8], stride: usize, x: usize, y: usize, w: usize, h: usize, quality: u8) -> Option<Vec<u8>> {
+    pub fn encode(
+        buf: &[u8],
+        stride: usize,
+        x: usize,
+        y: usize,
+        w: usize,
+        h: usize,
+        quality: u8,
+    ) -> Option<Vec<u8>> {
         let mut rect = Vec::with_capacity(w * h * 4);
         for row in y..y + h {
             let o = row * stride + x * 4;
             rect.extend_from_slice(&buf[o..o + w * 4]);
         }
         let mut jpeg = Vec::with_capacity(w * h / 4);
-        jpeg_encoder::Encoder::new(&mut jpeg, quality).encode(&rect, w as u16, h as u16, jpeg_encoder::ColorType::Bgra).ok()?;
+        jpeg_encoder::Encoder::new(&mut jpeg, quality)
+            .encode(&rect, w as u16, h as u16, jpeg_encoder::ColorType::Bgra)
+            .ok()?;
         Some(jpeg)
     }
 
@@ -589,7 +744,6 @@ fn stream(mut screen: impl Screen, fps: u32, quality: u8, max_width: u32, tiles:
 
     use frames::{Patch, Scaler, TILE, encode};
 
-
     let (mut sw, mut sh) = screen.size();
     let frame_size = |sw: usize, sh: usize, max_frame: usize| {
         let fw = (max_width as usize).min(max_frame).min(sw).max(1);
@@ -597,12 +751,20 @@ fn stream(mut screen: impl Screen, fps: u32, quality: u8, max_width: u32, tiles:
     };
     let (mut fw, mut fh) = frame_size(sw, sh, screen.max_frame());
     let mut info = screen.info();
-    for (k, v) in [("width", fw), ("height", fh), ("screen_width", sw), ("screen_height", sh)] {
+    for (k, v) in [
+        ("width", fw),
+        ("height", fh),
+        ("screen_width", sw),
+        ("screen_height", sh),
+    ] {
         info.insert(k.into(), v.into());
     }
     hello(&Value::Object(info));
     let mut scaler = Scaler::new(sw, sh, fw, fh);
-    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 16);
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4)
+        .clamp(1, 16);
 
     let (tx, rx) = mpsc::channel::<Value>();
     std::thread::spawn(move || {
@@ -664,7 +826,14 @@ fn stream(mut screen: impl Screen, fps: u32, quality: u8, max_width: u32, tiles:
                     }
                 }
             }
-            if crate::proto::write_frame(&mut stdout, META, &serde_json::to_vec(&meta).unwrap_or_default()).and_then(|_| stdout.flush()).is_err() {
+            if crate::proto::write_frame(
+                &mut stdout,
+                META,
+                &serde_json::to_vec(&meta).unwrap_or_default(),
+            )
+            .and_then(|_| stdout.flush())
+            .is_err()
+            {
                 break 0;
             }
         }
@@ -675,7 +844,16 @@ fn stream(mut screen: impl Screen, fps: u32, quality: u8, max_width: u32, tiles:
             Some(Some(src)) => Some(src),
         };
         let Some(src) = src else {
-            if refine && !send_sharp(&mut stdout, prev.as_deref(), (fw, fh), &mut soft, changed_at, workers) {
+            if refine
+                && !send_sharp(
+                    &mut stdout,
+                    prev.as_deref(),
+                    (fw, fh),
+                    &mut soft,
+                    changed_at,
+                    workers,
+                )
+            {
                 break 0;
             }
             continue;
@@ -717,8 +895,15 @@ fn stream(mut screen: impl Screen, fps: u32, quality: u8, max_width: u32, tiles:
                                 tx += TILE;
                             }
                             let w = tx.min(fw) - start;
-                            if let Some(jpeg) = encode(out, fw * 4, start, ty - y0, w, th, quality) {
-                                found.push(Patch { x: start as u16, y: ty as u16, w: w as u16, h: th as u16, jpeg });
+                            if let Some(jpeg) = encode(out, fw * 4, start, ty - y0, w, th, quality)
+                            {
+                                found.push(Patch {
+                                    x: start as u16,
+                                    y: ty as u16,
+                                    w: w as u16,
+                                    h: th as u16,
+                                    jpeg,
+                                });
                             }
                         }
                         ty += th;
@@ -726,10 +911,22 @@ fn stream(mut screen: impl Screen, fps: u32, quality: u8, max_width: u32, tiles:
                     found
                 }));
             }
-            handles.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect()
+            handles
+                .into_iter()
+                .flat_map(|h| h.join().unwrap_or_default())
+                .collect()
         });
         if patches.is_empty() {
-            if refine && !send_sharp(&mut stdout, prev.as_deref(), (fw, fh), &mut soft, changed_at, workers) {
+            if refine
+                && !send_sharp(
+                    &mut stdout,
+                    prev.as_deref(),
+                    (fw, fh),
+                    &mut soft,
+                    changed_at,
+                    workers,
+                )
+            {
                 break 0;
             }
             continue;
@@ -749,7 +946,9 @@ fn stream(mut screen: impl Screen, fps: u32, quality: u8, max_width: u32, tiles:
             }
             crate::proto::write_frame(&mut stdout, TILES, &tiles_message(fw, fh, &patches))
         } else {
-            let Some(jpeg) = encode(&cur, fw * 4, 0, 0, fw, fh, quality) else { continue };
+            let Some(jpeg) = encode(&cur, fw * 4, 0, 0, fw, fh, quality) else {
+                continue;
+            };
             let mut msg = Vec::with_capacity(4 + jpeg.len());
             msg.extend((fw as u16).to_be_bytes());
             msg.extend((fh as u16).to_be_bytes());
@@ -803,11 +1002,24 @@ fn tiles_message(fw: usize, fh: usize, patches: &[frames::Patch]) -> Vec<u8> {
 
 /// Once the picture has been still a moment, the tiles last sent soft go
 /// again sharp. False when the app is gone.
-fn send_sharp(out: &mut impl std::io::Write, frame: Option<&[u8]>, (fw, fh): (usize, usize), soft: &mut [bool], changed_at: std::time::Instant, workers: usize) -> bool {
+fn send_sharp(
+    out: &mut impl std::io::Write,
+    frame: Option<&[u8]>,
+    (fw, fh): (usize, usize),
+    soft: &mut [bool],
+    changed_at: std::time::Instant,
+    workers: usize,
+) -> bool {
     use frames::{Patch, TILE, encode};
-    let Some(frame) = frame.filter(|_| changed_at.elapsed() >= std::time::Duration::from_millis(300) && soft.iter().any(|s| *s)) else { return true };
+    let Some(frame) = frame.filter(|_| {
+        changed_at.elapsed() >= std::time::Duration::from_millis(300) && soft.iter().any(|s| *s)
+    }) else {
+        return true;
+    };
     let cols = fw.div_ceil(TILE);
-    let rows: Vec<usize> = (0..fh.div_ceil(TILE)).filter(|ty| soft[ty * cols..(ty + 1) * cols].iter().any(|s| *s)).collect();
+    let rows: Vec<usize> = (0..fh.div_ceil(TILE))
+        .filter(|ty| soft[ty * cols..(ty + 1) * cols].iter().any(|s| *s))
+        .collect();
     let soft_ref = &*soft;
     let patches: Vec<Patch> = std::thread::scope(|s| {
         let handles: Vec<_> = rows
@@ -829,7 +1041,13 @@ fn send_sharp(out: &mut impl std::io::Write, frame: Option<&[u8]>, (fw, fh): (us
                             }
                             let (x, w) = (start * TILE, (tx * TILE).min(fw) - start * TILE);
                             if let Some(jpeg) = encode(frame, fw * 4, x, y, w, h, SHARP) {
-                                found.push(Patch { x: x as u16, y: y as u16, w: w as u16, h: h as u16, jpeg });
+                                found.push(Patch {
+                                    x: x as u16,
+                                    y: y as u16,
+                                    w: w as u16,
+                                    h: h as u16,
+                                    jpeg,
+                                });
                             }
                         }
                     }
@@ -837,10 +1055,16 @@ fn send_sharp(out: &mut impl std::io::Write, frame: Option<&[u8]>, (fw, fh): (us
                 })
             })
             .collect();
-        handles.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect()
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().unwrap_or_default())
+            .collect()
     });
     soft.fill(false);
-    patches.is_empty() || crate::proto::write_frame(out, TILES, &tiles_message(fw, fh, &patches)).and_then(|_| out.flush()).is_ok()
+    patches.is_empty()
+        || crate::proto::write_frame(out, TILES, &tiles_message(fw, fh, &patches))
+            .and_then(|_| out.flush())
+            .is_ok()
 }
 
 /// The quality what was sent soft is sent again at (with full colour detail).
@@ -855,7 +1079,8 @@ mod x11 {
     use x11rb::protocol::composite::ConnectionExt as _;
     use x11rb::protocol::xfixes::ConnectionExt as _;
     use x11rb::protocol::xproto::{
-        AtomEnum, BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, ClientMessageEvent, ConfigureWindowAux, ConnectionExt as _, EventMask, ImageFormat, KEY_PRESS_EVENT, KEY_RELEASE_EVENT,
+        AtomEnum, BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, ClientMessageEvent, ConfigureWindowAux,
+        ConnectionExt as _, EventMask, ImageFormat, KEY_PRESS_EVENT, KEY_RELEASE_EVENT,
         MOTION_NOTIFY_EVENT, MapState,
     };
     use x11rb::protocol::xtest::ConnectionExt as _;
@@ -919,9 +1144,25 @@ mod x11 {
 
     /// How much the desktop scales things up: its `Xft.dpi` (192 at 200%) over 96.
     fn desktop_scale(conn: &RustConnection, root: u32) -> f64 {
-        let resources = conn.get_property(false, root, AtomEnum::RESOURCE_MANAGER, AtomEnum::STRING, 0, 1 << 16).ok().and_then(|c| c.reply().ok());
-        let text = resources.map(|r| String::from_utf8_lossy(&r.value).into_owned()).unwrap_or_default();
-        text.lines().find_map(|l| l.strip_prefix("Xft.dpi:")).and_then(|v| v.trim().parse::<f64>().ok()).filter(|d| *d > 0.).map_or(1., |dpi| dpi / 96.)
+        let resources = conn
+            .get_property(
+                false,
+                root,
+                AtomEnum::RESOURCE_MANAGER,
+                AtomEnum::STRING,
+                0,
+                1 << 16,
+            )
+            .ok()
+            .and_then(|c| c.reply().ok());
+        let text = resources
+            .map(|r| String::from_utf8_lossy(&r.value).into_owned())
+            .unwrap_or_default();
+        text.lines()
+            .find_map(|l| l.strip_prefix("Xft.dpi:"))
+            .and_then(|v| v.trim().parse::<f64>().ok())
+            .filter(|d| *d > 0.)
+            .map_or(1., |dpi| dpi / 96.)
     }
 
     /// The window manager's atoms window mode reads and sends.
@@ -963,8 +1204,16 @@ mod x11 {
             b"_NET_FRAME_EXTENTS",
             b"_GTK_FRAME_EXTENTS",
         ];
-        let cookies = names.iter().map(|n| conn.intern_atom(false, n)).collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
-        let a = cookies.into_iter().map(|c| c.reply().map(|r| r.atom)).collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
+        let cookies = names
+            .iter()
+            .map(|n| conn.intern_atom(false, n))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        let a = cookies
+            .into_iter()
+            .map(|c| c.reply().map(|r| r.atom))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
         Ok(Atoms {
             stacking: a[0],
             clients: a[1],
@@ -987,35 +1236,64 @@ mod x11 {
 
     /// A window's property, as 32-bit values (empty when it hasn't one).
     fn prop32(conn: &RustConnection, window: u32, atom: u32) -> Vec<u32> {
-        conn.get_property(false, window, atom, AtomEnum::ANY, 0, 4096).ok().and_then(|c| c.reply().ok()).and_then(|r| r.value32().map(|v| v.collect())).unwrap_or_default()
+        conn.get_property(false, window, atom, AtomEnum::ANY, 0, 4096)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .and_then(|r| r.value32().map(|v| v.collect()))
+            .unwrap_or_default()
     }
 
     fn title_of(conn: &RustConnection, a: &Atoms, window: u32) -> String {
         let text = |atom: u32, kind: u32| {
-            let r = conn.get_property(false, window, atom, kind, 0, 1024).ok()?.reply().ok()?;
+            let r = conn
+                .get_property(false, window, atom, kind, 0, 1024)
+                .ok()?
+                .reply()
+                .ok()?;
             Some(String::from_utf8_lossy(&r.value).into_owned()).filter(|t| !t.is_empty())
         };
-        text(a.name, a.utf8).or_else(|| text(AtomEnum::WM_NAME.into(), AtomEnum::STRING.into())).unwrap_or_default()
+        text(a.name, a.utf8)
+            .or_else(|| text(AtomEnum::WM_NAME.into(), AtomEnum::STRING.into()))
+            .unwrap_or_default()
     }
 
     /// The name of the program a window belongs to ("firefox"): its
     /// executable's (its `comm` stops at 15 characters, and some programs,
     /// like Chrome, rewrite their command line).
     fn program_of(conn: &RustConnection, a: &Atoms, window: u32) -> String {
-        let Some(pid) = prop32(conn, window, a.pid).first().copied() else { return String::new() };
-        let named = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).filter(|n| !n.is_empty());
+        let Some(pid) = prop32(conn, window, a.pid).first().copied() else {
+            return String::new();
+        };
+        let named = |p: &std::path::Path| {
+            p.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .filter(|n| !n.is_empty())
+        };
         std::fs::read_link(format!("/proc/{pid}/exe"))
             .ok()
             .and_then(|p| named(&p))
-            .or_else(|| std::fs::read_to_string(format!("/proc/{pid}/comm")).ok().map(|c| c.trim().to_string()))
+            .or_else(|| {
+                std::fs::read_to_string(format!("/proc/{pid}/comm"))
+                    .ok()
+                    .map(|c| c.trim().to_string())
+            })
             .unwrap_or_default()
     }
 
     /// Where a window shows on the desktop, its window manager's frame
     /// included (and a GTK window's shadow left out); the frame's sizes; and
     /// what's added around the client in all.
-    fn bounds(conn: &RustConnection, a: &Atoms, window: u32, root: u32) -> Option<((i16, i16, usize, usize), [i32; 4], [i32; 4])> {
-        let at = conn.translate_coordinates(window, root, 0, 0).ok()?.reply().ok()?;
+    fn bounds(
+        conn: &RustConnection,
+        a: &Atoms,
+        window: u32,
+        root: u32,
+    ) -> Option<((i16, i16, usize, usize), [i32; 4], [i32; 4])> {
+        let at = conn
+            .translate_coordinates(window, root, 0, 0)
+            .ok()?
+            .reply()
+            .ok()?;
         let g = conn.get_geometry(window).ok()?.reply().ok()?;
         let four = |atom: u32| {
             let v = prop32(conn, window, atom);
@@ -1024,7 +1302,10 @@ mod x11 {
         let (frame, gtk) = (four(a.extents), four(a.gtk_extents));
         let added: [i32; 4] = std::array::from_fn(|i| frame[i] - gtk[i]);
         let (x, y) = (at.dst_x as i32 - added[0], at.dst_y as i32 - added[2]);
-        let (w, h) = (g.width as i32 + added[0] + added[1], g.height as i32 + added[2] + added[3]);
+        let (w, h) = (
+            g.width as i32 + added[0] + added[1],
+            g.height as i32 + added[2] + added[3],
+        );
         (w > 0 && h > 0).then_some(((x as i16, y as i16, w as usize, h as usize), frame, added))
     }
 
@@ -1048,7 +1329,8 @@ mod x11 {
         }
         // One that says it's an app's window needs no title (Ghostty's is
         // blank until its shell names it); one that doesn't say, does.
-        !prop32(conn, window, a.state).contains(&a.skip_taskbar) && (!kinds.is_empty() || !title_of(conn, a, window).trim().is_empty())
+        !prop32(conn, window, a.state).contains(&a.skip_taskbar)
+            && (!kinds.is_empty() || !title_of(conn, a, window).trim().is_empty())
     }
 
     /// What to call a window: its title, or its program's name while it has none.
@@ -1060,7 +1342,7 @@ mod x11 {
         }
     }
 
-    /// `muxen-agent windows` on Linux: the apps' windows its window manager
+    /// `kstudio-agent windows` on Linux: the apps' windows its window manager
     /// lists, front first.
     pub fn windows() -> Value {
         let Ok((conn, n)) = x11rb::connect(None) else {
@@ -1104,26 +1386,51 @@ mod x11 {
     fn activate(conn: &RustConnection, root: u32, a: &Atoms, window: u32) {
         // Source 2: a pager, which window managers obey without question.
         let event = ClientMessageEvent::new(32, window, a.active, [2u32, 0, 0, 0, 0]);
-        let _ = conn.send_event(false, root, EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY, event);
+        let _ = conn.send_event(
+            false,
+            root,
+            EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+            event,
+        );
         let _ = conn.flush();
     }
 
     /// Whether the window is the active one, or one of its dialogs is.
     fn in_front(conn: &RustConnection, root: u32, a: &Atoms, window: u32) -> bool {
-        let Some(active) = prop32(conn, root, a.active).first().copied() else { return false };
-        active == window || prop32(conn, active, AtomEnum::WM_TRANSIENT_FOR.into()).first() == Some(&window)
+        let Some(active) = prop32(conn, root, a.active).first().copied() else {
+            return false;
+        };
+        active == window
+            || prop32(conn, active, AtomEnum::WM_TRANSIENT_FOR.into()).first() == Some(&window)
     }
 
     /// Whether another window lies over part of `rect` (menus and tooltips,
     /// which aren't managed, don't count).
-    fn covered(conn: &RustConnection, root: u32, frame: u32, (x, y, w, h): (i16, i16, usize, usize)) -> bool {
-        let Some(tree) = conn.query_tree(root).ok().and_then(|c| c.reply().ok()) else { return false };
-        let Some(at) = tree.children.iter().position(|c| *c == frame) else { return false };
+    fn covered(
+        conn: &RustConnection,
+        root: u32,
+        frame: u32,
+        (x, y, w, h): (i16, i16, usize, usize),
+    ) -> bool {
+        let Some(tree) = conn.query_tree(root).ok().and_then(|c| c.reply().ok()) else {
+            return false;
+        };
+        let Some(at) = tree.children.iter().position(|c| *c == frame) else {
+            return false;
+        };
         let above = &tree.children[at + 1..];
-        let attrs: Vec<_> = above.iter().map(|c| conn.get_window_attributes(*c).ok()).collect();
+        let attrs: Vec<_> = above
+            .iter()
+            .map(|c| conn.get_window_attributes(*c).ok())
+            .collect();
         let geoms: Vec<_> = above.iter().map(|c| conn.get_geometry(*c).ok()).collect();
         attrs.into_iter().zip(geoms).any(|(a, g)| {
-            let (Some(a), Some(g)) = (a.and_then(|c| c.reply().ok()), g.and_then(|c| c.reply().ok())) else { return false };
+            let (Some(a), Some(g)) = (
+                a.and_then(|c| c.reply().ok()),
+                g.and_then(|c| c.reply().ok()),
+            ) else {
+                return false;
+            };
             let (gx, gy, gw, gh) = (g.x as i32, g.y as i32, g.width as i32, g.height as i32);
             a.map_state == MapState::VIEWABLE
                 && !a.override_redirect
@@ -1135,20 +1442,33 @@ mod x11 {
     }
 
     /// The shape of the pointer, when it's over `rect` (see win_screen.rs's `pointer_over`).
-    fn pointer_over(conn: &RustConnection, root: u32, (x, y, w, h): (i16, i16, usize, usize)) -> Option<&'static str> {
+    fn pointer_over(
+        conn: &RustConnection,
+        root: u32,
+        (x, y, w, h): (i16, i16, usize, usize),
+    ) -> Option<&'static str> {
         let p = conn.query_pointer(root).ok()?.reply().ok()?;
         let (px, py) = (p.root_x as i32, p.root_y as i32);
-        if px < x as i32 || py < y as i32 || px >= x as i32 + w as i32 || py >= y as i32 + h as i32 {
+        if px < x as i32 || py < y as i32 || px >= x as i32 + w as i32 || py >= y as i32 + h as i32
+        {
             return None;
         }
         let cursor = conn.xfixes_get_cursor_image_and_name().ok()?.reply().ok()?;
         Some(match String::from_utf8_lossy(&cursor.name).as_ref() {
             "xterm" | "text" | "ibeam" => "text",
             "hand1" | "hand2" | "pointer" | "pointing_hand" => "hand",
-            "sb_h_double_arrow" | "h_double_arrow" | "ew-resize" | "col-resize" | "left_side" | "right_side" | "e-resize" | "w-resize" => "ew",
-            "sb_v_double_arrow" | "v_double_arrow" | "ns-resize" | "row-resize" | "top_side" | "bottom_side" | "n-resize" | "s-resize" => "ns",
-            "bottom_right_corner" | "top_left_corner" | "nwse-resize" | "se-resize" | "nw-resize" | "size_fdiag" => "nwse",
-            "bottom_left_corner" | "top_right_corner" | "nesw-resize" | "sw-resize" | "ne-resize" | "size_bdiag" => "nesw",
+            "sb_h_double_arrow" | "h_double_arrow" | "ew-resize" | "col-resize" | "left_side"
+            | "right_side" | "e-resize" | "w-resize" => "ew",
+            "sb_v_double_arrow" | "v_double_arrow" | "ns-resize" | "row-resize" | "top_side"
+            | "bottom_side" | "n-resize" | "s-resize" => "ns",
+            "bottom_right_corner"
+            | "top_left_corner"
+            | "nwse-resize"
+            | "se-resize"
+            | "nw-resize"
+            | "size_fdiag" => "nwse",
+            "bottom_left_corner" | "top_right_corner" | "nesw-resize" | "sw-resize"
+            | "ne-resize" | "size_bdiag" => "nesw",
             "fleur" | "move" | "all-scroll" | "grabbing" | "dnd-move" => "move",
             "not-allowed" | "crossed_circle" | "no-drop" | "forbidden" => "no",
             "crosshair" | "cross" | "tcross" => "crosshair",
@@ -1184,7 +1504,11 @@ mod x11 {
         /// A key's columns are its levels 0 and 1, a second layout's two, then levels 2 and 3.
         fn from_mapping(min: u8, per: usize, syms: &[u32]) -> Self {
             let mut typing = Typing::default();
-            let keys: Vec<(u8, &[u32])> = syms.chunks(per.max(1)).enumerate().map(|(i, syms)| (min.saturating_add(i as u8), syms)).collect();
+            let keys: Vec<(u8, &[u32])> = syms
+                .chunks(per.max(1))
+                .enumerate()
+                .map(|(i, syms)| (min.saturating_add(i as u8), syms))
+                .collect();
             for (level, column) in [(0, 0), (1, 1), (2, 4), (3, 5)] {
                 for (code, syms) in &keys {
                     if let Some(sym) = syms.get(column).filter(|sym| **sym != 0) {
@@ -1192,14 +1516,24 @@ mod x11 {
                     }
                 }
             }
-            typing.unused = keys.iter().rev().filter(|(_, syms)| syms.iter().all(|sym| *sym == 0)).map(|(code, _)| *code).collect();
+            typing.unused = keys
+                .iter()
+                .rev()
+                .filter(|(_, syms)| syms.iter().all(|sym| *sym == 0))
+                .map(|(code, _)| *code)
+                .collect();
             typing
         }
 
         fn read(conn: &RustConnection) -> Self {
             let (min, max) = (conn.setup().min_keycode, conn.setup().max_keycode);
-            match conn.get_keyboard_mapping(min, max - min + 1).map(|c| c.reply()) {
-                Ok(Ok(map)) => Self::from_mapping(min, map.keysyms_per_keycode as usize, &map.keysyms),
+            match conn
+                .get_keyboard_mapping(min, max - min + 1)
+                .map(|c| c.reply())
+            {
+                Ok(Ok(map)) => {
+                    Self::from_mapping(min, map.keysyms_per_keycode as usize, &map.keysyms)
+                }
                 _ => Self::default(),
             }
         }
@@ -1221,8 +1555,16 @@ mod x11 {
     /// given its keysym (or the one given longest ago, when none is left). It
     /// keeps it, so typing that character again doesn't make every program on
     /// the desktop read the keyboard's mapping again.
-    fn spare_key(conn: &RustConnection, spare: &mut Vec<(u8, u32)>, unused: &[u8], sym: u32) -> Option<u8> {
-        let code = match unused.iter().find(|code| !spare.iter().any(|(c, _)| c == *code)) {
+    fn spare_key(
+        conn: &RustConnection,
+        spare: &mut Vec<(u8, u32)>,
+        unused: &[u8],
+        sym: u32,
+    ) -> Option<u8> {
+        let code = match unused
+            .iter()
+            .find(|code| !spare.iter().any(|(c, _)| c == *code))
+        {
             Some(code) => *code,
             None if !spare.is_empty() => spare.remove(0).0,
             None => return None,
@@ -1239,10 +1581,14 @@ mod x11 {
     impl Drop for X11 {
         fn drop(&mut self) {
             for (code, _) in self.pressed.drain(..) {
-                let _ = self.conn.xtest_fake_input(KEY_RELEASE_EVENT, code, 0, self.root, 0, 0, 0);
+                let _ = self
+                    .conn
+                    .xtest_fake_input(KEY_RELEASE_EVENT, code, 0, self.root, 0, 0, 0);
             }
             for b in self.buttons.drain(..) {
-                let _ = self.conn.xtest_fake_input(BUTTON_RELEASE_EVENT, b, 0, self.root, 0, 0, 0);
+                let _ = self
+                    .conn
+                    .xtest_fake_input(BUTTON_RELEASE_EVENT, b, 0, self.root, 0, 0, 0);
             }
             let keep_up = !self.spare.is_empty();
             for (code, _) in self.spare.drain(..) {
@@ -1268,25 +1614,67 @@ mod x11 {
     fn tear_free(conn: &RustConnection, root: u32) {
         use x11rb::protocol::randr::{Connection as State, ConnectionExt as _};
         use x11rb::protocol::xproto::PropMode;
-        let atom = |name: &[u8]| conn.intern_atom(true, name).ok().and_then(|c| c.reply().ok()).map(|r| r.atom).filter(|a| *a != 0);
+        let atom = |name: &[u8]| {
+            conn.intern_atom(true, name)
+                .ok()
+                .and_then(|c| c.reply().ok())
+                .map(|r| r.atom)
+                .filter(|a| *a != 0)
+        };
         // No such property: not a driver that has it.
-        let (Some(prop), Some(on)) = (atom(b"TearFree"), atom(b"on")) else { return };
-        let Some(res) = conn.randr_get_screen_resources_current(root).ok().and_then(|c| c.reply().ok()) else { return };
+        let (Some(prop), Some(on)) = (atom(b"TearFree"), atom(b"on")) else {
+            return;
+        };
+        let Some(res) = conn
+            .randr_get_screen_resources_current(root)
+            .ok()
+            .and_then(|c| c.reply().ok())
+        else {
+            return;
+        };
         let mut changed = false;
         for output in res.outputs {
-            let Some(info) = conn.randr_get_output_info(output, res.config_timestamp).ok().and_then(|c| c.reply().ok()) else { continue };
+            let Some(info) = conn
+                .randr_get_output_info(output, res.config_timestamp)
+                .ok()
+                .and_then(|c| c.reply().ok())
+            else {
+                continue;
+            };
             if info.connection != State::CONNECTED || info.crtc == 0 {
                 continue;
             }
-            let Some(now) = conn.randr_get_output_property(output, prop, AtomEnum::ANY, 0, 1, false, false).ok().and_then(|c| c.reply().ok()) else { continue };
+            let Some(now) = conn
+                .randr_get_output_property(output, prop, AtomEnum::ANY, 0, 1, false, false)
+                .ok()
+                .and_then(|c| c.reply().ok())
+            else {
+                continue;
+            };
             if now.format != 32 || now.data.len() < 4 {
                 continue;
             }
             if u32::from_ne_bytes([now.data[0], now.data[1], now.data[2], now.data[3]]) == on {
                 continue;
             }
-            if conn.randr_change_output_property(output, prop, AtomEnum::ATOM.into(), 32, PropMode::REPLACE, 1, &on.to_ne_bytes()).ok().and_then(|c| c.check().ok()).is_some() {
-                eprintln!("screen: turned TearFree on for {} (its picture went stale between streams)", String::from_utf8_lossy(&info.name));
+            if conn
+                .randr_change_output_property(
+                    output,
+                    prop,
+                    AtomEnum::ATOM.into(),
+                    32,
+                    PropMode::REPLACE,
+                    1,
+                    &on.to_ne_bytes(),
+                )
+                .ok()
+                .and_then(|c| c.check().ok())
+                .is_some()
+            {
+                eprintln!(
+                    "screen: turned TearFree on for {} (its picture went stale between streams)",
+                    String::from_utf8_lossy(&info.name)
+                );
                 changed = true;
             }
         }
@@ -1297,15 +1685,35 @@ mod x11 {
     }
 
     /// Where a monitor is on the desktop (None: the whole desktop), right now.
-    fn area(conn: &RustConnection, root: u32, monitor: Option<&str>) -> Result<(i16, i16, usize, usize), String> {
+    fn area(
+        conn: &RustConnection,
+        root: u32,
+        monitor: Option<&str>,
+    ) -> Result<(i16, i16, usize, usize), String> {
         use x11rb::protocol::randr::ConnectionExt as _;
         let Some(name) = monitor else {
-            let g = conn.get_geometry(root).map_err(|e| e.to_string())?.reply().map_err(|e| e.to_string())?;
+            let g = conn
+                .get_geometry(root)
+                .map_err(|e| e.to_string())?
+                .reply()
+                .map_err(|e| e.to_string())?;
             return Ok((0, 0, g.width as usize, g.height as usize));
         };
-        let monitors = conn.randr_get_monitors(root, true).ok().and_then(|c| c.reply().ok()).map(|r| r.monitors).unwrap_or_default();
-        let found = monitors.into_iter().find(|m| conn.get_atom_name(m.name).ok().and_then(|c| c.reply().ok()).is_some_and(|a| a.name == name.as_bytes()));
-        let m = found.ok_or_else(|| format!("No display called {name} here (it may have been turned off)."))?;
+        let monitors = conn
+            .randr_get_monitors(root, true)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .map(|r| r.monitors)
+            .unwrap_or_default();
+        let found = monitors.into_iter().find(|m| {
+            conn.get_atom_name(m.name)
+                .ok()
+                .and_then(|c| c.reply().ok())
+                .is_some_and(|a| a.name == name.as_bytes())
+        });
+        let m = found.ok_or_else(|| {
+            format!("No display called {name} here (it may have been turned off).")
+        })?;
         Ok((m.x, m.y, m.width as usize, m.height as usize))
     }
 
@@ -1313,7 +1721,11 @@ mod x11 {
         /// The desktop, one monitor of it (a RandR monitor's name; "all":
         /// everything), or an app's window (`window:<id>`).
         pub fn open(monitor: Option<&str>) -> Result<X11, String> {
-            let (conn, screen_num) = x11rb::connect(None).map_err(|e| format!("Can't reach the desktop ({e}). Is someone logged in to a graphical session?"))?;
+            let (conn, screen_num) = x11rb::connect(None).map_err(|e| {
+                format!(
+                    "Can't reach the desktop ({e}). Is someone logged in to a graphical session?"
+                )
+            })?;
             let root = conn.setup().roots[screen_num].root;
             tear_free(&conn, root);
             let (_, _, dw, dh) = area(&conn, root, None)?;
@@ -1323,37 +1735,128 @@ mod x11 {
             let monitor = monitor.filter(|m| *m != "all").map(str::to_string);
             let (ox, oy, sw, sh) = area(&conn, root, monitor.as_deref())?;
             let shm = attach_shm(&conn, sw * sh * 4);
-            Ok(X11 { conn, root, ox, oy, sw, sh, shm, scratch: Vec::new(), spare: Vec::new(), monitor, checked: std::time::Instant::now(), pressed: Vec::new(), buttons: Vec::new(), window: None, desktop: (dw, dh) })
+            Ok(X11 {
+                conn,
+                root,
+                ox,
+                oy,
+                sw,
+                sh,
+                shm,
+                scratch: Vec::new(),
+                spare: Vec::new(),
+                monitor,
+                checked: std::time::Instant::now(),
+                pressed: Vec::new(),
+                buttons: Vec::new(),
+                window: None,
+                desktop: (dw, dh),
+            })
         }
 
-        fn open_window(conn: RustConnection, root: u32, desktop: (usize, usize), id: &str) -> Result<X11, String> {
+        fn open_window(
+            conn: RustConnection,
+            root: u32,
+            desktop: (usize, usize),
+            id: &str,
+        ) -> Result<X11, String> {
             let closed = || super::WINDOW_CLOSED.to_string();
             let client: u32 = id.parse().map_err(|_| closed())?;
             let atoms = atoms(&conn)?;
-            conn.get_geometry(client).ok().and_then(|c| c.reply().ok()).ok_or_else(closed)?;
+            conn.get_geometry(client)
+                .ok()
+                .and_then(|c| c.reply().ok())
+                .ok_or_else(closed)?;
             // Minimized, it isn't drawn: bring it back.
             if prop32(&conn, client, atoms.state).contains(&atoms.hidden) {
                 activate(&conn, root, &atoms, client);
                 std::thread::sleep(std::time::Duration::from_millis(300));
             }
-            let ((ox, oy, sw, sh), frame_extents, added) = bounds(&conn, &atoms, client, root).ok_or_else(closed)?;
-            let composite = conn.composite_query_version(0, 4).ok().and_then(|c| c.reply().ok()).is_some();
+            let ((ox, oy, sw, sh), frame_extents, added) =
+                bounds(&conn, &atoms, client, root).ok_or_else(closed)?;
+            let composite = conn
+                .composite_query_version(0, 4)
+                .ok()
+                .and_then(|c| c.reply().ok())
+                .is_some();
             let _ = conn.xfixes_query_version(5, 0).map(|c| c.reply());
             let scale = desktop_scale(&conn, root);
-            let win = Win { client, frame: frame_of(&conn, root, client), atoms, composite, frame_extents, added, held_at: None, cursor: "", minimized: None, drag: None, ticks: 0, scale, restore: None };
+            let win = Win {
+                client,
+                frame: frame_of(&conn, root, client),
+                atoms,
+                composite,
+                frame_extents,
+                added,
+                held_at: None,
+                cursor: "",
+                minimized: None,
+                drag: None,
+                ticks: 0,
+                scale,
+                restore: None,
+            };
             let shm = attach_shm(&conn, desktop.0 * desktop.1 * 4);
-            Ok(X11 { conn, root, ox, oy, sw, sh, shm, scratch: Vec::new(), spare: Vec::new(), monitor: None, checked: std::time::Instant::now(), pressed: Vec::new(), buttons: Vec::new(), window: Some(win), desktop })
+            Ok(X11 {
+                conn,
+                root,
+                ox,
+                oy,
+                sw,
+                sh,
+                shm,
+                scratch: Vec::new(),
+                spare: Vec::new(),
+                monitor: None,
+                checked: std::time::Instant::now(),
+                pressed: Vec::new(),
+                buttons: Vec::new(),
+                window: Some(win),
+                desktop,
+            })
         }
 
         /// Part of a drawable as BGRA: through shared memory when it fits, else the socket.
         fn capture(&mut self, drawable: u32, x: i16, y: i16, w: usize, h: usize) -> Option<&[u8]> {
             use x11rb::protocol::shm::ConnectionExt as _;
             if let Some((seg, addr, size)) = self.shm.filter(|s| s.2 >= w * h * 4) {
-                if self.conn.shm_get_image(drawable, x, y, w as u16, h as u16, !0, ImageFormat::Z_PIXMAP.into(), seg, 0).ok().and_then(|c| c.reply().ok()).is_some() {
-                    return Some(unsafe { std::slice::from_raw_parts(addr, (w * h * 4).min(size)) });
+                if self
+                    .conn
+                    .shm_get_image(
+                        drawable,
+                        x,
+                        y,
+                        w as u16,
+                        h as u16,
+                        !0,
+                        ImageFormat::Z_PIXMAP.into(),
+                        seg,
+                        0,
+                    )
+                    .ok()
+                    .and_then(|c| c.reply().ok())
+                    .is_some()
+                {
+                    return Some(unsafe {
+                        std::slice::from_raw_parts(addr, (w * h * 4).min(size))
+                    });
                 }
             }
-            self.scratch = self.conn.get_image(ImageFormat::Z_PIXMAP, drawable, x, y, w as u16, h as u16, !0).ok()?.reply().ok()?.data;
+            self.scratch = self
+                .conn
+                .get_image(
+                    ImageFormat::Z_PIXMAP,
+                    drawable,
+                    x,
+                    y,
+                    w as u16,
+                    h as u16,
+                    !0,
+                )
+                .ok()?
+                .reply()
+                .ok()?
+                .data;
             Some(self.scratch.as_slice())
         }
 
@@ -1367,7 +1870,10 @@ mod x11 {
                 return Some(None);
             }
             let rect = (self.ox, self.oy, self.sw, self.sh);
-            let on_screen = rect.0 >= 0 && rect.1 >= 0 && rect.0 as usize + rect.2 <= self.desktop.0 && rect.1 as usize + rect.3 <= self.desktop.1;
+            let on_screen = rect.0 >= 0
+                && rect.1 >= 0
+                && rect.0 as usize + rect.2 <= self.desktop.0
+                && rect.1 as usize + rect.3 <= self.desktop.1;
             if on_screen && !covered(&self.conn, self.root, frame, rect) {
                 let root = self.root;
                 return Some(self.capture(root, rect.0, rect.1, rect.2, rect.3));
@@ -1377,10 +1883,28 @@ mod x11 {
             }
             let fg = self.conn.get_geometry(frame).ok()?.reply().ok()?;
             let pixmap = self.conn.generate_id().ok()?;
-            if self.conn.composite_name_window_pixmap(frame, pixmap).ok().and_then(|c| c.check().ok()).is_none() {
+            if self
+                .conn
+                .composite_name_window_pixmap(frame, pixmap)
+                .ok()
+                .and_then(|c| c.check().ok())
+                .is_none()
+            {
                 return Some(None);
             }
-            let image = self.conn.get_image(ImageFormat::Z_PIXMAP, pixmap, rect.0 - fg.x, rect.1 - fg.y, rect.2 as u16, rect.3 as u16, !0).ok().and_then(|c| c.reply().ok());
+            let image = self
+                .conn
+                .get_image(
+                    ImageFormat::Z_PIXMAP,
+                    pixmap,
+                    rect.0 - fg.x,
+                    rect.1 - fg.y,
+                    rect.2 as u16,
+                    rect.3 as u16,
+                    !0,
+                )
+                .ok()
+                .and_then(|c| c.reply().ok());
             let _ = self.conn.free_pixmap(pixmap);
             match image {
                 Some(i) if i.data.len() >= rect.2 * rect.3 * 4 => {
@@ -1394,7 +1918,9 @@ mod x11 {
         /// Brings an app's window to the front, uncovered, so clicks and keys reach it.
         fn raise(&self, win: &Win) {
             let rect = (self.ox, self.oy, self.sw, self.sh);
-            if in_front(&self.conn, self.root, &win.atoms, win.client) && !covered(&self.conn, self.root, win.frame, rect) {
+            if in_front(&self.conn, self.root, &win.atoms, win.client)
+                && !covered(&self.conn, self.root, win.frame, rect)
+            {
                 return;
             }
             activate(&self.conn, self.root, &win.atoms, win.client);
@@ -1406,20 +1932,47 @@ mod x11 {
         /// desktop's scale makes them pixels).
         fn resize_window(&self, win: &mut Win, e: &Value) {
             if win.restore.is_none()
-                && let Some(g) = self.conn.get_geometry(win.client).ok().and_then(|c| c.reply().ok())
+                && let Some(g) = self
+                    .conn
+                    .get_geometry(win.client)
+                    .ok()
+                    .and_then(|c| c.reply().ok())
             {
                 let state = prop32(&self.conn, win.client, win.atoms.state);
-                win.restore = Some((g.width as u32, g.height as u32, state.contains(&win.atoms.max_h) && state.contains(&win.atoms.max_v)));
+                win.restore = Some((
+                    g.width as u32,
+                    g.height as u32,
+                    state.contains(&win.atoms.max_h) && state.contains(&win.atoms.max_v),
+                ));
             }
-            let want = |k: &str, min: f64, max: usize| (e[k].as_f64().unwrap_or(0.).max(min) * win.scale).min(max as f64).round() as i32;
-            let (w, h) = (want("w", 240., self.desktop.0), want("h", 160., self.desktop.1));
+            let want = |k: &str, min: f64, max: usize| {
+                (e[k].as_f64().unwrap_or(0.).max(min) * win.scale)
+                    .min(max as f64)
+                    .round() as i32
+            };
+            let (w, h) = (
+                want("w", 240., self.desktop.0),
+                want("h", 160., self.desktop.1),
+            );
             let a = &win.atoms;
             // A maximized window keeps its size: make it an ordinary one first.
-            let state = ClientMessageEvent::new(32, win.client, a.state, [0u32, a.max_h, a.max_v, 2, 0]);
-            let _ = self.conn.send_event(false, self.root, EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY, state);
-            let (cw, ch) = (w - win.added[0] - win.added[1], h - win.added[2] - win.added[3]);
+            let state =
+                ClientMessageEvent::new(32, win.client, a.state, [0u32, a.max_h, a.max_v, 2, 0]);
+            let _ = self.conn.send_event(
+                false,
+                self.root,
+                EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+                state,
+            );
+            let (cw, ch) = (
+                w - win.added[0] - win.added[1],
+                h - win.added[2] - win.added[3],
+            );
             if cw > 0 && ch > 0 {
-                let _ = self.conn.configure_window(win.client, &ConfigureWindowAux::new().width(cw as u32).height(ch as u32));
+                let _ = self.conn.configure_window(
+                    win.client,
+                    &ConfigureWindowAux::new().width(cw as u32).height(ch as u32),
+                );
             }
             let _ = self.conn.flush();
         }
@@ -1437,7 +1990,12 @@ mod x11 {
         let attached = (addr as isize != -1)
             .then(|| conn.generate_id().ok())
             .flatten()
-            .filter(|seg| conn.shm_attach(*seg, id as u32, false).ok().and_then(|c| c.check().ok()).is_some());
+            .filter(|seg| {
+                conn.shm_attach(*seg, id as u32, false)
+                    .ok()
+                    .and_then(|c| c.check().ok())
+                    .is_some()
+            });
         unsafe { libc::shmctl(id, libc::IPC_RMID, std::ptr::null_mut()) };
         attached.map(|seg| (seg, addr as *mut u8, size))
     }
@@ -1465,14 +2023,36 @@ mod x11 {
             }
             let (w, h) = (self.sw as u16, self.sh as u16);
             if let Some((seg, addr, size)) = self.shm {
-                if self.conn.shm_get_image(self.root, self.ox, self.oy, w, h, !0, ImageFormat::Z_PIXMAP.into(), seg, 0).ok().and_then(|c| c.reply().ok()).is_some() {
+                if self
+                    .conn
+                    .shm_get_image(
+                        self.root,
+                        self.ox,
+                        self.oy,
+                        w,
+                        h,
+                        !0,
+                        ImageFormat::Z_PIXMAP.into(),
+                        seg,
+                        0,
+                    )
+                    .ok()
+                    .and_then(|c| c.reply().ok())
+                    .is_some()
+                {
                     return Some(Some(unsafe { std::slice::from_raw_parts(addr, size) }));
                 }
                 // Shared memory stopped working: copy through the socket from now on.
                 eprintln!("screen: shared-memory capture failed; using GetImage");
                 self.shm = None;
             }
-            self.scratch = self.conn.get_image(ImageFormat::Z_PIXMAP, self.root, self.ox, self.oy, w, h, !0).ok()?.reply().ok()?.data;
+            self.scratch = self
+                .conn
+                .get_image(ImageFormat::Z_PIXMAP, self.root, self.ox, self.oy, w, h, !0)
+                .ok()?
+                .reply()
+                .ok()?
+                .data;
             Some(Some(self.scratch.as_slice()))
         }
 
@@ -1483,7 +2063,10 @@ mod x11 {
         fn info(&self) -> serde_json::Map<String, Value> {
             let mut info = serde_json::Map::new();
             if let Some(w) = &self.window {
-                info.insert("title".into(), name_of(&self.conn, &w.atoms, w.client).into());
+                info.insert(
+                    "title".into(),
+                    name_of(&self.conn, &w.atoms, w.client).into(),
+                );
                 info.insert("scale".into(), w.scale.into());
             }
             info
@@ -1493,14 +2076,30 @@ mod x11 {
         /// while still connected (a window manager can drop a request from a
         /// client that goes right after sending it).
         fn linger(&mut self) {
-            let Some(win) = self.window.as_mut() else { return };
-            let Some((w, h, maximized)) = win.restore.take() else { return };
+            let Some(win) = self.window.as_mut() else {
+                return;
+            };
+            let Some((w, h, maximized)) = win.restore.take() else {
+                return;
+            };
             eprintln!("screen: window {}: back to {w}x{h}", win.client);
-            let _ = self.conn.configure_window(win.client, &ConfigureWindowAux::new().width(w).height(h));
+            let _ = self
+                .conn
+                .configure_window(win.client, &ConfigureWindowAux::new().width(w).height(h));
             if maximized {
                 let a = &win.atoms;
-                let state = ClientMessageEvent::new(32, win.client, a.state, [1u32, a.max_h, a.max_v, 2, 0]);
-                let _ = self.conn.send_event(false, self.root, EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY, state);
+                let state = ClientMessageEvent::new(
+                    32,
+                    win.client,
+                    a.state,
+                    [1u32, a.max_h, a.max_v, 2, 0],
+                );
+                let _ = self.conn.send_event(
+                    false,
+                    self.root,
+                    EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+                    state,
+                );
             }
             // The window manager does it in a moment.
             let _ = self.conn.get_input_focus().map(|c| c.reply());
@@ -1508,8 +2107,14 @@ mod x11 {
         }
 
         fn resized(&mut self) -> bool {
-            let Some(win) = self.window.as_mut() else { return false };
-            let Some(((x, y, w, h), frame_extents, added)) = bounds(&self.conn, &win.atoms, win.client, self.root) else { return false };
+            let Some(win) = self.window.as_mut() else {
+                return false;
+            };
+            let Some(((x, y, w, h), frame_extents, added)) =
+                bounds(&self.conn, &win.atoms, win.client, self.root)
+            else {
+                return false;
+            };
             (win.frame_extents, win.added) = (frame_extents, added);
             (self.ox, self.oy) = (x, y);
             if (w, h) == (self.sw, self.sh) {
@@ -1524,7 +2129,8 @@ mod x11 {
             let rect = (self.ox, self.oy, self.sw, self.sh);
             let win = self.window.as_mut()?;
             let mut changed = serde_json::Map::new();
-            let minimized = prop32(&self.conn, win.client, win.atoms.state).contains(&win.atoms.hidden);
+            let minimized =
+                prop32(&self.conn, win.client, win.atoms.state).contains(&win.atoms.hidden);
             if win.minimized != Some(minimized) {
                 win.minimized = Some(minimized);
                 changed.insert("minimized".into(), minimized.into());
@@ -1532,7 +2138,8 @@ mod x11 {
             // The pointer's shape every few frames: it costs a round trip.
             win.ticks += 1;
             if win.ticks % 3 == 0
-                && let Some(kind) = pointer_over(&self.conn, self.root, rect).filter(|k| *k != win.cursor)
+                && let Some(kind) =
+                    pointer_over(&self.conn, self.root, rect).filter(|k| *k != win.cursor)
             {
                 win.cursor = kind;
                 changed.insert("cursor".into(), kind.into());
@@ -1562,7 +2169,9 @@ mod x11 {
                     }
                     "key" | "text" if down || kind == "text" => {
                         self.raise(&win);
-                        super::comes_to_front(|| in_front(&self.conn, self.root, &win.atoms, win.client))
+                        super::comes_to_front(|| {
+                            in_front(&self.conn, self.root, &win.atoms, win.client)
+                        })
                     }
                     "resize" => {
                         self.resize_window(&mut win, e);
@@ -1587,7 +2196,11 @@ mod x11 {
             }
             let held_at = self.window.as_ref().and_then(|w| w.held_at);
             self.apply_input(e, frame, held_at.unwrap_or((self.ox, self.oy)));
-            if let Some(win) = self.window.as_mut().filter(|_| kind == "button" && !down && self.buttons.is_empty()) {
+            if let Some(win) = self
+                .window
+                .as_mut()
+                .filter(|_| kind == "button" && !down && self.buttons.is_empty())
+            {
                 win.held_at = None;
             }
         }
@@ -1597,8 +2210,16 @@ mod x11 {
         /// Input on the desktop, with the shown area's top left at (`ox`, `oy`).
         fn apply_input(&mut self, e: &Value, frame: (usize, usize), (ox, oy): (i16, i16)) {
             let (conn, root) = (&self.conn, self.root);
-            let scale = (self.sw as f64 / frame.0 as f64, self.sh as f64 / frame.1 as f64);
-            let at = |e: &Value| ((e["x"].as_f64().unwrap_or(0.) * scale.0) as i16 + ox, (e["y"].as_f64().unwrap_or(0.) * scale.1) as i16 + oy);
+            let scale = (
+                self.sw as f64 / frame.0 as f64,
+                self.sh as f64 / frame.1 as f64,
+            );
+            let at = |e: &Value| {
+                (
+                    (e["x"].as_f64().unwrap_or(0.) * scale.0) as i16 + ox,
+                    (e["y"].as_f64().unwrap_or(0.) * scale.1) as i16 + oy,
+                )
+            };
             let fake = |kind: u8, detail: u8, x: i16, y: i16| {
                 let _ = conn.xtest_fake_input(kind, detail, 0, root, x, y, 0);
             };
@@ -1612,7 +2233,16 @@ mod x11 {
                     fake(MOTION_NOTIFY_EVENT, 0, x, y);
                     let b = e["b"].as_u64().unwrap_or(1).clamp(1, 9) as u8;
                     let down = e["down"].as_bool().unwrap_or(false);
-                    fake(if down { BUTTON_PRESS_EVENT } else { BUTTON_RELEASE_EVENT }, b, 0, 0);
+                    fake(
+                        if down {
+                            BUTTON_PRESS_EVENT
+                        } else {
+                            BUTTON_RELEASE_EVENT
+                        },
+                        b,
+                        0,
+                        0,
+                    );
                     self.buttons.retain(|x| *x != b);
                     if down {
                         self.buttons.push(b);
@@ -1622,7 +2252,10 @@ mod x11 {
                     let (x, y) = at(e);
                     fake(MOTION_NOTIFY_EVENT, 0, x, y);
                     // Wheel buttons: 4 up, 5 down, 6 left, 7 right; one click per notch.
-                    for (amount, less, more) in [(e["dy"].as_i64().unwrap_or(0), 4u8, 5u8), (e["dx"].as_i64().unwrap_or(0), 6, 7)] {
+                    for (amount, less, more) in [
+                        (e["dy"].as_i64().unwrap_or(0), 4u8, 5u8),
+                        (e["dx"].as_i64().unwrap_or(0), 6, 7),
+                    ] {
                         let button = if amount < 0 { less } else { more };
                         for _ in 0..amount.unsigned_abs().min(20) {
                             fake(BUTTON_PRESS_EVENT, button, 0, 0);
@@ -1638,10 +2271,31 @@ mod x11 {
                     let (shift, altgr) = (modifier(0xffe1), modifier(0xfe03));
                     for ch in e["s"].as_str().unwrap_or("").chars() {
                         let sym = char_keysym(ch);
-                        let key = self.spare.iter().find(|(_, s)| *s == sym).map(|(code, _)| (*code, 0));
-                        let key = key.or_else(|| typing.keys.get(&sym).copied().filter(|(_, level)| *level < 2 || altgr.is_some()));
-                        let Some((code, level)) = key.or_else(|| spare_key(conn, &mut self.spare, &typing.unused, sym).map(|code| (code, 0))) else { continue };
-                        let held: Vec<u8> = [(level & 1 == 1).then_some(shift).flatten(), (level >= 2).then_some(altgr).flatten()].into_iter().flatten().collect();
+                        let key = self
+                            .spare
+                            .iter()
+                            .find(|(_, s)| *s == sym)
+                            .map(|(code, _)| (*code, 0));
+                        let key = key.or_else(|| {
+                            typing
+                                .keys
+                                .get(&sym)
+                                .copied()
+                                .filter(|(_, level)| *level < 2 || altgr.is_some())
+                        });
+                        let Some((code, level)) = key.or_else(|| {
+                            spare_key(conn, &mut self.spare, &typing.unused, sym)
+                                .map(|code| (code, 0))
+                        }) else {
+                            continue;
+                        };
+                        let held: Vec<u8> = [
+                            (level & 1 == 1).then_some(shift).flatten(),
+                            (level >= 2).then_some(altgr).flatten(),
+                        ]
+                        .into_iter()
+                        .flatten()
+                        .collect();
                         for m in &held {
                             fake(KEY_PRESS_EVENT, *m, 0, 0);
                         }
@@ -1671,12 +2325,34 @@ mod x11 {
                     let typing = Typing::read(conn);
                     let modifier = |sym: u32| typing.keys.get(&sym).map(|(code, _)| *code);
                     let (shift, altgr) = (modifier(0xffe1), modifier(0xfe03));
-                    let found = typing.keys.get(&sym).copied().filter(|(_, level)| *level < 2 || altgr.is_some());
-                    let found = found.or_else(|| typed.then(|| spare_key(conn, &mut self.spare, &typing.unused, sym)).flatten().map(|code| (code, 0)));
+                    let found = typing
+                        .keys
+                        .get(&sym)
+                        .copied()
+                        .filter(|(_, level)| *level < 2 || altgr.is_some());
+                    let found = found.or_else(|| {
+                        typed
+                            .then(|| spare_key(conn, &mut self.spare, &typing.unused, sym))
+                            .flatten()
+                            .map(|code| (code, 0))
+                    });
                     let Some((code, level)) = found else { return };
-                    let shifts: Vec<u8> = self.pressed.iter().filter(|(_, s)| matches!(s, 0xffe1 | 0xffe2)).map(|(code, _)| *code).collect();
+                    let shifts: Vec<u8> = self
+                        .pressed
+                        .iter()
+                        .filter(|(_, s)| matches!(s, 0xffe1 | 0xffe2))
+                        .map(|(code, _)| *code)
+                        .collect();
                     // A spare key has the character on both levels: Shift can stay as it is.
-                    let help = if self.spare.iter().any(|(_, s)| *s == sym) { Default::default() } else { super::level_help(level, !shifts.is_empty(), e["char"].as_bool().unwrap_or(false)) };
+                    let help = if self.spare.iter().any(|(_, s)| *s == sym) {
+                        Default::default()
+                    } else {
+                        super::level_help(
+                            level,
+                            !shifts.is_empty(),
+                            e["char"].as_bool().unwrap_or(false),
+                        )
+                    };
                     if help == super::LevelHelp::default() {
                         // Really held, so the desktop repeats it as it does any key.
                         fake(KEY_PRESS_EVENT, code, 0, 0);
@@ -1688,7 +2364,13 @@ mod x11 {
                         // before this one is let go would get it (`@` then `A`). The
                         // sender's own repeats type it again.
                         let lifted: &[u8] = if help.lift_shift { &shifts } else { &[] };
-                        let added: Vec<u8> = [help.press_shift.then_some(shift).flatten(), help.altgr.then_some(altgr).flatten()].into_iter().flatten().collect();
+                        let added: Vec<u8> = [
+                            help.press_shift.then_some(shift).flatten(),
+                            help.altgr.then_some(altgr).flatten(),
+                        ]
+                        .into_iter()
+                        .flatten()
+                        .collect();
                         for s in lifted {
                             fake(KEY_RELEASE_EVENT, *s, 0, 0);
                         }
@@ -1757,7 +2439,14 @@ mod x11 {
         #[test]
         fn the_lowest_level_wins_whichever_key_has_it() {
             // `<` with AltGr on one key, by itself on a later one.
-            let typing = Typing::from_mapping(10, 6, &['z' as u32, NONE, NONE, NONE, '<' as u32, NONE, '<' as u32, '>' as u32, NONE, NONE, NONE, NONE]);
+            let typing = Typing::from_mapping(
+                10,
+                6,
+                &[
+                    'z' as u32, NONE, NONE, NONE, '<' as u32, NONE, '<' as u32, '>' as u32, NONE,
+                    NONE, NONE, NONE,
+                ],
+            );
             assert_eq!(typing.keys[&('<' as u32)], (11, 0));
         }
 
@@ -1801,30 +2490,64 @@ mod mac {
     type FrameFn = extern "C" fn(*mut std::ffi::c_void, *const u8, usize, usize, usize);
 
     unsafe extern "C" {
-        fn muxen_display(id: u32, pixels_w: *mut usize, pixels_h: *mut usize, points_w: *mut f64, points_h: *mut f64, x: *mut f64, y: *mut f64);
-        fn muxen_capture_allowed(ask: i32) -> i32;
-        fn muxen_input_allowed(ask: i32) -> i32;
-        fn muxen_capture_start(id: u32, fps: i32, width: usize, height: usize, f: FrameFn, ctx: *mut std::ffi::c_void, err: *mut u8, errlen: usize) -> i32;
-        fn muxen_capture_stopped() -> i32;
-        fn muxen_capture_stop();
-        fn muxen_capture_idle();
-        fn muxen_mouse(kind: u32, x: f64, y: f64, button: u32, clicks: i64);
-        fn muxen_scroll(dy: i32, dx: i32);
-        fn muxen_key(keycode: u16, down: i32, flags: u64);
-        fn muxen_text(utf16: *const u16, len: usize);
-        fn muxen_key_layout(keys: *mut [u16; 4], count: usize) -> i32;
-        fn muxen_capture_window_start(id: u32, fps: i32, width: usize, height: usize, f: FrameFn, ctx: *mut std::ffi::c_void, err: *mut u8, errlen: usize) -> i32;
-        fn muxen_capture_follow(x: f64, y: f64, w: f64, h: f64, pw: usize, ph: usize);
-        fn muxen_windows_json(buf: *mut u8, len: usize) -> usize;
-        fn muxen_window_info(id: u32, x: *mut f64, y: *mut f64, w: *mut f64, h: *mut f64, pid: *mut i32, on_screen: *mut i32) -> i32;
-        fn muxen_window_title(id: u32, buf: *mut u8, len: usize) -> usize;
-        fn muxen_app_in_front(pid: i32) -> i32;
-        fn muxen_window_raise(id: u32, pid: i32);
-        fn muxen_window_resize(id: u32, pid: i32, w: f64, h: f64);
-        fn muxen_drags_at(pid: i32, x: f64, y: f64) -> i32;
-        fn muxen_cursor_kind() -> *const std::ffi::c_char;
-        fn muxen_scale_at(x: f64, y: f64) -> f64;
-        fn muxen_pointer(x: *mut f64, y: *mut f64);
+        fn kstudio_display(
+            id: u32,
+            pixels_w: *mut usize,
+            pixels_h: *mut usize,
+            points_w: *mut f64,
+            points_h: *mut f64,
+            x: *mut f64,
+            y: *mut f64,
+        );
+        fn kstudio_capture_allowed(ask: i32) -> i32;
+        fn kstudio_input_allowed(ask: i32) -> i32;
+        fn kstudio_capture_start(
+            id: u32,
+            fps: i32,
+            width: usize,
+            height: usize,
+            f: FrameFn,
+            ctx: *mut std::ffi::c_void,
+            err: *mut u8,
+            errlen: usize,
+        ) -> i32;
+        fn kstudio_capture_stopped() -> i32;
+        fn kstudio_capture_stop();
+        fn kstudio_capture_idle();
+        fn kstudio_mouse(kind: u32, x: f64, y: f64, button: u32, clicks: i64);
+        fn kstudio_scroll(dy: i32, dx: i32);
+        fn kstudio_key(keycode: u16, down: i32, flags: u64);
+        fn kstudio_text(utf16: *const u16, len: usize);
+        fn kstudio_key_layout(keys: *mut [u16; 4], count: usize) -> i32;
+        fn kstudio_capture_window_start(
+            id: u32,
+            fps: i32,
+            width: usize,
+            height: usize,
+            f: FrameFn,
+            ctx: *mut std::ffi::c_void,
+            err: *mut u8,
+            errlen: usize,
+        ) -> i32;
+        fn kstudio_capture_follow(x: f64, y: f64, w: f64, h: f64, pw: usize, ph: usize);
+        fn kstudio_windows_json(buf: *mut u8, len: usize) -> usize;
+        fn kstudio_window_info(
+            id: u32,
+            x: *mut f64,
+            y: *mut f64,
+            w: *mut f64,
+            h: *mut f64,
+            pid: *mut i32,
+            on_screen: *mut i32,
+        ) -> i32;
+        fn kstudio_window_title(id: u32, buf: *mut u8, len: usize) -> usize;
+        fn kstudio_app_in_front(pid: i32) -> i32;
+        fn kstudio_window_raise(id: u32, pid: i32);
+        fn kstudio_window_resize(id: u32, pid: i32, w: f64, h: f64);
+        fn kstudio_drags_at(pid: i32, x: f64, y: f64) -> i32;
+        fn kstudio_cursor_kind() -> *const std::ffi::c_char;
+        fn kstudio_scale_at(x: f64, y: f64) -> f64;
+        fn kstudio_pointer(x: *mut f64, y: *mut f64);
     }
 
     /// x, y, width, height, in points.
@@ -1834,16 +2557,17 @@ mod mac {
     /// minimized or hidden); None when it's gone.
     fn window_info(id: u32) -> Option<(Rect, i32, bool)> {
         let (mut x, mut y, mut w, mut h, mut pid, mut on) = (0., 0., 0., 0., 0, 0);
-        (unsafe { muxen_window_info(id, &mut x, &mut y, &mut w, &mut h, &mut pid, &mut on) } == 1).then_some(((x, y, w, h), pid, on == 1))
+        (unsafe { kstudio_window_info(id, &mut x, &mut y, &mut w, &mut h, &mut pid, &mut on) } == 1)
+            .then_some(((x, y, w, h), pid, on == 1))
     }
 
-    /// `muxen-agent windows` on a Mac: the apps' windows on screen, front first.
+    /// `kstudio-agent windows` on a Mac: the apps' windows on screen, front first.
     pub fn windows() -> Value {
         let mut buf = vec![0u8; 256 * 1024];
-        let n = unsafe { muxen_windows_json(buf.as_mut_ptr(), buf.len()) };
+        let n = unsafe { kstudio_windows_json(buf.as_mut_ptr(), buf.len()) };
         if n >= buf.len() {
             buf = vec![0u8; n + 1];
-            unsafe { muxen_windows_json(buf.as_mut_ptr(), buf.len()) };
+            unsafe { kstudio_windows_json(buf.as_mut_ptr(), buf.len()) };
         }
         let list: Vec<Value> = serde_json::from_slice(&buf[..n.min(buf.len())]).unwrap_or_default();
         let mut front_seen = false;
@@ -1852,7 +2576,8 @@ mod mac {
             .map(|w| {
                 let scale = w["scale"].as_f64().unwrap_or(1.);
                 // Front first: the first window of the app in front is the window in front.
-                let front = !front_seen && unsafe { muxen_app_in_front(w["pid"].as_i64().unwrap_or(0) as i32) } == 1;
+                let front = !front_seen
+                    && unsafe { kstudio_app_in_front(w["pid"].as_i64().unwrap_or(0) as i32) } == 1;
                 front_seen |= front;
                 json!({
                     "id": w["id"].as_u64().unwrap_or(0).to_string(),
@@ -1876,14 +2601,21 @@ mod mac {
         fresh: bool,
     }
 
-    extern "C" fn on_frame(ctx: *mut std::ffi::c_void, bgra: *const u8, width: usize, height: usize, stride: usize) {
+    extern "C" fn on_frame(
+        ctx: *mut std::ffi::c_void,
+        bgra: *const u8,
+        width: usize,
+        height: usize,
+        stride: usize,
+    ) {
         let latest = unsafe { &*(ctx as *const Mutex<Latest>) };
         let mut l = latest.lock().unwrap();
         l.pixels.resize(width * height * 4, 0);
         l.size = (width, height);
         let src = unsafe { std::slice::from_raw_parts(bgra, stride * height) };
         for y in 0..height {
-            l.pixels[y * width * 4..(y + 1) * width * 4].copy_from_slice(&src[y * stride..y * stride + width * 4]);
+            l.pixels[y * width * 4..(y + 1) * width * 4]
+                .copy_from_slice(&src[y * stride..y * stride + width * 4]);
         }
         l.fresh = true;
     }
@@ -1939,7 +2671,7 @@ mod mac {
             self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
             // Resized for its window in the app: back as it was.
             if let Some((w, h)) = self.restore {
-                unsafe { muxen_window_resize(self.id, self.pid, w, h) };
+                unsafe { kstudio_window_resize(self.id, self.pid, w, h) };
             }
         }
     }
@@ -1949,7 +2681,11 @@ mod mac {
     /// starting (a desktop and an app's window opened together, say).
     fn one_start_at_a_time<T>(start: impl FnOnce() -> T) -> T {
         use std::os::fd::AsRawFd;
-        let lock = std::fs::OpenOptions::new().create(true).append(true).open(crate::home_dir().join("capture.lock")).ok();
+        let lock = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(crate::home_dir().join("capture.lock"))
+            .ok();
         if let Some(f) = &lock {
             unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX) };
         }
@@ -1959,7 +2695,10 @@ mod mac {
 
     /// Frame size for a window of `points` at `scale`, no wider than `max_width`.
     fn window_frame((w, h): (f64, f64), scale: f64, max_width: usize) -> (usize, usize) {
-        let (pw, ph) = ((w * scale).round().max(1.) as usize, (h * scale).round().max(1.) as usize);
+        let (pw, ph) = (
+            (w * scale).round().max(1.) as usize,
+            (h * scale).round().max(1.) as usize,
+        );
         let fw = max_width.min(pw).max(1);
         (fw, (ph * fw / pw).max(1))
     }
@@ -1967,13 +2706,13 @@ mod mac {
     impl Drop for Mac {
         fn drop(&mut self) {
             // ScreenCaptureKit is told it's over, not left to find out.
-            unsafe { muxen_capture_stop() };
+            unsafe { kstudio_capture_stop() };
             captures::forget();
             self.let_go();
         }
     }
 
-    /// This Mac's screen captures, a file each in `~/.muxen/captures`, named
+    /// This Mac's screen captures, a file each in `~/.kstudio/captures`, named
     /// by pid: "on" while it streams, "idle" while it lingers. On a Mac, once
     /// a capture ends while another goes on, no new one starts until all have
     /// ended (ScreenCaptureKit, macOS 26-27): so none ends while others stream.
@@ -1996,9 +2735,18 @@ mod mac {
         /// Whether another capture here is streaming (gone ones are forgotten).
         pub fn others_streaming() -> bool {
             let me = std::process::id();
-            let Ok(entries) = std::fs::read_dir(dir()) else { return false };
+            let Ok(entries) = std::fs::read_dir(dir()) else {
+                return false;
+            };
             entries.flatten().any(|e| {
-                let Some(pid) = e.file_name().to_str().and_then(|n| n.parse::<u32>().ok()).filter(|p| *p != me) else { return false };
+                let Some(pid) = e
+                    .file_name()
+                    .to_str()
+                    .and_then(|n| n.parse::<u32>().ok())
+                    .filter(|p| *p != me)
+                else {
+                    return false;
+                };
                 if unsafe { libc::kill(pid as i32, 0) } != 0 {
                     let _ = std::fs::remove_file(e.path());
                     return false;
@@ -2011,28 +2759,61 @@ mod mac {
     impl Mac {
         /// Display `id` (0: the main one).
         pub fn open(fps: u32, max_width: u32, id: u32) -> Result<Mac, String> {
-            let (mut pw, mut ph, mut ptw, mut pth, mut ox, mut oy) = (0usize, 0usize, 0f64, 0f64, 0f64, 0f64);
-            unsafe { muxen_display(id, &mut pw, &mut ph, &mut ptw, &mut pth, &mut ox, &mut oy) };
+            let (mut pw, mut ph, mut ptw, mut pth, mut ox, mut oy) =
+                (0usize, 0usize, 0f64, 0f64, 0f64, 0f64);
+            unsafe { kstudio_display(id, &mut pw, &mut ph, &mut ptw, &mut pth, &mut ox, &mut oy) };
             if pw == 0 || ph == 0 {
                 return Err("No display here.".into());
             }
-            if unsafe { muxen_capture_allowed(1) } == 0 {
-                return Err(format!("On {}, allow muxen-agent under Privacy & Security › Screen Recording, then try again.", computer_name()));
+            if unsafe { kstudio_capture_allowed(1) } == 0 {
+                return Err(format!(
+                    "On {}, allow kstudio-agent under Privacy & Security › Screen Recording, then try again.",
+                    computer_name()
+                ));
             }
-            let input = unsafe { muxen_input_allowed(1) } == 1;
+            let input = unsafe { kstudio_input_allowed(1) } == 1;
             let fw = (max_width as usize).min(pw).max(1);
             let fh = (ph * fw / pw).max(1);
             let latest = Arc::new(Mutex::new(Latest::default()));
             let mut err = [0u8; 512];
             // ScreenCaptureKit keeps calling with this pointer while the process lives.
             let ctx = Arc::into_raw(latest.clone()) as *mut std::ffi::c_void;
-            let started = one_start_at_a_time(|| unsafe { muxen_capture_start(id, fps as i32, fw, fh, on_frame, ctx, err.as_mut_ptr(), err.len()) });
+            let started = one_start_at_a_time(|| unsafe {
+                kstudio_capture_start(
+                    id,
+                    fps as i32,
+                    fw,
+                    fh,
+                    on_frame,
+                    ctx,
+                    err.as_mut_ptr(),
+                    err.len(),
+                )
+            });
             if started != 0 {
-                let why = String::from_utf8_lossy(&err[..err.iter().position(|b| *b == 0).unwrap_or(err.len())]).into_owned();
+                let why = String::from_utf8_lossy(
+                    &err[..err.iter().position(|b| *b == 0).unwrap_or(err.len())],
+                )
+                .into_owned();
                 return Err(format!("Can't capture the screen: {why}"));
             }
             captures::mark("on");
-            Ok(Mac { fw, fh, points: (ptw, pth), origin: (ox, oy), latest, frame: Vec::new(), input, held: [false; 3], flags: 0, last_click: None, pressed: Vec::new(), at: (ox, oy), window: None, max_width: max_width as usize })
+            Ok(Mac {
+                fw,
+                fh,
+                points: (ptw, pth),
+                origin: (ox, oy),
+                latest,
+                frame: Vec::new(),
+                input,
+                held: [false; 3],
+                flags: 0,
+                last_click: None,
+                pressed: Vec::new(),
+                at: (ox, oy),
+                window: None,
+                max_width: max_width as usize,
+            })
         }
 
         /// An app's window on its own (`id` from `windows`), captured even
@@ -2041,48 +2822,90 @@ mod mac {
             let closed = || super::WINDOW_CLOSED.to_string();
             let id: u32 = id.parse().map_err(|_| closed())?;
             let (_, pid, on_screen) = window_info(id).ok_or_else(closed)?;
-            if unsafe { muxen_capture_allowed(1) } == 0 {
-                return Err(format!("On {}, allow muxen-agent under Privacy & Security › Screen Recording, then try again.", computer_name()));
+            if unsafe { kstudio_capture_allowed(1) } == 0 {
+                return Err(format!(
+                    "On {}, allow kstudio-agent under Privacy & Security › Screen Recording, then try again.",
+                    computer_name()
+                ));
             }
-            let input = unsafe { muxen_input_allowed(1) } == 1;
+            let input = unsafe { kstudio_input_allowed(1) } == 1;
             // Minimized or hidden, it isn't drawn: bring it back.
             if !on_screen {
-                unsafe { muxen_window_raise(id, pid) };
+                unsafe { kstudio_window_raise(id, pid) };
                 std::thread::sleep(std::time::Duration::from_millis(500));
             }
             let ((x, y, w, h), _, _) = window_info(id).ok_or_else(closed)?;
-            let scale = unsafe { muxen_scale_at(x + w / 2., y + h / 2.) }.max(1.);
+            let scale = unsafe { kstudio_scale_at(x + w / 2., y + h / 2.) }.max(1.);
             let (fw, fh) = window_frame((w, h), scale, max_width as usize);
             let latest = Arc::new(Mutex::new(Latest::default()));
             let mut err = [0u8; 512];
             let ctx = Arc::into_raw(latest.clone()) as *mut std::ffi::c_void;
             let asked = Instant::now();
             eprintln!("screen: window {id} ({fw}x{fh}): starting");
-            let started = one_start_at_a_time(|| unsafe { muxen_capture_window_start(id, fps as i32, fw, fh, on_frame, ctx, err.as_mut_ptr(), err.len()) });
-            eprintln!("screen: window {id}: start returned {started} after {:?}", asked.elapsed());
+            let started = one_start_at_a_time(|| unsafe {
+                kstudio_capture_window_start(
+                    id,
+                    fps as i32,
+                    fw,
+                    fh,
+                    on_frame,
+                    ctx,
+                    err.as_mut_ptr(),
+                    err.len(),
+                )
+            });
+            eprintln!(
+                "screen: window {id}: start returned {started} after {:?}",
+                asked.elapsed()
+            );
             match started {
                 0 => {}
                 2 => return Err(closed()),
                 _ => {
-                    let why = String::from_utf8_lossy(&err[..err.iter().position(|b| *b == 0).unwrap_or(err.len())]).into_owned();
+                    let why = String::from_utf8_lossy(
+                        &err[..err.iter().position(|b| *b == 0).unwrap_or(err.len())],
+                    )
+                    .into_owned();
                     return Err(format!("Can't capture the window: {why}"));
                 }
             }
             let drag = Arc::new(Mutex::new(None));
             let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
-            let size = move || window_info(id).map(|((_, _, w, h), _, _)| (w.round() as i32, h.round() as i32));
+            let size = move || {
+                window_info(id).map(|((_, _, w, h), _, _)| (w.round() as i32, h.round() as i32))
+            };
             let areas = move || {
                 let ((x, y, w, h), _, on) = window_info(id)?;
-                let drags = |px: i32, py: i32| match unsafe { muxen_drags_at(pid, x + px as f64, y + py as f64) } {
+                let drags = |px: i32, py: i32| match unsafe {
+                    kstudio_drags_at(pid, x + px as f64, y + py as f64)
+                } {
                     -1 => None,
                     n => Some(n == 1),
                 };
                 // The top 52 points: a title bar, or a toolbar under or beside it.
-                on.then(|| super::drag_grid(w.round() as i32, h.round() as i32, 8, 52, drags)).flatten()
+                on.then(|| super::drag_grid(w.round() as i32, h.round() as i32, 8, 52, drags))
+                    .flatten()
             };
             // Asking an app about each point takes a while: now and then.
-            super::watch_drag_areas(size, areas, std::time::Duration::from_secs(10), drag.clone(), stop.clone());
-            let window = MacWin { id, pid, scale, held_at: None, cursor: "", minimized: None, drag, stop, ticks: 0, restore: None };
+            super::watch_drag_areas(
+                size,
+                areas,
+                std::time::Duration::from_secs(10),
+                drag.clone(),
+                stop.clone(),
+            );
+            let window = MacWin {
+                id,
+                pid,
+                scale,
+                held_at: None,
+                cursor: "",
+                minimized: None,
+                drag,
+                stop,
+                ticks: 0,
+                restore: None,
+            };
             captures::mark("on");
             Ok(Mac {
                 fw,
@@ -2106,27 +2929,31 @@ mod mac {
             let x = e["x"].as_f64().unwrap_or(0.) * self.points.0 / frame.0 as f64;
             let y = e["y"].as_f64().unwrap_or(0.) * self.points.1 / frame.1 as f64;
             // While a button is held on an app's window, from where it was when it went down.
-            let origin = self.window.as_ref().and_then(|w| w.held_at).unwrap_or(self.origin);
+            let origin = self
+                .window
+                .as_ref()
+                .and_then(|w| w.held_at)
+                .unwrap_or(self.origin);
             (origin.0 + x, origin.1 + y)
         }
 
         /// Lets go of every key and button it pressed there.
         fn let_go(&mut self) {
             for (code, _) in self.pressed.drain(..) {
-                unsafe { muxen_key(code, 0, 0) };
+                unsafe { kstudio_key(code, 0, 0) };
             }
             let (x, y) = self.at;
             for (i, up) in [LEFT_UP, RIGHT_UP, OTHER_UP].into_iter().enumerate() {
                 if std::mem::take(&mut self.held[i]) {
-                    unsafe { muxen_mouse(up, x, y, i as u32, 1) };
+                    unsafe { kstudio_mouse(up, x, y, i as u32, 1) };
                 }
             }
         }
 
         /// Brings an app's window to the front, so clicks and keys reach it.
         fn raise(&self, win: &MacWin) {
-            if unsafe { muxen_app_in_front(win.pid) } == 0 {
-                unsafe { muxen_window_raise(win.id, win.pid) };
+            if unsafe { kstudio_app_in_front(win.pid) } == 0 {
+                unsafe { kstudio_window_raise(win.id, win.pid) };
                 std::thread::sleep(std::time::Duration::from_millis(60));
             }
         }
@@ -2157,12 +2984,15 @@ mod mac {
                     return Some(None);
                 }
             }
-            if unsafe { muxen_capture_stopped() } == 1 {
+            if unsafe { kstudio_capture_stopped() } == 1 {
                 return None;
             }
             let mut l = self.latest.lock().unwrap();
             // (After a resize, frames at the old size still arrive for a moment.)
-            if !l.fresh || l.pixels.len() < self.fw * self.fh * 4 || (self.window.is_some() && l.size != (self.fw, self.fh)) {
+            if !l.fresh
+                || l.pixels.len() < self.fw * self.fh * 4
+                || (self.window.is_some() && l.size != (self.fw, self.fh))
+            {
                 return Some(None);
             }
             l.fresh = false;
@@ -2179,30 +3009,36 @@ mod mac {
             if let Some(win) = self.window.as_mut() {
                 win.stop.store(true, std::sync::atomic::Ordering::Relaxed);
                 if let Some((w, h)) = win.restore.take() {
-                    unsafe { muxen_window_resize(win.id, win.pid, w, h) };
+                    unsafe { kstudio_window_resize(win.id, win.pid, w, h) };
                 }
             }
             if !captures::others_streaming() {
                 return;
             }
             captures::mark("idle");
-            unsafe { muxen_capture_idle() };
+            unsafe { kstudio_capture_idle() };
             let since = Instant::now();
-            while captures::others_streaming() && since.elapsed() < std::time::Duration::from_secs(3600) {
+            while captures::others_streaming()
+                && since.elapsed() < std::time::Duration::from_secs(3600)
+            {
                 std::thread::sleep(std::time::Duration::from_millis(250));
             }
         }
 
         fn resized(&mut self) -> bool {
-            let Some(win) = &self.window else { return false };
-            let Some(((x, y, w, h), _, true)) = window_info(win.id) else { return false };
+            let Some(win) = &self.window else {
+                return false;
+            };
+            let Some(((x, y, w, h), _, true)) = window_info(win.id) else {
+                return false;
+            };
             if ((x, y), (w, h)) == (self.origin, self.points) {
                 return false;
             }
             (self.origin, self.points) = ((x, y), (w, h));
             let (fw, fh) = window_frame((w, h), win.scale, self.max_width);
             // (Captured through its display, the capture follows it as it moves too.)
-            unsafe { muxen_capture_follow(x, y, w, h, fw, fh) };
+            unsafe { kstudio_capture_follow(x, y, w, h, fw, fh) };
             if (fw, fh) == (self.fw, self.fh) {
                 return false;
             }
@@ -2211,7 +3047,11 @@ mod mac {
         }
 
         fn meta(&mut self) -> Option<Value> {
-            let (origin, points, per_point) = (self.origin, self.points, self.fw as f64 / self.points.0.max(1.));
+            let (origin, points, per_point) = (
+                self.origin,
+                self.points,
+                self.fw as f64 / self.points.0.max(1.),
+            );
             let win = self.window.as_mut()?;
             let mut changed = serde_json::Map::new();
             let minimized = !window_info(win.id).is_some_and(|(_, _, on)| on);
@@ -2222,10 +3062,18 @@ mod mac {
             win.ticks += 1;
             if win.ticks % 3 == 0 {
                 let (mut px, mut py) = (0., 0.);
-                unsafe { muxen_pointer(&mut px, &mut py) };
-                let over = px >= origin.0 && py >= origin.1 && px < origin.0 + points.0 && py < origin.1 + points.1;
-                let kind = unsafe { std::ffi::CStr::from_ptr(muxen_cursor_kind()) }.to_str().unwrap_or("arrow");
-                let kind: &'static str = ["text", "hand", "ew", "ns", "crosshair", "move"].into_iter().find(|k| *k == kind).unwrap_or("arrow");
+                unsafe { kstudio_pointer(&mut px, &mut py) };
+                let over = px >= origin.0
+                    && py >= origin.1
+                    && px < origin.0 + points.0
+                    && py < origin.1 + points.1;
+                let kind = unsafe { std::ffi::CStr::from_ptr(kstudio_cursor_kind()) }
+                    .to_str()
+                    .unwrap_or("arrow");
+                let kind: &'static str = ["text", "hand", "ew", "ns", "crosshair", "move"]
+                    .into_iter()
+                    .find(|k| *k == kind)
+                    .unwrap_or("arrow");
                 if over && kind != win.cursor {
                     win.cursor = kind;
                     changed.insert("cursor".into(), kind.into());
@@ -2233,7 +3081,10 @@ mod mac {
             }
             // Its drag areas, from points to the screen's pixels.
             if let Some(drag) = win.drag.lock().unwrap().take() {
-                let px: Vec<[f64; 4]> = drag.iter().map(|r| r.map(|v| v as f64 * per_point)).collect();
+                let px: Vec<[f64; 4]> = drag
+                    .iter()
+                    .map(|r| r.map(|v| v as f64 * per_point))
+                    .collect();
                 changed.insert("drag".into(), json!(px));
             }
             (!changed.is_empty()).then_some(Value::Object(changed))
@@ -2243,13 +3094,27 @@ mod mac {
             let mut m = serde_json::Map::new();
             if let Some(win) = &self.window {
                 let mut buf = [0u8; 512];
-                let n = unsafe { muxen_window_title(win.id, buf.as_mut_ptr(), buf.len()) }.min(buf.len());
-                m.insert("title".into(), String::from_utf8_lossy(&buf[..n]).into_owned().into());
-                m.insert("scale".into(), (self.fw as f64 / self.points.0.max(1.)).into());
+                let n = unsafe { kstudio_window_title(win.id, buf.as_mut_ptr(), buf.len()) }
+                    .min(buf.len());
+                m.insert(
+                    "title".into(),
+                    String::from_utf8_lossy(&buf[..n]).into_owned().into(),
+                );
+                m.insert(
+                    "scale".into(),
+                    (self.fw as f64 / self.points.0.max(1.)).into(),
+                );
             }
             if !self.input {
                 m.insert("input".into(), false.into());
-                m.insert("note".into(), format!("view only: allow muxen-agent under Accessibility on {}", computer_name()).into());
+                m.insert(
+                    "note".into(),
+                    format!(
+                        "view only: allow kstudio-agent under Accessibility on {}",
+                        computer_name()
+                    )
+                    .into(),
+                );
             }
             m
         }
@@ -2271,18 +3136,21 @@ mod mac {
                     }
                     "key" | "text" if down || kind == "text" => {
                         self.raise(&win);
-                        super::comes_to_front(|| unsafe { muxen_app_in_front(win.pid) } == 1)
+                        super::comes_to_front(|| unsafe { kstudio_app_in_front(win.pid) } == 1)
                     }
                     "resize" => {
-                        let (w, h) = (e["w"].as_f64().unwrap_or(0.).max(200.), e["h"].as_f64().unwrap_or(0.).max(120.));
+                        let (w, h) = (
+                            e["w"].as_f64().unwrap_or(0.).max(200.),
+                            e["h"].as_f64().unwrap_or(0.).max(120.),
+                        );
                         if win.restore.is_none() {
                             win.restore = Some(self.points);
                         }
-                        unsafe { muxen_window_resize(win.id, win.pid, w, h) };
+                        unsafe { kstudio_window_resize(win.id, win.pid, w, h) };
                         false
                     }
                     "restore" => {
-                        unsafe { muxen_window_raise(win.id, win.pid) };
+                        unsafe { kstudio_window_raise(win.id, win.pid) };
                         false
                     }
                     _ => true,
@@ -2296,7 +3164,11 @@ mod mac {
                 }
             }
             self.apply_input(e, frame);
-            if let Some(win) = self.window.as_mut().filter(|_| kind == "button" && !down && !self.held.iter().any(|h| *h)) {
+            if let Some(win) = self
+                .window
+                .as_mut()
+                .filter(|_| kind == "button" && !down && !self.held.iter().any(|h| *h))
+            {
                 win.held_at = None;
             }
         }
@@ -2317,7 +3189,7 @@ mod mac {
                     } else {
                         MOVED
                     };
-                    unsafe { muxen_mouse(kind, x, y, 0, 0) };
+                    unsafe { kstudio_mouse(kind, x, y, 0, 0) };
                 }
                 "button" => {
                     let (x, y) = self.point(e, frame);
@@ -2331,7 +3203,14 @@ mod mac {
                     // Double clicks: the same button again, quickly, nearby.
                     let clicks = if down {
                         let n = match self.last_click {
-                            Some((at, b, lx, ly, n)) if b == button && at.elapsed().as_millis() < 500 && (lx - x).abs() < 6. && (ly - y).abs() < 6. => n + 1,
+                            Some((at, b, lx, ly, n))
+                                if b == button
+                                    && at.elapsed().as_millis() < 500
+                                    && (lx - x).abs() < 6.
+                                    && (ly - y).abs() < 6. =>
+                            {
+                                n + 1
+                            }
                             _ => 1,
                         };
                         self.last_click = Some((Instant::now(), button, x, y, n));
@@ -2341,18 +3220,23 @@ mod mac {
                     };
                     self.held[index] = down;
                     self.at = (x, y);
-                    unsafe { muxen_mouse(if down { kinds.0 } else { kinds.1 }, x, y, button, clicks) };
+                    unsafe {
+                        kstudio_mouse(if down { kinds.0 } else { kinds.1 }, x, y, button, clicks)
+                    };
                 }
                 "scroll" => {
                     let (x, y) = self.point(e, frame);
-                    unsafe { muxen_mouse(MOVED, x, y, 0, 0) };
-                    let (dy, dx) = (e["dy"].as_i64().unwrap_or(0).clamp(-20, 20) as i32, e["dx"].as_i64().unwrap_or(0).clamp(-20, 20) as i32);
-                    unsafe { muxen_scroll(dy, dx) };
+                    unsafe { kstudio_mouse(MOVED, x, y, 0, 0) };
+                    let (dy, dx) = (
+                        e["dy"].as_i64().unwrap_or(0).clamp(-20, 20) as i32,
+                        e["dx"].as_i64().unwrap_or(0).clamp(-20, 20) as i32,
+                    );
+                    unsafe { kstudio_scroll(dy, dx) };
                 }
                 "text" => {
                     let utf16: Vec<u16> = e["s"].as_str().unwrap_or("").encode_utf16().collect();
                     if !utf16.is_empty() {
-                        unsafe { muxen_text(utf16.as_ptr(), utf16.len()) };
+                        unsafe { kstudio_text(utf16.as_ptr(), utf16.len()) };
                     }
                 }
                 "key" => {
@@ -2369,26 +3253,37 @@ mod mac {
                         // The key it pressed, as the layout may have changed since, or
                         // the one it names (`@` pressed, `2` let go). A character typed
                         // as text has no key to let go.
-                        let pressed = self.pressed.iter().find(|(_, s)| *s == sym).map(|(code, _)| *code);
+                        let pressed = self
+                            .pressed
+                            .iter()
+                            .find(|(_, s)| *s == sym)
+                            .map(|(code, _)| *code);
                         let code = pressed.or_else(|| {
                             let (code, _) = keycode(sym, self.flags, &Layout::current())?;
-                            (super::typed_char(sym).is_none() || self.pressed.iter().any(|(c, _)| *c == code)).then_some(code)
+                            (super::typed_char(sym).is_none()
+                                || self.pressed.iter().any(|(c, _)| *c == code))
+                            .then_some(code)
                         });
                         if let Some(code) = code {
-                            unsafe { muxen_key(code, 0, self.flags) };
+                            unsafe { kstudio_key(code, 0, self.flags) };
                             self.pressed.retain(|(c, _)| *c != code);
                         }
                         return;
                     }
-                    match mac_press(sym, self.flags, e["char"].as_bool().unwrap_or(false), &Layout::current()) {
+                    match mac_press(
+                        sym,
+                        self.flags,
+                        e["char"].as_bool().unwrap_or(false),
+                        &Layout::current(),
+                    ) {
                         MacPress::Key(code, flags) => {
-                            unsafe { muxen_key(code, 1, flags) };
+                            unsafe { kstudio_key(code, 1, flags) };
                             self.pressed.retain(|(c, _)| *c != code);
                             self.pressed.push((code, sym));
                         }
                         MacPress::Text => {
                             let unit = text_unit(sym, self.flags);
-                            unsafe { muxen_text(&unit, 1) };
+                            unsafe { kstudio_text(&unit, 1) };
                         }
                         MacPress::Nothing => {}
                     }
@@ -2412,9 +3307,9 @@ mod mac {
     /// The CGEventFlags bit of a modifier keysym.
     fn modifier_flag(sym: u32) -> Option<u64> {
         Some(match sym {
-            0xffe1 | 0xffe2 => 0x20000,  // shift
-            0xffe3 | 0xffe4 => 0x40000,  // control
-            0xffe9 | 0xffea => 0x80000,  // option
+            0xffe1 | 0xffe2 => 0x20000,           // shift
+            0xffe3 | 0xffe4 => 0x40000,           // control
+            0xffe9 | 0xffea => 0x80000,           // option
             0xffeb | 0xffec | 0xffe7 => 0x100000, // command
             _ => return None,
         })
@@ -2443,7 +3338,11 @@ mod mac {
         /// A US keyboard's when it can't say.
         fn current() -> Layout {
             let mut keys = [[0; 4]; 128];
-            if unsafe { muxen_key_layout(keys.as_mut_ptr(), keys.len()) } == 1 { Layout(keys) } else { Layout::us() }
+            if unsafe { kstudio_key_layout(keys.as_mut_ptr(), keys.len()) } == 1 {
+                Layout(keys)
+            } else {
+                Layout::us()
+            }
         }
 
         /// From what each of those four types, key after key: keycodes 0 to 50,
@@ -2505,44 +3404,58 @@ mod mac {
         let shift_held = flags & SHIFT != 0;
         if shortcut {
             return key.map_or(MacPress::Nothing, |(code, wants_shift)| {
-                let flags = if wants_shift { flags | SHIFT } else if exact { flags & !SHIFT } else { flags };
+                let flags = if wants_shift {
+                    flags | SHIFT
+                } else if exact {
+                    flags & !SHIFT
+                } else {
+                    flags
+                };
                 MacPress::Key(code, flags)
             });
         }
         match key {
-            Some((code, wants_shift)) if wants_shift == shift_held || (shift_held && !exact) => MacPress::Key(code, flags),
+            Some((code, wants_shift)) if wants_shift == shift_held || (shift_held && !exact) => {
+                MacPress::Key(code, flags)
+            }
             _ => MacPress::Text,
         }
     }
 
     /// The character `MacPress::Text` types. A letter's keysym doesn't say Shift.
     fn text_unit(sym: u32, flags: u64) -> u16 {
-        if flags & SHIFT != 0 { (sym as u8).to_ascii_uppercase() as u16 } else { sym as u16 }
+        if flags & SHIFT != 0 {
+            (sym as u8).to_ascii_uppercase() as u16
+        } else {
+            sym as u16
+        }
     }
 
     /// An X keysym's macOS virtual keycode, and whether it wants Shift. Named keys
     /// are the same on every layout; a character's is where this layout has it.
     fn keycode(sym: u32, flags: u64, layout: &Layout) -> Option<(u16, bool)> {
         let code = match sym {
-            0xff0d => 36,          // return
-            0xff09 => 48,          // tab
-            0x20 => 49,            // space
-            0xff08 => 51,          // backspace
-            0xff1b => 53,          // escape
-            0xffff => 117,         // forward delete
-            0xff50 => 115,         // home
-            0xff57 => 119,         // end
-            0xff55 => 116,         // page up
-            0xff56 => 121,         // page down
-            0xff51 => 123,         // left
-            0xff53 => 124,         // right
-            0xff54 => 125,         // down
-            0xff52 => 126,         // up
-            0xffe1 | 0xffe2 => 56, // shift
-            0xffe3 | 0xffe4 => 59, // control
-            0xffe9 | 0xffea => 58, // option
+            0xff0d => 36,                   // return
+            0xff09 => 48,                   // tab
+            0x20 => 49,                     // space
+            0xff08 => 51,                   // backspace
+            0xff1b => 53,                   // escape
+            0xffff => 117,                  // forward delete
+            0xff50 => 115,                  // home
+            0xff57 => 119,                  // end
+            0xff55 => 116,                  // page up
+            0xff56 => 121,                  // page down
+            0xff51 => 123,                  // left
+            0xff53 => 124,                  // right
+            0xff54 => 125,                  // down
+            0xff52 => 126,                  // up
+            0xffe1 | 0xffe2 => 56,          // shift
+            0xffe3 | 0xffe4 => 59,          // control
+            0xffe9 | 0xffea => 58,          // option
             0xffeb | 0xffec | 0xffe7 => 55, // command
-            0xffbe..=0xffc9 => [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111][(sym - 0xffbe) as usize], // F1-F12
+            0xffbe..=0xffc9 => {
+                [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111][(sym - 0xffbe) as usize]
+            } // F1-F12
             _ => return layout.key_for(u16::try_from(sym).ok().filter(|c| *c != 0)?, flags),
         };
         Some((code, false))
@@ -2599,12 +3512,24 @@ mod mac {
         #[test]
         fn shortcuts_keep_their_keys_with_shift_as_a_us_keyboard_has_it() {
             // ⌘⇧3 and ⌘⇧] from a US Mac.
-            assert_eq!(mac_press('#' as u32, CMD | SHIFT, true), MacPress::Key(20, CMD | SHIFT));
-            assert_eq!(mac_press('}' as u32, CMD | SHIFT, true), MacPress::Key(30, CMD | SHIFT));
+            assert_eq!(
+                mac_press('#' as u32, CMD | SHIFT, true),
+                MacPress::Key(20, CMD | SHIFT)
+            );
+            assert_eq!(
+                mac_press('}' as u32, CMD | SHIFT, true),
+                MacPress::Key(30, CMD | SHIFT)
+            );
             // ⌘⇧7 from a German Mac is ⌘/.
-            assert_eq!(mac_press('/' as u32, CMD | SHIFT, true), MacPress::Key(44, CMD));
+            assert_eq!(
+                mac_press('/' as u32, CMD | SHIFT, true),
+                MacPress::Key(44, CMD)
+            );
             // ⌃# from a German Mac, no Shift there.
-            assert_eq!(mac_press('#' as u32, CTRL, true), MacPress::Key(20, CTRL | SHIFT));
+            assert_eq!(
+                mac_press('#' as u32, CTRL, true),
+                MacPress::Key(20, CTRL | SHIFT)
+            );
             // Not on a US keyboard: nothing, rather than typing it over a shortcut.
             assert_eq!(mac_press('§' as u32, CMD | SHIFT, true), MacPress::Nothing);
         }
@@ -2618,15 +3543,21 @@ mod mac {
 
         #[test]
         fn without_char_shift_and_a_key_stay_that() {
-            // `muxin desktop input` "shift+2" and "2".
-            assert_eq!(mac_press('2' as u32, SHIFT, false), MacPress::Key(19, SHIFT));
+            // `kstudio desktop input` "shift+2" and "2".
+            assert_eq!(
+                mac_press('2' as u32, SHIFT, false),
+                MacPress::Key(19, SHIFT)
+            );
             assert_eq!(mac_press('2' as u32, 0, false), MacPress::Key(19, 0));
             // "@" by itself, or an older app, which lets go of Shift first.
             assert_eq!(mac_press('@' as u32, 0, false), MacPress::Text);
-            assert_eq!(mac_press('@' as u32, SHIFT, false), MacPress::Key(19, SHIFT));
+            assert_eq!(
+                mac_press('@' as u32, SHIFT, false),
+                MacPress::Key(19, SHIFT)
+            );
         }
 
-        // Layouts as `muxen_read_keys` reads them from macOS's own data.
+        // Layouts as `kstudio_read_keys` reads them from macOS's own data.
         fn german() -> Layout {
             Layout::from_levels([
                 "asdfhgyxcv\0bqwerzt123465\097ß80+ouüipljäkö#,-nm.<",
@@ -2671,8 +3602,14 @@ mod mac {
         fn a_german_macs_letters_are_where_it_has_them() {
             // Not swapped, typed or in a shortcut.
             for flags in [0, SHIFT, CMD, CMD | SHIFT] {
-                assert_eq!(super::mac_press('z' as u32, flags, false, &german()), MacPress::Key(16, flags));
-                assert_eq!(super::mac_press('y' as u32, flags, false, &german()), MacPress::Key(6, flags));
+                assert_eq!(
+                    super::mac_press('z' as u32, flags, false, &german()),
+                    MacPress::Key(16, flags)
+                );
+                assert_eq!(
+                    super::mac_press('y' as u32, flags, false, &german()),
+                    MacPress::Key(6, flags)
+                );
             }
             assert_eq!(super::keycode(0xff0d, 0, &german()), Some((36, false)));
             assert_eq!(super::keycode(0x20, 0, &german()), Some((49, false)));
@@ -2742,7 +3679,7 @@ mod mac {
         #[test]
         fn a_german_mac_without_char_keeps_shift_and_a_key() {
             let press = |c: char, flags| super::mac_press(c as u32, flags, false, &german());
-            // `muxin desktop input` "shift+2", whatever that types here, and "2".
+            // `kstudio desktop input` "shift+2", whatever that types here, and "2".
             assert_eq!(press('2', SHIFT), MacPress::Key(19, SHIFT));
             assert_eq!(press('2', 0), MacPress::Key(19, 0));
             // "@" by itself.
@@ -2766,7 +3703,8 @@ mod mac {
 
         #[test]
         fn a_layout_with_other_keys_for_command_uses_them_only_with_it() {
-            let press = |c: char, flags| super::mac_press(c as u32, flags, false, &dvorak_qwerty_command());
+            let press =
+                |c: char, flags| super::mac_press(c as u32, flags, false, &dvorak_qwerty_command());
             assert_eq!(press('c', 0), MacPress::Key(34, 0));
             assert_eq!(press('c', CTRL), MacPress::Key(34, CTRL));
             assert_eq!(press('c', CMD), MacPress::Key(8, CMD));
