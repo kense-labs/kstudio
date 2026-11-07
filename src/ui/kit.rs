@@ -892,3 +892,21 @@ pub fn rows_of(items: Vec<gpui::AnyElement>, per_row: usize, gap: f32) -> Div {
     }
     div().flex().flex_col().gap(px(gap)).children(rows)
 }
+
+#[cfg(test)]
+mod registry_tests {
+    use super::*;
+
+    /// The `_ => bot` arm is a fallback, not a valid look for a known agent.
+    #[test]
+    fn every_known_agent_has_its_own_look() {
+        for kind in crate::fleet::sessions::AGENTS {
+            assert_ne!(
+                agent_look(kind.id).0,
+                "bot",
+                "{} 缺少品牌图标与配色",
+                kind.id
+            );
+        }
+    }
+}

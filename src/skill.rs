@@ -41,7 +41,7 @@ pub const FILES: &[(&str, &str)] = &[
 const NAME: &str = "kstudio";
 
 /// SKILL.md 前置元数据中的来源标识，用于区分 KStudio 技能与用户同名技能。
-const MARK: &str = "source: https://github.com/LumaryLabsLLC/kstudio/tree/main/skills/kstudio";
+const MARK: &str = "source: https://github.com/kense-labs/kstudio/tree/main/skills/kstudio";
 
 /// Where agents look for skills, under the home folder: the agent, the folder
 /// that says it's on this computer, and its skills folder.
@@ -377,5 +377,20 @@ mod tests {
             targets(&[], Some(dir.clone()), true).unwrap(),
             vec![("dir".to_string(), dir)]
         );
+    }
+
+    /// Hermes and the shared `.agents` folder are skill readers, not CLIs
+    /// KStudio starts; every other target must exist in the registry.
+    #[test]
+    fn skill_targets_match_the_agent_registry() {
+        for (id, _, _) in AGENTS {
+            if *id == "hermes" || *id == "agents" {
+                continue;
+            }
+            assert!(
+                crate::fleet::sessions::agent(id).is_some(),
+                "skill 目标 {id} 不在 AGENTS 注册表中"
+            );
+        }
     }
 }

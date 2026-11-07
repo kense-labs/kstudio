@@ -192,7 +192,8 @@ pub fn local_day(hour: &str) -> Option<NaiveDate> {
     Some(Utc.from_utc_datetime(&t).with_timezone(&Local).date_naive())
 }
 
-/// "Claude Code" for "claude".
+/// "Claude Code" for "claude". Only the CLIs whose local usage files KStudio
+/// can read appear here; the other agent ids are still valid sessions.
 pub fn tool_name(tool: &str) -> &str {
     match tool {
         "claude" => "Claude Code",

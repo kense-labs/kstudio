@@ -46,8 +46,12 @@ pub const GROUPS: &[(&str, &[&str])] = &[
     ("Network", &["tailscale"]),
 ];
 
-/// An extra's name, by id.
+/// An extra's name, by id. Agent CLIs take theirs from the registry so the
+/// display name can't drift between the two lists.
 pub fn extra_name(id: &str) -> &'static str {
+    if let Some(kind) = crate::fleet::sessions::agent(id) {
+        return kind.name;
+    }
     EXTRAS
         .iter()
         .find(|(i, _)| *i == id)

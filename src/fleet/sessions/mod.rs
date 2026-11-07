@@ -46,6 +46,11 @@ pub struct AgentKind {
     pub prompt_flag: Option<&'static str>,
 }
 
+/// The one registry of agent CLIs. Everything else is a subset of these ids:
+/// `fleet::boxes::BOX_AGENTS`, `cloud::setup`'s "Agent CLIs" group and npm
+/// packages, `skill`'s install targets, `ui::kit::agent_look` and the icons.
+/// Adding a CLI means deciding which of those it joins — `registry_tests`
+/// below fails the build when any of them drifts from this list.
 pub const AGENTS: &[AgentKind] = &[
     AgentKind {
         id: "claude",
@@ -1203,5 +1208,62 @@ mod tests {
         assert_eq!(clean_title("  API\n server ").unwrap(), "API server");
         assert_eq!(clean_title("   ").unwrap(), "");
         assert!(clean_title(&"x".repeat(81)).is_err());
+    }
+}
+
+/// Keeping the registry and its derived lists in sync: a new agent CLI has to
+/// be declared in AGENTS before Box, cloud setup or skills can mention it.
+#[cfg(test)]
+mod registry_tests {
+    use super::*;
+    use std::collections::HashSet;
+    use std::path::Path;
+
+    #[test]
+    fn derived_lists_only_use_known_agents() {
+        for id in crate::fleet::boxes::BOX_AGENTS {
+            assert!(agent(id).is_some(), "BOX_AGENTS 里的 {id} 不在 AGENTS 中");
+            assert_ne!(*id, "shell", "box 跑的是 agent CLI，不是普通 shell");
+        }
+        let (_, group) = crate::cloud::setup::GROUPS
+            .iter()
+            .find(|(name, _)| *name == "Agent CLIs")
+            .expect("cloud setup 应有 Agent CLIs 分组");
+        for id in *group {
+            assert!(
+                agent(id).is_some(),
+                "云主机 Agent CLIs 里的 {id} 不在 AGENTS 中"
+            );
+            assert!(
+                crate::cloud::setup::npm_package(id).is_some(),
+                "云主机可选装 {id}，但 npm_package 没有安装源"
+            );
+        }
+        for (id, name) in crate::cloud::setup::EXTRAS {
+            if let Some(kind) = agent(id) {
+                assert_eq!(*name, kind.name, "{id} 的显示名与注册表不一致");
+            }
+        }
+    }
+
+    #[test]
+    fn every_agent_cli_has_an_icon() {
+        let mut ids = HashSet::new();
+        let mut commands = HashSet::new();
+        let icons = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/icons");
+        for kind in AGENTS {
+            assert!(ids.insert(kind.id), "重复 id: {}", kind.id);
+            assert!(!kind.name.is_empty());
+            if kind.command.is_empty() {
+                continue; // the plain shell reuses the terminal icon
+            }
+            assert!(
+                commands.insert(kind.command),
+                "重复命令: {}",
+                kind.command
+            );
+            let icon = icons.join(format!("agent-{}.svg", kind.id));
+            assert!(icon.is_file(), "缺少图标: {}", icon.display());
+        }
     }
 }
