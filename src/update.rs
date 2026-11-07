@@ -15,7 +15,9 @@ use serde_json::Value;
 
 /// kense-labs/kense 是发布仓库，里面同时放着 kbox 等其它产品的 release，
 /// 所以不能用 /releases/latest（那会返回最近发布的任意产品），要按前缀挑。
-const RELEASES: &str = "https://api.github.com/repos/kense-labs/kense/releases?per_page=20";
+/// 取满一页 100 条：kbox 发版比 kstudio 频繁，页太小会把 kstudio 的 release
+/// 挤出列表，让检查误以为没有新版本。
+const RELEASES: &str = "https://api.github.com/repos/kense-labs/kense/releases?per_page=100";
 const PAGE: &str = "https://github.com/kense-labs/kense/releases";
 /// 与 src/ui/updates.rs 的轮询周期一致。
 const TTL: u64 = 12 * 3600;
