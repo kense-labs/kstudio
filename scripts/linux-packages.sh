@@ -2,10 +2,10 @@
 # Makes KStudio's Linux packages from what scripts/package-linux.sh staged in
 # dist/linux/KStudio, for this machine's architecture, next to the tarball:
 #
-#   dist/KStudio-<version>-linux-<arch>.deb        Debian, Ubuntu
-#   dist/KStudio-<version>-linux-<arch>.rpm        Fedora, openSUSE, RHEL 10
-#   dist/KStudio-<version>-linux-<arch>.pkg.tar.zst  Arch
-#   dist/KStudio-<version>-linux-<arch>.AppImage   any distribution
+#   dist/kstudio-<version>-linux-<arch>.deb        Debian, Ubuntu
+#   dist/kstudio-<version>-linux-<arch>.rpm        Fedora, openSUSE, RHEL 10
+#   dist/kstudio-<version>-linux-<arch>.pkg.tar.zst  Arch
+#   dist/kstudio-<version>-linux-<arch>.AppImage   any distribution
 #
 # The packages put the app in /usr/lib/kstudio, `kstudio` in /usr/bin, and
 # KStudio in the app menu; they ask for the
@@ -68,8 +68,8 @@ version: $version
 release: 1
 section: devel
 priority: optional
-maintainer: Lumary Labs <contact@lumarylabs.com>
-vendor: Lumary Labs LLC
+maintainer: Kense <contact@kense.com>
+vendor: Kense
 homepage: https://kstudio.dev
 license: Apache-2.0
 description: |-
@@ -157,7 +157,7 @@ for packager in deb rpm archlinux; do
         rpm) ext=rpm ;;
         archlinux) ext=pkg.tar.zst ;;
     esac
-    out=dist/KStudio-$version-linux-$arch.$ext
+    out=dist/kstudio-$version-linux-$arch.$ext
     "$tools/nfpm" package --config "$config" --packager "$packager" --target "$out" >/dev/null
     echo "Built $out ($(du -h "$out" | cut -f1))"
 done
@@ -180,7 +180,7 @@ here=$(dirname "$(readlink -f "$0")")
 exec "$here/usr/lib/kstudio/kstudio" "$@"
 EOF
 chmod +x "$appdir/AppRun"
-out=dist/KStudio-$version-linux-$arch.AppImage
+out=dist/kstudio-$version-linux-$arch.AppImage
 # --appimage-extract-and-run: appimagetool is an AppImage itself, and build
 # machines (containers, CI) often have no FUSE.
 ARCH=$arch "$tools/appimagetool-$arch.AppImage" --appimage-extract-and-run --no-appstream \

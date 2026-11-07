@@ -1,11 +1,11 @@
 [package]
 name = "kstudio"
-version = "0.9.0"
+version = "0.1.0"
 edition = "2024"
 description = "KStudio 机器与智能体控制台"
 license = "Apache-2.0"
 publish = false
-repository = "https://github.com/LumaryLabsLLC/kstudio"
+repository = "https://github.com/kense-labs/kstudio"
 readme = "README.md"
 keywords = ["github-actions", "self-hosted", "runners", "ci", "dashboard"]
 categories = ["command-line-utilities", "development-tools"]

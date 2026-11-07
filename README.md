@@ -35,21 +35,21 @@ Agents can also **borrow a machine as a work environment**: an [agent workspace]
 
 ## Install
 
-Download the app from the [latest release](https://github.com/LumaryLabsLLC/kstudio/releases/latest):
+Download the app from the [latest release](https://github.com/kense-labs/kstudio/releases/latest):
 
-- **macOS** 12 or later, Apple silicon and Intel: `KStudio-<version>-macos.dmg`. Open it and drag KStudio to Applications. It's signed and notarized.
+- **macOS** 12 or later: `kstudio-<version>-macos-arm64.dmg` (Apple silicon) or `kstudio-<version>-macos-x86_64.dmg` (Intel). Open it and drag KStudio to Applications. It's signed and notarized.
 - **Linux** with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36, openSUSE Tumbleweed, RHEL 10 and later), for Intel and AMD (`x86_64`) or Arm (`aarch64`):
-  - Debian and Ubuntu: `KStudio-<version>-linux-x86_64.deb`, then `sudo apt install ./KStudio-<version>-linux-x86_64.deb`.
-  - Fedora, openSUSE and RHEL: `KStudio-<version>-linux-x86_64.rpm`, then `sudo dnf install ./KStudio-<version>-linux-x86_64.rpm` (or `zypper install`).
-  - Arch: `yay -S kstudio-bin` from the [AUR](https://aur.archlinux.org/packages/kstudio-bin), or `KStudio-<version>-linux-x86_64.pkg.tar.zst` with `sudo pacman -U`.
-  - Any distribution: `KStudio-<version>-linux-x86_64.AppImage`. Make it executable and run it; it needs no FUSE 2.
-  - Or `KStudio-<version>-linux-x86_64.tar.gz`: unpack it and run `./KStudio/install.sh`, which installs it for you, no root needed.
-- **Windows 11**: `KStudio-<version>-windows-x64-setup.exe`, or `windows-arm64` on Windows on Arm. The installer isn't signed yet, so Windows may say "Windows protected your PC": click **More info**, then **Run anyway**.
+  - Debian and Ubuntu: `kstudio-<version>-linux-x86_64.deb`, then `sudo apt install ./kstudio-<version>-linux-x86_64.deb`.
+  - Fedora, openSUSE and RHEL: `kstudio-<version>-linux-x86_64.rpm`, then `sudo dnf install ./kstudio-<version>-linux-x86_64.rpm` (or `zypper install`).
+  - Arch: `yay -S kstudio-bin` from the [AUR](https://aur.archlinux.org/packages/kstudio-bin), or `kstudio-<version>-linux-x86_64.pkg.tar.zst` with `sudo pacman -U`.
+  - Any distribution: `kstudio-<version>-linux-x86_64.AppImage`. Make it executable and run it; it needs no FUSE 2.
+  - Or `kstudio-<version>-linux-x86_64.tar.gz`: unpack it and run `./KStudio/install.sh`, which installs it for you, no root needed.
+- **Windows 11**: `kstudio-<version>-windows-x64-setup.exe`, or `windows-arm64` on Windows on Arm. The installer isn't signed yet, so Windows may say "Windows protected your PC": click **More info**, then **Run anyway**.
 
 Or with [Homebrew](https://brew.sh), on macOS and Linux:
 
 ```sh
-brew install --cask lumarylabsllc/tap/kstudio
+brew install --cask kense-labs/tap/kstudio
 ```
 
 `SHA256SUMS.txt` in each release has the files' checksums.
@@ -59,7 +59,7 @@ KStudio tells you when a new version is out: the sidebar says so, and About show
 ### Build from source
 
 ```sh
-git clone https://github.com/LumaryLabsLLC/kstudio && cd kstudio
+git clone https://github.com/kense-labs/kstudio && cd kstudio
 cargo build --release --workspace
 ./target/release/kstudio            # opens the window
 ```
@@ -666,7 +666,7 @@ kstudio schedule log beelink s-ab12cd
 
 Not yet on Windows: Docker runners and Docker workspaces, adding virtual monitors.
 
-**The app on Windows** is built on Windows (GPUI compiles its shaders with the Windows SDK's `fxc.exe`): install Rust and Visual Studio's C++ build tools with the Windows SDK, run `scripts/build-agents.sh` on a Mac or Linux (it makes the Windows agent too, with `cargo-zigbuild`), then `scripts\package-windows.ps1` on Windows. That makes `dist\KStudio-<version>-windows-x64-setup.exe` (`arm64` on Windows on Arm: an installer, with [Inno Setup](https://jrsoftware.org/isinfo.php): for this user, no administrator needed, a Start menu entry, optionally `kstudio` on the PATH, an uninstaller) and `dist\KStudio-<version>-windows-x64.zip` (`kstudio.exe` and its `agents\`). Started from Explorer it shows no console window; from a terminal it's the same CLI as elsewhere. Secrets go in Windows' Credential Manager.
+**The app on Windows** is built on Windows (GPUI compiles its shaders with the Windows SDK's `fxc.exe`): install Rust and Visual Studio's C++ build tools with the Windows SDK, run `scripts/build-agents.sh` on a Mac or Linux (it makes the Windows agent too, with `cargo-zigbuild`), then `scripts\package-windows.ps1` on Windows. That makes `dist\kstudio-<version>-windows-x64-setup.exe` (`arm64` on Windows on Arm: an installer, with [Inno Setup](https://jrsoftware.org/isinfo.php): for this user, no administrator needed, a Start menu entry, optionally `kstudio` on the PATH, an uninstaller) and `dist\kstudio-<version>-windows-x64.zip` (`kstudio.exe` and its `agents\`). Started from Explorer it shows no console window; from a terminal it's the same CLI as elsewhere. Secrets go in Windows' Credential Manager.
 
 ## Develop
 
@@ -697,6 +697,6 @@ Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To
 
 ## License
 
-KStudio is open source under the [Apache License 2.0](LICENSE), copyright 2026 Lumary Labs LLC (see `NOTICE`). The KStudio name and logo are Lumary Labs' trademarks; the license doesn't cover them.
+KStudio is open source under the [Apache License 2.0](LICENSE), copyright 2026 Kense (see `NOTICE`). The KStudio name and logo are Kense's trademarks; the license doesn't cover them.
 
 It includes third-party components under their own licenses, listed in `THIRD_PARTY_NOTICES.md`: the Geist fonts (SIL Open Font License, `assets/fonts/OFL.txt`), the Lucide icons (ISC, `assets/icons/LICENSE.txt`), the Phosphor, Hugeicons and Fluent icons (MIT), the MingCute icons (Apache-2.0) and the Solar icons (CC BY 4.0), with their licenses in `assets/icons/`, GPUI (Apache-2.0) and the Rust crates in `Cargo.lock`.

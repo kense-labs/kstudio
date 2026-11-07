@@ -110,7 +110,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos
-          path: dist/KStudio-*-macos.dmg
+          path: dist/kstudio-*-macos-*.dmg
           if-no-files-found: error
 
   # Intel and Arm, each built on its own kind of machine. The oldest Ubuntu
@@ -145,30 +145,30 @@ jobs:
       - run: scripts/linux-packages.sh
       - name: It runs here
         run: |
-          tar -xzf dist/KStudio-*-linux-${{ matrix.arch }}.tar.gz -C "$RUNNER_TEMP"
+          tar -xzf dist/kstudio-*-linux-${{ matrix.arch }}.tar.gz -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/KStudio/kstudio" --version
           "$RUNNER_TEMP/KStudio/agents/kstudio-agent-linux-${{ matrix.arch }}" hash
-          dist/KStudio-*-linux-${{ matrix.arch }}.AppImage --appimage-extract-and-run --version
+          dist/kstudio-*-linux-${{ matrix.arch }}.AppImage --appimage-extract-and-run --version
       # Each package installs with its dependencies on a fresh system, and runs.
       - name: The .deb on Ubuntu
         run: |
-          sudo apt-get install -y -qq ./dist/KStudio-*-linux-${{ matrix.arch }}.deb
+          sudo apt-get install -y -qq ./dist/kstudio-*-linux-${{ matrix.arch }}.deb
           kstudio --version
           sudo apt-get remove -y -qq kstudio
       - name: The .rpm on Fedora
-        run: docker run --rm -v "$PWD/dist:/d" fedora:latest sh -c 'dnf install -y -q /d/KStudio-*-linux-${{ matrix.arch }}.rpm && kstudio --version'
+        run: docker run --rm -v "$PWD/dist:/d" fedora:latest sh -c 'dnf install -y -q /d/kstudio-*-linux-${{ matrix.arch }}.rpm && kstudio --version'
       - name: The Arch package
         if: matrix.arch == 'x86_64'
-        run: docker run --rm -v "$PWD/dist:/d" archlinux:latest sh -c 'sed -i "/^\[options\]/a DisableSandbox" /etc/pacman.conf && pacman -Sy --noconfirm >/dev/null && pacman -U --noconfirm /d/KStudio-*-linux-x86_64.pkg.tar.zst && kstudio --version'
+        run: docker run --rm -v "$PWD/dist:/d" archlinux:latest sh -c 'sed -i "/^\[options\]/a DisableSandbox" /etc/pacman.conf && pacman -Sy --noconfirm >/dev/null && pacman -U --noconfirm /d/kstudio-*-linux-x86_64.pkg.tar.zst && kstudio --version'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-${{ matrix.arch }}
           path: |
-            dist/KStudio-*-linux-${{ matrix.arch }}.tar.gz
-            dist/KStudio-*-linux-${{ matrix.arch }}.deb
-            dist/KStudio-*-linux-${{ matrix.arch }}.rpm
-            dist/KStudio-*-linux-${{ matrix.arch }}.pkg.tar.zst
-            dist/KStudio-*-linux-${{ matrix.arch }}.AppImage
+            dist/kstudio-*-linux-${{ matrix.arch }}.tar.gz
+            dist/kstudio-*-linux-${{ matrix.arch }}.deb
+            dist/kstudio-*-linux-${{ matrix.arch }}.rpm
+            dist/kstudio-*-linux-${{ matrix.arch }}.pkg.tar.zst
+            dist/kstudio-*-linux-${{ matrix.arch }}.AppImage
           if-no-files-found: error
 
   # x64 and Arm, each built on its own kind of machine.
@@ -219,8 +219,8 @@ jobs:
         with:
           name: windows-${{ matrix.arch }}
           path: |
-            dist/KStudio-*-windows-${{ matrix.arch }}.zip
-            dist/KStudio-*-windows-${{ matrix.arch }}-setup.exe
+            dist/kstudio-*-windows-${{ matrix.arch }}.zip
+            dist/kstudio-*-windows-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
 
   # A draft release with every file and their checksums, for a tag.
@@ -240,7 +240,10 @@ jobs:
           merge-multiple: true
       - name: Checksums
         working-directory: dist
-        run: sha256sum KStudio-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+        # Every release asset starts with lowercase "kstudio-" (RELEASING.md),
+        # so one glob covers all platforms. scripts/homebrew.sh reads the macOS
+        # entries from this file, so it must list every asset.
+        run: sha256sum kstudio-* > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -248,5 +251,5 @@ jobs:
           SIGNED: ${{ needs.macos.outputs.signed }}
         run: |
           signed=$([ "$SIGNED" = true ] && echo "" || echo " (unsigned test build)")
-          gh release create "$GITHUB_REF_NAME" dist/KStudio-* dist/SHA256SUMS.txt \
+          gh release create "$GITHUB_REF_NAME" dist/kstudio-* dist/SHA256SUMS.txt \
             --draft --title "KStudio ${GITHUB_REF_NAME#v}$signed" --generate-notes

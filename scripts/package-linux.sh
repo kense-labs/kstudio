@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds KStudio for Linux and packs it: dist/KStudio-<version>-linux-<arch>.tar.gz,
+# Builds KStudio for Linux and packs it: dist/kstudio-<version>-linux-<arch>.tar.gz,
 # with the app, the agent builds it sets up on each machine (agents/, made by
 # scripts/build-agents.sh), a desktop entry and an install.sh that puts it in
 # ~/.local for the user. scripts/linux-packages.sh then makes the .deb, .rpm,
@@ -33,6 +33,6 @@ cp assets/brand/icon-512.png "$out/kstudio.png"
 cp assets/linux/kstudio.desktop assets/linux/install.sh "$out/"
 cp README.md LICENSE NOTICE THIRD_PARTY_NOTICES.md "$out/"
 
-tarball=dist/KStudio-$version-linux-$arch.tar.gz
+tarball=dist/kstudio-$version-linux-$arch.tar.gz
 tar -czf "$tarball" -C "$root" KStudio
 echo "Built $tarball ($(du -h "$tarball" | cut -f1))"

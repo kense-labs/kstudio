@@ -1,5 +1,5 @@
-# Builds KStudio for Windows and packs it: dist\KStudio-<version>-windows-<arch>-setup.exe
-# (an installer, with Inno Setup) and dist\KStudio-<version>-windows-<arch>.zip, both
+# Builds KStudio for Windows and packs it: dist\kstudio-<version>-windows-<arch>-setup.exe
+# (an installer, with Inno Setup) and dist\kstudio-<version>-windows-<arch>.zip, both
 # with kstudio.exe and kstudio.cmd and, beside them in
 # agents\, the agent builds it sets up on each machine (made on a Mac or Linux
 # by scripts/build-agents.sh). <arch> is what Rust builds for here: x64, or
@@ -37,7 +37,7 @@ Copy-Item target\release\kstudio.exe $out
 Set-Content -Path (Join-Path $out 'kstudio.cmd') -Value '@"%~dp0kstudio.exe" %*' -Encoding ascii
 $agents | Copy-Item -Destination (Join-Path $out 'agents')
 Copy-Item README.md, LICENSE, NOTICE, THIRD_PARTY_NOTICES.md $out
-$zip = "dist\KStudio-$version-windows-$arch.zip"
+$zip = "dist\kstudio-$version-windows-$arch.zip"
 Compress-Archive -Path $out -DestinationPath $zip -Force
 "Built $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"
 
@@ -45,9 +45,9 @@ Compress-Archive -Path $out -DestinationPath $zip -Force
 $iscc = @(Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source) +
   @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if ($iscc) {
-  & $iscc /Q "/DAppVersion=$version" "/DArch=$arch" "/FKStudio-$version-windows-$arch-setup" scripts\kstudio.iss
+  & $iscc /Q "/DAppVersion=$version" "/DArch=$arch" "/Fkstudio-$version-windows-$arch-setup" scripts\kstudio.iss
   if ($LASTEXITCODE) { exit $LASTEXITCODE }
-  $setup = "dist\KStudio-$version-windows-$arch-setup.exe"
+  $setup = "dist\kstudio-$version-windows-$arch-setup.exe"
   "Built $setup ($([math]::Round((Get-Item $setup).Length / 1MB, 1)) MB)"
 } else {
   'No Inno Setup here, so no installer (winget install JRSoftware.InnoSetup).'

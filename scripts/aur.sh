@@ -25,13 +25,13 @@ esac
 
 sums=$(if [ -n "${KSTUDIO_SUMS_FILE:-}" ]; then cat "$KSTUDIO_SUMS_FILE"; else gh release download "v$version" -p SHA256SUMS.txt -O -; fi)
 sha() { echo "$sums" | awk -v f="$1" '$2 == f || $2 == "*" f { print $1 }'; }
-x86_64=$(sha "KStudio-$version-linux-x86_64.tar.gz")
-aarch64=$(sha "KStudio-$version-linux-aarch64.tar.gz")
+x86_64=$(sha "kstudio-$version-linux-x86_64.tar.gz")
+aarch64=$(sha "kstudio-$version-linux-aarch64.tar.gz")
 [ -n "$x86_64" ] && [ -n "$aarch64" ] || {
     echo "error: v$version's SHA256SUMS.txt doesn't have the Linux tarballs" >&2
     exit 1
 }
-release=https://github.com/LumaryLabsLLC/kstudio/releases/download/v$version
+release=https://github.com/kense-labs/kstudio/releases/download/v$version
 desc="All your machines in one app, for you and your AI agents"
 depends="glibc libxcb libxkbcommon libxkbcommon-x11 vulkan-icd-loader"
 
@@ -47,7 +47,7 @@ cat > "$aur/PKGBUILD" <<'EOF'
 # Maintainer: Adib Hanna <adibhanna@gmail.com>
 #
 # KStudio (yay -S kstudio-bin): written by scripts/aur.sh in
-# https://github.com/LumaryLabsLLC/kstudio from each release.
+# https://github.com/kense-labs/kstudio from each release.
 
 pkgname=kstudio-bin
 pkgver=@VERSION@
@@ -62,8 +62,8 @@ optdepends=('wayland: to run in a Wayland session'
 provides=('kstudio')
 conflicts=('kstudio')
 options=('!strip' '!debug')
-source_x86_64=("KStudio-${pkgver}-linux-x86_64.tar.gz::https://github.com/LumaryLabsLLC/kstudio/releases/download/v${pkgver}/KStudio-${pkgver}-linux-x86_64.tar.gz")
-source_aarch64=("KStudio-${pkgver}-linux-aarch64.tar.gz::https://github.com/LumaryLabsLLC/kstudio/releases/download/v${pkgver}/KStudio-${pkgver}-linux-aarch64.tar.gz")
+source_x86_64=("kstudio-${pkgver}-linux-x86_64.tar.gz::https://github.com/kense-labs/kstudio/releases/download/v${pkgver}/kstudio-${pkgver}-linux-x86_64.tar.gz")
+source_aarch64=("kstudio-${pkgver}-linux-aarch64.tar.gz::https://github.com/kense-labs/kstudio/releases/download/v${pkgver}/kstudio-${pkgver}-linux-aarch64.tar.gz")
 sha256sums_x86_64=('@SHA_X86_64@')
 sha256sums_aarch64=('@SHA_AARCH64@')
 
@@ -100,7 +100,7 @@ rm -f "$aur/PKGBUILD.bak"
     printf '\tprovides = kstudio\n\tconflicts = kstudio\n\toptions = !strip\n\toptions = !debug\n'
     for a in x86_64 aarch64; do
         eval "sum=\$$a"
-        printf '\tsource_%s = KStudio-%s-linux-%s.tar.gz::%s/KStudio-%s-linux-%s.tar.gz\n' "$a" "$version" "$a" "$release" "$version" "$a"
+        printf '\tsource_%s = kstudio-%s-linux-%s.tar.gz::%s/kstudio-%s-linux-%s.tar.gz\n' "$a" "$version" "$a" "$release" "$version" "$a"
         printf '\tsha256sums_%s = %s\n' "$a" "$sum"
     done
     printf '\npkgname = kstudio-bin\n'

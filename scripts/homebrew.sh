@@ -1,6 +1,6 @@
 #!/bin/sh
 # Brings KStudio's Homebrew cask up to a published release: Casks/kstudio.rb in
-# LumaryLabsLLC/homebrew-tap, with the release's version and the checksums
+# kense-labs/homebrew-tap, with the release's version and the checksums
 # from its SHA256SUMS.txt. One cask for macOS (the app, in Applications) and
 # Linux (the app in Homebrew's folder, with an entry in the app menu); both
 # put `kstudio` in the PATH.
@@ -26,33 +26,34 @@ esac
 
 sums=$(if [ -n "${KSTUDIO_SUMS_FILE:-}" ]; then cat "$KSTUDIO_SUMS_FILE"; else gh release download "v$version" -p SHA256SUMS.txt -O -; fi)
 sha() { echo "$sums" | awk -v f="$1" '$2 == f || $2 == "*" f { print $1 }'; }
-macos=$(sha "KStudio-$version-macos.dmg")
-x86_64=$(sha "KStudio-$version-linux-x86_64.tar.gz")
-aarch64=$(sha "KStudio-$version-linux-aarch64.tar.gz")
-[ -n "$macos" ] && [ -n "$x86_64" ] && [ -n "$aarch64" ] || {
+macos_arm=$(sha "kstudio-$version-macos-arm64.dmg")
+macos_intel=$(sha "kstudio-$version-macos-x86_64.dmg")
+x86_64=$(sha "kstudio-$version-linux-x86_64.tar.gz")
+aarch64=$(sha "kstudio-$version-linux-aarch64.tar.gz")
+[ -n "$macos_arm" ] && [ -n "$macos_intel" ] && [ -n "$x86_64" ] && [ -n "$aarch64" ] || {
     echo "error: v$version's SHA256SUMS.txt doesn't have the macOS and Linux files" >&2
     exit 1
 }
-base=${KSTUDIO_CASK_URL:-'https://github.com/LumaryLabsLLC/kstudio/releases/download/v#{version}'}
+base=${KSTUDIO_CASK_URL:-'https://github.com/kense-labs/kstudio/releases/download/v#{version}'}
 
 tap=${HOMEBREW_TAP_DIR:-}
 if [ -z "$tap" ]; then
     tap=$(mktemp -d)
-    gh repo clone LumaryLabsLLC/homebrew-tap "$tap" -- --quiet
+    gh repo clone kense-labs/homebrew-tap "$tap" -- --quiet
 fi
 mkdir -p "$tap/Casks"
 cat > "$tap/Casks/kstudio.rb" <<EOF
 cask "kstudio" do
-  arch arm: "aarch64", intel: "x86_64"
+  arch arm: "arm64", intel: "x86_64"
 
   version "$version"
-  sha256 arm:          "$macos",
-         intel:        "$macos",
+  sha256 arm:          "$macos_arm",
+         intel:        "$macos_intel",
          arm64_linux:  "$aarch64",
          x86_64_linux: "$x86_64"
 
   on_macos do
-    url "$base/KStudio-#{version}-macos.dmg"
+    url "$base/kstudio-#{version}-macos-#{arch}.dmg"
 
     depends_on macos: :monterey
 
@@ -60,7 +61,7 @@ cask "kstudio" do
     binary "#{appdir}/KStudio.app/Contents/MacOS/kstudio"
   end
   on_linux do
-    url "$base/KStudio-#{version}-linux-#{arch}.tar.gz"
+    url "$base/kstudio-#{version}-linux-#{arch}.tar.gz"
 
     binary "KStudio/kstudio"
     artifact "KStudio/kstudio.desktop", target: "~/.local/share/applications/kstudio.desktop"
@@ -85,6 +86,7 @@ cask "kstudio" do
     "~/.config/kstudio",
     "~/.kstudio",
     "~/Library/Caches/kstudio",
+    "~/Library/Preferences/com.kense.kstudio.plist",
     "~/Library/Preferences/com.lumarylabs.kstudio.plist",
   ]
 end

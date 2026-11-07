@@ -6,17 +6,18 @@ files in a **draft** GitHub release on this repository to look over and publish.
 
 | File | What it is |
 |---|---|
-| `KStudio-<version>-macos.dmg` | The app for Apple silicon and Intel Macs (macOS 12 or later), signed with the Developer ID and notarized |
-| `KStudio-<version>-linux-x86_64.tar.gz` | The app for Linux on Intel and AMD (glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Fedora 36 and later), with `install.sh` |
-| `KStudio-<version>-linux-aarch64.tar.gz` | The same for Linux on Arm |
-| `KStudio-<version>-linux-<arch>.deb` | Debian and Ubuntu packages (x86_64 and aarch64) |
-| `KStudio-<version>-linux-<arch>.rpm` | Fedora, openSUSE and RHEL 10 packages |
-| `KStudio-<version>-linux-<arch>.pkg.tar.zst` | Arch packages (`pacman -U`) |
-| `KStudio-<version>-linux-<arch>.AppImage` | The app for any distribution, in one file |
-| `KStudio-<version>-windows-x64-setup.exe` | The Windows installer (for the user, no administrator needed) |
-| `KStudio-<version>-windows-x64.zip` | The same, unpacked |
-| `KStudio-<version>-windows-arm64-setup.exe` | The installer for Windows on Arm (which runs the x64 one too, emulated) |
-| `KStudio-<version>-windows-arm64.zip` | The same, unpacked |
+| `kstudio-<version>-macos-arm64.dmg` | The app for Apple silicon (macOS 12 or later), signed with the Developer ID and notarized |
+| `kstudio-<version>-macos-x86_64.dmg` | The same for Intel Macs |
+| `kstudio-<version>-linux-x86_64.tar.gz` | The app for Linux on Intel and AMD (glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Fedora 36 and later), with `install.sh` |
+| `kstudio-<version>-linux-aarch64.tar.gz` | The same for Linux on Arm |
+| `kstudio-<version>-linux-<arch>.deb` | Debian and Ubuntu packages (x86_64 and aarch64) |
+| `kstudio-<version>-linux-<arch>.rpm` | Fedora, openSUSE and RHEL 10 packages |
+| `kstudio-<version>-linux-<arch>.pkg.tar.zst` | Arch packages (`pacman -U`) |
+| `kstudio-<version>-linux-<arch>.AppImage` | The app for any distribution, in one file |
+| `kstudio-<version>-windows-x64-setup.exe` | The Windows installer (for the user, no administrator needed) |
+| `kstudio-<version>-windows-x64.zip` | The same, unpacked |
+| `kstudio-<version>-windows-arm64-setup.exe` | The installer for Windows on Arm (which runs the x64 one too, emulated) |
+| `kstudio-<version>-windows-arm64.zip` | The same, unpacked |
 | `SHA256SUMS.txt` | Their checksums |
 
 Each one carries the agent for every platform (`agents/`), which the app
@@ -68,8 +69,8 @@ Releases page.
 
 ## Homebrew
 
-`brew install --cask lumarylabsllc/tap/kstudio` installs KStudio on macOS and Linux
-from [LumaryLabsLLC/homebrew-tap](https://github.com/LumaryLabsLLC/homebrew-tap).
+`brew install --cask kense-labs/tap/kstudio` installs KStudio on macOS and Linux
+from [kense-labs/homebrew-tap](https://github.com/kense-labs/homebrew-tap).
 Its cask, `Casks/kstudio.rb`, points at a release's files by their checksums, so
 it moves up only once the release is published: `scripts/homebrew.sh <version>
 --push` writes it from the release's `SHA256SUMS.txt`, commits and pushes it.
@@ -95,12 +96,12 @@ is an **unsigned test build** (macOS refuses to open it until you allow it in
 System Settings › Privacy & Security), and the draft says so.
 
 **1. The Developer ID certificate.** In Keychain Access, under login › My
-Certificates, right-click **Developer ID Application: Lumary Labs LLC
+Certificates, right-click **Developer ID Application: Kense
 (WYY7PK57DM)** › Export, as a `.p12` with a password. Then:
 
 ```sh
-base64 -i DeveloperID.p12 | gh secret set MACOS_CERT_P12 -R LumaryLabsLLC/kstudio
-gh secret set MACOS_CERT_PASSWORD -R LumaryLabsLLC/kstudio     # asks for the password
+base64 -i DeveloperID.p12 | gh secret set MACOS_CERT_P12 -R kense-labs/kstudio
+gh secret set MACOS_CERT_PASSWORD -R kense-labs/kstudio     # asks for the password
 rm DeveloperID.p12
 ```
 
@@ -111,9 +112,9 @@ rm DeveloperID.p12
 once). Note its **Key ID** and the **Issuer ID** above the list. Then:
 
 ```sh
-gh secret set APPLE_API_KEY_P8 -R LumaryLabsLLC/kstudio < AuthKey_<id>.p8
-gh secret set APPLE_API_KEY_ID -R LumaryLabsLLC/kstudio --body <key id>
-gh secret set APPLE_API_ISSUER_ID -R LumaryLabsLLC/kstudio --body <issuer id>
+gh secret set APPLE_API_KEY_P8 -R kense-labs/kstudio < AuthKey_<id>.p8
+gh secret set APPLE_API_KEY_ID -R kense-labs/kstudio --body <key id>
+gh secret set APPLE_API_ISSUER_ID -R kense-labs/kstudio --body <issuer id>
 ```
 
 **3. On your Mac too** (to notarize a local build), save the same key for
@@ -131,9 +132,9 @@ again.
 | Platform | Command | Output |
 |---|---|---|
 | macOS | `scripts/bundle-macos.sh` | `dist/KStudio.app`, for this Mac (what you use day to day) |
-| macOS release | `scripts/bundle-macos.sh --release && scripts/notarize-macos.sh` | a universal, notarized `dist/KStudio-<version>-macos.dmg` |
+| macOS release | `scripts/bundle-macos.sh --release && scripts/notarize-macos.sh` | notarized `dist/kstudio-<version>-macos-arm64.dmg` and `…-x86_64.dmg` |
 | Agents | `scripts/build-agents.sh` | `dist/agents/`, every platform (needs zig and cargo-zigbuild) |
-| Linux | `scripts/package-linux.sh` | `dist/KStudio-<version>-linux-<arch>.tar.gz` |
+| Linux | `scripts/package-linux.sh` | `dist/kstudio-<version>-linux-<arch>.tar.gz` |
 | Windows | `scripts\package-windows.ps1` | the installer and zip (agents from a Mac or Linux first) |
 
 ## Not done yet
