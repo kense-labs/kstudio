@@ -7,8 +7,9 @@
 # without them the macOS app is an unsigned test build.
 #
 # The signing secrets belong in the release environment, which only the jobs
-# that sign use (agents and macos). Those two skip rust-cache and Zig's build
-# cache: a poisoned cache could run code next to the unlocked keychain.
+# that sign use (agents-apple and macos). Those two skip rust-cache: a poisoned
+# cache could run code next to the unlocked keychain. agents-cross has no
+# secrets, so it warms the four zigbuild targets with rust-cache instead.
 #
 # Actions are pinned to commits, with the version in a comment. rust-toolchain
 # is pinned to a master commit, as its README asks, and told to use stable.
@@ -30,11 +31,12 @@ env:
   SIGNED: ${{ secrets.MACOS_CERT_P12 != '' }}
 
 jobs:
-  # The agent for every platform: the app ships them all and installs the right
-  # one on each machine. Built on a Mac, which signs the macOS ones.
-  agents:
+  # The agents ship inside every app, so all six are a prerequisite of every
+  # platform job. Split them in two parallel jobs: the signed macOS pair needs
+  # the keychain (and so stays cache-free), while the four cross targets have
+  # no secrets and can reuse a Rust cache between runs.
+  agents-apple:
     runs-on: macos-15
-    # The signing secrets belong in this environment. No rust-cache: see the top.
     environment: release
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -46,30 +48,50 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-10-16
         with:
           toolchain: stable
-          targets: aarch64-apple-darwin,x86_64-apple-darwin,x86_64-unknown-linux-musl,aarch64-unknown-linux-musl,x86_64-pc-windows-gnu,aarch64-pc-windows-gnullvm
-      # Without Zig's build cache. setup-zig still restores the Zig download
-      # itself from the Actions cache, and doesn't check its signature then.
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          use-cache: false
-      - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
-        with:
-          tool: cargo-zigbuild
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
       - name: Signing identity
         if: env.SIGNED == 'true'
         env:
           MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
           MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
         run: scripts/ci/macos-keychain.sh
-      - run: KSTUDIO_RELEASE=$([ "$SIGNED" = true ] && echo 1) scripts/build-agents.sh
+      # Native cargo builds; no Zig toolchain needed here.
+      - run: KSTUDIO_AGENTS=apple KSTUDIO_RELEASE=$([ "$SIGNED" = true ] && echo 1) scripts/build-agents.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: agents
+          name: agents-apple
+          path: dist/agents
+          if-no-files-found: error
+
+  agents-cross:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-10-16
+        with:
+          toolchain: stable
+          targets: x86_64-unknown-linux-musl,aarch64-unknown-linux-musl,x86_64-pc-windows-gnu,aarch64-pc-windows-gnullvm
+      # No signing secrets in this job: safe to reuse compiled dependencies.
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          key: agents-cross
+      # Without Zig's *build* cache: setup-zig still restores the Zig download
+      # from the Actions cache, and doesn't check its signature then.
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          use-cache: false
+      - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
+        with:
+          tool: cargo-zigbuild
+      - run: KSTUDIO_AGENTS=cross scripts/build-agents.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agents-cross
           path: dist/agents
           if-no-files-found: error
 
   macos:
-    needs: agents
+    needs: [agents-apple, agents-cross]
     runs-on: macos-15
     # The signing secrets belong in this environment. No rust-cache: see the top.
     environment: release
@@ -84,8 +106,9 @@ jobs:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: agents
+          pattern: agents-*
           path: dist/agents
+          merge-multiple: true
       - run: chmod +x dist/agents/*
       - name: Signing identity
         if: env.SIGNED == 'true'
@@ -116,7 +139,7 @@ jobs:
   # Intel and Arm, each built on its own kind of machine. The oldest Ubuntu
   # GitHub runs: the app needs this glibc (2.35) or newer.
   linux:
-    needs: agents
+    needs: [agents-apple, agents-cross]
     strategy:
       fail-fast: false
       matrix:
@@ -136,10 +159,13 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          key: linux-${{ matrix.arch }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: agents
+          pattern: agents-*
           path: dist/agents
+          merge-multiple: true
       - run: chmod +x dist/agents/*
       - run: scripts/package-linux.sh --skip-agents
       - run: scripts/linux-packages.sh
@@ -173,7 +199,7 @@ jobs:
 
   # x64 and Arm, each built on its own kind of machine.
   windows:
-    needs: agents
+    needs: [agents-apple, agents-cross]
     strategy:
       fail-fast: false
       matrix:
@@ -191,10 +217,13 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          key: windows-${{ matrix.arch }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: agents
+          pattern: agents-*
           path: dist/agents
+          merge-multiple: true
       - name: Inno Setup, for the installer
         shell: pwsh
         run: |

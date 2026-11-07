@@ -10,10 +10,20 @@
 #
 # KSTUDIO_RELEASE=1 signs the macOS ones for notarization (hardened runtime and a
 # secure timestamp), as scripts/bundle-macos.sh --release needs.
+#
+# The release workflow splits this in two parallel jobs:
+#   KSTUDIO_AGENTS=apple   the two macOS agents, signed (needs the keychain)
+#   KSTUDIO_AGENTS=cross   the four Linux/Windows agents (no secrets, cacheable)
+# Unset builds all six, which is what a local build wants.
 set -eu
 cd "$(dirname "$0")/.."
 out=dist/agents
 mkdir -p "$out"
+only=${KSTUDIO_AGENTS:-all}
+case "$only" in
+    all|apple|cross) ;;
+    *) echo "error: KSTUDIO_AGENTS must be apple, cross or unset" >&2; exit 2 ;;
+esac
 
 build() { # <target> <name> <cargo subcommand> [<.exe>]
   echo "▸ $2"
@@ -21,36 +31,46 @@ build() { # <target> <name> <cargo subcommand> [<.exe>]
   cp "target/$1/release/kstudio-agent${4:-}" "$out/kstudio-agent-$2${4:-}"
 }
 
-case "$(uname -s)" in
-  Darwin)
-    build aarch64-apple-darwin darwin-aarch64 build
-    build x86_64-apple-darwin darwin-x86_64 build
-    # Signed with a stable identity, a Mac keeps the agent's Screen Recording
-    # and Accessibility permissions across updates (an ad-hoc signature
-    # changes with every build, and the permissions go with it). By fingerprint:
-    # a keychain can hold several certificates of the same name.
-    identity=${KSTUDIO_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/^ *[0-9][0-9]*) \([0-9A-F]\{40\}\) "Developer ID Application: .*/\1/p' | head -n1)}
-    if [ "${KSTUDIO_RELEASE:-}" = 1 ]; then
-      sign_flags="--options runtime --timestamp"
-    else
-      sign_flags="--timestamp=none"
-    fi
-    if [ -n "$identity" ]; then
-      for f in "$out"/kstudio-agent-darwin-*; do
-        # shellcheck disable=SC2086
-        codesign --force $sign_flags --identifier com.lumarylabs.kstudio-agent -s "$identity" "$f"
-      done
-      echo "▸ signed the macOS agents ($identity)"
-    elif [ "${KSTUDIO_RELEASE:-}" = 1 ]; then
-      echo "error: a release needs a Developer ID Application certificate in the keychain" >&2
-      exit 1
-    else
-      echo "▸ no Developer ID certificate: the macOS agents are ad-hoc signed"
-    fi
+case "$only" in
+  all|apple)
+    case "$(uname -s)" in
+      Darwin)
+        build aarch64-apple-darwin darwin-aarch64 build
+        build x86_64-apple-darwin darwin-x86_64 build
+        # Signed with a stable identity, a Mac keeps the agent's Screen Recording
+        # and Accessibility permissions across updates (an ad-hoc signature
+        # changes with every build, and the permissions go with it). By fingerprint:
+        # a keychain can hold several certificates of the same name.
+        identity=${KSTUDIO_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/^ *[0-9][0-9]*) \([0-9A-F]\{40\}\) "Developer ID Application: .*/\1/p' | head -n1)}
+        if [ "${KSTUDIO_RELEASE:-}" = 1 ]; then
+          sign_flags="--options runtime --timestamp"
+        else
+          sign_flags="--timestamp=none"
+        fi
+        if [ -n "$identity" ]; then
+          for f in "$out"/kstudio-agent-darwin-*; do
+            # shellcheck disable=SC2086
+            codesign --force $sign_flags --identifier com.kense.kstudio-agent -s "$identity" "$f"
+          done
+          echo "▸ signed the macOS agents ($identity)"
+        elif [ "${KSTUDIO_RELEASE:-}" = 1 ]; then
+          echo "error: a release needs a Developer ID Application certificate in the keychain" >&2
+          exit 1
+        else
+          echo "▸ no Developer ID certificate: the macOS agents are ad-hoc signed"
+        fi
+        ;;
+    esac
     ;;
 esac
-build x86_64-unknown-linux-musl linux-x86_64 zigbuild
-build aarch64-unknown-linux-musl linux-aarch64 zigbuild
-build x86_64-pc-windows-gnu windows-x86_64 zigbuild .exe
-build aarch64-pc-windows-gnullvm windows-aarch64 zigbuild .exe
+
+case "$only" in
+  all|cross)
+    build x86_64-unknown-linux-musl linux-x86_64 zigbuild
+    build aarch64-unknown-linux-musl linux-aarch64 zigbuild
+    build x86_64-pc-windows-gnu windows-x86_64 zigbuild .exe
+    build aarch64-pc-windows-gnullvm windows-aarch64 zigbuild .exe
+    ;;
+esac
+
 ls -lh "$out"
