@@ -67,6 +67,21 @@ The draft is made once every platform has built.
 Published releases are public: anyone can download them from the repository's
 Releases page.
 
+## The app's update check
+
+`src/update.rs` checks **kense-labs/kense** (the main repo), not this repo: the
+DMGs and Windows installers are published there as `kstudio-v<version>`
+releases. That repo also hosts kbox releases, so the check lists releases and
+picks the newest `kstudio-v` tag — GitHub's `/releases/latest` would return
+whichever product published most recently. Keep that prefix and the
+`kstudio-<version>-<platform>-<arch>` asset names (above) when releasing, or
+the in-app "update available" hint and its download link stop working.
+
+The check is cheap: results are cached with the response's ETag for twelve
+hours, and later requests send `If-None-Match` so an unchanged release returns
+304, which doesn't count against the unauthenticated API's 60 requests/hour.
+Failures fall back to that cache and retry with backoff.
+
 ## Homebrew
 
 `brew install --cask kense-labs/tap/kstudio` installs KStudio on macOS and Linux

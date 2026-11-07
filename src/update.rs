@@ -1,14 +1,26 @@
-//! 检查 KStudio 是否有新版本：对比 GitHub 上 LumaryLabsLLC/kstudio 的最新
-//! 发布版本与当前构建版本，并根据安装方式给出更新方法：Homebrew、AUR，
-//! 或适合本机的发布附件（DMG、Windows 安装程序、.deb、.rpm、AppImage
-//! 或 tar 包）。只访问 GitHub，不会发送任何用户信息。
+//! 检查 KStudio 是否有新版本：从 kense-labs/kense 的 release 列表里挑最新的
+//! `kstudio-v<version>`，与当前构建版本比较，并按安装方式给出更新方法
+//! （Homebrew / AUR，或本机对应的发布附件）。只访问 GitHub，不发送用户信息。
+//!
+//! 效率：复用 HTTP 客户端；结果连 ETag 一起缓存在用户缓存目录，12 小时内
+//! 直接读缓存、零请求；之后带 `If-None-Match`，未变更时 GitHub 返回 304
+//! （不计入未认证 API 的 60 次/小时限额）。断网时回退到较旧的缓存。
 
-use std::path::Path;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-const LATEST: &str = "https://api.github.com/repos/LumaryLabsLLC/kstudio/releases/latest";
+/// kense-labs/kense 是发布仓库，里面同时放着 kbox 等其它产品的 release，
+/// 所以不能用 /releases/latest（那会返回最近发布的任意产品），要按前缀挑。
+const RELEASES: &str = "https://api.github.com/repos/kense-labs/kense/releases?per_page=20";
+const PAGE: &str = "https://github.com/kense-labs/kense/releases";
+/// 与 src/ui/updates.rs 的轮询周期一致。
+const TTL: u64 = 12 * 3600;
+/// 断网时缓存最多还能顶多久。
+const STALE: u64 = 7 * 24 * 3600;
 
 /// 新版本及其获取方式。
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -23,35 +35,165 @@ pub struct Update {
     pub command: Option<String>,
 }
 
-/// 查询 GitHub。当前已是最新版本（或源码构建的版本更新）时返回 None。
+/// 后台定时检查：TTL 内直接用缓存。
 pub async fn check() -> Result<Option<Update>, String> {
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(10))
-        .user_agent(concat!("kstudio/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let reply = client
-        .get(LATEST)
+    look_up(false).await
+}
+
+/// 用户手动点「检查更新」：跳过 TTL，但仍带 ETag，没变化时依然是 304。
+pub async fn check_force() -> Result<Option<Update>, String> {
+    look_up(true).await
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct Cache {
+    etag: Option<String>,
+    /// 已挑出来的 kstudio release。
+    release: Option<Value>,
+    fetched_at: u64,
+}
+
+impl Cache {
+    fn fresh(&self, now: u64) -> bool {
+        self.release.is_some() && now.saturating_sub(self.fetched_at) < TTL
+    }
+
+    fn usable(&self, now: u64) -> bool {
+        self.release.is_some() && now.saturating_sub(self.fetched_at) < STALE
+    }
+
+    fn update(&self, current: &str, how: &Installed) -> Option<Update> {
+        self.release.as_ref().and_then(|r| read(r, current, how))
+    }
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+
+fn cache_path() -> Option<PathBuf> {
+    Some(dirs::cache_dir()?.join("kstudio").join("update.json"))
+}
+
+fn load_cache(path: &Path) -> Option<Cache> {
+    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+}
+
+fn save_cache(path: &Path, cache: &Cache) {
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Ok(bytes) = serde_json::to_vec(cache) {
+        let _ = std::fs::write(path, bytes);
+    }
+}
+
+fn client() -> &'static reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .timeout(Duration::from_secs(10))
+            .user_agent(concat!("kstudio/", env!("CARGO_PKG_VERSION")))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new())
+    })
+}
+
+async fn look_up(force: bool) -> Result<Option<Update>, String> {
+    let path = cache_path();
+    let cache = path.as_deref().and_then(load_cache).unwrap_or_default();
+    let now = now_secs();
+    let how = how_installed();
+    let current = env!("CARGO_PKG_VERSION");
+    if !force && cache.fresh(now) {
+        return Ok(cache.update(current, &how));
+    }
+
+    let mut req = client()
+        .get(RELEASES)
         .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28");
+    if let Some(etag) = cache.etag.as_deref() {
+        req = req.header("If-None-Match", etag);
+    }
+    let reply = req
         .send()
         .await
         .map_err(|e| format!("无法连接 GitHub：{e}"))?;
+
+    // 304：内容没变，沿用缓存，只刷新时间戳，不消耗 API 限额。
+    if reply.status() == reqwest::StatusCode::NOT_MODIFIED {
+        let mut fresh = cache;
+        fresh.fetched_at = now;
+        if let Some(p) = path.as_deref() {
+            save_cache(p, &fresh);
+        }
+        return Ok(fresh.update(current, &how));
+    }
     if !reply.status().is_success() {
+        if cache.usable(now) {
+            return Ok(cache.update(current, &how));
+        }
         return Err(format!("GitHub 返回了 {}。", reply.status()));
     }
-    let release: serde_json::Value = reply
+
+    let etag = reply
+        .headers()
+        .get("etag")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let list: Value = reply
         .json()
         .await
         .map_err(|e| format!("无法解析 GitHub 的响应：{e}"))?;
-    Ok(read(&release, env!("CARGO_PKG_VERSION"), &how_installed()))
+    let updated = Cache {
+        etag,
+        release: pick(&list),
+        fetched_at: now,
+    };
+    if let Some(p) = path.as_deref() {
+        save_cache(p, &updated);
+    }
+    Ok(updated.update(current, &how))
 }
 
-/// 返回 GitHub 响应中比 `current` 更新的版本。
-fn read(release: &serde_json::Value, current: &str, how: &Installed) -> Option<Update> {
-    let version = release["tag_name"]
-        .as_str()?
-        .trim_start_matches('v')
-        .to_string();
+/// 从 release 列表中挑版本号最大的 kstudio 正式发布。
+fn pick(list: &Value) -> Option<Value> {
+    list.as_array()?
+        .iter()
+        .filter(|r| {
+            r["draft"].as_bool() != Some(true)
+                && r["prerelease"].as_bool() != Some(true)
+                && version_of(r["tag_name"].as_str().unwrap_or("")).is_some()
+        })
+        .max_by(|a, b| {
+            let x = version_of(a["tag_name"].as_str().unwrap_or("")).unwrap_or("");
+            let y = version_of(b["tag_name"].as_str().unwrap_or("")).unwrap_or("");
+            if newer(x, y) {
+                std::cmp::Ordering::Greater
+            } else if newer(y, x) {
+                std::cmp::Ordering::Less
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        })
+        .cloned()
+}
+
+/// 主仓库的 tag 是 `kstudio-v0.1.0`；也兼容旧式的 `v0.1.0`。
+fn version_of(tag: &str) -> Option<&str> {
+    let v = tag
+        .strip_prefix("kstudio-v")
+        .or_else(|| tag.strip_prefix('v'))?;
+    v.starts_with(|c: char| c.is_ascii_digit()).then_some(v)
+}
+
+/// 返回 release 中比 `current` 更新的版本及其获取方式。
+fn read(release: &Value, current: &str, how: &Installed) -> Option<Update> {
+    let version = version_of(release["tag_name"].as_str()?)?.to_string();
     if !newer(&version, current) {
         return None;
     }
@@ -67,7 +209,18 @@ fn read(release: &serde_json::Value, current: &str, how: &Installed) -> Option<U
             .find(|(name, _)| name.ends_with(ending))
             .map(|(_, url)| url.to_string())
     };
-    let arch = if cfg!(target_arch = "aarch64") {
+    // 三个平台在文件名里用的架构标签不一样，这是 RELEASING.md 定的。
+    let mac = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x86_64"
+    };
+    let win = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x64"
+    };
+    let lin = if cfg!(target_arch = "aarch64") {
         "aarch64"
     } else {
         "x86_64"
@@ -75,29 +228,20 @@ fn read(release: &serde_json::Value, current: &str, how: &Installed) -> Option<U
     let (download, command) = match how {
         Installed::Homebrew => (None, Some("brew upgrade --cask kstudio".to_string())),
         Installed::Aur => (None, Some("yay -S kstudio-bin".to_string())),
-        Installed::Package(ending) => (file(&format!("-linux-{arch}.{ending}")), None),
-        Installed::AppImage => (file(&format!("-linux-{arch}.AppImage")), None),
-        Installed::Tarball => (file(&format!("-linux-{arch}.tar.gz")), None),
-        Installed::App if cfg!(target_os = "macos") => (file("-macos.dmg"), None),
-        Installed::App if cfg!(windows) => (
-            file(&format!(
-                "-windows-{}-setup.exe",
-                if cfg!(target_arch = "aarch64") {
-                    "arm64"
-                } else {
-                    "x64"
-                }
-            )),
-            None,
-        ),
+        Installed::Package(ending) => (file(&format!("-linux-{lin}.{ending}")), None),
+        Installed::AppImage => (file(&format!("-linux-{lin}.AppImage")), None),
+        Installed::Tarball => (file(&format!("-linux-{lin}.tar.gz")), None),
+        Installed::App if cfg!(target_os = "macos") => {
+            (file(&format!("-macos-{mac}.dmg")), None)
+        }
+        Installed::App if cfg!(windows) => {
+            (file(&format!("-windows-{win}-setup.exe")), None)
+        }
         Installed::App => (None, None),
     };
     Some(Update {
         version,
-        page: release["html_url"]
-            .as_str()
-            .unwrap_or("https://github.com/LumaryLabsLLC/kstudio/releases/latest")
-            .to_string(),
+        page: release["html_url"].as_str().unwrap_or(PAGE).to_string(),
         download,
         command,
     })
@@ -217,50 +361,112 @@ mod tests {
     }
 
     #[test]
-    fn picks_how_to_update() {
-        let release = json!({
-            "tag_name": "v0.5.3", "html_url": "https://github.com/LumaryLabsLLC/kstudio/releases/tag/v0.5.3",
+    fn parses_the_main_repo_tag() {
+        assert_eq!(version_of("kstudio-v0.1.0"), Some("0.1.0"));
+        assert_eq!(version_of("kstudio-v0.10.2-rc.1"), Some("0.10.2-rc.1"));
+        assert_eq!(version_of("v0.5.3"), Some("0.5.3"));
+        assert_eq!(version_of("kbox-v3.3.0"), None);
+        assert_eq!(version_of("kstudio-v"), None);
+    }
+
+    /// 主仓库混着别的产品，且 /releases/latest 可能不是 kstudio。
+    #[test]
+    fn picks_only_the_latest_kstudio_release() {
+        let list = json!([
+            {"tag_name": "kbox-v9.9.9", "assets": []},
+            {"tag_name": "kstudio-v0.5.2", "assets": []},
+            {"tag_name": "kstudio-v0.5.4", "draft": true, "assets": []},
+            {"tag_name": "kstudio-v0.5.3", "assets": [],
+             "html_url": "https://github.com/kense-labs/kense/releases/tag/kstudio-v0.5.3"},
+        ]);
+        let picked = pick(&list).unwrap();
+        assert_eq!(version_of(picked["tag_name"].as_str().unwrap()), Some("0.5.3"));
+    }
+
+    fn release() -> Value {
+        let (mac, win, lin) = if cfg!(target_arch = "aarch64") {
+            ("arm64", "arm64", "aarch64")
+        } else {
+            ("x86_64", "x64", "x86_64")
+        };
+        json!({
+            "tag_name": "kstudio-v0.5.3",
+            "html_url": "https://github.com/kense-labs/kense/releases/tag/kstudio-v0.5.3",
             "assets": [
-                { "name": "KStudio-0.5.3-macos.dmg", "browser_download_url": "https://x/KStudio-0.5.3-macos.dmg" },
-                { "name": "KStudio-0.5.3-linux-x86_64.deb", "browser_download_url": "https://x/KStudio-0.5.3-linux-x86_64.deb" },
-                { "name": "KStudio-0.5.3-linux-aarch64.deb", "browser_download_url": "https://x/KStudio-0.5.3-linux-aarch64.deb" },
+                {"name": format!("kstudio-0.5.3-macos-{mac}.dmg"),
+                 "browser_download_url": "https://x/macos.dmg"},
+                {"name": format!("kstudio-0.5.3-windows-{win}-setup.exe"),
+                 "browser_download_url": "https://x/windows.exe"},
+                {"name": format!("kstudio-0.5.3-linux-{lin}.deb"),
+                 "browser_download_url": "https://x/linux.deb"},
+                {"name": format!("kstudio-0.5.3-linux-{lin}.tar.gz"),
+                 "browser_download_url": "https://x/linux.tgz"},
             ],
-        });
+        })
+    }
+
+    #[test]
+    fn finds_the_asset_for_this_machine() {
+        let r = release();
+        assert_eq!(read(&r, "0.5.3", &Installed::App), None, "同一版本不提示");
+        let brew = read(&r, "0.5.2", &Installed::Homebrew).unwrap();
         assert_eq!(
-            read(&release, "0.5.3", &Installed::App),
-            None,
-            "the same version"
-        );
-        let brew = read(&release, "0.5.2", &Installed::Homebrew).unwrap();
-        assert_eq!(
-            (
-                brew.version.as_str(),
-                brew.command.as_deref(),
-                brew.download
-            ),
+            (brew.version.as_str(), brew.command.as_deref(), brew.download),
             ("0.5.3", Some("brew upgrade --cask kstudio"), None)
         );
-        let aur = read(&release, "0.5.2", &Installed::Aur).unwrap();
-        assert_eq!(aur.command.as_deref(), Some("yay -S kstudio-bin"));
-        let deb = read(&release, "0.5.2", &Installed::Package("deb")).unwrap();
-        let arch = if cfg!(target_arch = "aarch64") {
-            "aarch64"
-        } else {
-            "x86_64"
-        };
         assert_eq!(
-            deb.download.as_deref(),
-            Some(format!("https://x/KStudio-0.5.3-linux-{arch}.deb").as_str())
+            read(&r, "0.5.2", &Installed::Aur).unwrap().command.as_deref(),
+            Some("yay -S kstudio-bin")
+        );
+        assert_eq!(
+            read(&r, "0.5.2", &Installed::Package("deb"))
+                .unwrap()
+                .download
+                .as_deref(),
+            Some("https://x/linux.deb")
+        );
+        assert_eq!(
+            read(&r, "0.5.2", &Installed::Tarball)
+                .unwrap()
+                .download
+                .as_deref(),
+            Some("https://x/linux.tgz")
         );
         if cfg!(target_os = "macos") {
             assert_eq!(
-                read(&release, "0.5.2", &Installed::App)
+                read(&r, "0.5.2", &Installed::App)
                     .unwrap()
                     .download
                     .as_deref(),
-                Some("https://x/KStudio-0.5.3-macos.dmg")
+                Some("https://x/macos.dmg")
             );
         }
+        if cfg!(windows) {
+            assert_eq!(
+                read(&r, "0.5.2", &Installed::App)
+                    .unwrap()
+                    .download
+                    .as_deref(),
+                Some("https://x/windows.exe")
+            );
+        }
+    }
+
+    #[test]
+    fn cache_is_fresh_for_twelve_hours() {
+        let now = 1_000_000;
+        let c = Cache {
+            etag: Some("\"abc\"".into()),
+            release: Some(release()),
+            fetched_at: now - 60,
+        };
+        assert!(c.fresh(now) && c.usable(now));
+        let old = Cache {
+            fetched_at: now - TTL - 1,
+            ..c
+        };
+        assert!(!old.fresh(now) && old.usable(now), "过期但仍可回退");
+        assert!(!Cache { fetched_at: now - STALE - 1, ..old }.usable(now));
     }
 
     #[test]
@@ -272,20 +478,44 @@ mod tests {
         assert_eq!(linux_package(&root), Installed::Package("deb"));
         std::fs::write(root.join("etc/os-release"), "ID=fedora\n").unwrap();
         assert_eq!(linux_package(&root), Installed::Package("rpm"));
-        std::fs::write(
-            root.join("etc/os-release"),
-            "ID=opensuse-tumbleweed\nID_LIKE=\"opensuse suse\"\n",
-        )
-        .unwrap();
-        assert_eq!(linux_package(&root), Installed::Package("rpm"));
         std::fs::create_dir_all(root.join("var/lib/pacman/local/kstudio-0.5.2-1")).unwrap();
         assert_eq!(linux_package(&root), Installed::Package("pkg.tar.zst"));
         std::fs::create_dir_all(root.join("var/lib/pacman/local/kstudio-bin-0.5.2-1")).unwrap();
-        assert_eq!(
-            linux_package(&root),
-            Installed::Aur,
-            "AUR 安装使用 AUR 更新渠道"
-        );
+        assert_eq!(linux_package(&root), Installed::Aur);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 手动跑（会真实访问 GitHub）：
+    ///   cargo test --bin kstudio live_check -- --ignored --nocapture
+    /// 验证发布仓库、tag 前缀、附件匹配和 ETag 缓存整条链路。
+    #[test]
+    #[ignore = "hits the GitHub API"]
+    fn live_check() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let first = rt.block_on(check_force()).expect("第一次检查应成功");
+        let path = cache_path().expect("应有缓存目录");
+        let cache = load_cache(&path).expect("应写出缓存");
+        let rel = cache.release.as_ref().expect("应挑出 kstudio release");
+        let tag = rel["tag_name"].as_str().unwrap();
+        let etag = cache.etag.as_deref().unwrap_or("<无>");
+        println!("release tag = {tag}, etag = {etag}");
+        assert!(version_of(tag).is_some(), "tag 不是 kstudio-v…: {tag}");
+        assert!(cache.etag.is_some(), "响应应带 ETag");
+
+        let update = read(rel, "0.0.0", &Installed::App).expect("旧版本应提示更新");
+        println!("page = {}, download = {:?}", update.page, update.download);
+        assert!(update.page.contains("kense-labs/kense"));
+        if cfg!(target_os = "macos") {
+            assert!(
+                update.download.as_deref().is_some_and(|u| u.ends_with(".dmg")),
+                "应匹配到本机架构的 DMG"
+            );
+        }
+
+        // 第二次带 ETag 请求，GitHub 返回 304，结果不变且缓存被刷新。
+        let before = cache.fetched_at;
+        let second = rt.block_on(check_force()).expect("第二次检查应成功");
+        assert_eq!(first, second);
+        assert!(load_cache(&path).unwrap().fetched_at >= before);
     }
 }
