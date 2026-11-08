@@ -2,12 +2,12 @@
 # Builds KStudio.app (release build + Info.plist + icon) into dist/.
 # The bundle runs the same binary: with no arguments it opens the window, and
 # `KStudio.app/Contents/MacOS/kstudio mcp` still works for agents. Its bundle id
-# is com.lumarylabs.kstudio.
+# is com.kense.kstudio.
 #
 #   --universal    one app for Apple silicon and Intel Macs.
 #   --release      --universal, signed for notarization: hardened runtime and a
 #                  secure timestamp. Needs the Developer ID certificate.
-#                  scripts/notarize-macos.sh then notarizes it and makes the DMG.
+#                  scripts/notarize-macos.sh then notarizes it and makes per-arch DMGs.
 #   --skip-agents  use the agent builds already in dist/agents (CI builds them
 #                  in a job of their own).
 set -eu
@@ -58,7 +58,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleName</key><string>KStudio</string>
   <key>CFBundleDisplayName</key><string>KStudio</string>
-  <key>CFBundleIdentifier</key><string>com.lumarylabs.kstudio</string>
+  <key>CFBundleIdentifier</key><string>com.kense.kstudio</string>
   <key>CFBundleExecutable</key><string>kstudio</string>
   <key>CFBundleIconFile</key><string>kstudio</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -67,7 +67,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSHumanReadableCopyright</key><string>© Lumary Labs LLC</string>
+  <key>NSHumanReadableCopyright</key><string>© Kense</string>
   <key>NSLocalNetworkUsageDescription</key><string>KStudio 需要直接连接局域网内你的机器，以提供比 ssh 或 VPN 更快的连接和流畅的桌面画面。</string>
 </dict>
 </plist>
@@ -83,10 +83,10 @@ PLIST
 identity=${KSTUDIO_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/^ *[0-9][0-9]*) \([0-9A-F]\{40\}\) "Developer ID Application: .*/\1/p' | head -n1)}
 if [ -n "$release" ]; then
     [ -n "$identity" ] || { echo "error: a release needs a Developer ID Application certificate in the keychain" >&2; exit 1; }
-    codesign --force --options runtime --timestamp --identifier com.lumarylabs.kstudio -s "$identity" "$app"
+    codesign --force --options runtime --timestamp --identifier com.kense.kstudio -s "$identity" "$app"
     codesign --verify --strict --verbose=2 "$app"
 elif [ -n "$identity" ]; then
-    codesign --force --timestamp=none --identifier com.lumarylabs.kstudio -s "$identity" "$app" >/dev/null 2>&1 || echo "warning: signing with $identity failed" >&2
+    codesign --force --timestamp=none --identifier com.kense.kstudio -s "$identity" "$app" >/dev/null 2>&1 || echo "warning: signing with $identity failed" >&2
 else
     codesign --force --sign - "$app" >/dev/null 2>&1 || echo "warning: codesign failed; the app still runs locally" >&2
 fi

@@ -8,7 +8,7 @@ take security problems seriously.
 Please report it privately, not in a public issue:
 
 - on GitHub, with **Security › Report a vulnerability** on this repository, or
-- by email to contact@lumarylabs.com.
+- by email to contact@kense.com.
 
 Say what the problem is, how to reproduce it, and what someone could do with
 it. We'll reply within a few days, keep you posted while we fix it, and credit

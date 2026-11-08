@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
-    SharedString, Subscription, Window, div, prelude::*, px,
+    SharedString, StatefulInteractiveElement, Subscription, Window, div, prelude::*, px,
 };
 
 use super::github::Load;
@@ -3140,8 +3140,8 @@ impl Render for NewSessionDialog {
                     .min_w(px(0.))
                     .flex()
                     .items_center()
-                    .gap(px(10.))
-                    .p(px(10.))
+                    .gap(px(6.))
+                    .p(px(8.))
                     .rounded(crate::ui::kit::corner(8.))
                     .border_1()
                     .cursor_pointer()
@@ -3159,13 +3159,22 @@ impl Render for NewSessionDialog {
                     .child(super::kit::tile(icon_name, from, to, 28.))
                     .child(
                         div()
+                            .flex_1()
+                            .min_w(px(0.))
                             .flex()
                             .flex_col()
-                            .min_w(px(0.))
                             .child(
+                                // Keep every label on one line: a long product
+                                // name must not make its row taller. The full
+                                // name is always available on hover.
                                 div()
-                                    .text_size(px(12.5))
+                                    .id(("ns-agent-name", i))
+                                    .text_size(px(12.))
                                     .font_weight(FontWeight::MEDIUM)
+                                    .truncate()
+                                    .tooltip(move |window, cx| {
+                                        kit::Tooltip::view(kind.name.into(), window, cx)
+                                    })
                                     .child(kind.name),
                             )
                             .child(
@@ -3181,14 +3190,28 @@ impl Render for NewSessionDialog {
                         cx.notify()
                     }))
             };
+        // One flat two-column grid, in registry order; no group labels. Two
+        // columns give every product name enough room to stay on one line
+        // (DeepSeek Harness was wrapping / truncating at three columns), and
+        // the fixed-height scroll band below keeps the dialog compact.
         let mut rows = Vec::new();
-        for (r, chunk) in AGENTS.chunks(3).enumerate() {
+        for (r, chunk) in AGENTS.chunks(2).enumerate() {
             let cards: Vec<AnyElement> = chunk
                 .iter()
                 .enumerate()
-                .map(|(c, k)| card(r * 3 + c, k, cx).into_any_element())
+                .map(|(c, k)| card(r * 2 + c, k, cx).into_any_element())
                 .collect();
-            rows.push(div().flex().gap(px(8.)).children(cards).into_any_element());
+            // Fixed row height makes the scroll band's max height an exact
+            // multiple of a row, so no card is ever clipped mid-way.
+            rows.push(
+                div()
+                    .flex_none()
+                    .h(px(48.))
+                    .flex()
+                    .gap(px(8.))
+                    .children(cards)
+                    .into_any_element(),
+            );
         }
 
         // Checkouts of the repository at hand, then where sessions run on this
@@ -3302,6 +3325,15 @@ impl Render for NewSessionDialog {
 
         // The buttons stay in view; what's between them and the title scrolls.
         let body_max = (f32::from(window.viewport_size().height) - MODAL_CHROME).max(220.);
+        // The agent catalog scrolls in a band of its own, so adding more CLIs
+        // never pushes the folder picker / first message / footer off screen.
+        // Snap the height to whole rows (48px card + 8px gap, both explicit
+        // above) so the band never cuts a card in half.
+        let agent_row = 56.;
+        let agent_rows = (f32::from(window.viewport_size().height) * 0.30 / agent_row)
+            .floor()
+            .clamp(3., 5.);
+        let agents_max = agent_rows * agent_row - 8.;
         let fields = div()
             .flex()
             .flex_col()
@@ -3321,7 +3353,15 @@ impl Render for NewSessionDialog {
                 None => d.child(field(
                     &theme,
                     "智能体",
-                    div().flex().flex_col().gap(px(8.)).children(rows),
+                    div()
+                        .id("ns-agents")
+                        .flex()
+                        .flex_col()
+                        .justify_start()
+                        .gap(px(8.))
+                        .max_h(px(agents_max))
+                        .overflow_y_scroll()
+                        .children(rows),
                     None,
                 )),
             })

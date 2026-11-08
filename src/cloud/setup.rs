@@ -25,7 +25,6 @@ pub const EXTRAS: &[(&str, &str)] = &[
     ("codex", "Codex"),
     ("gemini", "Gemini CLI"),
     ("opencode", "OpenCode"),
-    ("amp", "Amp"),
     ("pi", "Pi"),
     ("tailscale", "Tailscale"),
 ];
@@ -41,7 +40,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
     ),
     (
         "Agent CLIs",
-        &["claude", "codex", "gemini", "opencode", "amp", "pi"],
+        &["claude", "codex", "gemini", "opencode", "pi"],
     ),
     ("Network", &["tailscale"]),
 ];
@@ -73,7 +72,6 @@ pub(crate) fn npm_package(id: &str) -> Option<&'static str> {
         "codex" => Some("@openai/codex"),
         "gemini" => Some("@google/gemini-cli"),
         "opencode" => Some("opencode-ai"),
-        "amp" => Some("@sourcegraph/amp"),
         // Pi's own install steps aren't needed (its README installs it this way).
         "pi" => Some("--ignore-scripts @earendil-works/pi-coding-agent"),
         _ => None,

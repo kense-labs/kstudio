@@ -1,0 +1,779 @@
+//! kbox CLI adapter for the Runtime page.
+//!
+//! The GUI is a read-only projection of the runtime plus a command channel:
+//! it never writes kbox state files and never keeps a second execution state
+//! machine. Every command is spawned with an argument array (never a shell),
+//! and only allow-listed subcommands may be sent.
+//!
+//! Parsing of both JSON and human-readable table output is confined to this
+//! module: the UI only ever sees typed records, never column positions.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::{OnceLock, RwLock};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tokio::process::Command;
+
+// ---------------------------------------------------------------------------
+// User settings (persisted under ~/.config/kstudio/runtime.json)
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RuntimeSettings {
+    /// Empty means "use KBOX_BIN or the default install location".
+    pub cli_path: String,
+    pub core_secs: u64,
+    pub full_secs: u64,
+    pub events_enabled: bool,
+}
+
+impl Default for RuntimeSettings {
+    fn default() -> Self {
+        Self {
+            cli_path: String::new(),
+            core_secs: 3,
+            full_secs: 30,
+            events_enabled: true,
+        }
+    }
+}
+
+fn settings_path() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_default();
+    PathBuf::from(home).join(".config/kstudio/runtime.json")
+}
+
+static SETTINGS: OnceLock<RwLock<RuntimeSettings>> = OnceLock::new();
+
+fn state() -> &'static RwLock<RuntimeSettings> {
+    SETTINGS.get_or_init(|| {
+        let loaded = std::fs::read_to_string(settings_path())
+            .ok()
+            .and_then(|text| serde_json::from_str::<RuntimeSettings>(&text).ok())
+            .unwrap_or_default();
+        RwLock::new(loaded)
+    })
+}
+
+pub fn settings() -> RuntimeSettings {
+    state().read().map(|guard| guard.clone()).unwrap_or_default()
+}
+
+pub fn save_settings(value: RuntimeSettings) {
+    if let Ok(mut guard) = state().write() {
+        *guard = value.clone();
+    }
+    if let Some(parent) = settings_path().parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(text) = serde_json::to_string_pretty(&value) {
+        let _ = std::fs::write(settings_path(), text);
+    }
+}
+
+pub fn reset_settings() {
+    save_settings(RuntimeSettings::default());
+}
+
+// ---------------------------------------------------------------------------
+// Typed records
+
+#[derive(Clone, Debug, Default)]
+pub struct BoxRecord {
+    pub id: String,
+    pub name: String,
+    pub image: String,
+    pub status: String,
+    pub created: String,
+    pub ports: String,
+    pub command: String,
+}
+
+impl BoxRecord {
+    pub fn running(&self) -> bool {
+        self.status.to_lowercase().contains("running") || self.status.eq_ignore_ascii_case("up")
+    }
+
+    pub fn label(&self) -> &str {
+        if self.name.is_empty() {
+            &self.id
+        } else {
+            &self.name
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ImageRecord {
+    pub repository: String,
+    pub tag: String,
+    pub digest: String,
+    pub size: String,
+    pub pulled: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SnapshotRecord {
+    pub name: String,
+    pub source: String,
+    pub size: String,
+    pub created: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct NetworkRecord {
+    pub name: String,
+    pub driver: String,
+    pub subnet: String,
+    pub gateway: String,
+    pub isolation: String,
+    pub endpoints: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct VolumeRecord {
+    pub driver: String,
+    pub name: String,
+    pub mount_point: String,
+    pub in_use_by: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ComposeRecord {
+    pub name: String,
+    pub status: String,
+    pub services: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ServiceRecord {
+    pub name: String,
+    pub image: String,
+    pub service: String,
+    pub status: String,
+    pub ports: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct DiskRow {
+    pub kind: String,
+    pub total: String,
+    pub active: String,
+    pub size: String,
+    pub reclaimable: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct PoolRecord {
+    pub image: String,
+    pub idle: u64,
+    pub in_use: u64,
+    pub max: u64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct RuntimeEvent {
+    pub at: String,
+    pub kind: String,
+    pub target: String,
+    pub detail: String,
+}
+
+/// One collected view of the local runtime.
+#[derive(Clone, Debug, Default)]
+pub struct RuntimeData {
+    pub installed: bool,
+    pub version: String,
+    pub home: String,
+    pub virtualization: String,
+    pub platform: String,
+    pub backend: String,
+    pub info: Vec<(String, String)>,
+    pub boxes: Vec<BoxRecord>,
+    pub images: Vec<ImageRecord>,
+    pub snapshots: Vec<SnapshotRecord>,
+    pub networks: Vec<NetworkRecord>,
+    pub volumes: Vec<VolumeRecord>,
+    pub compose: Vec<ComposeRecord>,
+    pub df: Vec<DiskRow>,
+    pub pool: Vec<PoolRecord>,
+    pub stats: String,
+    pub errors: BTreeMap<String, String>,
+    pub core_at: String,
+    pub full_at: String,
+}
+
+impl RuntimeData {
+    pub fn info_value(&self, key: &str) -> String {
+        self.info
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn running_boxes(&self) -> usize {
+        self.boxes.iter().filter(|b| b.running()).count()
+    }
+
+    pub fn pool_idle(&self) -> u64 {
+        self.pool.iter().map(|p| p.idle).sum()
+    }
+
+    pub fn pool_in_use(&self) -> u64 {
+        self.pool.iter().map(|p| p.in_use).sum()
+    }
+}
+
+/// Incremental updates: fast state changes often, inventory changes rarely.
+#[derive(Clone, Debug)]
+pub enum RuntimePatch {
+    Core {
+        boxes: Vec<BoxRecord>,
+        pool: Vec<PoolRecord>,
+        stats: String,
+        at: String,
+        errors: Vec<(String, String)>,
+    },
+    Full {
+        version: String,
+        info: Vec<(String, String)>,
+        images: Vec<ImageRecord>,
+        snapshots: Vec<SnapshotRecord>,
+        networks: Vec<NetworkRecord>,
+        volumes: Vec<VolumeRecord>,
+        compose: Vec<ComposeRecord>,
+        df: Vec<DiskRow>,
+        at: String,
+        errors: Vec<(String, String)>,
+    },
+}
+
+// ---------------------------------------------------------------------------
+// CLI plumbing
+
+/// Where the CLI lives. `KBOX_BIN` lets a source build or a custom prefix be used.
+pub fn cli_path() -> PathBuf {
+    // An explicit environment override always wins (source builds, test fixtures).
+    if let Ok(path) = std::env::var("KBOX_BIN") {
+        return PathBuf::from(path);
+    }
+    let configured = settings().cli_path;
+    if !configured.trim().is_empty() {
+        return PathBuf::from(configured);
+    }
+    let home = std::env::var("HOME").unwrap_or_default();
+    PathBuf::from(home).join(".kbox/bin/kbox")
+}
+
+async fn run(argv: &[&str], timeout: Duration) -> Result<String, String> {
+    let mut command = Command::new(cli_path());
+    command
+        .args(argv)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .env("NO_COLOR", "1")
+        .env("PAGER", "cat");
+    let output = tokio::time::timeout(timeout, command.output())
+        .await
+        .map_err(|_| "命令超时".to_string())?
+        .map_err(|e| format!("无法执行 kbox：{e}"))?;
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).to_string())
+    } else {
+        let text = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        Err(if text.is_empty() {
+            format!("退出码 {}", output.status.code().unwrap_or(-1))
+        } else {
+            text.lines().next().unwrap_or(&text).to_string()
+        })
+    }
+}
+
+/// Runs a command, recording its own failure without affecting other fields.
+async fn read(label: &str, argv: &[&str], errors: &mut Vec<(String, String)>) -> Option<String> {
+    match run(argv, Duration::from_secs(10)).await {
+        Ok(text) => Some(text),
+        Err(error) => {
+            errors.push((label.to_string(), error));
+            None
+        }
+    }
+}
+
+/// comfy_table prints columns separated by two or more spaces.
+fn columns(line: &str) -> Vec<String> {
+    let chars: Vec<char> = line.trim().chars().collect();
+    let mut parts = Vec::new();
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < chars.len() {
+        if chars[i] == ' ' && i + 1 < chars.len() && chars[i + 1] == ' ' {
+            let part: String = chars[start..i].iter().collect();
+            if !part.trim().is_empty() {
+                parts.push(part.trim().to_string());
+            }
+            while i < chars.len() && chars[i] == ' ' {
+                i += 1;
+            }
+            start = i;
+        } else {
+            i += 1;
+        }
+    }
+    let tail: String = chars[start..].iter().collect();
+    if !tail.trim().is_empty() {
+        parts.push(tail.trim().to_string());
+    }
+    parts
+}
+
+fn table_rows(text: &str) -> Vec<Vec<String>> {
+    text.lines()
+        .filter(|line| !line.trim().is_empty())
+        .skip(1)
+        .map(columns)
+        .filter(|row| !row.is_empty())
+        .collect()
+}
+
+fn cell(row: &[String], index: usize) -> String {
+    row.get(index).cloned().unwrap_or_default()
+}
+
+fn parse_info(text: &str) -> Vec<(String, String)> {
+    text.lines()
+        .filter_map(|line| {
+            line.split_once(": ")
+                .map(|(k, v)| (k.trim().to_string(), v.trim().to_string()))
+        })
+        .collect()
+}
+
+fn value_text(value: Option<&Value>) -> String {
+    match value {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(s)) => s.clone(),
+        Some(other) => other.to_string(),
+    }
+}
+
+fn field(item: &Value, names: &[&str]) -> String {
+    for name in names {
+        if let Some(value) = item.get(*name) {
+            return value_text(Some(value));
+        }
+        let lower = name.to_lowercase();
+        if let Some(value) = item.get(lower.as_str()) {
+            return value_text(Some(value));
+        }
+    }
+    String::new()
+}
+
+fn json_array(text: &str) -> Vec<Value> {
+    match serde_json::from_str::<Value>(text) {
+        Ok(Value::Array(items)) => items,
+        Ok(Value::Object(_)) => vec![serde_json::from_str(text).unwrap_or(Value::Null)],
+        _ => Vec::new(),
+    }
+}
+
+fn parse_boxes(text: &str) -> Vec<BoxRecord> {
+    json_array(text)
+        .iter()
+        .map(|item| BoxRecord {
+            id: field(item, &["ID", "id", "Id"]),
+            name: field(item, &["Names", "names", "Name", "name"]),
+            image: field(item, &["Image", "image"]),
+            status: field(item, &["Status", "status", "State", "state"]),
+            created: field(item, &["Created", "created", "CreatedAt"]),
+            ports: field(item, &["Ports", "ports"]),
+            command: field(item, &["Command", "command"]),
+        })
+        .collect()
+}
+
+fn parse_snapshots(text: &str) -> Vec<SnapshotRecord> {
+    json_array(text)
+        .iter()
+        .map(|item| SnapshotRecord {
+            name: field(item, &["name", "Name", "id", "ID"]),
+            source: field(item, &["box", "box_id", "Box", "source"]),
+            size: field(item, &["size", "size_bytes", "Size"]),
+            created: field(item, &["created_at", "created", "Created"]),
+        })
+        .collect()
+}
+
+fn parse_pool(text: &str) -> Vec<PoolRecord> {
+    json_array(text)
+        .iter()
+        .map(|item| {
+            let num = |keys: &[&str]| -> u64 {
+                for key in keys {
+                    if let Some(value) = item.get(*key) {
+                        if let Some(n) = value.as_u64() {
+                            return n;
+                        }
+                        if let Some(s) = value.as_str() {
+                            if let Ok(n) = s.parse::<u64>() {
+                                return n;
+                            }
+                        }
+                    }
+                }
+                0
+            };
+            PoolRecord {
+                image: field(item, &["image", "Image"]),
+                idle: num(&["idle", "Idle", "ready"]),
+                in_use: num(&["in_use", "in-use", "used", "acquired"]),
+                max: num(&["max", "Max", "size"]),
+            }
+        })
+        .collect()
+}
+
+/// A single line of `kbox events --json`.
+pub fn parse_event(line: &str) -> Option<RuntimeEvent> {
+    let value: Value = serde_json::from_str(line.trim()).ok()?;
+    if !value.is_object() {
+        return None;
+    }
+    let at = field(&value, &["time", "timestamp", "ts", "at"]);
+    let kind = field(&value, &["type", "event", "action", "Type", "Event"]);
+    let target = field(&value, &["name", "box", "id", "target", "Name"]);
+    let detail = field(&value, &["status", "message", "detail", "Status"]);
+    Some(RuntimeEvent {
+        at: if at.is_empty() {
+            chrono::Local::now().format("%H:%M:%S").to_string()
+        } else {
+            at.chars().take(19).collect()
+        },
+        kind: if kind.is_empty() { "event".into() } else { kind },
+        target,
+        detail,
+    })
+}
+
+/// Fast state: boxes, warm pool and stats. Three processes per tick.
+pub async fn collect_core() -> RuntimePatch {
+    let mut errors = Vec::new();
+    let boxes = read("boxes", &["ps", "-a", "--format", "json"], &mut errors)
+        .await
+        .map(|t| parse_boxes(&t))
+        .unwrap_or_default();
+    let pool = read("pool", &["pool", "status", "--json"], &mut errors)
+        .await
+        .map(|t| parse_pool(&t))
+        .unwrap_or_default();
+    let stats = read("stats", &["stats"], &mut errors)
+        .await
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    RuntimePatch::Core {
+        boxes,
+        pool,
+        stats,
+        at: chrono::Local::now().format("%H:%M:%S").to_string(),
+        errors,
+    }
+}
+
+/// Slow inventory: versions, info, images, snapshots, networks, volumes,
+/// compose projects and disk usage. Each command fails independently.
+pub async fn collect_full() -> RuntimePatch {
+    let mut errors = Vec::new();
+    let version = read("version", &["version"], &mut errors)
+        .await
+        .unwrap_or_default()
+        .trim()
+        .trim_start_matches("kbox version ")
+        .to_string();
+    let info = read("info", &["info"], &mut errors)
+        .await
+        .map(|t| parse_info(&t))
+        .unwrap_or_default();
+
+    let images = read("images", &["images"], &mut errors)
+        .await
+        .map(|t| {
+            table_rows(&t)
+                .iter()
+                .map(|r| ImageRecord {
+                    repository: cell(r, 0),
+                    tag: cell(r, 1),
+                    digest: cell(r, 2),
+                    size: cell(r, 3),
+                    pulled: cell(r, 4),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let snapshots = read("snapshots", &["snapshot", "ls", "--json"], &mut errors)
+        .await
+        .map(|t| parse_snapshots(&t))
+        .unwrap_or_default();
+    let networks = read("networks", &["network", "ls"], &mut errors)
+        .await
+        .map(|t| {
+            table_rows(&t)
+                .iter()
+                .map(|r| NetworkRecord {
+                    name: cell(r, 0),
+                    driver: cell(r, 1),
+                    subnet: cell(r, 2),
+                    gateway: cell(r, 3),
+                    isolation: cell(r, 4),
+                    endpoints: cell(r, 5),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let volumes = read("volumes", &["volume", "ls"], &mut errors)
+        .await
+        .map(|t| {
+            table_rows(&t)
+                .iter()
+                .map(|r| VolumeRecord {
+                    driver: cell(r, 0),
+                    name: cell(r, 1),
+                    mount_point: cell(r, 2),
+                    in_use_by: cell(r, 3),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let compose = read("compose", &["compose", "ls"], &mut errors)
+        .await
+        .map(|t| {
+            table_rows(&t)
+                .iter()
+                .map(|r| ComposeRecord {
+                    name: cell(r, 0),
+                    status: cell(r, 1),
+                    services: cell(r, 2),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let df = read("df", &["df"], &mut errors)
+        .await
+        .map(|t| {
+            table_rows(&t)
+                .iter()
+                .map(|r| DiskRow {
+                    kind: cell(r, 0),
+                    total: cell(r, 1),
+                    active: cell(r, 2),
+                    size: cell(r, 3),
+                    reclaimable: cell(r, 4),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    RuntimePatch::Full {
+        version,
+        info,
+        images,
+        snapshots,
+        networks,
+        volumes,
+        compose,
+        df,
+        at: chrono::Local::now().format("%H:%M:%S").to_string(),
+        errors,
+    }
+}
+
+/// Services of one compose project. `kbox compose -p <project> ps` prints a table.
+pub async fn compose_services(project: &str) -> Vec<ServiceRecord> {
+    let Some(text) = read(
+        "compose-services",
+        &["compose", "-p", project, "ps"],
+        &mut Vec::new(),
+    )
+    .await else {
+        return Vec::new();
+    };
+    table_rows(&text)
+        .iter()
+        .map(|r| ServiceRecord {
+            name: cell(r, 0),
+            image: cell(r, 1),
+            service: cell(r, 2),
+            status: cell(r, 3),
+            ports: cell(r, 4),
+        })
+        .collect()
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct BuildRecord {
+    pub id: String,
+    pub name: String,
+    pub status: String,
+    pub duration_ms: u64,
+    pub at: String,
+    pub argv: Vec<String>,
+    pub log: String,
+}
+
+/// One Activity Monitor sample. CPU is a percentage, memory/disk MB, network KB/s.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ResourceSample {
+    pub cpu: f32,
+    pub memory: f32,
+    pub network: f32,
+    pub disk: f32,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct StatRow {
+    pub name: String,
+    pub cpu: String,
+    pub memory: String,
+    pub network: f32,
+    pub disk: f32,
+}
+
+/// `kbox stats` prints one line per box; keep it tolerant of column drift.
+pub fn parse_stats(text: &str) -> Vec<StatRow> {
+    text.lines()
+        .filter(|line| !line.trim().is_empty() && !line.contains("No active"))
+        .map(|line| {
+            let parts: Vec<&str> = line.split_whitespace().collect();
+            let cpu = parts
+                .iter()
+                .find(|p| p.ends_with('%'))
+                .map(|p| p.trim_end_matches('%').to_string())
+                .unwrap_or_default();
+            let memory = parts
+                .iter()
+                .find(|p| p.ends_with("MB") || p.ends_with("GB") || p.ends_with("MiB"))
+                .map(|p| p.to_string())
+                .unwrap_or_default();
+            let num_after = |prefix: &str| -> f32 {
+                parts
+                    .iter()
+                    .find(|p| p.starts_with(prefix))
+                    .and_then(|p| p.trim_start_matches(prefix).trim_end_matches("KB/s").parse().ok())
+                    .unwrap_or(0.)
+            };
+            StatRow {
+                name: parts.first().map(|v| v.to_string()).unwrap_or_default(),
+                cpu,
+                memory,
+                network: num_after("NET="),
+                disk: num_after("DISK="),
+            }
+        })
+        .filter(|row| !row.name.is_empty())
+        .collect()
+}
+
+/// Fold a stats table into one dashboard sample.
+pub fn sample_from_stats(rows: &[StatRow]) -> ResourceSample {
+    let mut sample = ResourceSample::default();
+    for row in rows {
+        sample.cpu += row.cpu.parse::<f32>().unwrap_or(0.);
+        sample.memory += row
+            .memory
+            .trim_end_matches("MiB")
+            .trim_end_matches("MB")
+            .trim()
+            .parse::<f32>()
+            .unwrap_or(0.);
+        sample.network += row.network;
+        sample.disk += row.disk;
+    }
+    sample
+}
+
+/// Read-only query that does not enter the operation log (history, inspect, config).
+pub async fn query(argv: &[&str]) -> Result<String, String> {
+    run(argv, Duration::from_secs(10)).await
+}
+
+/// On-demand reads for the Box detail pane.
+pub async fn box_logs(name: &str) -> Result<String, String> {
+    run(&["logs", "--tail", "100", name], Duration::from_secs(8)).await
+}
+
+pub async fn box_inspect(name: &str) -> Result<String, String> {
+    run(&["inspect", name], Duration::from_secs(8)).await
+}
+
+pub async fn box_stats(name: &str) -> Result<String, String> {
+    run(&["stats", "--no-stream", name], Duration::from_secs(8)).await
+}
+
+// ---------------------------------------------------------------------------
+// Command channel
+
+const ALLOWED_ROOTS: &[&str] = &[
+    "ps", "version", "info", "stats", "df", "images", "inspect", "logs", "top", "port",
+    "diff", "history", "image-inspect", "start", "stop", "restart", "pause", "unpause",
+    "rm", "kill", "rename", "pull", "push", "rmi", "tag", "image-prune", "prune",
+    "system-prune", "build", "save", "load", "import", "login", "logout", "commit",
+    "export", "network", "volume", "snapshot", "compose", "pool", "update", "monitor",
+    "run", "create", "exec", "shell", "attach", "cp", "wait", "port-forward",
+    "container-update",
+];
+
+/// Commands that must be confirmed by the user before they are sent.
+pub fn needs_confirm(argv: &[String]) -> bool {
+    let first = argv.first().map(String::as_str).unwrap_or("");
+    let pair = argv
+        .get(1)
+        .map(|second| format!("{first} {second}"))
+        .unwrap_or_default();
+    matches!(first, "rm" | "kill" | "prune" | "system-prune" | "image-prune" | "rmi" | "update")
+        || matches!(pair.as_str(), "network rm" | "volume rm" | "snapshot rm" | "snapshot restore" | "compose down" | "compose rm" | "compose kill" | "pool stop")
+        || (first == "compose"
+            && argv.iter().any(|a| matches!(a.as_str(), "down" | "rm" | "kill")))
+}
+
+/// Validate and run one command. Returns its output or why it was refused.
+pub async fn action(argv: &[String]) -> Result<String, String> {
+    let Some(first) = argv.first() else {
+        return Err("没有命令".into());
+    };
+    if !ALLOWED_ROOTS.contains(&first.as_str()) {
+        return Err(format!("不允许的命令：{first}"));
+    }
+    if argv
+        .iter()
+        .any(|a| a.chars().any(|c| matches!(c, ';' | '|' | '&' | '`' | '$' | '\n' | '\r')))
+    {
+        return Err("参数包含非法字符".into());
+    }
+    let refs: Vec<&str> = argv.iter().map(String::as_str).collect();
+    let text = run(&refs, Duration::from_secs(30)).await?;
+    Ok(text.trim().to_string())
+}
+
+/// The command as it would appear in a terminal (values of -e are not shown).
+pub fn display_command(argv: &[String]) -> String {
+    let mut out = String::from("kbox");
+    let mut previous = "";
+    for arg in argv {
+        let shown = if (previous == "-e" || previous == "--env") && arg.contains('=') {
+            format!("{}=<redacted>", arg.split('=').next().unwrap_or(""))
+        } else {
+            arg.clone()
+        };
+        out.push(' ');
+        out.push_str(&shown);
+        previous = arg;
+    }
+    out
+}

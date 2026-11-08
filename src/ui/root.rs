@@ -20,6 +20,7 @@ use super::dialogs::{
 use super::format;
 use super::input::{InputEvent, TextInput};
 use super::kit::{self, Button, ButtonStyle, icon, spinner};
+use super::runtime::{RailContainer, RuntimePage, RuntimeUi};
 use super::settings::SettingsPage;
 use super::terminal::TerminalView;
 use super::theme::{ActiveTheme, Theme, mono_font, ui_font};
@@ -42,7 +43,11 @@ actions!(
         ShowGithub,
         ShowUsage,
         ShowRun,
+        ShowRuntime,
         ShowSchedules,
+        FocusRuntimeSearch,
+        RuntimeNextPage,
+        RuntimePrevPage,
         GoToMachine1,
         GoToMachine2,
         GoToMachine3,
@@ -53,6 +58,7 @@ actions!(
         GoToMachine8,
         GoToMachine9,
         OpenSettings,
+        OpenLicenses,
         FocusFilter,
         GoBack,
         GoForward,
@@ -114,6 +120,11 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("escape", Dismiss, Some(WORKSPACE)),
         // Not while typing in a text field (see input.rs), where "/" is a slash.
         KeyBinding::new("/", FocusFilter, Some("Root && !TextInput")),
+        // GPUI 0.2.2 has no accessibility tree, so the runtime container also
+        // needs first-class keyboard navigation.
+        KeyBinding::new("secondary-shift-f", FocusRuntimeSearch, Some(WORKSPACE)),
+        KeyBinding::new("alt-down", RuntimeNextPage, Some(WORKSPACE)),
+        KeyBinding::new("alt-up", RuntimePrevPage, Some(WORKSPACE)),
     ]);
 }
 
@@ -184,6 +195,7 @@ pub fn menus() -> Vec<Menu> {
                 MenuItem::action("用量", ShowUsage),
                 MenuItem::action("在机器上运行", ShowRun),
                 MenuItem::action("定时任务", ShowSchedules),
+                MenuItem::action("运行时", ShowRuntime),
                 MenuItem::action("动态", ToggleActivity),
                 MenuItem::separator(),
                 MenuItem::action("后退", GoBack),
@@ -225,7 +237,7 @@ pub fn bind_app_actions(cx: &mut App) {
     }
     cx.on_action(|_: &Minimize, cx| on_window(cx, |w| w.minimize_window()));
     cx.on_action(|_: &Zoom, cx| on_window(cx, |w| w.zoom_window()));
-    const REPO: &str = "https://github.com/LumaryLabsLLC/kstudio";
+    const REPO: &str = "https://github.com/kense-labs/kstudio";
     cx.on_action(|_: &OpenDocs, cx| cx.open_url("https://kstudio.dev/docs"));
     cx.on_action(|_: &ShowReleaseNotes, cx| cx.open_url(&format!("{REPO}/releases")));
     cx.on_action(|_: &ReportProblem, cx| cx.open_url(&format!("{REPO}/issues/new/choose")));
@@ -293,6 +305,8 @@ pub enum Route {
     Logs(String),
     /// A machine's services and containers.
     Services(String),
+    /// The kbox runtime container and which of its pages is showing.
+    Runtime(RuntimePage),
     Settings,
     About,
 }
@@ -397,6 +411,9 @@ pub struct Root {
     sidebar_resizing: bool,
     /// The sidebar is tucked away (the toolbar's button, ⌘B).
     pub(super) sidebar_hidden: bool,
+    /// The Aster-style floating Settings dialog (gear, ⌘,, palette, links).
+    /// The page behind it stays put; settings are no longer a route.
+    pub(super) settings_popup_open: bool,
     /// ⌘ is held down: shortcuts show next to what they do. `keys_soon` shows
     /// them after a moment, so a quick ⌘C doesn't flash them.
     pub(super) show_keys: bool,
@@ -478,10 +495,19 @@ pub struct Root {
     window_active: bool,
     pub(super) ws_ui: WorkspaceUi,
     pub(super) box_ui: super::boxes::BoxUi,
+    /// Which ActivityBar container is active, plus the runtime page's state.
+    pub(super) active_container: RailContainer,
+    pub(super) runtime: RuntimeUi,
+    /// Shared search field for the runtime pages' tables.
+    pub(super) runtime_filter: Entity<TextInput>,
+    /// Runtime settings form fields.
+    pub(super) runtime_cli_input: Entity<TextInput>,
+    pub(super) runtime_core_input: Entity<TextInput>,
+    pub(super) runtime_full_input: Entity<TextInput>,
+    /// Reusable form fields for runtime actions, keyed by field name.
+    pub(super) runtime_inputs: HashMap<&'static str, Entity<TextInput>>,
     /// Sessions being handed to another agent.
     pub(super) handing_off: std::collections::HashSet<String>,
-    /// The demo's badge by the name (`badge:off` hides it, for screenshots).
-    demo_badge: bool,
     /// This computer's clipboard as last seen (see watch_clipboard).
     clipboard_seen: ClipboardSeen,
     /// The window's place and size, as last moved (see `Left`).
@@ -493,6 +519,20 @@ pub struct Root {
 impl Root {
     pub fn new(engine: Arc<Engine>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let filter = cx.new(|cx| TextInput::new(cx, "搜索"));
+        let runtime_filter = cx.new(|cx| TextInput::new(cx, "搜索资源"));
+        let runtime_config = crate::ops::kbox::settings();
+        let runtime_cli_input = cx.new(|cx| TextInput::new(cx, "留空使用默认路径"));
+        runtime_cli_input.update(cx, |field, cx| {
+            field.set_text(runtime_config.cli_path.clone(), cx)
+        });
+        let runtime_core_input = cx.new(|cx| TextInput::new(cx, "秒"));
+        runtime_core_input.update(cx, |field, cx| {
+            field.set_text(runtime_config.core_secs.to_string(), cx)
+        });
+        let runtime_full_input = cx.new(|cx| TextInput::new(cx, "秒"));
+        runtime_full_input.update(cx, |field, cx| {
+            field.set_text(runtime_config.full_secs.to_string(), cx)
+        });
         let mut subscriptions = vec![cx.subscribe_in(
             &filter,
             window,
@@ -514,6 +554,39 @@ impl Root {
             super::theme::apply(window, cx);
             cx.notify();
         }));
+
+        subscriptions.push(cx.subscribe_in(
+            &runtime_filter,
+            window,
+            |this, _, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Changed) {
+                    this.runtime.query = this.runtime_filter.read(cx).text().to_string();
+                    cx.notify();
+                }
+            },
+        ));
+        let mut runtime_inputs: HashMap<&'static str, Entity<TextInput>> = HashMap::new();
+        for (key, placeholder) in super::runtime::FORM_FIELDS {
+            let input = cx.new(|cx| TextInput::new(cx, *placeholder));
+            subscriptions.push(cx.subscribe_in(
+                &input,
+                window,
+                move |this, _, event: &InputEvent, _, cx| {
+                    if matches!(event, InputEvent::Changed) {
+                        if let Some(field) = this.runtime_inputs.get(key) {
+                            let value = field.read(cx).text().to_string();
+                            this.runtime.form.insert(key, value);
+                        }
+                        cx.notify();
+                    }
+                },
+            ));
+            runtime_inputs.insert(key, input);
+        }
+        // The runtime container polls the local kbox CLI and subscribes to events.
+        let runtime_poll = super::runtime::spawn_polling(cx);
+        let runtime_events = super::runtime::spawn_events(cx);
+        let runtime_logs = super::runtime::spawn_log_follow(cx);
 
         // Snapshots arrive from the engine's tokio runtime over a watch channel.
         let mut rx = engine.subscribe();
@@ -669,6 +742,7 @@ impl Root {
             sidebar_indent: std::cell::Cell::new(0.),
             sidebar_resizing: false,
             sidebar_hidden: cx.global::<super::theme::Appearance>().sidebar_hidden,
+            settings_popup_open: false,
             show_keys: false,
             keys_soon: None,
             terminals: HashMap::new(),
@@ -717,14 +791,20 @@ impl Root {
             window_active: false,
             ws_ui: WorkspaceUi::default(),
             box_ui: super::boxes::BoxUi::default(),
+            active_container: RailContainer::default(),
+            runtime: RuntimeUi::default(),
+            runtime_filter,
+            runtime_cli_input,
+            runtime_core_input,
+            runtime_full_input,
+            runtime_inputs,
             handing_off: Default::default(),
-            demo_badge: true,
             clipboard_seen: ClipboardSeen {
                 count: super::pasteboard_state().map(|s| s.0).unwrap_or(0),
                 ..Default::default()
             },
             bounds: None,
-            _tasks: vec![updates, ticker, clipboard_out, clipboard_in],
+            _tasks: vec![updates, ticker, clipboard_out, clipboard_in, runtime_poll, runtime_events, runtime_logs],
             _subscriptions: subscriptions,
         };
         ws.record_pulse();
@@ -897,6 +977,25 @@ impl Root {
     // Navigation
 
     pub(super) fn navigate(&mut self, route: Route, window: &mut Window, cx: &mut Context<Self>) {
+        // Settings and About are a floating dialog now, not pages. Keep the
+        // old Route values as aliases so every entry point (⌘,, the gear, the
+        // palette, links, the menu bar) opens the same popup.
+        match route {
+            Route::Settings => {
+                self.open_settings_tab(super::settings::SettingsTab::General, window, cx);
+                return;
+            }
+            Route::About => {
+                self.open_settings_tab(super::settings::SettingsTab::About, window, cx);
+                return;
+            }
+            _ => {}
+        }
+        self.active_container = if matches!(route, Route::Runtime(_)) {
+            RailContainer::Runtime
+        } else {
+            RailContainer::Main
+        };
         self.show(route, cx);
         self.on_route_changed(window, cx);
     }
@@ -906,6 +1005,7 @@ impl Root {
         if route == self.route {
             return;
         }
+        self.settings_popup_open = false;
         let previous = std::mem::replace(&mut self.route, route);
         self.back.push(previous);
         self.forward.clear();
@@ -922,16 +1022,8 @@ impl Root {
     }
 
     pub(super) fn on_route_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.route == Route::Settings && self.settings.is_none() {
-            let engine = self.engine.clone();
-            self.settings = Some(cx.new(|cx| SettingsPage::new(engine, window, cx)));
-        }
-        // Leaving Settings while it waits for a shortcut's keys: stop waiting.
-        if self.route != Route::Settings {
-            if let Some(page) = &self.settings {
-                page.update(cx, |p, cx| p.stop_recording(cx));
-            }
-        }
+        // The Settings page lives in the floating dialog; it's created when the
+        // dialog opens and stops recording shortcuts when it closes.
         // A machine's page: what's listening there, fresh (keeping what was shown meanwhile).
         if let Route::Machine(id) = self.route.clone()
             && self.machine_ports.contains_key(&id)
@@ -1105,6 +1197,60 @@ impl Root {
             }
             "workspaces" => self.navigate(Route::Workspaces, window, cx),
             "boxes" => self.navigate(Route::Boxes, window, cx),
+            // "runtime", "runtime:<page>" or "runtime:<page>:<box>" (screenshot tests).
+            "runtime" => {
+                let mut parts = arg.split(':');
+                let page_name = parts.next().unwrap_or("");
+                let selected = parts.next().unwrap_or("");
+                let tab = parts.next().unwrap_or("");
+                let follow = parts.next() == Some("follow");
+                let page = match page_name {
+                    "boxes" => RuntimePage::Boxes,
+                    "compose" => RuntimePage::Compose,
+                    "pool" => RuntimePage::Pool,
+                    "images" => RuntimePage::Images,
+                    "snapshots" => RuntimePage::Snapshots,
+                    "networkvol" => RuntimePage::NetworkVol,
+                    "builds" => RuntimePage::Builds,
+                    "activity" => RuntimePage::Activity,
+                    "events" => RuntimePage::Events,
+                    "system" => RuntimePage::System,
+                    _ => RuntimePage::Overview,
+                };
+                self.navigate(Route::Runtime(page), window, cx);
+                if !selected.is_empty() {
+                    if selected == "run" {
+                        self.runtime.dialog = super::runtime::RuntimeDialog::Run;
+                    } else if selected == "dialog" {
+                        self.runtime.dialog = match page {
+                            RuntimePage::Images => super::runtime::RuntimeDialog::ImageActions,
+                            RuntimePage::NetworkVol => super::runtime::RuntimeDialog::NetworkActions,
+                            RuntimePage::Snapshots => super::runtime::RuntimeDialog::SnapshotActions,
+                            RuntimePage::Pool => super::runtime::RuntimeDialog::PoolActions,
+                            RuntimePage::Compose => super::runtime::RuntimeDialog::ComposeActions,
+                            RuntimePage::System => super::runtime::RuntimeDialog::Settings,
+                            _ => super::runtime::RuntimeDialog::Run,
+                        };
+                    } else if page == RuntimePage::Compose {
+                        self.runtime.selected_compose = Some(selected.to_string());
+                        self.runtime.dialog = super::runtime::RuntimeDialog::ComposeServices;
+                        self.load_compose_services(cx);
+                    } else {
+                        self.runtime.selected_box = Some(selected.to_string());
+                        self.runtime.dialog = super::runtime::RuntimeDialog::BoxDetail;
+                        if tab == "logs" {
+                            self.runtime.detail_tab = super::runtime::DetailTab::Logs;
+                        } else if tab == "stats" {
+                            self.runtime.detail_tab = super::runtime::DetailTab::Stats;
+                        }
+                        if follow {
+                            self.runtime.log_follow = true;
+                            self.runtime.log_generation = self.runtime.log_generation.wrapping_add(1);
+                        }
+                        self.load_detail(cx);
+                    }
+                }
+            }
             "new-box" => self.show_box_dialog(Default::default(), window, cx),
             "workspace" => self.navigate(Route::Workspace(arg.into()), window, cx),
             "new-workspace" => {
@@ -1245,8 +1391,8 @@ impl Root {
                 gpui::point(px(1080.), px(120.)),
                 cx,
             ),
-            // Without the demo's badge (for screenshots).
-            "badge" if arg == "off" => self.demo_badge = false,
+            // The demo badge lived in the sidebar footer, which is gone.
+            "badge" if arg == "off" => {}
             // A session's Hand off menu, under its button; "move:<session>@<machine>" the Move dialog (for screenshots).
             "handoff" => self.open_menu(
                 super::menu::MenuTarget::Handoff(arg.into()),
@@ -1491,17 +1637,109 @@ impl Root {
         }
     }
 
-    /// Settings, on one of its tabs.
+    /// Settings, on one of its tabs, as a floating dialog over the current page.
     pub(super) fn open_settings_tab(
         &mut self,
         tab: super::settings::SettingsTab,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.navigate(Route::Settings, window, cx);
+        self.ensure_settings_page(window, cx);
         if let Some(s) = &self.settings {
             s.update(cx, |s, cx| s.show_tab(tab, cx));
         }
+        self.settings_popup_open = true;
+        cx.notify();
+    }
+
+    /// The Settings dialog keeps one page alive, so its tab and scroll survive
+    /// closing and reopening (Aster: settings is a panel, not a fresh page).
+    fn ensure_settings_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings.is_none() {
+            let engine = self.engine.clone();
+            self.settings = Some(cx.new(|cx| SettingsPage::new(engine, window, cx)));
+        }
+    }
+
+    /// Close the Settings dialog: Escape, the header's × or the gear.
+    pub(super) fn close_settings(&mut self, cx: &mut Context<Self>) {
+        if !self.settings_popup_open {
+            return;
+        }
+        self.settings_popup_open = false;
+        if let Some(page) = &self.settings {
+            page.update(cx, |p, cx| p.stop_recording(cx));
+        }
+        cx.notify();
+    }
+
+    /// The Aster-style Settings popup: a centered card over a scrim, with the
+    /// SettingsPage (tabs included) inside. Modals like 开源许可 stack above it.
+    fn render_settings_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let viewport = window.viewport_size();
+        // The rail stays visible and clickable (the gear closes the dialog).
+        let layer_w = f32::from(viewport.width) - super::activity_bar::WIDTH;
+        let w = (layer_w - 64.).min(1000.).max(320.);
+        let h = (f32::from(viewport.height) - 96.).min(700.).max(200.);
+        let page = self.settings.clone();
+        let header = div()
+            .id("settings-dialog-header")
+            .flex_none()
+            .flex()
+            .items_center()
+            .h(px(52.))
+            .px(px(20.))
+            .border_b_1()
+            .border_color(theme.border_variant)
+            .child(
+                div()
+                    .text_size(px(15.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme.text)
+                    .child("设置"),
+            )
+            .child(div().flex_1())
+            .child(
+                Button::icon_only("settings-dialog-close", "x")
+                    .tooltip(tip("关闭设置", ""))
+                    .on_click(cx.listener(|this, _, _, cx| this.close_settings(cx))),
+            );
+        div()
+            .id("settings-layer")
+            .absolute()
+            .top_0()
+            .right_0()
+            .bottom_0()
+            .left(px(super::activity_bar::WIDTH))
+            .bg(theme.scrim)
+            .flex()
+            .items_center()
+            .justify_center()
+            .occlude()
+            .child(
+                div()
+                    .id("settings-dialog")
+                    .w(px(w))
+                    .h(px(h))
+                    .flex()
+                    .flex_col()
+                    .overflow_hidden()
+                    .rounded(kit::corner(12.))
+                    .bg(theme.elevated)
+                    .border_1()
+                    .border_color(theme.border)
+                    .when(!kit::square(), |d| d.shadow_lg())
+                    .child(header)
+                    .child(
+                        div()
+                            .id("settings-dialog-body")
+                            .flex_1()
+                            .min_h(px(0.))
+                            .children(page),
+                    ),
+            )
+            .into_any_element()
     }
 
     pub(super) fn run_attention_action(
@@ -2835,6 +3073,12 @@ impl Root {
     }
 
     fn dismiss(&mut self, _: &Dismiss, window: &mut Window, cx: &mut Context<Self>) {
+        if self.runtime.dialog != super::runtime::RuntimeDialog::None {
+            self.runtime.dialog = super::runtime::RuntimeDialog::None;
+            self.runtime.pending = None;
+            cx.notify();
+            return;
+        }
         if self.palette.is_some() {
             self.close_palette(window, cx);
             return;
@@ -2843,8 +3087,14 @@ impl Root {
             cx.notify();
             return;
         }
+        // A dialog stacked over Settings closes first, then Settings itself.
         if self.modal.take().is_some() {
             window.focus(&self.focus);
+            cx.notify();
+            return;
+        }
+        if self.settings_popup_open {
+            self.close_settings(cx);
         }
         cx.notify();
     }
@@ -2852,7 +3102,10 @@ impl Root {
     // -----------------------------------------------------------------------
     // Sidebar
 
-    fn render_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_sidebar(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.active_container == RailContainer::Runtime {
+            return self.render_runtime_sidebar(cx);
+        }
         let theme = cx.theme();
         let s = self.snapshot.clone();
         let q = self.filter_query(cx);
@@ -2874,7 +3127,6 @@ impl Root {
             .iter()
             .filter(|o| o.status == "running")
             .count();
-        let mac_titlebar = cfg!(target_os = "macos") && !window.is_fullscreen();
 
         let mut rows: Vec<AnyElement> = Vec::new();
         // Machines with runners first, then the rest; all under one heading.
@@ -3195,27 +3447,42 @@ impl Root {
             .bg(theme.sidebar)
             .border_r_1()
             .border_color(theme.border_variant)
-            // Room for the macOS traffic lights; the window drags from here.
-            .when(mac_titlebar, |d| {
-                d.child(
-                    div()
-                        .id("sidebar-drag")
-                        .h(px(40.))
-                        .flex_none()
-                        .on_mouse_down(
-                            gpui::MouseButton::Left,
-                            |e: &gpui::MouseDownEvent, window, _| super::title_bar_press(e, window),
-                        ),
-                )
-            })
-            .child(self.brand(&theme, &s, cx))
+            // A title band above the navigation, level with the ActivityBar's
+            // traffic lights (Aster). Dragging it moves the window like the rail.
+            // It names the *container* selected in the ActivityBar (开发), not the
+            // current page: page titles live in the toolbar and the nav list.
+            .child(
+                div()
+                    .id("sidebar-header")
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .h(px(super::activity_bar::TITLEBAR_HEIGHT))
+                    .px(px(16.))
+                    .border_b_1()
+                    .border_color(theme.border_variant)
+                    .on_mouse_down(MouseButton::Left, |e, window, _| {
+                        super::title_bar_press(e, window)
+                    })
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .truncate()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme.text)
+                            .child(self.active_container.label()),
+                    ),
+            )
+            // Brand and settings live on the ActivityBar; this panel is navigation only.
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(2.))
                     .px(px(10.))
-                    .pt(px(6.))
+                    .pt(px(if cfg!(target_os = "macos") { 10. } else { 12. }))
                     .child(self.nav_item(
                         "nav-overview",
                         "gauge",
@@ -3308,32 +3575,7 @@ impl Root {
                     .pb(px(12.))
                     .children(rows),
             )
-            // The "实时动态" card is hidden for now (connection_card).
-            .child(self.sidebar_footer(&theme, cx))
-    }
-
-    fn brand(&self, theme: &Theme, s: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement {
-        let wordmark = if theme.canvas.l < 0.5 {
-            "brand/wordmark-dark.svg"
-        } else {
-            "brand/wordmark-light.svg"
-        };
-        div()
-            .id("brand")
-            .flex()
-            .items_center()
-            .gap(px(10.))
-            .px(px(16.))
-            .pt(px(if cfg!(target_os = "macos") { 2. } else { 14. }))
-            .pb(px(8.))
-            .cursor_pointer()
-            .on_click(cx.listener(|this, _, window, cx| this.navigate(Route::About, window, cx)))
-            .child(gpui::img("brand/icon.png").size(px(32.)).flex_none())
-            .child(gpui::img(wordmark).w(px(62.)).h(px(18.5)).flex_none())
-            .when(s.demo && self.demo_badge, |d| {
-                d.child(div().flex_1())
-                    .child(kit::pill("演示", theme.warning))
-            })
+            .into_any_element()
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -3969,7 +4211,7 @@ impl Root {
             .absolute()
             .top_0()
             .bottom_0()
-            .left(px(self.sidebar_width - 4.))
+            .left(px(super::activity_bar::WIDTH + self.sidebar_width - 4.))
             .w(px(6.))
             .flex()
             .justify_center()
@@ -4007,7 +4249,7 @@ impl Root {
             cx.notify();
             return;
         }
-        let width = f32::from(e.event.position.x)
+        let width = (f32::from(e.event.position.x) - super::activity_bar::WIDTH)
             .round()
             .clamp(SIDEBAR_MIN, SIDEBAR_MAX);
         self.sidebar_resizing = true;
@@ -4242,113 +4484,11 @@ impl Root {
             )
     }
 
-    /// Settings and About, with the version, at the bottom of the sidebar.
-    fn sidebar_footer(&self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let footer_button =
-            |id: &'static str,
-             icon_name: &'static str,
-             label: &'static str,
-             route: Route,
-             cx: &mut Context<Self>| {
-                let active = self.route == route;
-                div()
-                    .id(id)
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .h(px(26.))
-                    .px(px(8.))
-                    .rounded(crate::ui::kit::corner(7.))
-                    .cursor_pointer()
-                    .text_size(px(12.5))
-                    .text_color(if active { theme.text } else { theme.text_muted })
-                    .when(active, |d| d.bg(theme.element_selected))
-                    .when(!active, |d| {
-                        d.hover(|st| st.bg(theme.ghost_hover).text_color(theme.text))
-                    })
-                    .child(kit::color_icon(
-                        theme,
-                        icon_name,
-                        13.,
-                        if active {
-                            theme.text
-                        } else {
-                            theme.text_placeholder
-                        },
-                    ))
-                    .child(label)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.navigate(route.clone(), window, cx)
-                    }))
-            };
-        let footer = div()
-            .flex()
-            .items_center()
-            .gap(px(2.))
-            .pt(px(8.))
-            .child(footer_button(
-                "footer-settings",
-                "settings",
-                "设置",
-                Route::Settings,
-                cx,
-            ))
-            .child(footer_button(
-                "footer-about",
-                "info",
-                "关于",
-                Route::About,
-                cx,
-            ))
-            .child(div().flex_1())
-            .child(match super::updates::get(cx).latest {
-                // A newer version: says so, and About says how to get it.
-                Some(update) => div()
-                    .id("footer-update")
-                    .flex()
-                    .items_center()
-                    .gap(px(5.))
-                    .px(px(6.))
-                    .py(px(3.))
-                    .rounded(crate::ui::kit::corner(5.))
-                    .cursor_pointer()
-                    .text_size(px(11.5))
-                    .text_color(theme.text_accent)
-                    .hover(|st| st.bg(theme.ghost_hover))
-                    .child(kit::dot(theme.accent, 6.))
-                    .child(format!("{} 已发布", update.version))
-                    .tooltip(move |window, cx| {
-                        kit::Tooltip::view(
-                            format!("KStudio {} 已发布。查看更新方式。", update.version).into(),
-                            window,
-                            cx,
-                        )
-                    })
-                    .on_click(
-                        cx.listener(|this, _, window, cx| this.navigate(Route::About, window, cx)),
-                    )
-                    .into_any_element(),
-                None => div()
-                    .pr(px(6.))
-                    .font_family(mono_font())
-                    .text_size(px(11.))
-                    .text_color(theme.text_placeholder)
-                    .child(format!("v{}", env!("CARGO_PKG_VERSION")))
-                    .into_any_element(),
-            });
-        div()
-            .flex_none()
-            .px(px(10.))
-            .pb(px(10.))
-            .border_t_1()
-            .border_color(theme.border_variant)
-            .child(footer)
-    }
-
     // -----------------------------------------------------------------------
     // Toolbar and overlays
 
-    /// Hides or shows the sidebar, and remembers it.
+    /// Hides or shows the secondary (page) sidebar. ActivityBar always stays
+    /// (Aster: collapse is page sidebar only).
     pub(super) fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
         self.sidebar_hidden = !self.sidebar_hidden;
         let hidden = self.sidebar_hidden;
@@ -4360,9 +4500,18 @@ impl Root {
         let theme = cx.theme();
         let s = self.snapshot.clone();
         let (section, title) = route_title(&s, &self.route);
-        // Without the sidebar, the macOS window buttons sit on this bar.
-        let traffic_lights =
-            self.sidebar_hidden && cfg!(target_os = "macos") && !window.is_fullscreen();
+        let add_machine = (self.active_container != RailContainer::Runtime).then(|| {
+            Button::new("toolbar-add-machine", "添加机器")
+                .style(ButtonStyle::Primary)
+                .icon("plus")
+                .map(|b| match super::shortcuts::label_for(cx, "add-machine") {
+                    k if self.show_keys && !k.is_empty() => b.key_hint(k),
+                    _ => b,
+                })
+                .on_click(cx.listener(|this, _, window, cx| this.show_add_machine(window, cx)))
+                .into_any_element()
+        });
+        // Traffic lights stay in the ActivityBar (Aster); toolbar never pads for them.
         div()
             .id("toolbar")
             .flex()
@@ -4370,7 +4519,7 @@ impl Root {
             .items_center()
             .gap(px(10.))
             .h(px(52.))
-            .pl(px(if traffic_lights { 86. } else { 16. }))
+            .pl(px(16.))
             .pr(px(16.))
             .border_b_1()
             .border_color(theme.border_variant)
@@ -4438,17 +4587,7 @@ impl Root {
                     ),
             )
             .child(div().flex_1())
-            // GitHub and the machine checks run by themselves; ⇧⌘R, ⌘R and the menu still force them.
-            .child(
-                Button::new("toolbar-add-machine", "添加机器")
-                    .style(ButtonStyle::Primary)
-                    .icon("plus")
-                    .map(|b| match super::shortcuts::label_for(cx, "add-machine") {
-                        k if self.show_keys && !k.is_empty() => b.key_hint(k),
-                        _ => b,
-                    })
-                    .on_click(cx.listener(|this, _, window, cx| this.show_add_machine(window, cx))),
-            )
+            .children(add_machine)
             .children(super::frame::window_buttons(window, cx))
     }
 
@@ -5052,11 +5191,14 @@ impl Root {
     }
 
     fn render_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        // Settings is a dialog on top of whatever page is here, so the route
+        // below is never Settings/About.
         match self.route.clone() {
             Route::Overview => self.render_overview(window, cx).into_any_element(),
             Route::Jobs => self.render_jobs(cx).into_any_element(),
             Route::Workspaces => self.render_workspaces(cx).into_any_element(),
             Route::Boxes => self.render_boxes(cx).into_any_element(),
+            Route::Runtime(page) => self.render_runtime_page(page, cx),
             Route::Workspace(id) => self.render_workspace(&id, cx),
             Route::Activity => self.render_activity(cx).into_any_element(),
             Route::Usage => self.render_usage(cx),
@@ -5105,12 +5247,12 @@ impl Render for Root {
         if self.split_resizing && !cx.has_active_drag() {
             self.finish_split_resize(cx);
         }
+        // Settings is a floating dialog now: the page and sidebar underneath
+        // stay as they were, dimmed by the dialog's scrim.
+        let show_sidebar = !self.sidebar_hidden;
         self.content_width = f32::from(window.viewport_size().width)
-            - if self.sidebar_hidden {
-                0.
-            } else {
-                self.sidebar_width
-            }
+            - super::activity_bar::WIDTH
+            - if show_sidebar { self.sidebar_width } else { 0. }
             - 56.;
         // Switching away with ⌘ held (⌘Tab): its release never arrives here.
         let was_active = std::mem::replace(&mut self.window_active, window.is_window_active());
@@ -5179,6 +5321,20 @@ impl Render for Root {
             )
             .on_action(cx.listener(|this, _: &ShowSchedules, window, cx| {
                 this.navigate(Route::Schedules, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ShowRuntime, window, cx| {
+                this.navigate(Route::Runtime(RuntimePage::Overview), window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &FocusRuntimeSearch, window, cx| {
+                if this.active_container == RailContainer::Runtime {
+                    window.focus(&this.runtime_filter.read(cx).focus_handle(cx));
+                }
+            }))
+            .on_action(cx.listener(|this, _: &RuntimeNextPage, window, cx| {
+                this.runtime_step_page(1, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &RuntimePrevPage, window, cx| {
+                this.runtime_step_page(-1, window, cx)
             }))
             .on_action(
                 cx.listener(|this, _: &GoToMachine1, window, cx| this.go_to_machine(1, window, cx)),
@@ -5258,6 +5414,14 @@ impl Render for Root {
             .on_action(cx.listener(|this, _: &GrantGitHubAccess, window, cx| {
                 this.run_gh_fix("auth refresh -h github.com -s admin:org", window, cx)
             }))
+            .on_action(cx.listener(|this, _: &OpenLicenses, window, cx| {
+                // The About tab lives inside Settings but its licenses are a
+                // dialog of their own, stacked above the Settings popup.
+                let dialog = cx.new(|cx| super::about::LicensesDialog::new(cx));
+                this.show_modal(Modal::Licenses(dialog.clone()), window, cx);
+                this._subscriptions
+                    .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+            }))
             .on_action(cx.listener(Self::dismiss))
             .on_drag_move(cx.listener(Self::resize_sidebar))
             .on_drop(cx.listener(|this, _: &DraggedSidebar, _, cx| {
@@ -5274,9 +5438,8 @@ impl Render for Root {
             .text_color(theme.text)
             .font_family(ui_font())
             .text_size(px(13.))
-            .when(!self.sidebar_hidden, |d| {
-                d.child(self.render_sidebar(window, cx))
-            })
+            .child(self.render_activity_bar(window, cx))
+            .when(show_sidebar, |d| d.child(self.render_sidebar(window, cx)))
             .child(
                 div()
                     .flex()
@@ -5286,10 +5449,11 @@ impl Render for Root {
                     .child(self.render_toolbar(window, cx))
                     .child(div().relative().flex_1().min_h(px(0.)).child(page)),
             )
-            .when(!self.sidebar_hidden, |d| {
-                d.child(self.sidebar_handle(&theme, cx))
-            })
+            .when(show_sidebar, |d| d.child(self.sidebar_handle(&theme, cx)))
             .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
+            .when(self.settings_popup_open, |d| {
+                d.child(self.render_settings_popup(window, cx))
+            })
             .children(notice)
             .children(menu)
             .children(palette)
@@ -5316,6 +5480,11 @@ impl Render for Root {
                         ),
                 )
             })
+            .when(
+                self.active_container == RailContainer::Runtime
+                    && self.runtime.dialog != super::runtime::RuntimeDialog::None,
+                |d| d.child(self.render_runtime_modal(window, cx, modal_top, modal_max_height)),
+            )
             // Over everything, dialogs too: the edges to resize the window from.
             .children(super::frame::resize_edges(window))
     }
@@ -5368,6 +5537,7 @@ fn route_title(s: &Snapshot, route: &Route) -> (Option<&'static str>, String) {
         Route::Usage => (None, "用量".into()),
         Route::Run => (None, "运行".into()),
         Route::Schedules => (None, "定时任务".into()),
+        Route::Runtime(page) => (Some("运行时"), page.title().into()),
         Route::Workspace(id) => (
             Some("智能体工作区"),
             s.workspaces

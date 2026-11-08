@@ -78,8 +78,18 @@ icons!(
     "agent-opencode",
     "agent-opencode-dark",
     "agent-agy",
-    "agent-amp",
+    "agent-cursor",
     "agent-pi",
+    "agent-grok",
+    "agent-dsh",
+    "agent-kimi",
+    "agent-zcode",
+    "agent-mcode",
+    "agent-qoder",
+    "agent-qwen",
+    "agent-codebuddy",
+    "agent-trae",
+    "agent-aster",
     "agent-github",
     "circle-dot",
     "git-pull-request",
@@ -358,6 +368,7 @@ icons!(
 );
 
 const FONTS: &[&[u8]] = &[
+    include_bytes!("../../assets/fonts/firacode-400.ttf"),
     include_bytes!("../../assets/fonts/geist-400.ttf"),
     include_bytes!("../../assets/fonts/geist-700.ttf"),
     include_bytes!("../../assets/fonts/geist-mono-400.ttf"),
@@ -470,21 +481,98 @@ fn register_with_core_text(bytes: &'static [u8]) {
     }
 }
 
-/// Shows the KStudio icon in the Dock. Bundled builds get it from Info.plist;
-/// this covers `cargo run` and `cargo install`.
+/// Whether this process was started as something inside `*.app/Contents/MacOS/`.
+/// Uses the path as invoked (not fully resolved): a shim symlink inside our
+/// cache app must still count as bundled, or we relaunch forever.
+fn invoked_from_app_bundle() -> bool {
+    std::env::current_exe()
+        .ok()
+        .is_some_and(|e| e.to_string_lossy().contains(".app/Contents/MacOS/"))
+}
+
+/// A bare `kstudio` binary (`cargo run` / `cargo install`) shows as "kstudio"
+/// in the Dock. macOS only uses CFBundleDisplayName for a real `.app`, so we
+/// wrap this executable in a cache `KStudio.app` and re-exec through it once.
+/// Set `KSTUDIO_NO_RELAUNCH=1` to skip (debugger, tests).
+#[cfg(target_os = "macos")]
+pub fn relaunch_from_named_app_if_bare() {
+    if std::env::var_os("KSTUDIO_NO_RELAUNCH").is_some() || invoked_from_app_bundle() {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let Ok(exe) = std::fs::canonicalize(&exe) else {
+        return;
+    };
+    // Already a packaged install (Homebrew / DMG): Info.plist has the name.
+    if exe.to_string_lossy().contains(".app/Contents/MacOS/") {
+        return;
+    }
+    let Some(cache) = dirs::cache_dir() else {
+        return;
+    };
+    let app = cache.join("kstudio").join("KStudio.app");
+    let macos = app.join("Contents/MacOS");
+    let resources = app.join("Contents/Resources");
+    let shim = macos.join("kstudio");
+    let plist = app.join("Contents/Info.plist");
+    let icns = resources.join("kstudio.icns");
+    if let Err(e) = (|| -> std::io::Result<()> {
+        std::fs::create_dir_all(&macos)?;
+        std::fs::create_dir_all(&resources)?;
+        let _ = std::fs::remove_file(&shim);
+        std::os::unix::fs::symlink(&exe, &shim)?;
+        if !icns.is_file() {
+            std::fs::write(&icns, include_bytes!("../../assets/brand/kstudio.icns"))?;
+        }
+        let version = env!("CARGO_PKG_VERSION");
+        std::fs::write(
+            &plist,
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>KStudio</string>
+  <key>CFBundleDisplayName</key><string>KStudio</string>
+  <key>CFBundleIdentifier</key><string>com.kense.kstudio.dev</string>
+  <key>CFBundleExecutable</key><string>kstudio</string>
+  <key>CFBundleIconFile</key><string>kstudio</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>{version}</string>
+  <key>CFBundleVersion</key><string>{version}</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+"#
+            ),
+        )?;
+        Ok(())
+    })() {
+        tracing::warn!("无法为 Dock 准备 KStudio.app：{e}");
+        return;
+    }
+    let mut args = std::env::args_os();
+    let _argv0 = args.next();
+    use std::os::unix::process::CommandExt;
+    let err = std::process::Command::new(&shim).args(args).exec();
+    tracing::warn!("无法从 KStudio.app 重新启动：{err}");
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn relaunch_from_named_app_if_bare() {}
+
+/// Shows the KStudio icon in the Dock for a bare binary that skipped relaunch.
+/// Bundled builds (install or the cache shim app) get the icon from Info.plist.
 #[cfg(target_os = "macos")]
 pub fn set_dock_icon() {
     use cocoa::appkit::{NSApp, NSApplication, NSImage};
     use cocoa::base::nil;
     use cocoa::foundation::NSData;
-    // A bundled app keeps the icon macOS draws from its .icns (on macOS 26 a
-    // set image would stand apart from the Dock's and Spotlight's look); only
-    // a bare binary (cargo run) needs one.
-    let bundled = std::env::current_exe()
-        .ok()
-        .and_then(|e| e.canonicalize().ok())
-        .is_some_and(|e| e.to_string_lossy().contains(".app/Contents/MacOS/"));
-    if bundled {
+
+    if invoked_from_app_bundle() {
         return;
     }
     // SAFETY: called on the main thread after GPUI has created NSApplication;

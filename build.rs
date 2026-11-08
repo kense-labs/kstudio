@@ -1,5 +1,7 @@
 //! Windows: the app's icon (resource 1, which GPUI gives the window) and
-//! its name in the executable's properties. Nothing to do elsewhere.
+//! its name in the executable's properties. Nothing to do elsewhere —
+//! macOS Dock naming for bare binaries is handled at runtime (see
+//! `ui::assets::relaunch_from_named_app_if_bare`).
 
 fn main() {
     println!("cargo:rerun-if-changed=assets/brand/kstudio.ico");

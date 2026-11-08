@@ -367,10 +367,9 @@ fn register_all() -> Result<(), String> {
         if let Ok(entries) = std::fs::read_dir(launch_agents()) {
             for e in entries.flatten() {
                 let name = e.file_name().to_string_lossy().to_string();
-                if let Some(l) = name
-                    .strip_suffix(".plist")
-                    .filter(|l| l.starts_with(LABEL_PREFIX))
-                    && !labels.iter().any(|x| x == l)
+                if let Some(l) = name.strip_suffix(".plist").filter(|l| {
+                    l.starts_with(LABEL_PREFIX) || l.starts_with(LEGACY_LABEL_PREFIX)
+                }) && !labels.iter().any(|x| x == l)
                 {
                     launchd_remove(l);
                 }
@@ -468,7 +467,9 @@ fn cron_write(lines: &[String]) -> Result<(), String> {
     }
 }
 
-const LABEL_PREFIX: &str = "com.lumarylabs.kstudio.schedule.";
+const LABEL_PREFIX: &str = "com.kense.kstudio.schedule.";
+/// Pre-rename launchd labels; still removed when schedules are rewritten.
+const LEGACY_LABEL_PREFIX: &str = "com.lumarylabs.kstudio.schedule.";
 
 fn label(id: &str) -> String {
     format!("{LABEL_PREFIX}{id}")

@@ -11,6 +11,7 @@
 
 pub(crate) mod cloud;
 mod docker;
+pub(crate) mod kbox;
 pub(crate) mod inventory_edit;
 mod power;
 pub use power::OsPower;

@@ -372,10 +372,10 @@ mod tests {
 
     #[test]
     fn only_requests_it_knows() {
-        assert_eq!(decode("0.9.0 show\n"), Some(("0.9.0", Request::Show)));
-        assert_eq!(decode("0.9.0 quit"), Some(("0.9.0", Request::Quit)));
-        assert_eq!(decode("0.9.0 join anything"), None);
-        assert_eq!(decode("0.9.0 rm -rf"), None);
+        assert_eq!(decode("0.1.0 show\n"), Some(("0.1.0", Request::Show)));
+        assert_eq!(decode("0.1.0 quit"), Some(("0.1.0", Request::Quit)));
+        assert_eq!(decode("0.1.0 join anything"), None);
+        assert_eq!(decode("0.1.0 rm -rf"), None);
         assert_eq!(decode("show"), None);
     }
 }

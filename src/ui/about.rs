@@ -1,5 +1,7 @@
 //! The About page: version, where to find us, licenses, and who built it.
 
+use std::sync::Arc;
+
 use gpui::{
     AnyElement, App, Context, EventEmitter, FocusHandle, Focusable, FontWeight, Window, div,
     prelude::*, px,
@@ -7,12 +9,13 @@ use gpui::{
 
 use super::dialogs::DialogEvent;
 use super::kit::{Button, ButtonStyle, card};
-use super::root::{Modal, Root};
+use super::root::Root;
 use super::theme::{ActiveTheme, Theme};
+use crate::fleet::Engine;
 
 const WEBSITE: &str = "https://kstudio.dev";
 const COMPANY: &str = "https://kense-labs.github.io/";
-const EMAIL: &str = "contact@lumarylabs.com";
+const EMAIL: &str = "contact@kense.com";
 
 /// The version, and the build (set `KSTUDIO_BUILD` when building releases).
 fn version() -> String {
@@ -128,130 +131,6 @@ const COMPONENTS: &[(&str, &str, &str)] = &[
 impl Root {
     pub(super) fn render_about(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        let wordmark = if theme.canvas.l < 0.5 {
-            "brand/wordmark-dark.svg"
-        } else {
-            "brand/wordmark-light.svg"
-        };
-        let header = card(&theme)
-            .flex_row()
-            .items_center()
-            .gap(px(20.))
-            .p(px(24.))
-            .child(gpui::img("brand/icon-512.png").size(px(72.)).flex_none())
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.))
-                    .flex_1()
-                    .min_w(px(0.))
-                    .child(gpui::img(wordmark).w(px(168.)).h(px(50.)).flex_none())
-                    .child(
-                        div()
-                            .text_size(px(14.))
-                            .text_color(theme.text_muted)
-                            .child(version()),
-                    ),
-            )
-            .child({
-                let engine = self.engine.clone();
-                Button::new("about-updates", "检查更新…")
-                    .loading(super::updates::get(cx).checking)
-                    .on_click(move |_, _, cx| super::updates::check_now(engine.clone(), cx))
-            });
-        let update = update_card(&theme, &super::updates::get(cx));
-
-        let row = |i: usize, title: &'static str, detail: &'static str, action: AnyElement| {
-            div()
-                .flex()
-                .items_center()
-                .gap(px(16.))
-                .px(px(20.))
-                .py(px(14.))
-                .when(i > 0, |d| d.border_t_1().border_color(theme.border_variant))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(2.))
-                        .flex_1()
-                        .min_w(px(0.))
-                        .child(
-                            div()
-                                .text_size(px(14.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(theme.text)
-                                .child(title),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(12.5))
-                                .text_color(theme.text_muted)
-                                .child(detail),
-                        ),
-                )
-                .child(action)
-        };
-        let links = card(&theme)
-            .child(row(
-                0,
-                "网站",
-                "kstudio.dev",
-                Button::new("about-web", "打开")
-                    .on_click(|_, _, cx| cx.open_url(WEBSITE))
-                    .into_any_element(),
-            ))
-            .child(row(
-                1,
-                "Kense 氪锶科技",
-                "kense-labs.github.io",
-                Button::new("about-company", "打开")
-                    .on_click(|_, _, cx| cx.open_url(COMPANY))
-                    .into_any_element(),
-            ))
-            .child(row(
-                2,
-                "反馈",
-                EMAIL,
-                Button::new("about-mail", "发送邮件")
-                    .on_click(|_, _, cx| {
-                        cx.open_url(&format!("mailto:{EMAIL}?subject=KStudio%20feedback"))
-                    })
-                    .into_any_element(),
-            ))
-            .child(row(
-                3,
-                "开源许可",
-                "KStudio 包含的开源软件",
-                Button::new("about-licenses", "查看")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        let dialog = cx.new(|cx| LicensesDialog {
-                            focus: cx.focus_handle(),
-                        });
-                        this.show_modal(Modal::Licenses(dialog.clone()), window, cx);
-                        this._subscriptions.push(cx.subscribe_in(
-                            &dialog,
-                            window,
-                            Self::on_dialog_event,
-                        ));
-                    }))
-                    .into_any_element(),
-            ));
-
-        let built_by = card(&theme)
-            .items_center()
-            .gap(px(26.))
-            .py(px(52.))
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.text_placeholder)
-                    .child("出    品"),
-            )
-            .child(lumary_logo(&theme));
-
         div()
             .id("about-page")
             .size_full()
@@ -262,24 +141,143 @@ impl Root {
             .items_center()
             .px(px(28.))
             .py(px(32.))
-            .child(
-                div()
-                    .w_full()
-                    .max_w(px(620.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(16.))
-                    .child(header)
-                    .children(update)
-                    .child(links)
-                    .child(built_by),
-            )
+            .child(about_content(&theme, self.engine.clone(), cx))
             .into_any_element()
     }
 }
 
+/// The About cards, shared by the standalone route and Settings › 关于.
+pub(super) fn about_content(theme: &Theme, engine: Arc<Engine>, cx: &mut App) -> AnyElement {
+    let wordmark = if theme.canvas.l < 0.5 {
+        "brand/wordmark-dark.svg"
+    } else {
+        "brand/wordmark-light.svg"
+    };
+    let header = card(theme)
+        .flex_row()
+        .items_center()
+        .gap(px(20.))
+        .p(px(24.))
+        .child(gpui::img("brand/icon-512.png").size(px(72.)).flex_none())
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .flex_1()
+                .min_w(px(0.))
+                .child(gpui::img(wordmark).w(px(168.)).h(px(50.)).flex_none())
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .text_color(theme.text_muted)
+                        .child(version()),
+                ),
+        )
+        .child({
+            Button::new("about-updates", "检查更新…")
+                .loading(super::updates::get(cx).checking)
+                .on_click(move |_, _, cx| super::updates::check_now(engine.clone(), cx))
+        });
+    let update = update_card(theme, &super::updates::get(cx));
+
+    let row = |i: usize, title: &'static str, detail: &'static str, action: AnyElement| {
+        div()
+            .flex()
+            .items_center()
+            .gap(px(16.))
+            .px(px(20.))
+            .py(px(14.))
+            .when(i > 0, |d| d.border_t_1().border_color(theme.border_variant))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .flex_1()
+                    .min_w(px(0.))
+                    .child(
+                        div()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme.text)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.5))
+                            .text_color(theme.text_muted)
+                            .child(detail),
+                    ),
+            )
+            .child(action)
+    };
+    let links = card(theme)
+        .child(row(
+            0,
+            "网站",
+            "kstudio.dev",
+            Button::new("about-web", "打开")
+                .on_click(|_, _, cx| cx.open_url(WEBSITE))
+                .into_any_element(),
+        ))
+        .child(row(
+            1,
+            "Kense 氪锶科技",
+            "kense-labs.github.io",
+            Button::new("about-company", "打开")
+                .on_click(|_, _, cx| cx.open_url(COMPANY))
+                .into_any_element(),
+        ))
+        .child(row(
+            2,
+            "反馈",
+            EMAIL,
+            Button::new("about-mail", "发送邮件")
+                .on_click(|_, _, cx| {
+                    cx.open_url(&format!("mailto:{EMAIL}?subject=KStudio%20feedback"))
+                })
+                .into_any_element(),
+        ))
+        .child(row(
+            3,
+            "开源许可",
+            "KStudio 包含的开源软件",
+            Button::new("about-licenses", "查看")
+                .on_click(|_, window, cx| {
+                    window.dispatch_action(Box::new(super::root::OpenLicenses), cx)
+                })
+                .into_any_element(),
+        ));
+
+    let built_by = card(theme)
+        .items_center()
+        .gap(px(26.))
+        .py(px(52.))
+        .child(
+            div()
+                .text_size(px(12.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(theme.text_placeholder)
+                .child("出    品"),
+        )
+        .child(kense_logo(theme));
+
+    div()
+        .w_full()
+        .max_w(px(620.))
+        .flex()
+        .flex_col()
+        .gap(px(16.))
+        .child(header)
+        .children(update)
+        .child(links)
+        .child(built_by)
+        .into_any_element()
+}
+
 /// The Kense mark and bilingual company name.
-fn lumary_logo(theme: &Theme) -> impl IntoElement {
+fn kense_logo(theme: &Theme) -> impl IntoElement {
     let mark = if theme.canvas.l < 0.5 {
         "brand/mark-dark.png"
     } else {
@@ -309,6 +307,14 @@ fn lumary_logo(theme: &Theme) -> impl IntoElement {
 /// The components list, in a dialog.
 pub struct LicensesDialog {
     focus: FocusHandle,
+}
+
+impl LicensesDialog {
+    pub(super) fn new(cx: &mut Context<Self>) -> Self {
+        Self {
+            focus: cx.focus_handle(),
+        }
+    }
 }
 
 impl EventEmitter<DialogEvent> for LicensesDialog {}
@@ -341,7 +347,7 @@ impl Render for LicensesDialog {
             .text_color(theme.text)
             .child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).child("开源许可"))
             .child(div().text_size(px(12.5)).text_color(theme.text_muted).child(
-                "KStudio 由 Lumary Labs LLC 根据 Apache License 2.0 开源。以下组件按各自许可证使用，完整许可文本已随应用附带。",
+                "KStudio 由 Kense 根据 Apache License 2.0 开源。以下组件按各自许可证使用，完整许可文本已随应用附带。",
             ))
             .child(card(&theme).children(rows))
             .child(

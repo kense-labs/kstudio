@@ -393,8 +393,20 @@ pub fn agent_look(agent: &str) -> (&'static str, (u32, u32)) {
         "opencode" => ("agent-opencode", (0x34363c, 0x16171a)),
         "gemini" => ("agent-gemini", (0x4796e3, 0x9a6fd0)),
         "agy" => ("agent-agy", (0x5e5ce6, 0x3f3d99)),
-        "amp" => ("agent-amp", (0xf2704f, 0xc9352b)),
+        "cursor" => ("agent-cursor", (0x8b95b8, 0x454c6b)),
         "pi" => ("agent-pi", (0x5aa6cf, 0x3a7fa6)),
+        "grok" => ("agent-grok", (0xd0d3da, 0x55585f)),
+        // Chinese coding agents, in the same order as the registry. Colours
+        // follow each official logo (LobeHub colour SVGs / vendor marks).
+        "dsh" => ("agent-dsh", (0x4d6bfe, 0x2540c4)),
+        "kimi" => ("agent-kimi", (0x1783ff, 0x0d5fc4)),
+        "zcode" => ("agent-zcode", (0x9aa3b2, 0x5f6878)),
+        "mcode" => ("agent-mcode", (0xfe603c, 0xe2167e)),
+        "qoder" => ("agent-qoder", (0x2adb5c, 0x159c40)),
+        "qwen" => ("agent-qwen", (0x3d5bff, 0x1b32c4)),
+        "codebuddy" => ("agent-codebuddy", (0x6c4dff, 0x2ea99d)),
+        "trae" => ("agent-trae", (0x32f08c, 0x18a862)),
+        "aster" => ("agent-aster", (0xb9bccb, 0x3a3b48)),
         "shell" => ("terminal", (0x8f95ff, 0x5057e0)),
         _ => ("bot", (0xa7aebb, 0x5f6673)),
     }
@@ -905,6 +917,25 @@ mod registry_tests {
                 agent_look(kind.id).0,
                 "bot",
                 "{} 缺少品牌图标与配色",
+                kind.id
+            );
+        }
+    }
+
+    /// An SVG on disk is not enough: `assets.rs` compiles the icons into the
+    /// binary, so a new agent's icon must also be listed in the `icons!` macro.
+    #[test]
+    fn every_agent_icon_is_bundled() {
+        use gpui::AssetSource;
+        let assets = crate::ui::assets::Assets;
+        for kind in crate::fleet::sessions::AGENTS {
+            if kind.command.is_empty() {
+                continue; // the plain shell reuses the terminal icon
+            }
+            let path = format!("icons/{}.svg", agent_look(kind.id).0);
+            assert!(
+                assets.load(&path).ok().flatten().is_some(),
+                "{} 的图标 {path} 没有登记到 assets.rs 的 icons! 清单",
                 kind.id
             );
         }

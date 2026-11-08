@@ -131,7 +131,7 @@ pub struct VmCreate {
     /// Windows' disk (it grows as needed, up to this).
     #[serde(default)]
     pub disk_gb: Option<u32>,
-    /// Agent CLIs to install (Linux): "claude", "codex", "gemini", "opencode", "amp", "pi".
+    /// Agent CLIs to install (Linux): "claude", "codex", "gemini", "opencode", "pi".
     #[serde(default)]
     pub install: Vec<String>,
 }

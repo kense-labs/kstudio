@@ -14,7 +14,8 @@
 
 Point it at the machines you own (a Mac Studio under the desk, a NUC, a Linux box, a few MacBooks, a Windows laptop) and KStudio becomes the hub for all of them:
 
-- **Agent sessions:** Claude Code, Codex, OpenCode, Gemini CLI, Antigravity, Amp, Pi or a shell on any machine, in a real terminal, still running after you close the app.
+- **Agent sessions:** 18 agent CLIs — Claude Code, Codex, OpenCode, Gemini CLI, Antigravity, Cursor, Pi, Grok Build, DeepSeek Harness, Kimi Code, ZCode, MiniMax Code, Qoder, Qwen Code, CodeBuddy, TRAE and Aster — or a shell on any machine, in a real terminal, still running after you close the app.
+- **Runtime container:** manage kbox MicroVM Boxes, images, snapshots, Compose projects, networks, volumes, builds, live events and resource charts from its own ActivityBar container — see [The runtime container](#the-runtime-container).
 - **Boxes:** hand a task to an agent that works on it by itself, in a container of its own on one of your machines. A box pauses when it's quiet and picks up where it left off when you ask it more.
 - **Desktops:** see a Linux machine's screen live and use it, beside an agent's terminal or in its own window.
 - **Files and clipboard:** copy files and folders between any two machines, and copy on your Mac to paste on a machine (and back).
@@ -32,6 +33,18 @@ Agents can also **borrow a machine as a work environment**: an [agent workspace]
   - `kstudio quit` quits from a terminal, wherever the window is.
 - **Agent-first.** Every capability is available as an MCP server (`kstudio mcp`) and as scriptable commands with `--json`. Claude Code, Codex and other agents can check your machines, explain problems and fix them.
 - **Uses what you already have.** Machines are first reached with your system `ssh`, so your keys, agent and `~/.ssh/config` aliases just work; after that KStudio talks to its own small agent there, directly or through [Tailscale](#tailscale-and-moving-between-networks). GitHub access uses your `gh` login.
+
+## Contents
+
+**Get started** · [Install](#install) · [Quick start](#quick-start) · [The app](#the-app) · [The runtime container](#the-runtime-container) · [Your settings](#your-settings-configtoml)
+
+**Work with agents** · [Agent sessions](#agent-sessions) · [Boxes](#boxes) · [Agent workspaces](#agent-workspaces) · [Use it from AI agents](#use-it-from-ai-agents)
+
+**GitHub** · [GitHub setup](#github) · [Your GitHub, and handing issues to agents](#your-github-and-handing-issues-to-agents)
+
+**Machines and networks** · [Connections and desktops](#connections-and-desktops) · [Tailscale](#tailscale-and-moving-between-networks) · [Logs](#logs) · [Services and containers](#services-and-containers) · [Files and the clipboard](#files-and-the-clipboard) · [Cloud machines](#cloud-machines) · [VMs](#vms-on-your-machines) · [Schedules](#schedules) · [How checks and installs work](#how-checks-and-installs-work) · [Windows](#windows)
+
+**Develop and contribute** · [Develop](#develop) · [Contributing](#contributing) · [License](#license)
 
 ## Install
 
@@ -79,7 +92,7 @@ For servers, CI boxes and agent machines there's a headless build with no GUI li
 cargo build --release --no-default-features
 ```
 
-There's nothing else to set up. Fonts and icons are compiled into the binary.
+There's nothing else to set up. Fonts (Geist, Fira Code for code, Nerd Font symbols) and icons are compiled into the binary.
 
 To run `kstudio` from a terminal, use **Settings › General › Command line › Install**, or `kstudio shell-command install`. On macOS it links `/usr/local/bin/kstudio` to the app (macOS asks for your password when that folder needs it), on Linux `~/.local/bin/kstudio`, and on Windows it adds KStudio's folder to your user PATH. `kstudio shell-command remove` takes it out again.
 
@@ -104,10 +117,12 @@ kstudio status
 
 ## The app
 
+The window has two ActivityBar containers: **开发** (below) for your machines, sessions, boxes and everything else, and **运行时** for kbox MicroVMs — see [The runtime container](#the-runtime-container). Both share the same sidebar width and drag-to-resize behaviour.
+
 - **Overview:** the day in one line (machines online, agents working, runners busy), a few notices for what needs a look (each with a button that fixes or explains it), a card per machine with what's running on it (its agents, desktop and runners) and live CPU, memory and disk, and every agent session across your machines. The Jobs page shows how busy your runners have been over the last few minutes.
 - **Machines and runners:** install runners on a machine, and start, stop, restart, show logs for or remove each one. A machine that's off or out of reach says so in plain words (offline, Remote Login off, ssh key not accepted, Tailscale off on this Mac, …), with when it was last seen and what to do; KStudio picks it back up by itself when it returns.
 - **Adding machines (⌘N):** suggestions from your `~/.ssh/config`, your Tailscale network, and this network (machines advertising ssh over Bonjour, and Macs that would be addable once Remote Login is on).
-- **Agent sessions (⌘T):** a real terminal on any machine running Claude Code, Codex, OpenCode, Gemini CLI, Antigravity, Amp, Pi or a shell. Sessions are listed under their machine in the sidebar (a spinner while the agent works, a colored dot when it wants you), with its open desktop and one line for its runners, and keep running when you quit the app. Terminal font size, line height and a blinking cursor are in Settings.
+- **Agent sessions (⌘T):** a real terminal on any machine running any of the 18 registered agent CLIs (Claude Code, Codex, OpenCode, Cursor, Grok Build, Kimi Code, Qoder and more) or a shell. Sessions are listed under their machine in the sidebar (a spinner while the agent works, a colored dot when it wants you), with its open desktop and one line for its runners, and keep running when you quit the app. Terminal font size, line height and a blinking cursor are in Settings.
 - **Usage (⌃5):** what Claude Code and Codex used on all your machines today or over the last 7, 30 or 90 days, read from their own logs there: tokens and requests by day, model, machine and folder, and what it would cost at Anthropic's and OpenAI's API list prices. With a Claude or ChatGPT plan you don't pay per token; it's what the same use would cost through the API.
 - **Run (⌃6):** one command on several machines at once (`df -h /`, `brew upgrade`, `git -C ~/code/api pull`), each one's output side by side as it comes, and its exit status. It runs in your login shell from your home folder; right-click a machine › **Run a command…** to start with just that one.
 - **Open in your editor:** sessions, workspaces, GitHub checkouts and Compose projects have a button that lists the editors on this computer (Zed, Cursor, VS Code) and opens their folder in the one you pick, over the editor's own ssh support. Settings › General › Editor picks which comes first (and which `kstudio edit` uses).
@@ -123,7 +138,27 @@ kstudio status
 
   The macOS themes also switch to the system fonts (SF Pro, and SF Mono when it's installed). The Terminal themes make KStudio look like a TUI in a terminal: one monospace font, square corners, `[ Buttons ]` and `── Headings ──`. The choice is saved in `config.toml` (`[ui]`).
 
-Keyboard: ⌘P goes to any machine, session or desktop by name, and ⇧⌘P (or ⌘P then `>`) runs any command, including **Theme: Choose…**, which previews each theme as you move through the list · ⌘1…⌘9 go to your machines · ⌃1…⌃7 overview, jobs, boxes, GitHub, usage, run, schedules (Alt on Linux and Windows) · ⌘J activity · ⌘R check machines · ⇧⌘R sync GitHub · ⌘N add machine · ⌘T new session · ⌘F or `/` search your machines and sessions · ⌘B sidebar · ⌘[ / ⌘] back / forward · ⌘, settings. Hold ⌘ to see them in the app, and change them in Settings › Keyboard. On Linux and Windows, use Ctrl instead of ⌘.
+Keyboard: ⌘P goes to any machine, session or desktop by name, and ⇧⌘P (or ⌘P then `>`) runs any command, including **Theme: Choose…**, which previews each theme as you move through the list · ⌘1…⌘9 go to your machines · ⌃1…⌃8 overview, jobs, boxes, GitHub, usage, run, schedules and the runtime container (Alt on Linux and Windows) · ⌘J activity · ⌘R check machines · ⇧⌘R sync GitHub · ⌘N add machine · ⌘T new session · ⌘F or `/` search your machines and sessions · ⌘B sidebar · ⌘[ / ⌘] back / forward · ⌘, settings. Hold ⌘ to see them in the app, and change them in Settings › Keyboard. On Linux and Windows, use Ctrl instead of ⌘. The ActivityBar switches between the **开发** and **运行时** containers; ⌃8 jumps straight to the latter.
+
+## The runtime container
+
+The ActivityBar has two containers: **开发** (the first button — your machines, sessions, boxes and coding work) and **运行时** (the second button — kbox). Switch with the rail buttons, **⌃8** (Alt-8 on Linux and Windows), or **前往运行时** in the command palette. The sidebar title band always names the container you are in.
+
+**运行时** is a read-only projection of kbox's state: KStudio never writes kbox's state file and keeps no second execution state machine. Every action runs the `kbox` CLI with an argument array (never a shell string) through a whitelist of subcommands; destructive operations ask first in the app-wide confirm dialog, and `-e` values are masked in the operation log.
+
+The sidebar groups eleven pages:
+
+- **概览** — runtime version and status, host and VM backend, home directory, recent operations.
+- **Box / Compose / 预热池** — Boxes with run, stop, restart and delete, a detail dialog with 概览/日志/统计 tabs, filters and batch actions; Compose projects and their services; warm-pool instances.
+- **镜像 / 快照 / 网络 · 卷** — image pull, push, build, prune and history; snapshot create, restore and remove; network and volume create, remove, connect and disconnect.
+- **构建 / 活动监控 / 事件** — build history with step logs; CPU, memory, network and disk drawn as real time-series sparklines sampled from `kbox stats`; a live `kbox events --json` stream.
+- **系统** — CLI path, refresh intervals and event subscription, plus `kbox info` and disk usage.
+
+Data arrives in tiers: core state (Boxes, pool, stats) every 3 seconds, the full inventory (version, info, images, snapshots, networks, volumes, Compose and disk usage) about every 30 seconds, with each command isolated so one failure never blanks the page. Logs can follow `kbox logs -f` as a live stream. Commands, JSON and logs use the bundled Fira Code with restrained semantic highlighting, and every form, detail and confirmation uses the same dialog shell as the rest of the app.
+
+⌘⇧F focuses the cross-resource search, ⌥↓ / ⌥↑ step through pages, and Esc closes any dialog. Settings are in **系统 › 运行时设置**; `KBOX_BIN` overrides the CLI path (used by the screenshot tests). Deep links such as `--view runtime:boxes:run` open a page or dialog directly.
+
+kbox must be installed (`~/.kbox/bin/kbox` by default); KStudio detects it on startup and shows a clear empty state when it isn't.
 
 ## Your settings: `config.toml`
 
@@ -169,6 +204,141 @@ gh auth refresh -h github.com -s admin:org
 ```
 
 Repo runners need admin access to the repo. For GitHub Enterprise Server, set the API URL in Settings or run `kstudio settings --api-url https://HOST/api/v3`.
+
+## Your GitHub, and handing issues to agents
+
+The GitHub page is built for the loop of picking an issue, handing it to an agent, and moving on:
+
+- **For you:** pull requests waiting for your review, issues assigned to you, and your open pull requests.
+- **Repositories:** everything you own, collaborate on or reach through your orgs, with each one's open issues, pull requests and GitHub Actions runs. Star the ones you work on to keep them at the top, and show the list as one list or grouped by owner (you, then your organizations, then repositories other people shared with you). A fork sits under the repository it came from, even one that isn't yours, so that repository's issues and pull requests are a click away.
+- **On your machines:** each machine's agent finds git checkouts in your code folders (`~/Developer`, `~/code`, `~/src`, … add yours in Settings › General › Code folders) and links them to their GitHub repository, with branch, commits ahead/behind and uncommitted changes. Fetch, Pull and Push from there.
+- **Work on it with an agent:** on any issue (or **Review with agent** on a pull request), one click opens a new session in that repository's checkout on the machine you pick (this computer first), with the issue's link, title and description as the agent's first message. With no checkout there, KStudio clones the repository in a new workspace (an issue gets its own branch, like `issue-910-content-excalidraw`; a pull request checks out its branch, forks included), then starts the agent in it. Right-click a pull request for **Review in a new workspace…** to get a fresh clone anyway. An issue on a repository you can't push to goes through your fork of it, when you have one: its checkout or a clone of it, with the agent told to open the pull request against the original.
+- **Hand off in a box:** on an issue, opens **New box** filled in: the repository, a task to fix the issue and open a pull request that closes it (its title and description go along), and a branch named for it. An agent then works on it by itself, in a container on one of your machines (see [Boxes](#boxes)).
+
+KStudio uses the GitHub CLI's login (`gh auth login`) or `GITHUB_TOKEN`. Settings has a **Sign in with GitHub** button that runs the CLI's browser sign-in; each machine's page shows whether its own `gh` is signed in (agents there use it for issues and pull requests) and can sign it in too.
+
+**Git on each machine.** A machine's page has a Git card: whether its GitHub CLI is signed in, who commits there, and how pushes reach GitHub. When something's missing, one click fixes it: **Use my GitHub identity** sets git's name and email to your GitHub name and private noreply address, and **Use the GitHub CLI** runs `gh auth setup-git` so pushes use the machine's `gh` login. Agents working there can then commit and push.
+
+```sh
+kstudio git status beelink
+kstudio git setup beelink --identity --credentials
+```
+
+**Permissions.** Watching an organization's runners needs the `admin:org` permission on your GitHub login. Settings shows when it's missing, with a **Grant access** button that runs `gh auth refresh -s admin:org` in a terminal (it finishes in your browser), and lists your organizations so watching one is a click.
+
+**More than one account.** Click your name at the top of the GitHub page to switch. The menu lists every account the GitHub CLI here is signed in to, plus each machine's own `gh` login: with a work laptop signed in to your work account, pick "@you-at-work · Work MacBook" and KStudio sees that account's repositories, inbox and runners (the token is fetched over ssh when needed and kept in memory only). Work on it with an agent then prefers checkouts on that machine. Switching doesn't change which account `gh` uses in your terminal. "Add another account…" runs `gh auth login`.
+
+```sh
+kstudio github inbox                         # what needs you
+kstudio github repos                         # favorites first (★)
+kstudio github favorite ZenNotes/zennotes    # --remove to unstar
+kstudio github accounts
+kstudio github use work-login                # or: --machine work-macbook
+kstudio github repo ZenNotes/zennotes        # issues, PRs, runs, and where it's checked out
+kstudio github issue ZenNotes/zennotes#632   # or the issue's URL
+kstudio checkouts --repo ZenNotes/zennotes
+kstudio checkouts --machine beelink --path ~/code/api --git pull
+```
+
+## Agent sessions
+
+Start an AI agent on one of your machines and come back to it whenever you like, from the app, from your own terminal, or through another agent.
+
+- **Keeps running.** Sessions live in KStudio's agent on the machine (`~/.kstudio/bin/kstudio-agent`), a small background program that holds each session's terminal, the way tmux would. Quitting the app, sleeping your laptop or losing the network only detaches; the agent keeps working until you end the session, and reopening it shows the screen as it is with its recent scrollback. A restart of the machine ends its sessions, as with tmux.
+- **Nothing to install.** When KStudio connects to a machine it uploads the agent build for that OS and CPU (macOS, Linux and Windows, x86_64 and arm64; a few MB) and keeps it up to date.
+- **Split panes.** ⌘D splits a terminal to the right, ⇧⌘D below it (or the buttons in its header): a new shell on the same machine, in the same folder. ⌥⌘← and ⌥⌘→ move between panes, or click one. Each pane is a session of its own, so it keeps running like any other; type `exit` to close it, or × on its bar to take it out of the split. Splits come back when you reopen KStudio.
+- **A real terminal in the app.** Everything goes to the agent: Esc, Ctrl-C, Tab, arrows, Option/Shift+Enter for newlines. On a Mac, Option types what your keyboard puts on it (`@` on a German one); on US-style keyboards it works as Meta (Option+B goes back a word). ⌘C copies a selection, ⌘V pastes, the wheel scrolls back. Nerd Font icons (Neovim's file icons, prompt glyphs) show with any terminal font: KStudio brings the symbols. Right-click a machine for a new terminal or agent session.
+- **Names you choose.** Right-click a machine or a session and pick **Rename…** (or ⇧⌘P › Rename on its page). A machine keeps its id, so its runners, sessions and favorites stay with it; `config.toml` gets `id = "<old id>"` when the new name would give a different one. A session's title is kept by the agent on its machine (`~/.kstudio/titles.json`), so every KStudio sees it; an empty title goes back to the one it started with.
+- **Your environment.** The agent starts in your login shell, in the folder you pick, so nvm/fnm/asdf and the CLI's own login work as they do in your terminal. KStudio finds which agent CLIs each machine has: `claude`, `codex`, `opencode`, `gemini`, `agy`, `cursor-agent`, `pi`, `grok`, plus `dsh`, `kimi`, `zcode`, `mcode`, `qodercli`, `qwen`, `codebuddy`, `traecli` and `aster` (and a plain shell).
+- **What it changed.** Each session shows its branch, the lines and files it changed since the default branch, its commits and uncommitted files, and the branch's pull request with its checks (click it to open it on GitHub). KStudio looks when a session stops working, and at least every minute while sessions run.
+- **Actions.** A session's **Actions** button (or its right-click menu) asks its agent to commit, commit and push, open or update the pull request, review the changes, fix the review comments, resolve conflicts or write a recap. Each one types a prompt into the agent; change any of them in **Settings › Prompts** (`[settings.prompts]` in `config.toml`), where `{branch}`, `{base}` and `{pull}` are filled in.
+- **Hand off to another agent.** Started with Claude Code and want Codex to finish (or Claude Code ran out of usage)? **Hand off** on a session's page picks the agent. KStudio writes a note in the session's folder, `.kstudio/handoff.md`. It has where the git work stands, the agent's to-do list, and the conversation so far: what you asked, what the agent said, and one line per tool call. KStudio reads that from the agent's own transcript (Claude Code, Codex, Gemini CLI and Pi keep one on the machine; for OpenCode and CLIs without a transcript the note has what the terminal showed instead). Then the new agent starts in the same folder, asked to read the note first, and the old session ends. The note stays out of git (`.kstudio/` goes in the checkout's `info/exclude`). **A fresh … session** does the same with the same agent, for a conversation that's grown too long. A box changes agents the same way, in the box.
+- **Move it to another machine.** Started on your laptop and want it to keep going on a server? **Hand off › Move to Beelink…** picks the agent there. The branch's commits that aren't on GitHub yet, its uncommitted changes and its new files go along, copied through KStudio (the machines don't need to reach each other), into a workspace there: a worktree of a checkout of the same repository when the machine has one, else a fresh clone with your GitHub login (a repository without a remote goes whole). The work stays on its branch; a branch there that went its own way isn't touched. Then the agent starts on the note, and the session here ends. The folder here stays as it was. Git checkouts only, and not to Windows machines yet. A box stays on its machine: hand it to another agent there.
+- **Agents can drive agents.** `session_start`, `session_read` (the screen as text), `session_question` and `session_answer` (what it asks, and an answer), `session_send` (type into it), `session_action`, `session_handoff` and `session_stop` are MCP tools and CLI commands too.
+
+```sh
+kstudio session ls                                   # every session, and which agents each machine has
+kstudio session start beelink claude --cwd ~/code/api --prompt "fix the failing test"
+kstudio session read beelink/claude-3f9a             # what's on its screen
+kstudio session send beelink/claude-3f9a "yes"       # type, then Enter (--no-enter to skip it)
+kstudio session do beelink/claude-3f9a pull_request  # an action: commit, commit_push, pull_request, review, fix_comments, conflicts, recap
+kstudio session question beelink/claude-3f9a         # what it's asking, and the options' keys
+kstudio session answer beelink/claude-3f9a 1         # pick one
+kstudio session attach beelink/claude-3f9a           # open it in this terminal; detach with Ctrl-] then d
+kstudio session restart beelink/claude-3f9a
+kstudio session rename beelink/claude-3f9a "API server"   # "" goes back to the original title
+kstudio session handoff beelink/claude-3f9a codex    # Codex takes over, with a note of the work so far (--keep keeps the old one)
+kstudio session handoff box-7k2m9q gemini            # a box changes agents
+kstudio session handoff this-mac/claude-3f9a codex --on beelink   # the work moves to beelink, and Codex picks it up there
+kstudio session stop beelink/claude-3f9a
+```
+
+Build the agent for every platform with `scripts/build-agents.sh` (needs `cargo-zigbuild` and Zig for the Linux builds); `scripts/bundle-macos.sh` runs it and ships the builds inside the app.
+
+## Boxes
+
+Hand a task to an agent and let it work on it by itself, on your own hardware. A box is one task: a fresh checkout of a repository on a new branch, in a Docker container of its own on one of your machines, with an agent CLI working in it.
+
+- **Start one.** **Boxes › New box**: the repository, the task, the agent (Claude Code, Codex, OpenCode, Gemini CLI or Pi) and where it runs (the online machine with Docker and the most free memory, or one you pick). Type to search your GitHub repositories and the checkouts on your machines.
+- **A local project.** Pick a checkout on one of your machines (or type its folder): the box goes on that machine and starts from it as it is now, its uncommitted changes and new files included, on a branch of its own. It pushes where the checkout does (an ssh remote goes over https in the box), and the checkout stays as it was; it's the box's `checkout` remote, to fetch its branch from. KStudio clones the repository, runs its `.agents/setup` if it has one, and starts the agent on the task. The first box on a machine builds KStudio's image there (Debian, Node.js, git, the GitHub CLI and the agent CLIs), which takes a few minutes; later boxes start in seconds.
+- **On its own.** The container is the agent's sandbox, so it runs with its permission prompts off (`--dangerously-skip-permissions` and the like). It works as you, with your GitHub login, so it can push its branch and open a pull request. It sees its own checkout and home and the machine's agent folders (below), not the machine's other files, and Docker isn't shared with it. Its network isn't closed off.
+- **Pauses by itself.** When its agent has printed nothing for 15 minutes (an open terminal nobody types in doesn't keep it going), or has quit, KStudio's agent on the machine stops the container. That works whether or not the app is open. Its files, branch and conversation stay. Ask it something more (or **Resume**) and it starts again: the agent continues its last conversation, after the repository's `.agents/resume` if it has one. Dev servers and shells it ran don't survive a pause.
+- **Watch it.** **Open** shows its agent's terminal, like any session. ⌘D (or the split buttons) opens a shell in the box beside it: same container, checkout and tools, so you can run the tests or another agent CLI there. Typing in it counts as using the box, and pausing the box ends it. The Boxes page shows each box working, waiting for you, idle or paused, with its branch, what it changed and its pull request with checks.
+- **Signed in as on the machine.** A box shares the machine's agent folders (`~/.claude`, `~/.codex`, `~/.gemini`, `~/.pi`, and OpenCode's), so the agent is signed in, with your settings, skills and MCP servers, wherever it is on that machine. Keys like `ANTHROPIC_API_KEY` set in the machine's shell come along too. If it isn't signed in there, sign it in once from a box's terminal (`/login`); every box on that machine has it from then on. On a Mac, where Docker runs in a VM, two things differ: Claude Code keeps its login in the Keychain, which a container can't read, so boxes there need that one `/login`; and Codex's and OpenCode's folders hold databases that can't be shared across the VM, so each box gets a copy of their sign-in instead.
+- **Where it lives.** On the machine, a box is `~/kstudio/boxes/<id>/`: its checkout (`repo/`, at the same path inside the box, so each box's agent continues its own conversation), the agent's home (`home/`, at `/home/box`) and its record. **Delete** removes the container and that folder, with any work that wasn't pushed. Its branch on GitHub stays.
+- **Machines.** Linux, and Macs with Docker Desktop, OrbStack or Colima. Windows machines can't run boxes yet.
+
+```sh
+kstudio box new acme/api "Add rate limit headers to every response, with tests, and open a pull request"
+kstudio box new acme/api "Fix the flaky webhook test" --agent codex --on beelink
+kstudio box new ~/code/app "Finish this refactor" --on beelink     # a checkout there, with its uncommitted work
+kstudio box ls                                  # every box: working, waiting, idle or paused, and its git
+kstudio box send box-7k2m9q "Also update the API docs"   # starts it again if it's paused
+kstudio box attach box-7k2m9q                   # its agent, in this terminal
+kstudio box shell box-7k2m9q                    # a shell in the box, in this terminal
+kstudio box pause box-7k2m9q
+kstudio box rm box-7k2m9q
+```
+
+Agents use `box_create`, `box_list`, `box_send`, `box_pause` and `box_destroy`; `session_read` works on a running box's session.
+
+## Agent workspaces
+
+A place on your machines for an agent you're using elsewhere (Claude Code on your laptop, say). The agent asks for a workspace and gets a persistent folder on one of your machines, optionally with a repo cloned at a branch or ref. It then works there like it would on a remote dev box. Nothing works there on its own: to hand a task to an agent that works by itself, use a [box](#boxes).
+
+- **Run commands** with your login environment (Homebrew, nvm, asdf and the rest of your `PATH`). Long-running things such as dev servers go in the background, with their output in a log file inside the workspace.
+- **Read, write and list files.**
+- **Review** with `git status` and the diff.
+- **Sync code** both ways with your local checkout over rsync: push uncommitted local changes to test them on Linux, pull a fix back.
+
+**Host or Docker.** By default commands run directly on the machine. With `isolation: "docker"` (CLI `--docker`), each workspace gets its own fresh container instead, from an image the agent picks (`node:22`, `python:3.13`, `rust:1`, …; default `buildpack-deps:bookworm`). The workspace folder is mounted at `/workspace`, the container runs as the ssh user so files aren't root-owned, and a container that disappears (reboot, `docker system prune`) is recreated on the next command with the files intact. `docker_socket` shares the machine's Docker for docker-in-docker; that's root-equivalent, so only use it when the task needs it. Docker workspaces need Docker on the machine and the ssh user in the `docker` group. They aren't available on Windows machines yet.
+
+**A worktree of a checkout.** When the repository is already checked out on the machine, a workspace can be a git worktree of that checkout instead of a clone (`worktree_of`, CLI `--worktree-of`): its own folder and branch, sharing the checkout's history, so it's ready in a moment and several agents can work on one repository side by side. New sessions offer it too (**Where › New worktree**), and so does handing an issue to an agent when there's a checkout of its repository. Deleting the workspace removes the worktree and keeps its branch; once the branch's pull request is merged, the workspace's card offers to clean it up. (A worktree's git history lives in the checkout's `.git` folder, so an agent with a sandbox, such as Codex, asks before it commits there.)
+
+The machine can be named, or picked for you: the least-loaded online machine that allows workspaces, optionally matching a platform such as `linux` or `darwin-arm64`. Private GitHub repos are cloned with your `gh` login; the token is passed through the environment for that one command and never written to disk or logs.
+
+Every command an agent runs is recorded with its exit code, duration and the end of its output. You can see that history in the app (**Boxes › Agents' workspaces**, or a machine's page), or open a terminal in any workspace with `kstudio workspace shell <id>`.
+
+```sh
+kstudio ws create --platform linux --repo acme/api --ref main
+kstudio ws create --docker --image node:22 --repo acme/web   # an isolated container
+kstudio ws create --machine beelink --worktree-of ~/code/api --branch fix-login   # a worktree of a checkout there
+kstudio ws exec ws-7f3a2c -- cargo test          # exits with the command's exit code
+kstudio ws exec ws-7f3a2c --background -- npm run dev
+kstudio ws cat ws-7f3a2c .kstudio/logs/1.log
+echo 'hello' | kstudio ws write ws-7f3a2c notes.txt
+kstudio ws files ws-7f3a2c src --depth 1
+kstudio ws changes ws-7f3a2c
+kstudio ws sync ws-7f3a2c ~/code/api --push      # or --pull, add --delete to mirror deletions
+kstudio ws shell ws-7f3a2c                       # an interactive shell in the workspace, for you
+kstudio ws ls
+kstudio ws rm ws-7f3a2c [--keep-files]
+kstudio ws allow studionas --off                 # forbid workspaces on a machine
+```
+
+`ws exec` passes the command's stdout and stderr through and exits with its exit code (124 if it timed out), so it composes in scripts. With `--json` it prints the full result instead.
+
+**Safety.** Host workspace commands run as the ssh user on your machine, with that user's permissions; they aren't sandboxed. Use Docker isolation for code you don't trust. Workspaces are on by default for every machine with a host. Turn them off per machine with `workspaces = false` in `config.toml`, the toggle on the machine's page in the app, or `kstudio workspace allow <machine> --off`. Nothing is deleted automatically: workspaces stay until you or an agent destroys them. Folders live under `~/kstudio/workspaces/<id>` on each machine (`workspace_root` in `config.toml` changes that).
 
 ## Use it from AI agents
 
@@ -325,141 +495,6 @@ Ids:
 Every command also accepts `--demo`.
 
 The window, the CLI and MCP servers can all run at once. They share the files in the config directory and pick up each other's changes: settings, edits to `config.toml`, and newer machine checks.
-
-## Agent workspaces
-
-A place on your machines for an agent you're using elsewhere (Claude Code on your laptop, say). The agent asks for a workspace and gets a persistent folder on one of your machines, optionally with a repo cloned at a branch or ref. It then works there like it would on a remote dev box. Nothing works there on its own: to hand a task to an agent that works by itself, use a [box](#boxes).
-
-- **Run commands** with your login environment (Homebrew, nvm, asdf and the rest of your `PATH`). Long-running things such as dev servers go in the background, with their output in a log file inside the workspace.
-- **Read, write and list files.**
-- **Review** with `git status` and the diff.
-- **Sync code** both ways with your local checkout over rsync: push uncommitted local changes to test them on Linux, pull a fix back.
-
-**Host or Docker.** By default commands run directly on the machine. With `isolation: "docker"` (CLI `--docker`), each workspace gets its own fresh container instead, from an image the agent picks (`node:22`, `python:3.13`, `rust:1`, …; default `buildpack-deps:bookworm`). The workspace folder is mounted at `/workspace`, the container runs as the ssh user so files aren't root-owned, and a container that disappears (reboot, `docker system prune`) is recreated on the next command with the files intact. `docker_socket` shares the machine's Docker for docker-in-docker; that's root-equivalent, so only use it when the task needs it. Docker workspaces need Docker on the machine and the ssh user in the `docker` group. They aren't available on Windows machines yet.
-
-**A worktree of a checkout.** When the repository is already checked out on the machine, a workspace can be a git worktree of that checkout instead of a clone (`worktree_of`, CLI `--worktree-of`): its own folder and branch, sharing the checkout's history, so it's ready in a moment and several agents can work on one repository side by side. New sessions offer it too (**Where › New worktree**), and so does handing an issue to an agent when there's a checkout of its repository. Deleting the workspace removes the worktree and keeps its branch; once the branch's pull request is merged, the workspace's card offers to clean it up. (A worktree's git history lives in the checkout's `.git` folder, so an agent with a sandbox, such as Codex, asks before it commits there.)
-
-The machine can be named, or picked for you: the least-loaded online machine that allows workspaces, optionally matching a platform such as `linux` or `darwin-arm64`. Private GitHub repos are cloned with your `gh` login; the token is passed through the environment for that one command and never written to disk or logs.
-
-Every command an agent runs is recorded with its exit code, duration and the end of its output. You can see that history in the app (**Boxes › Agents' workspaces**, or a machine's page), or open a terminal in any workspace with `kstudio workspace shell <id>`.
-
-```sh
-kstudio ws create --platform linux --repo acme/api --ref main
-kstudio ws create --docker --image node:22 --repo acme/web   # an isolated container
-kstudio ws create --machine beelink --worktree-of ~/code/api --branch fix-login   # a worktree of a checkout there
-kstudio ws exec ws-7f3a2c -- cargo test          # exits with the command's exit code
-kstudio ws exec ws-7f3a2c --background -- npm run dev
-kstudio ws cat ws-7f3a2c .kstudio/logs/1.log
-echo 'hello' | kstudio ws write ws-7f3a2c notes.txt
-kstudio ws files ws-7f3a2c src --depth 1
-kstudio ws changes ws-7f3a2c
-kstudio ws sync ws-7f3a2c ~/code/api --push      # or --pull, add --delete to mirror deletions
-kstudio ws shell ws-7f3a2c                       # an interactive shell in the workspace, for you
-kstudio ws ls
-kstudio ws rm ws-7f3a2c [--keep-files]
-kstudio ws allow studionas --off                 # forbid workspaces on a machine
-```
-
-`ws exec` passes the command's stdout and stderr through and exits with its exit code (124 if it timed out), so it composes in scripts. With `--json` it prints the full result instead.
-
-**Safety.** Host workspace commands run as the ssh user on your machine, with that user's permissions; they aren't sandboxed. Use Docker isolation for code you don't trust. Workspaces are on by default for every machine with a host. Turn them off per machine with `workspaces = false` in `config.toml`, the toggle on the machine's page in the app, or `kstudio workspace allow <machine> --off`. Nothing is deleted automatically: workspaces stay until you or an agent destroys them. Folders live under `~/kstudio/workspaces/<id>` on each machine (`workspace_root` in `config.toml` changes that).
-
-## Your GitHub, and handing issues to agents
-
-The GitHub page is built for the loop of picking an issue, handing it to an agent, and moving on:
-
-- **For you:** pull requests waiting for your review, issues assigned to you, and your open pull requests.
-- **Repositories:** everything you own, collaborate on or reach through your orgs, with each one's open issues, pull requests and GitHub Actions runs. Star the ones you work on to keep them at the top, and show the list as one list or grouped by owner (you, then your organizations, then repositories other people shared with you). A fork sits under the repository it came from, even one that isn't yours, so that repository's issues and pull requests are a click away.
-- **On your machines:** each machine's agent finds git checkouts in your code folders (`~/Developer`, `~/code`, `~/src`, … add yours in Settings › General › Code folders) and links them to their GitHub repository, with branch, commits ahead/behind and uncommitted changes. Fetch, Pull and Push from there.
-- **Work on it with an agent:** on any issue (or **Review with agent** on a pull request), one click opens a new session in that repository's checkout on the machine you pick (this computer first), with the issue's link, title and description as the agent's first message. With no checkout there, KStudio clones the repository in a new workspace (an issue gets its own branch, like `issue-910-content-excalidraw`; a pull request checks out its branch, forks included), then starts the agent in it. Right-click a pull request for **Review in a new workspace…** to get a fresh clone anyway. An issue on a repository you can't push to goes through your fork of it, when you have one: its checkout or a clone of it, with the agent told to open the pull request against the original.
-- **Hand off in a box:** on an issue, opens **New box** filled in: the repository, a task to fix the issue and open a pull request that closes it (its title and description go along), and a branch named for it. An agent then works on it by itself, in a container on one of your machines (see [Boxes](#boxes)).
-
-KStudio uses the GitHub CLI's login (`gh auth login`) or `GITHUB_TOKEN`. Settings has a **Sign in with GitHub** button that runs the CLI's browser sign-in; each machine's page shows whether its own `gh` is signed in (agents there use it for issues and pull requests) and can sign it in too.
-
-**Git on each machine.** A machine's page has a Git card: whether its GitHub CLI is signed in, who commits there, and how pushes reach GitHub. When something's missing, one click fixes it: **Use my GitHub identity** sets git's name and email to your GitHub name and private noreply address, and **Use the GitHub CLI** runs `gh auth setup-git` so pushes use the machine's `gh` login. Agents working there can then commit and push.
-
-```sh
-kstudio git status beelink
-kstudio git setup beelink --identity --credentials
-```
-
-**Permissions.** Watching an organization's runners needs the `admin:org` permission on your GitHub login. Settings shows when it's missing, with a **Grant access** button that runs `gh auth refresh -s admin:org` in a terminal (it finishes in your browser), and lists your organizations so watching one is a click.
-
-**More than one account.** Click your name at the top of the GitHub page to switch. The menu lists every account the GitHub CLI here is signed in to, plus each machine's own `gh` login: with a work laptop signed in to your work account, pick "@you-at-work · Work MacBook" and KStudio sees that account's repositories, inbox and runners (the token is fetched over ssh when needed and kept in memory only). Work on it with an agent then prefers checkouts on that machine. Switching doesn't change which account `gh` uses in your terminal. "Add another account…" runs `gh auth login`.
-
-```sh
-kstudio github inbox                         # what needs you
-kstudio github repos                         # favorites first (★)
-kstudio github favorite ZenNotes/zennotes    # --remove to unstar
-kstudio github accounts
-kstudio github use work-login                # or: --machine work-macbook
-kstudio github repo ZenNotes/zennotes        # issues, PRs, runs, and where it's checked out
-kstudio github issue ZenNotes/zennotes#632   # or the issue's URL
-kstudio checkouts --repo ZenNotes/zennotes
-kstudio checkouts --machine beelink --path ~/code/api --git pull
-```
-
-## Agent sessions
-
-Start an AI agent on one of your machines and come back to it whenever you like, from the app, from your own terminal, or through another agent.
-
-- **Keeps running.** Sessions live in KStudio's agent on the machine (`~/.kstudio/bin/kstudio-agent`), a small background program that holds each session's terminal, the way tmux would. Quitting the app, sleeping your laptop or losing the network only detaches; the agent keeps working until you end the session, and reopening it shows the screen as it is with its recent scrollback. A restart of the machine ends its sessions, as with tmux.
-- **Nothing to install.** When KStudio connects to a machine it uploads the agent build for that OS and CPU (macOS, Linux and Windows, x86_64 and arm64; a few MB) and keeps it up to date.
-- **Split panes.** ⌘D splits a terminal to the right, ⇧⌘D below it (or the buttons in its header): a new shell on the same machine, in the same folder. ⌥⌘← and ⌥⌘→ move between panes, or click one. Each pane is a session of its own, so it keeps running like any other; type `exit` to close it, or × on its bar to take it out of the split. Splits come back when you reopen KStudio.
-- **A real terminal in the app.** Everything goes to the agent: Esc, Ctrl-C, Tab, arrows, Option/Shift+Enter for newlines. On a Mac, Option types what your keyboard puts on it (`@` on a German one); on US-style keyboards it works as Meta (Option+B goes back a word). ⌘C copies a selection, ⌘V pastes, the wheel scrolls back. Nerd Font icons (Neovim's file icons, prompt glyphs) show with any terminal font: KStudio brings the symbols. Right-click a machine for a new terminal or agent session.
-- **Names you choose.** Right-click a machine or a session and pick **Rename…** (or ⇧⌘P › Rename on its page). A machine keeps its id, so its runners, sessions and favorites stay with it; `config.toml` gets `id = "<old id>"` when the new name would give a different one. A session's title is kept by the agent on its machine (`~/.kstudio/titles.json`), so every KStudio sees it; an empty title goes back to the one it started with.
-- **Your environment.** The agent starts in your login shell, in the folder you pick, so nvm/fnm/asdf and the CLI's own login work as they do in your terminal. KStudio finds which agent CLIs each machine has: `claude`, `codex`, `opencode`, `gemini`, `agy`, `amp`, `pi` (plus a plain shell).
-- **What it changed.** Each session shows its branch, the lines and files it changed since the default branch, its commits and uncommitted files, and the branch's pull request with its checks (click it to open it on GitHub). KStudio looks when a session stops working, and at least every minute while sessions run.
-- **Actions.** A session's **Actions** button (or its right-click menu) asks its agent to commit, commit and push, open or update the pull request, review the changes, fix the review comments, resolve conflicts or write a recap. Each one types a prompt into the agent; change any of them in **Settings › Prompts** (`[settings.prompts]` in `config.toml`), where `{branch}`, `{base}` and `{pull}` are filled in.
-- **Hand off to another agent.** Started with Claude Code and want Codex to finish (or Claude Code ran out of usage)? **Hand off** on a session's page picks the agent. KStudio writes a note in the session's folder, `.kstudio/handoff.md`. It has where the git work stands, the agent's to-do list, and the conversation so far: what you asked, what the agent said, and one line per tool call. KStudio reads that from the agent's own transcript (Claude Code, Codex, Gemini CLI and Pi keep one on the machine; for OpenCode and Amp the note has what the terminal showed instead). Then the new agent starts in the same folder, asked to read the note first, and the old session ends. The note stays out of git (`.kstudio/` goes in the checkout's `info/exclude`). **A fresh … session** does the same with the same agent, for a conversation that's grown too long. A box changes agents the same way, in the box.
-- **Move it to another machine.** Started on your laptop and want it to keep going on a server? **Hand off › Move to Beelink…** picks the agent there. The branch's commits that aren't on GitHub yet, its uncommitted changes and its new files go along, copied through KStudio (the machines don't need to reach each other), into a workspace there: a worktree of a checkout of the same repository when the machine has one, else a fresh clone with your GitHub login (a repository without a remote goes whole). The work stays on its branch; a branch there that went its own way isn't touched. Then the agent starts on the note, and the session here ends. The folder here stays as it was. Git checkouts only, and not to Windows machines yet. A box stays on its machine: hand it to another agent there.
-- **Agents can drive agents.** `session_start`, `session_read` (the screen as text), `session_question` and `session_answer` (what it asks, and an answer), `session_send` (type into it), `session_action`, `session_handoff` and `session_stop` are MCP tools and CLI commands too.
-
-```sh
-kstudio session ls                                   # every session, and which agents each machine has
-kstudio session start beelink claude --cwd ~/code/api --prompt "fix the failing test"
-kstudio session read beelink/claude-3f9a             # what's on its screen
-kstudio session send beelink/claude-3f9a "yes"       # type, then Enter (--no-enter to skip it)
-kstudio session do beelink/claude-3f9a pull_request  # an action: commit, commit_push, pull_request, review, fix_comments, conflicts, recap
-kstudio session question beelink/claude-3f9a         # what it's asking, and the options' keys
-kstudio session answer beelink/claude-3f9a 1         # pick one
-kstudio session attach beelink/claude-3f9a           # open it in this terminal; detach with Ctrl-] then d
-kstudio session restart beelink/claude-3f9a
-kstudio session rename beelink/claude-3f9a "API server"   # "" goes back to the original title
-kstudio session handoff beelink/claude-3f9a codex    # Codex takes over, with a note of the work so far (--keep keeps the old one)
-kstudio session handoff box-7k2m9q gemini            # a box changes agents
-kstudio session handoff this-mac/claude-3f9a codex --on beelink   # the work moves to beelink, and Codex picks it up there
-kstudio session stop beelink/claude-3f9a
-```
-
-Build the agent for every platform with `scripts/build-agents.sh` (needs `cargo-zigbuild` and Zig for the Linux builds); `scripts/bundle-macos.sh` runs it and ships the builds inside the app.
-
-## Boxes
-
-Hand a task to an agent and let it work on it by itself, on your own hardware. A box is one task: a fresh checkout of a repository on a new branch, in a Docker container of its own on one of your machines, with an agent CLI working in it.
-
-- **Start one.** **Boxes › New box**: the repository, the task, the agent (Claude Code, Codex, Amp, OpenCode, Gemini CLI or Pi) and where it runs (the online machine with Docker and the most free memory, or one you pick). Type to search your GitHub repositories and the checkouts on your machines.
-- **A local project.** Pick a checkout on one of your machines (or type its folder): the box goes on that machine and starts from it as it is now, its uncommitted changes and new files included, on a branch of its own. It pushes where the checkout does (an ssh remote goes over https in the box), and the checkout stays as it was; it's the box's `checkout` remote, to fetch its branch from. KStudio clones the repository, runs its `.agents/setup` if it has one, and starts the agent on the task. The first box on a machine builds KStudio's image there (Debian, Node.js, git, the GitHub CLI and the agent CLIs), which takes a few minutes; later boxes start in seconds.
-- **On its own.** The container is the agent's sandbox, so it runs with its permission prompts off (`--dangerously-skip-permissions` and the like). It works as you, with your GitHub login, so it can push its branch and open a pull request. It sees its own checkout and home and the machine's agent folders (below), not the machine's other files, and Docker isn't shared with it. Its network isn't closed off.
-- **Pauses by itself.** When its agent has printed nothing for 15 minutes (an open terminal nobody types in doesn't keep it going), or has quit, KStudio's agent on the machine stops the container. That works whether or not the app is open. Its files, branch and conversation stay. Ask it something more (or **Resume**) and it starts again: the agent continues its last conversation, after the repository's `.agents/resume` if it has one. Dev servers and shells it ran don't survive a pause.
-- **Watch it.** **Open** shows its agent's terminal, like any session. ⌘D (or the split buttons) opens a shell in the box beside it: same container, checkout and tools, so you can run the tests or another agent CLI there. Typing in it counts as using the box, and pausing the box ends it. The Boxes page shows each box working, waiting for you, idle or paused, with its branch, what it changed and its pull request with checks.
-- **Signed in as on the machine.** A box shares the machine's agent folders (`~/.claude`, `~/.codex`, `~/.gemini`, `~/.pi`, and Amp's and OpenCode's), so the agent is signed in, with your settings, skills and MCP servers, wherever it is on that machine. Keys like `ANTHROPIC_API_KEY` set in the machine's shell come along too. If it isn't signed in there, sign it in once from a box's terminal (`/login`); every box on that machine has it from then on. On a Mac, where Docker runs in a VM, two things differ: Claude Code keeps its login in the Keychain, which a container can't read, so boxes there need that one `/login`; and Codex's and OpenCode's folders hold databases that can't be shared across the VM, so each box gets a copy of their sign-in instead.
-- **Where it lives.** On the machine, a box is `~/kstudio/boxes/<id>/`: its checkout (`repo/`, at the same path inside the box, so each box's agent continues its own conversation), the agent's home (`home/`, at `/home/box`) and its record. **Delete** removes the container and that folder, with any work that wasn't pushed. Its branch on GitHub stays.
-- **Machines.** Linux, and Macs with Docker Desktop, OrbStack or Colima. Windows machines can't run boxes yet.
-
-```sh
-kstudio box new acme/api "Add rate limit headers to every response, with tests, and open a pull request"
-kstudio box new acme/api "Fix the flaky webhook test" --agent codex --on beelink
-kstudio box new ~/code/app "Finish this refactor" --on beelink     # a checkout there, with its uncommitted work
-kstudio box ls                                  # every box: working, waiting, idle or paused, and its git
-kstudio box send box-7k2m9q "Also update the API docs"   # starts it again if it's paused
-kstudio box attach box-7k2m9q                   # its agent, in this terminal
-kstudio box shell box-7k2m9q                    # a shell in the box, in this terminal
-kstudio box pause box-7k2m9q
-kstudio box rm box-7k2m9q
-```
-
-Agents use `box_create`, `box_list`, `box_send`, `box_pause` and `box_destroy`; `session_read` works on a running box's session.
 
 ## Connections and desktops
 
@@ -687,7 +722,8 @@ Source layout:
 - `src/fleet/workspaces/`: agent workspaces (host and Docker).
 - `src/api.rs`: the agent API.
 - `src/mcp.rs`: the MCP server.
-- `src/ui`: the GPUI window.
+- `src/ui`: the GPUI window — `root.rs` is the two-container shell, `runtime.rs` the 运行时 container, `arc.rs` the ArcUI token mirror, `activity_bar.rs` the rail, `kit.rs` icons and colours.
+- `src/ops/kbox.rs`: the kbox CLI adapter (whitelisted argument arrays, tiered polling, event stream).
 
 `Cargo.lock` pins `libc` to 0.2.189: GPUI's HTTP client pulls in `xattr` 0.2, which doesn't build on Linux against newer `libc` releases. Don't run a blanket `cargo update` without rebuilding on Linux.
 
@@ -699,4 +735,4 @@ Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To
 
 KStudio is open source under the [Apache License 2.0](LICENSE), copyright 2026 Kense (see `NOTICE`). The KStudio name and logo are Kense's trademarks; the license doesn't cover them.
 
-It includes third-party components under their own licenses, listed in `THIRD_PARTY_NOTICES.md`: the Geist fonts (SIL Open Font License, `assets/fonts/OFL.txt`), the Lucide icons (ISC, `assets/icons/LICENSE.txt`), the Phosphor, Hugeicons and Fluent icons (MIT), the MingCute icons (Apache-2.0) and the Solar icons (CC BY 4.0), with their licenses in `assets/icons/`, GPUI (Apache-2.0) and the Rust crates in `Cargo.lock`.
+It includes third-party components under their own licenses, listed in `THIRD_PARTY_NOTICES.md`: the Geist and Fira Code fonts (SIL Open Font License, `assets/fonts/OFL.txt` and `assets/fonts/FIRACODE-LICENSE.txt`), the Nerd Font symbols (`assets/fonts/NERD-FONTS-LICENSE.txt`), the Lucide icons (ISC, `assets/icons/LICENSE.txt`), the Phosphor, Hugeicons, Fluent and LobeHub Icons brand marks (MIT), the MingCute icons (Apache-2.0) and the Solar icons (CC BY 4.0), with their licenses in `assets/icons/`, GPUI (Apache-2.0) and the Rust crates in `Cargo.lock`.

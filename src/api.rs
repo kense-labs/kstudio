@@ -1903,7 +1903,7 @@ pub struct VmCreateRequest {
     pub memory_gb: Option<u32>,
     #[serde(default)]
     pub disk_gb: Option<u32>,
-    /// Agent CLIs to install on a Linux VM: claude, codex, gemini, opencode, amp, pi.
+    /// Agent CLIs to install on a Linux VM: claude, codex, gemini, opencode, pi.
     #[serde(default)]
     pub install: Vec<String>,
     #[serde(default = "yes")]
@@ -3682,7 +3682,7 @@ pub struct SessionListRequest {
 #[serde(deny_unknown_fields)]
 pub struct SessionStartRequest {
     pub machine_id: String,
-    /// "claude", "codex", "opencode", "gemini", "agy", "amp", "pi" or "shell".
+    /// "claude", "codex", "opencode", "gemini", "agy", "cursor", "grok", "pi" or "shell".
     pub agent: String,
     /// Folder on the machine to start in. Default: the home folder.
     #[serde(default)]
@@ -3714,7 +3714,7 @@ pub struct SessionRenameRequest {
 pub struct SessionHandoffRequest {
     /// A session ("<machine-id>/<name>", or a unique name) or a box ("box-7k2m9q").
     pub session_id: String,
-    /// The agent to hand the work to: claude, codex, opencode, gemini, agy, amp or pi.
+    /// The agent to hand the work to: claude, codex, opencode, gemini, agy, cursor, grok or pi.
     pub agent: String,
     /// Keep the old session running too. Default false: it ends.
     #[serde(default)]
@@ -4255,7 +4255,7 @@ pub struct BoxCreateRequest {
     /// What the agent is asked to do.
     #[serde(default)]
     pub prompt: String,
-    /// claude (default), codex, amp, opencode, gemini or pi.
+    /// claude (default), codex, opencode, gemini or pi.
     #[serde(default)]
     pub agent: Option<String>,
     /// Where it runs; default: the online machine with Docker and the most free memory.

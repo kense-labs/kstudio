@@ -987,6 +987,8 @@ impl SettingsPage {
 
 fn row(theme: &Theme, label: &'static str, control: AnyElement) -> impl IntoElement {
     div()
+        .w_full()
+        .min_w(px(0.))
         .flex()
         .items_start()
         .gap(px(12.))
@@ -999,7 +1001,7 @@ fn row(theme: &Theme, label: &'static str, control: AnyElement) -> impl IntoElem
                 .text_color(theme.text_muted)
                 .child(label),
         )
-        .child(div().flex_1().min_w(px(0.)).child(control))
+        .child(div().flex().flex_1().min_w(px(0.)).child(control))
 }
 
 fn note(theme: &Theme, text: &'static str) -> gpui::Div {

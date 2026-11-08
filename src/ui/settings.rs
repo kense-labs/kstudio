@@ -33,10 +33,12 @@ pub enum SettingsTab {
     Ipads,
     Prompts,
     Keyboard,
+    /// The About page, as the last tab of the Settings dialog.
+    About,
 }
 
 impl SettingsTab {
-    const ALL: [SettingsTab; 8] = [
+    const ALL: [SettingsTab; 9] = [
         SettingsTab::General,
         SettingsTab::Appearance,
         SettingsTab::Terminal,
@@ -45,6 +47,7 @@ impl SettingsTab {
         SettingsTab::Ipads,
         SettingsTab::Prompts,
         SettingsTab::Keyboard,
+        SettingsTab::About,
     ];
 
     fn label(self) -> &'static str {
@@ -57,6 +60,7 @@ impl SettingsTab {
             SettingsTab::Ipads => "iPads",
             SettingsTab::Prompts => "提示词",
             SettingsTab::Keyboard => "键盘",
+            SettingsTab::About => "关于",
         }
     }
 
@@ -70,6 +74,7 @@ impl SettingsTab {
             SettingsTab::Ipads => "tablet",
             SettingsTab::Prompts => "message-square",
             SettingsTab::Keyboard => "keyboard",
+            SettingsTab::About => "info",
         }
     }
 }
@@ -129,7 +134,6 @@ impl SettingsPage {
                 .mono()
                 .with_text(s.check_interval_minutes.to_string())
         });
-
         let mut subs =
             vec![
                 cx.subscribe_in(&add, window, |this, _, e: &InputEvent, _, cx| match e {
@@ -1772,8 +1776,9 @@ impl Render for SettingsPage {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .w_full()
-                    .max_w(px(760.))
+                    .max_w(px(960.))
                     .gap(px(2.))
                     .p(px(3.))
                     .rounded(crate::ui::kit::corner(9.))
@@ -1815,6 +1820,11 @@ impl Render for SettingsPage {
             SettingsTab::Ipads => body.child(self.ipads_section(&theme, cx)),
             SettingsTab::Prompts => body.child(self.prompts_section(&theme, cx)),
             SettingsTab::Keyboard => body.child(self.keyboard_section(&theme, cx)),
+            SettingsTab::About => body.items_center().child(super::about::about_content(
+                &theme,
+                self.engine.clone(),
+                cx,
+            )),
         };
         div().size_full().flex().flex_col().child(bar).child(
             div()
@@ -2117,7 +2127,6 @@ impl SettingsPage {
     }
 }
 
-/// A code folder's folder: "~/code" in "~/code:4" (how deep to look).
 fn code_folder_path(entry: &str) -> &str {
     match entry.rsplit_once(':') {
         Some((folder, depth)) if !depth.is_empty() && depth.chars().all(|c| c.is_ascii_digit()) => {

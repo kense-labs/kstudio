@@ -1174,7 +1174,7 @@ mod tests {
 
     #[test]
     fn words_end_at_slashes_and_spaces() {
-        let t = "LumaryLabsLLC/openrunner";
+        let t = "kense-labs/openrunner";
         assert_eq!(
             word_start(t, t.len()),
             14,

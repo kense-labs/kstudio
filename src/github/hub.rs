@@ -777,8 +777,8 @@ mod tests {
     #[test]
     fn parses_repo_and_issue_refs() {
         assert_eq!(
-            repo_name("git@github.com:LumaryLabsLLC/kstudio.git").as_deref(),
-            Some("LumaryLabsLLC/kstudio")
+            repo_name("git@github.com:kense-labs/kstudio.git").as_deref(),
+            Some("kense-labs/kstudio")
         );
         assert_eq!(
             repo_name("https://github.com/zennotes/zennotes").as_deref(),

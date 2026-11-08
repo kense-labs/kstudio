@@ -62,10 +62,6 @@ fs.writeFileSync(f,JSON.stringify(c,null,2))'"#;
 const CODEX_PREPARE: &str = r#"trust=
 case "$PWD" in *.*) ;; *) trust="projects.$PWD.trust_level=trusted" ;; esac"#;
 
-/// Amp: the machine's settings with every command allowed, in a file of the box's own.
-const AMP_PREPARE: &str = r#"node -e 'const fs=require("fs"),h=process.env.HOME;let c={};try{c=JSON.parse(fs.readFileSync(h+"/.config/amp/settings.json","utf8"))}catch(e){}c["amp.dangerouslyAllowAll"]=true;fs.writeFileSync(h+"/.kstudio/amp-settings.json",JSON.stringify(c,null,2))'
-export AMP_SETTINGS_FILE="$HOME/.kstudio/amp-settings.json""#;
-
 fn launch(agent: &str) -> Option<Launch> {
     Some(match agent {
         "claude" => Launch {
@@ -82,13 +78,6 @@ fn launch(agent: &str) -> Option<Launch> {
             prepare: CODEX_PREPARE,
             typed: false,
             dirs: &[".codex"],
-        },
-        "amp" => Launch {
-            new: "amp",
-            resume: "amp threads continue --last",
-            prepare: AMP_PREPARE,
-            typed: true,
-            dirs: &[".config/amp", ".local/share/amp"],
         },
         "opencode" => Launch {
             new: r#"opencode ${p:+--prompt "$p"}"#,
@@ -122,7 +111,7 @@ pub(crate) fn launcher(agent: &str) -> Option<(String, bool)> {
 }
 
 /// The agent CLIs a box can run (ids from `sessions::AGENTS`).
-pub const BOX_AGENTS: &[&str] = &["claude", "codex", "amp", "opencode", "gemini", "pi"];
+pub const BOX_AGENTS: &[&str] = &["claude", "codex", "opencode", "gemini", "pi"];
 
 /// Every agent CLI's folders in the home (sign-ins, settings, history): the
 /// machine's are mounted into each box, so its agents are signed in as there.
@@ -131,8 +120,6 @@ const AGENT_DIRS: &[&str] = &[
     ".codex",
     ".gemini",
     ".pi",
-    ".config/amp",
-    ".local/share/amp",
     ".config/opencode",
     ".local/share/opencode",
 ];

@@ -4,7 +4,7 @@ description: 通过带 --json 的 `kstudio` 命令行管理 KStudio，即用户�
 license: Apache-2.0
 compatibility: 需要 PATH 中存在 KStudio 的 `kstudio` 命令（设置 › 通用 › 命令行，或运行 `kstudio shell-command install`）。
 metadata:
-  source: https://github.com/LumaryLabsLLC/kstudio/tree/main/skills/kstudio
+  source: https://github.com/kense-labs/kstudio/tree/main/skills/kstudio
 ---
 
 # KStudio

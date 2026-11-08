@@ -8,7 +8,7 @@ use super::root::{
     AddMachine, CheckNow, CommandPalette, FocusFilter, GoBack, GoForward, GoToMachine1,
     GoToMachine2, GoToMachine3, GoToMachine4, GoToMachine5, GoToMachine6, GoToMachine7,
     GoToMachine8, GoToMachine9, NewSession, NextPane, OpenSettings, PreviousPane, QuickOpen,
-    ShowBoxes, ShowGithub, ShowJobs, ShowOverview, ShowRun, ShowSchedules, ShowUsage,
+    ShowBoxes, ShowGithub, ShowJobs, ShowOverview, ShowRun, ShowRuntime, ShowSchedules, ShowUsage,
     ShowWorkspaces, SplitDown, SplitRight, SyncGitHub, ToggleActivity, ToggleSidebar,
 };
 use super::theme::Appearance;
@@ -64,6 +64,7 @@ pub const ALL: &[Shortcut] = &[
         page("ctrl-7", "alt-7"),
         ShowSchedules
     ),
+    shortcut!("runtime", "运行时", page("ctrl-8", "alt-8"), ShowRuntime),
     shortcut!("workspaces", "智能体工作区", "", ShowWorkspaces),
     shortcut!("activity", "动态", "secondary-j", ToggleActivity),
     shortcut!("settings", "设置", "secondary-,", OpenSettings),

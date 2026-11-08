@@ -600,7 +600,7 @@ impl Root {
                 .child(kit::empty_state(
                     theme,
                     "square-terminal",
-                    "没有运行中的智能体。可在任意机器上启动 Claude Code、Codex 或 Shell。",
+                    "没有运行中的智能体。可在任意机器上启动 Claude Code、Codex、Kimi Code、Qoder 等，或打开 Shell。",
                 ))
                 .into_any_element()
         } else {

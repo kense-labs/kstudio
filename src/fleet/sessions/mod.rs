@@ -1,5 +1,6 @@
 //! Agent sessions: terminals on fleet machines running an AI agent (Claude Code,
-//! Codex, OpenCode, Pi, ...) or a plain shell.
+//! Codex, OpenCode, Pi, DeepSeek Harness, Kimi Code, ZCode, MiniMax Code, Qoder,
+//! Qwen Code, CodeBuddy, TRAE, Aster, ...) or a plain shell.
 //!
 //! Sessions live in KStudio's own agent on each machine (`kstudio-agent`,
 //! the `agent/` crate), which KStudio installs when it connects. The agent
@@ -38,8 +39,11 @@ const AGENTS_EVERY: chrono::Duration = chrono::Duration::minutes(10);
 pub struct AgentKind {
     pub id: &'static str,
     pub name: &'static str,
-    /// The command to run; empty for a plain shell.
+    /// The bare executable name. It is also what the machine's agent looks for
+    /// on PATH, so it must contain no arguments; use `args` for those.
     pub command: &'static str,
+    /// Extra arguments before any prompt (e.g. `dsh --profile tui`).
+    pub args: &'static str,
     /// Accepts an initial prompt on its command line.
     pub prompt_arg: bool,
     /// The flag before that prompt (`-i` for `agy`); none when it's positional.
@@ -50,12 +54,15 @@ pub struct AgentKind {
 /// `fleet::boxes::BOX_AGENTS`, `cloud::setup`'s "Agent CLIs" group and npm
 /// packages, `skill`'s install targets, `ui::kit::agent_look` and the icons.
 /// Adding a CLI means deciding which of those it joins — `registry_tests`
-/// below fails the build when any of them drifts from this list.
+/// below fails the build when any of them drifts from this list. Every CLI here
+/// can start a session; only the ones with a verified container launcher or a
+/// known npm package join `BOX_AGENTS` / the cloud setup catalog.
 pub const AGENTS: &[AgentKind] = &[
     AgentKind {
         id: "claude",
         name: "Claude Code",
         command: "claude",
+        args: "",
         prompt_arg: true,
         prompt_flag: None,
     },
@@ -63,6 +70,7 @@ pub const AGENTS: &[AgentKind] = &[
         id: "codex",
         name: "Codex",
         command: "codex",
+        args: "",
         prompt_arg: true,
         prompt_flag: None,
     },
@@ -70,6 +78,7 @@ pub const AGENTS: &[AgentKind] = &[
         id: "opencode",
         name: "OpenCode",
         command: "opencode",
+        args: "",
         prompt_arg: false,
         prompt_flag: None,
     },
@@ -77,6 +86,7 @@ pub const AGENTS: &[AgentKind] = &[
         id: "gemini",
         name: "Gemini CLI",
         command: "gemini",
+        args: "",
         prompt_arg: false,
         prompt_flag: None,
     },
@@ -84,27 +94,117 @@ pub const AGENTS: &[AgentKind] = &[
         id: "agy",
         name: "Antigravity",
         command: "agy",
+        args: "",
         prompt_arg: true,
         prompt_flag: Some("-i"),
     },
+    // The official installer creates both `agent` (primary) and
+    // `cursor-agent` (legacy). Use the explicit name so PATH detection
+    // can't latch onto an unrelated `agent` binary.
     AgentKind {
-        id: "amp",
-        name: "Amp",
-        command: "amp",
-        prompt_arg: false,
+        id: "cursor",
+        name: "Cursor",
+        command: "cursor-agent",
+        args: "",
+        prompt_arg: true,
         prompt_flag: None,
     },
     AgentKind {
         id: "pi",
         name: "Pi",
         command: "pi",
+        args: "",
         prompt_arg: true,
+        prompt_flag: None,
+    },
+    AgentKind {
+        id: "grok",
+        name: "Grok Build",
+        command: "grok",
+        args: "",
+        prompt_arg: false,
+        prompt_flag: None,
+    },
+    // Chinese coding agents. `command` is the executable name each vendor
+    // ships (several differ from the product name), used both to launch and
+    // to detect the CLI on a machine's PATH.
+    AgentKind {
+        id: "dsh",
+        name: "DeepSeek Harness",
+        command: "dsh",
+        args: "--profile tui",
+        prompt_arg: false,
+        prompt_flag: None,
+    },
+    AgentKind {
+        id: "kimi",
+        name: "Kimi Code",
+        command: "kimi",
+        args: "",
+        prompt_arg: true,
+        prompt_flag: None,
+    },
+    AgentKind {
+        id: "zcode",
+        name: "ZCode",
+        command: "zcode",
+        args: "",
+        prompt_arg: false,
+        prompt_flag: None,
+    },
+    AgentKind {
+        id: "mcode",
+        name: "MiniMax Code",
+        command: "mcode",
+        args: "",
+        prompt_arg: true,
+        prompt_flag: None,
+    },
+    AgentKind {
+        id: "qoder",
+        name: "Qoder",
+        command: "qodercli",
+        args: "",
+        prompt_arg: false,
+        prompt_flag: None,
+    },
+    AgentKind {
+        id: "qwen",
+        name: "Qwen Code",
+        command: "qwen",
+        args: "",
+        prompt_arg: false,
+        prompt_flag: None,
+    },
+    AgentKind {
+        id: "codebuddy",
+        name: "CodeBuddy",
+        command: "codebuddy",
+        args: "",
+        prompt_arg: false,
+        prompt_flag: None,
+    },
+    AgentKind {
+        id: "trae",
+        name: "TRAE",
+        command: "traecli",
+        args: "",
+        prompt_arg: false,
+        prompt_flag: None,
+    },
+    AgentKind {
+        id: "aster",
+        name: "Aster",
+        command: "aster",
+        args: "",
+        prompt_arg: false,
         prompt_flag: None,
     },
     AgentKind {
         id: "shell",
         name: "Shell",
         command: "",
+        args: "",
         prompt_arg: false,
         prompt_flag: None,
     },
@@ -122,7 +222,12 @@ pub fn launch_line(
     windows: bool,
 ) -> (String, Option<String>) {
     let prompt = prompt.map(str::trim).filter(|p| !p.is_empty());
-    match (kind.command, prompt) {
+    let base = if kind.args.is_empty() {
+        kind.command.to_string()
+    } else {
+        format!("{} {}", kind.command, kind.args)
+    };
+    match (base.as_str(), prompt) {
         ("", p) => (String::new(), p.map(str::to_string)),
         (c, Some(p)) if kind.prompt_arg => {
             let quoted = if windows { ps_quote(p) } else { sh_quote(p) };
@@ -1265,5 +1370,42 @@ mod registry_tests {
             let icon = icons.join(format!("agent-{}.svg", kind.id));
             assert!(icon.is_file(), "缺少图标: {}", icon.display());
         }
+    }
+
+    /// Extra agent CLIs must be registered under their real executable names,
+    /// because the machine agent detects them by looking for that file on
+    /// PATH. Launch arguments belong in `args`, never in `command`.
+    #[test]
+    fn extra_agent_clis_are_registered() {
+        let expected = [
+            ("cursor", "Cursor", "cursor-agent"),
+            ("grok", "Grok Build", "grok"),
+            ("dsh", "DeepSeek Harness", "dsh"),
+            ("kimi", "Kimi Code", "kimi"),
+            ("zcode", "ZCode", "zcode"),
+            ("mcode", "MiniMax Code", "mcode"),
+            ("qoder", "Qoder", "qodercli"),
+            ("qwen", "Qwen Code", "qwen"),
+            ("codebuddy", "CodeBuddy", "codebuddy"),
+            ("trae", "TRAE", "traecli"),
+            ("aster", "Aster", "aster"),
+        ];
+        for (id, name, command) in expected {
+            let kind = agent(id).unwrap_or_else(|| panic!("缺少智能体 {id}"));
+            assert_eq!(kind.name, name, "{id} 的显示名");
+            assert_eq!(kind.command, command, "{id} 的可执行名");
+            assert!(
+                !kind.command.contains(' '),
+                "{id} 的 command 必须是裸可执行名，参数放 args"
+            );
+        }
+        assert_eq!(
+            launch_line(agent("dsh").unwrap(), None, false).0,
+            "dsh --profile tui"
+        );
+        assert_eq!(
+            launch_line(agent("kimi").unwrap(), Some("fix tests"), false).0,
+            "kimi 'fix tests'"
+        );
     }
 }

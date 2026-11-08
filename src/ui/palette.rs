@@ -715,6 +715,12 @@ impl Root {
             ),
             item("前往任务", "workflow", Some("jobs"), Run::Go(Route::Jobs)),
             item(
+                "前往运行时",
+                "box",
+                Some("runtime"),
+                Run::Go(Route::Runtime(super::runtime::RuntimePage::Overview)),
+            ),
+            item(
                 "前往工作区",
                 "layers",
                 Some("workspaces"),

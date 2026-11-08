@@ -31,7 +31,7 @@ use crate::home_dir;
 pub const DEFAULT_PORT: u16 = 47821;
 const ALPN: &[u8] = b"kstudio/1";
 const SERVICE: &str = "kstudio-agent";
-const LAUNCHD_LABEL: &str = "com.lumarylabs.kstudio-agent";
+const LAUNCHD_LABEL: &str = "com.kense.kstudio-agent";
 
 fn dir() -> PathBuf {
     let d = home_dir().join("direct");
@@ -555,9 +555,10 @@ fn is_tailnet(ip: std::net::IpAddr) -> bool {
 }
 
 /// `kstudio-agent migrate`, run after an update: the direct-connection service
-/// from before the rename (OpenRunner) becomes KStudio's, and an installed one
-/// is brought up to date. A running `listen` that no service restarts (see
-/// `restart_listener`) starts again from the new build.
+/// from before the rename (OpenRunner) becomes KStudio's, an older
+/// `com.lumarylabs.kstudio-agent` label becomes `com.kense.kstudio-agent`, and
+/// an installed one is brought up to date. A running `listen` that no service
+/// restarts (see `restart_listener`) starts again from the new build.
 pub fn migrate() -> i32 {
     if cfg!(windows) {
         narrow_firewall_rule();
@@ -566,7 +567,12 @@ pub fn migrate() -> i32 {
     }
     let home = crate::sys::user_home();
     let old_unit = home.join(".config/systemd/user/openrunner-agent.service");
-    let old_plist = home.join("Library/LaunchAgents/com.lumarylabs.openrunner-agent.plist");
+    // Historical labels kept as-written on disk from older builds.
+    let openrunner_plist =
+        home.join("Library/LaunchAgents/com.lumarylabs.openrunner-agent.plist");
+    let legacy_kstudio_plist =
+        home.join("Library/LaunchAgents/com.lumarylabs.kstudio-agent.plist");
+    let mut replaced = false;
     if old_unit.exists() {
         let _ = run(
             "systemctl",
@@ -574,7 +580,9 @@ pub fn migrate() -> i32 {
         );
         let _ = std::fs::remove_file(&old_unit);
         let _ = run("systemctl", &["--user", "daemon-reload"]);
-    } else if old_plist.exists() {
+        replaced = true;
+    }
+    if openrunner_plist.exists() {
         let _ = run(
             "launchctl",
             &[
@@ -582,8 +590,21 @@ pub fn migrate() -> i32 {
                 &format!("gui/{}/com.lumarylabs.openrunner-agent", uid()),
             ],
         );
-        let _ = std::fs::remove_file(&old_plist);
-    } else {
+        let _ = std::fs::remove_file(&openrunner_plist);
+        replaced = true;
+    }
+    if legacy_kstudio_plist.exists() {
+        let _ = run(
+            "launchctl",
+            &[
+                "bootout",
+                &format!("gui/{}/com.lumarylabs.kstudio-agent", uid()),
+            ],
+        );
+        let _ = std::fs::remove_file(&legacy_kstudio_plist);
+        replaced = true;
+    }
+    if !replaced {
         refresh_unit();
         restart_listener();
         return 0;

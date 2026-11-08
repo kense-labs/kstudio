@@ -146,7 +146,7 @@ enum Command {
     /// 云机器：创建 DigitalOcean Droplet 或阿里云 ECS、开关机或销毁
     #[command(subcommand)]
     Cloud(CloudCommand),
-    /// 智能体会话：在机器上持续运行 Claude Code、Codex、OpenCode 等
+    /// 智能体会话：在机器上持续运行 Claude Code、Codex、OpenCode、Kimi Code、Qoder 等
     #[command(alias = "sessions", subcommand)]
     Session(SessionCommand),
     /// 任务箱：将任务交给在独立容器中工作的智能体
@@ -500,7 +500,7 @@ struct ScheduleAddArgs {
     /// 要运行的 Shell 命令
     #[arg(long)]
     command: Option<String>,
-    /// 或智能体会话：claude、codex、opencode、gemini、agy、amp、pi
+    /// 或智能体会话：claude、codex、opencode、gemini、agy、cursor、grok、pi
     #[arg(long = "agent")]
     cli: Option<String>,
     /// 向智能体发送的提示词
@@ -600,7 +600,7 @@ struct VmCreateArgs {
     /// Windows 磁盘（GB）
     #[arg(long)]
     disk: Option<u32>,
-    /// Linux 虚拟机要安装的智能体 CLI，以逗号分隔：claude、codex、gemini、opencode、amp、pi
+    /// Linux 虚拟机要安装的智能体 CLI，以逗号分隔：claude、codex、gemini、opencode、pi
     #[arg(long)]
     install: Option<String>,
     /// 立即返回操作 ID
@@ -696,7 +696,7 @@ struct CloudCreateArgs {
     #[arg(long)]
     internet_max_bandwidth_out: Option<u32>,
     /// 预装组件，以逗号分隔：docker、gh、node、python、go、rust、php、ruby、
-    /// java、bun、deno、dotnet、claude、codex、gemini、opencode、amp、pi、tailscale
+    /// java、bun、deno、dotnet、claude、codex、gemini、opencode、pi、tailscale
     /// （"" 表示不预装；默认使用设置）
     #[arg(long)]
     install: Option<String>,
@@ -1099,7 +1099,7 @@ enum SessionCommand {
     /// 列出会话（以及各机器可用的智能体）
     #[command(alias = "list")]
     Ls(SessionLsArgs),
-    /// 在机器上启动智能体（claude、codex、opencode、gemini、agy、amp、pi）或 Shell
+    /// 在机器上启动智能体（claude、codex、opencode、gemini、agy、cursor、grok、pi）或 Shell
     Start(SessionStartArgs),
     /// 打印会话屏幕和最近回滚内容
     Read(SessionReadArgs),
@@ -1164,7 +1164,7 @@ struct BoxNewArgs {
     /// 智能体要执行的任务
     #[arg(num_args = 1..)]
     prompt: Vec<String>,
-    /// claude（默认）、codex、amp、opencode、gemini 或 pi
+    /// claude（默认）、codex、opencode、gemini 或 pi
     #[arg(long = "agent", value_name = "AGENT")]
     cli: Option<String>,
     /// 运行机器（默认选择有 Docker 且可用内存最多的机器）
@@ -1225,7 +1225,7 @@ struct SessionStartArgs {
     agent: AgentArgs,
     /// 机器 ID 或名称
     machine: String,
-    /// claude、codex、opencode、gemini、agy、amp、pi 或 shell
+    /// claude、codex、opencode、gemini、agy、cursor、grok、pi 或 shell
     #[arg(value_name = "AGENT")]
     kind: String,
     /// 机器上的目录（默认主目录）
@@ -1272,7 +1272,7 @@ struct SessionHandoffArgs {
     agent: AgentArgs,
     /// 会话 ID（<machine-id>/<name>）、唯一名称或任务箱 ID
     session_id: String,
-    /// 接手工作的智能体：claude、codex、opencode、gemini、agy、amp 或 pi
+    /// 接手工作的智能体：claude、codex、opencode、gemini、agy、cursor、grok 或 pi
     to: String,
     /// 保留旧会话继续运行
     #[arg(long)]

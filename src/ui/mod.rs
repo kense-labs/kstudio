@@ -2,6 +2,8 @@
 
 mod about;
 mod activity;
+mod arc;
+mod activity_bar;
 mod assets;
 mod box_dialog;
 mod boxes;
@@ -26,6 +28,7 @@ mod panes;
 mod ports;
 mod root;
 mod run;
+mod runtime;
 mod schedule_dialog;
 mod schedules;
 mod services;
@@ -44,8 +47,8 @@ mod workspaces;
 use std::sync::Arc;
 
 use gpui::{
-    App, Application, Bounds, Focusable, TitlebarOptions, WindowBounds, WindowOptions, point,
-    prelude::*, px, size,
+    App, Application, Bounds, Focusable, TitlebarOptions, Window, WindowBounds, WindowOptions,
+    point, prelude::*, px, size,
 };
 
 use crate::fleet::Engine;
@@ -107,6 +110,9 @@ pub fn run(
 const REOPENS_PER_PROCESS: u32 = 12;
 
 fn run_app(engine: Arc<Engine>, initial_view: Option<String>) {
+    // Bare `kstudio` → Dock shows "kstudio". Re-exec via a cache KStudio.app
+    // so the tile is labeled "KStudio" (same as the shipped .app).
+    assets::relaunch_from_named_app_if_bare();
     let app = Application::new().with_assets(assets::Assets);
     // The Dock icon clicked, or KStudio opened again, with no window showing.
     app.on_reopen(show_main_window);
@@ -183,6 +189,81 @@ fn run_app(engine: Arc<Engine>, initial_view: Option<String>) {
 
 /// Opens the main window: at launch, and again on Linux, where closing it
 /// really closes it. None if it can't.
+/// Gap between macOS's traffic lights. The system uses ~23pt, which makes the
+/// three 14pt lights a ~60pt cluster; 16pt gives ~46pt, so the cluster fits
+/// inside the compact ActivityBar with a margin on both sides.
+#[cfg(target_os = "macos")]
+const LIGHTS_GAP: f64 = 16.;
+
+/// Pull the miniaturize and zoom buttons closer to the close button. GPUI's
+/// `move_traffic_light` reads `min.origin.x - close.origin.x` from the live
+/// button frames whenever it repositions them (resize, title change,
+/// activation), so it keeps this compact spacing afterwards. Called from the
+/// ActivityBar's render; the check is idempotent, so AppKit putting the
+/// buttons back (fullscreen, tab bar) is corrected on the next frame.
+/// Without it the system cluster is wider than the rail and the green light
+/// crosses into the sidebar.
+#[allow(unexpected_cfgs)] // objc's msg_send! checks a cfg this crate doesn't declare
+fn compact_traffic_lights(window: &Window) {
+    #[cfg(target_os = "macos")]
+    unsafe {
+        use objc::runtime::Object;
+        use objc::{msg_send, sel, sel_impl};
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct Point {
+            x: f64,
+            y: f64,
+        }
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct Size {
+            width: f64,
+            height: f64,
+        }
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct Rect {
+            origin: Point,
+            size: Size,
+        }
+
+        let Ok(handle) = HasWindowHandle::window_handle(window) else {
+            return;
+        };
+        let RawWindowHandle::AppKit(h) = handle.as_raw() else {
+            return;
+        };
+        let view = h.ns_view.as_ptr() as *mut Object;
+        let ns_window: *mut Object = msg_send![view, window];
+        if ns_window.is_null() {
+            return;
+        }
+        // NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton.
+        let close: *mut Object = msg_send![ns_window, standardWindowButton: 0u64];
+        let min: *mut Object = msg_send![ns_window, standardWindowButton: 1u64];
+        let zoom: *mut Object = msg_send![ns_window, standardWindowButton: 2u64];
+        if close.is_null() || min.is_null() || zoom.is_null() {
+            return;
+        }
+        let first: Rect = msg_send![close, frame];
+        let min_frame: Rect = msg_send![min, frame];
+        // Idempotent: AppKit may put the buttons back (fullscreen, tab bar).
+        if (min_frame.origin.x - first.origin.x - LIGHTS_GAP).abs() < 0.5 {
+            return;
+        }
+        for (kind, button) in [(1u64, min), (2u64, zoom)] {
+            let mut frame: Rect = msg_send![button, frame];
+            frame.origin.x = first.origin.x + LIGHTS_GAP * kind as f64;
+            let _: () = msg_send![button, setFrame: frame];
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
+}
+
 fn open_main_window(engine: Arc<Engine>, view: Option<&str>, cx: &mut App) -> Option<()> {
     let has_token = |token: &str| view.is_some_and(|v| v.split(',').any(|p| p.trim() == token));
     // `--view size:960x640` (screenshots and layout checks) overrides the default size.
@@ -212,11 +293,17 @@ fn open_main_window(engine: Arc<Engine>, view: Option<&str>, cx: &mut App) -> Op
     let bounds = left.as_ref().and_then(|l| l.bounds).unwrap_or_else(|| {
         WindowBounds::Windowed(Bounds::centered(display, size(px(w), px(h)), cx))
     });
+    // macOS 26 draws 14pt traffic lights 23pt apart: a ~60pt cluster, wider
+    // than the compact rail. `compact_traffic_lights` pulls them to 16pt
+    // apart (~46pt total), and GPUI keeps that spacing on later resizes.
+    // Center that cluster in the rail, ~15px from the content top.
+    const LIGHTS_CLUSTER: f32 = 46.;
+    let lights_x = ((activity_bar::WIDTH - LIGHTS_CLUSTER) / 2.).max(0.);
     let titlebar = if cfg!(target_os = "macos") {
         TitlebarOptions {
             title: Some("KStudio".into()),
             appears_transparent: true,
-            traffic_light_position: Some(point(px(16.), px(19.))),
+            traffic_light_position: Some(point(px(lights_x), px(15.))),
         }
     } else {
         TitlebarOptions {

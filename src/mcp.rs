@@ -665,7 +665,7 @@ pub fn tools() -> Vec<Value> {
                     "days": { "type": "array", "items": { "type": "string" } }
                 }, "required": ["every"] },
                 "command": { "type": "string" },
-                "agent": { "type": "string", "description": "claude, codex, opencode, gemini, agy, amp, pi or shell." },
+                "agent": { "type": "string", "description": "claude, codex, opencode, gemini, agy, cursor, grok, pi or shell." },
                 "prompt": { "type": "string" },
                 "folder": { "type": "string", "description": "Default ~." },
                 "enabled": { "type": "boolean", "description": "Default true; false keeps it without running it." }
@@ -706,7 +706,7 @@ pub fn tools() -> Vec<Value> {
                 "cpus": { "type": "integer", "minimum": 1, "description": "Default 4." },
                 "memory_gb": { "type": "integer", "minimum": 1, "description": "Default 8." },
                 "disk_gb": { "type": "integer", "minimum": 32, "description": "Windows' disk, grown as needed. Default 64." },
-                "install": { "type": "array", "items": { "type": "string" }, "description": "Agent CLIs to install on a Linux VM (with Node.js): claude, codex, gemini, opencode, amp, pi. They sign in on first use." },
+                "install": { "type": "array", "items": { "type": "string" }, "description": "Agent CLIs to install on a Linux VM (with Node.js): claude, codex, gemini, opencode, pi. They sign in on first use." },
                 "wait": { "type": "boolean", "description": "Wait for it to be ready. Default true (up to timeout_secs, default 600)." },
                 "timeout_secs": { "type": "integer", "minimum": 1 }
             }), &["name", "system"]),
@@ -730,7 +730,7 @@ pub fn tools() -> Vec<Value> {
             "inputSchema": schema(json!({
                 "repo": { "type": "string", "description": "owner/name on GitHub, a git URL, or a checkout's folder on machine_id (see local_checkouts): the box starts from that checkout with its uncommitted changes." },
                 "prompt": { "type": "string", "description": "The task: what the agent is asked to do (an issue's URL and text works well)." },
-                "agent": { "type": "string", "enum": ["claude", "codex", "amp", "opencode", "gemini", "pi"], "description": "Which agent CLI. Default claude. It's signed in as it is on that machine (its ~/.claude, ~/.codex, ... are shared with the box); if it isn't signed in there, the user signs it in once from the box's terminal." },
+                "agent": { "type": "string", "enum": crate::fleet::boxes::BOX_AGENTS, "description": "Which agent CLI. Default claude. It's signed in as it is on that machine (its ~/.claude, ~/.codex, ... are shared with the box); if it isn't signed in there, the user signs it in once from the box's terminal." },
                 "machine_id": { "type": "string", "description": "Where it runs. Default: the online machine with Docker and the most free memory." },
                 "name": { "type": "string", "description": "Its name. Default: the task's first words." },
                 "branch": { "type": "string", "description": "The branch it works on. Default box/<name>." },
@@ -959,7 +959,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "session_list",
-            "description": "Agent sessions on the user's machines: terminals running Claude Code, Codex, OpenCode, Gemini CLI, Amp, Pi or a shell, kept alive by KStudio's agent on the machine. Each has an id (<machine-id>/<name>), agent, title, folder, status (running/exited), busy (printed output in the last few seconds, i.e. the agent is working) and the command a human can paste to attach. Also lists, per machine, the agent CLIs installed. Reads the machines over ssh, so it's always current (and sets up KStudio's agent on a machine the first time).",
+            "description": "Agent sessions on the user's machines: terminals running Claude Code, Codex, OpenCode, Gemini CLI, Cursor, Grok Build, Pi or a shell, kept alive by KStudio's agent on the machine. Each has an id (<machine-id>/<name>), agent, title, folder, status (running/exited), busy (printed output in the last few seconds, i.e. the agent is working) and the command a human can paste to attach. Also lists, per machine, the agent CLIs installed. Reads the machines over ssh, so it's always current (and sets up KStudio's agent on a machine the first time).",
             "inputSchema": schema(json!({ "machine_id": { "type": "string", "description": MACHINE_ID } }), &[]),
             "annotations": annotations("List agent sessions", true, false, true, true),
         }),
@@ -968,7 +968,7 @@ pub fn tools() -> Vec<Value> {
             "description": "Start an agent CLI (or a shell) in a new session on a machine, in a folder there, optionally with a first prompt. It keeps running until stopped; the user can watch and type into it from the KStudio app. Returns the session. Only start sessions the user asked for.",
             "inputSchema": schema(json!({
                 "machine_id": { "type": "string", "description": MACHINE_ID },
-                "agent": { "type": "string", "enum": ["claude", "codex", "opencode", "gemini", "agy", "amp", "pi", "shell"], "description": "Which CLI to run. session_list shows which are installed on each machine." },
+                "agent": { "type": "string", "enum": crate::fleet::sessions::AGENTS.iter().map(|a| a.id).collect::<Vec<_>>(), "description": "Which CLI to run. session_list shows which are installed on each machine." },
                 "cwd": { "type": "string", "description": "Folder on the machine, e.g. \"~/code/api\". Default: the home folder." },
                 "title": { "type": "string", "description": "Shown in the app's sidebar. Default: agent and folder name." },
                 "prompt": { "type": "string", "description": "First message for the agent." }
@@ -1044,7 +1044,7 @@ pub fn tools() -> Vec<Value> {
             "description": "Hand a session's work to another agent (Claude Code to Codex, say), or a box's to another agent in the box: KStudio writes .kstudio/handoff.md in its folder (where the git work stands, the agent's to-do list, and the conversation so far from the agent's own transcript: Claude Code, Codex, Gemini CLI and Pi; else what its terminal showed), starts the new agent there asked to read it first, and ends the old session unless keep. With machine_id the work moves to that machine first (git checkouts only; the folder it left stays as it was). Returns the new session, the note's path and what it was made from (`source`). Only when the user asked.",
             "inputSchema": schema(json!({
                 "session_id": { "type": "string", "description": "A session id, or a box id (box-7k2m9q)." },
-                "agent": { "type": "string", "description": "The agent to hand it to: claude, codex, opencode, gemini, agy, amp or pi." },
+                "agent": { "type": "string", "description": "The agent to hand it to: claude, codex, opencode, gemini, agy, cursor, grok or pi." },
                 "keep": { "type": "boolean", "description": "Keep the old session running too. Default false." },
                 "machine_id": { "type": "string", "description": "Move the work to this machine and continue there: its commits that aren't on origin, uncommitted changes and new files go into a workspace there (a worktree of a checkout of the repository, else a clone). Default: the session's own machine. Not for boxes." }
             }), &["session_id", "agent"]),

@@ -11,6 +11,8 @@ use super::themes::{self, DEFAULT_DARK, DEFAULT_LIGHT};
 
 pub const UI_FONT: &str = "Geist";
 pub const MONO_FONT: &str = "Geist Mono";
+/// Monospaced face for every code, command, log and structured data view.
+pub const CODE_FONT: &str = "Fira Code";
 
 /// The fonts of the active theme. Most themes use the bundled Geist; the macOS
 /// themes use the system font. Read at render time by `ui_font()` / `mono_font()`.
@@ -24,6 +26,11 @@ pub fn ui_font() -> &'static str {
 
 pub fn mono_font() -> &'static str {
     FONTS.read().map(|f| f.1).unwrap_or(MONO_FONT)
+}
+
+/// Code always uses Fira Code; it is bundled, so no system fallback is needed.
+pub fn code_font() -> &'static str {
+    CODE_FONT
 }
 
 #[derive(Clone, Copy)]

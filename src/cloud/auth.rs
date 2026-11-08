@@ -18,7 +18,7 @@ use super::secrets;
 pub const TOKEN: &str = "digitalocean-token";
 const OAUTH: &str = "digitalocean-oauth";
 
-/// KStudio's OAuth client at DigitalOcean: registered by Lumary Labs as a
+/// KStudio's OAuth client at DigitalOcean: registered by Kense as a
 /// public client (https://kstudio.dev, loopback callbacks at /digitalocean),
 /// so it's no secret.
 /// `KSTUDIO_DO_CLIENT_ID` at build time overrides it.
