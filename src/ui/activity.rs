@@ -65,6 +65,19 @@ impl Entry<'_> {
 
 const MAX_ENTRIES: usize = 300;
 
+/// First-run row metrics (8pt grid). Keeping these in one place is what stops
+/// the hover inset, the content gutter and the divider origin from drifting
+/// apart the way a hard-coded text width did before.
+const ROW_INSET: f32 = 6.;
+const ROW_PAD_X: f32 = 10.;
+const ROW_TILE: f32 = 32.;
+const ROW_GAP: f32 = 12.;
+const ROW_PAD_Y: f32 = 10.;
+/// Content starts inset + padding + tile + gap; the divider lines up with the
+/// title text, not with the icon (macOS settings-style list separators).
+const DIVIDER_LEFT: f32 = ROW_INSET + ROW_PAD_X + ROW_TILE + ROW_GAP;
+const DIVIDER_RIGHT: f32 = ROW_INSET + ROW_PAD_X;
+
 fn feed(s: &Snapshot, filter: ActivityFilter) -> Vec<Entry<'_>> {
     let mut entries: Vec<Entry> = Vec::new();
     if filter != ActivityFilter::Agents {
@@ -272,6 +285,15 @@ impl Root {
             None => "请先添加机器，然后在其上安装 Runner。".into(),
         };
         let mcp = mcp_add_command();
+        // Inset separators line up with the title text (not the tile) and stay
+        // outside the rounded hover surface of each row.
+        let divider = || {
+            div()
+                .ml(px(DIVIDER_LEFT))
+                .mr(px(DIVIDER_RIGHT))
+                .h(px(1.))
+                .bg(theme.border_variant)
+        };
 
         div()
             .id("activity-welcome")
@@ -294,13 +316,26 @@ impl Root {
                 card(theme)
                     .mt(px(28.))
                     .w(px(width))
+                    // 6px around all four sides: hover surfaces never touch the
+                    // card border, and content keeps a 16px gutter everywhere.
+                    .py(px(ROW_INSET))
                     .overflow_hidden()
-                    .child(start_row(theme, "start-install", "box", kit::tiles::OVERVIEW, "安装 Runner", install_detail, "chevron-right", width).on_click(
-                        cx.listener(move |this, _, window, cx| match &target {
+                    .child(
+                        start_row(
+                            theme,
+                            "start-install",
+                            "box",
+                            kit::tiles::OVERVIEW,
+                            "安装 Runner",
+                            install_detail,
+                            "chevron-right",
+                        )
+                        .on_click(cx.listener(move |this, _, window, cx| match &target {
                             Some((id, _)) => this.show_install_dialog(id, window, cx),
                             None => this.show_add_machine(window, cx),
-                        }),
-                    ))
+                        })),
+                    )
+                    .child(divider())
                     .child(
                         start_row(
                             theme,
@@ -310,12 +345,12 @@ impl Root {
                             "创建智能体工作区",
                             "为智能体提供持久工作环境，可位于宿主机或 Docker 中。".into(),
                             "chevron-right",
-                            width,
                         )
-                        .border_t_1()
-                        .border_color(theme.border_variant)
-                        .on_click(cx.listener(|this, _, window, cx| this.show_new_workspace(None, window, cx))),
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.show_new_workspace(None, window, cx)
+                        })),
                     )
+                    .child(divider())
                     .child(
                         start_row(
                             theme,
@@ -325,10 +360,7 @@ impl Root {
                             "连接智能体",
                             "复制通过 MCP 将 KStudio 添加到 Claude Code 的命令。".into(),
                             "copy",
-                            width,
                         )
-                        .border_t_1()
-                        .border_color(theme.border_variant)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(mcp.clone()));
                             this.notify_user("已复制 Claude Code 命令", false, cx);
@@ -755,7 +787,12 @@ fn log_line(theme: &Theme, line: &str) -> AnyElement {
 }
 
 /// A row on the first-run card: tile, title, one line of detail, trailing icon.
-#[allow(clippy::too_many_arguments)]
+///
+/// The highlight is an inset rounded surface (not a full-bleed band): the row
+/// keeps a symmetric 16px content gutter on both sides, and the text column
+/// flexes instead of claiming a hard-coded width. That is what used to push the
+/// trailing icon into the right border on hover and make the gutter look
+/// smaller on the right than on the left.
 fn start_row(
     theme: &Theme,
     id: &'static str,
@@ -764,26 +801,26 @@ fn start_row(
     title: &'static str,
     detail: String,
     trailing: &'static str,
-    width: f32,
 ) -> gpui::Stateful<gpui::Div> {
-    // Card width minus padding, tile, gaps and the trailing icon; the detail wraps within it.
-    let text_w = (width - 28. - 32. - 24. - 16.).max(80.);
     div()
         .id(id)
         .flex()
         .items_center()
-        .gap(px(12.))
-        .px(px(14.))
-        .py(px(12.))
+        .gap(px(ROW_GAP))
+        .mx(px(ROW_INSET))
+        .px(px(ROW_PAD_X))
+        .py(px(ROW_PAD_Y))
+        .rounded(kit::corner(8.))
         .cursor_pointer()
         .hover(|st| st.bg(theme.ghost_hover))
-        .child(kit::tile(icon_name, colors.0, colors.1, 32.))
+        .child(kit::tile(icon_name, colors.0, colors.1, ROW_TILE))
         .child(
             div()
+                .flex_1()
+                .min_w(px(0.))
                 .flex()
                 .flex_col()
                 .gap(px(2.))
-                .w(px(text_w))
                 .child(
                     div()
                         .text_size(px(13.))
@@ -793,14 +830,17 @@ fn start_row(
                 )
                 .child(
                     div()
-                        .w(px(text_w))
+                        .min_w(px(0.))
                         .text_size(px(12.))
                         .text_color(theme.text_muted)
                         .child(detail),
                 ),
         )
-        .child(div().flex_1())
-        .child(icon(trailing, 14., theme.text_placeholder))
+        .child(
+            div()
+                .flex_none()
+                .child(icon(trailing, 14., theme.text_placeholder)),
+        )
 }
 
 /// The filter matched nothing (but there is other activity).
@@ -883,4 +923,27 @@ pub(super) fn progress_bar(theme: &Theme, p: &crate::fleet::model::OpProgress) -
         _ => 0.,
     };
     kit::meter(theme, fraction, theme.accent)
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+
+    /// A previous version hard-coded the text column as `width - 100`, which
+    /// ate the flex spacer and pushed the trailing icon into the right border:
+    /// on hover the right gutter looked smaller than the left. Keep the grid
+    /// numbers as one contract so that drift is caught.
+    #[test]
+    fn first_run_rows_keep_a_symmetric_gutter() {
+        assert_eq!(ROW_INSET + ROW_PAD_X, 16., "16px content gutter");
+        assert_eq!(DIVIDER_RIGHT, ROW_INSET + ROW_PAD_X);
+        assert_eq!(
+            DIVIDER_LEFT,
+            ROW_INSET + ROW_PAD_X + ROW_TILE + ROW_GAP,
+            "separator starts at the title, not at the icon"
+        );
+        // inset + padding (both sides), tile, two gaps and the trailing icon
+        let fixed = 2. * (ROW_INSET + ROW_PAD_X) + ROW_TILE + 2. * ROW_GAP + 14.;
+        assert!(480. - fixed > 200., "the text column has room to flex");
+    }
 }

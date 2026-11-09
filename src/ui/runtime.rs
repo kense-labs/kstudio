@@ -308,6 +308,9 @@ pub struct RuntimeUi {
     pub selected_build: Option<usize>,
     pub build_detail_tab: BuildDetailTab,
     pub build_steps_expanded: bool,
+    /// Show a labelled demo history while there are no real builds. Never
+    /// mixed into `builds`; the first real build takes over automatically.
+    pub build_demo: bool,
     pub notice: Option<String>,
     /// Per-table sort (column index, descending) and "show all rows" state.
     pub table_sort: HashMap<&'static str, (usize, bool)>,
@@ -365,6 +368,7 @@ impl Default for RuntimeUi {
             selected_build: None,
             build_detail_tab: BuildDetailTab::default(),
             build_steps_expanded: false,
+            build_demo: true,
             notice: None,
             table_sort: HashMap::new(),
             table_show_all: HashSet::new(),
@@ -3940,6 +3944,21 @@ impl Root {
         )
     }
 
+    /// A labelled demo history stands in until the first real build, so the
+    /// master/detail page is never an unreviewable empty screen. Demo records
+    /// are never appended to `runtime.builds`.
+    fn showing_build_demo(&self) -> bool {
+        self.runtime.build_demo && self.runtime.builds.is_empty()
+    }
+
+    fn visible_builds(&self) -> Vec<kbox::BuildRecord> {
+        if self.showing_build_demo() {
+            kbox::demo_builds()
+        } else {
+            self.runtime.builds.clone()
+        }
+    }
+
     /// The deep-linked / full-window build detail uses the same pane as the
     /// Builds page, so the two never drift apart.
     fn build_detail_card(&mut self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
@@ -3949,15 +3968,16 @@ impl Root {
             Route::RuntimeDetail(RuntimeDetail::Build(id)) => Some(id.clone()),
             _ => None,
         };
+        let builds = self.visible_builds();
         if let Some(id) = deep_id {
-            if let Some(index) = self.runtime.builds.iter().position(|b| b.id == id) {
+            if let Some(index) = builds.iter().position(|b| b.id == id) {
                 self.runtime.selected_build = Some(index);
             }
         }
         let Some(build) = self
             .runtime
             .selected_build
-            .and_then(|i| self.runtime.builds.get(i))
+            .and_then(|i| builds.get(i))
             .cloned()
         else {
             return kit::empty_state(theme, "hammer", "找不到这条构建记录").into_any_element();
@@ -3976,7 +3996,13 @@ impl Root {
             RuntimePage::Snapshots => format!("{} snapshots", d.snapshots.len()),
             RuntimePage::Pool => format!("{} pools", d.pool.len()),
             RuntimePage::Compose => format!("{} projects", d.compose.len()),
-            RuntimePage::Builds => format!("{} builds", self.runtime.builds.len()),
+            RuntimePage::Builds => {
+                if self.showing_build_demo() {
+                    format!("{} builds · 示例数据", kbox::DEMO_BUILD_COUNT)
+                } else {
+                    format!("{} builds", self.runtime.builds.len())
+                }
+            }
             RuntimePage::Activity => format!("{} samples", self.runtime.samples.len()),
             RuntimePage::Events => format!("{} events", self.runtime.events.len()),
             RuntimePage::System => format!("Kbox {}", d.version),
@@ -3987,13 +4013,21 @@ impl Root {
     /// The full master/detail view lives there; this card only shows where the
     /// builds started from 镜像 went.
     fn builds_teaser_card(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let builds = &self.runtime.builds;
+        let builds = self.visible_builds();
+        let demo = self.showing_build_demo();
         let mut body = card(theme).p(px(14.)).flex().flex_col().gap(px(8.)).child(
             div()
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .child(section_title(theme, "最近构建", Some(builds.len())).flex_1())
+                .child(
+                    section_title(
+                        theme,
+                        if demo { "最近构建 · 示例" } else { "最近构建" },
+                        Some(builds.len()),
+                    )
+                    .flex_1(),
+                )
                 .child(
                     Button::new("images-builds-link", "查看全部")
                         .style(ButtonStyle::Ghost)
@@ -4026,8 +4060,8 @@ impl Root {
                             7.,
                         ))
                         .child(
-                            div().flex_1().min_w(px(0.)).truncate().child(
-                                text(SharedString::from(build.name.clone()))
+                            div().flex_1().min_w(px(0.)).child(
+                                text(SharedString::from(kit::clip(&build.name, 42)))
                                     .text_size(px(arc::TEXT_SM))
                                     .text_color(theme.text),
                             ),
@@ -4058,12 +4092,18 @@ impl Root {
         body.into_any_element()
     }
 
-    /// OrbStack-style build history: the list on the left and the selected
-    /// build's steps on the right, on one page. kbox has no build-history
-    /// query, so this is the log of builds started from the app.
+    /// OrbStack-style build history: a scrollable list on the left and the
+    /// selected build's steps on the right, in one fixed-height two-pane view.
+    /// kbox has no build-history query, so real records are builds started from
+    /// the app; until then a labelled demo set makes the UX reviewable.
     fn builds_page(&mut self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let builds = self.runtime.builds.clone();
-        let selected = self.runtime.selected_build;
+        let builds = self.visible_builds();
+        let demo = self.showing_build_demo();
+        // Open on the newest build so the detail pane is never blank.
+        let selected = self
+            .runtime
+            .selected_build
+            .or_else(|| (!builds.is_empty()).then_some(builds.len() - 1));
         let needle = self.runtime.query.trim().to_lowercase();
         let visible: Vec<(usize, &kbox::BuildRecord)> = builds
             .iter()
@@ -4077,31 +4117,68 @@ impl Root {
             })
             .collect();
 
-        let mut list = card(theme)
+        let mut header = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(section_title(theme, "构建历史", Some(visible.len())).flex_1());
+        if demo {
+            header = header.child(kit::pill("示例", theme.warning)).child(
+                Button::new("build-demo-clear", "清除")
+                    .style(ButtonStyle::Ghost)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.runtime.build_demo = false;
+                        this.runtime.selected_build = None;
+                        this.runtime.build_detail_tab = BuildDetailTab::AllSteps;
+                        cx.notify();
+                    })),
+            );
+        }
+
+        let list = card(theme)
             .w(px(300.))
             .flex_none()
+            .h_full()
             .p(px(10.))
             .flex()
             .flex_col()
             .gap(px(2.))
-            .child(section_title(theme, "构建历史", Some(visible.len())));
-        if visible.is_empty() {
-            list = list.child(kit::empty_state(
-                theme,
-                "hammer",
-                if builds.is_empty() {
-                    "暂无构建记录"
-                } else {
-                    "没有匹配的构建"
-                },
-            ));
+            .child(header);
+
+        let list = if visible.is_empty() {
+            let mut body = div()
+                .flex_1()
+                .min_h(px(0.))
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(kit::empty_state(
+                    theme,
+                    "hammer",
+                    if builds.is_empty() {
+                        "暂无构建记录"
+                    } else {
+                        "没有匹配的构建"
+                    },
+                ));
             if builds.is_empty() {
-                list = list.child(
-                    text("在镜像页点「构建」发起一次 kbox build")
-                        .text_size(px(arc::TEXT_XS))
-                        .text_color(theme.text_placeholder),
-                );
+                body = body
+                    .child(
+                        text("在镜像页点「构建」发起一次 kbox build")
+                            .text_size(px(arc::TEXT_XS))
+                            .text_color(theme.text_placeholder),
+                    )
+                    .child(
+                        Button::new("build-demo-load", "载入示例数据")
+                            .style(ButtonStyle::Outlined)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.runtime.build_demo = true;
+                                this.runtime.selected_build = None;
+                                cx.notify();
+                            })),
+                    );
             }
+            list.child(body)
         } else {
             let rows: Vec<AnyElement> = visible
                 .into_iter()
@@ -4111,56 +4188,53 @@ impl Root {
                     div()
                         .id(SharedString::from(format!("build-row-{index}")))
                         .flex()
-                        .items_start()
+                        .items_center()
                         .gap(px(8.))
-                        .py(px(7.))
+                        .py(px(5.))
                         .px(px(8.))
                         .rounded(kit::corner(6.))
                         .cursor_pointer()
                         .border_b_1()
                         .border_color(theme.border_variant)
-                        .when(is_selected, |d| d.bg(theme.element_selected))
+                        .when(is_selected, |d| d.bg(theme.accent.opacity(0.12)))
                         .when(!is_selected, |d| d.hover(|st| st.bg(theme.ghost_hover)))
-                        .child(div().mt(px(4.)).child(kit::dot(
+                        .child(kit::dot(
                             if build.is_ok() {
                                 theme.success
                             } else {
                                 theme.error
                             },
                             7.,
-                        )))
+                        ))
                         .child(
                             div()
                                 .flex_1()
                                 .min_w(px(0.))
                                 .flex()
                                 .flex_col()
-                                .gap(px(2.))
+                                .gap(px(1.))
+                                // GPUI's truncate() on a nested flex child
+                                // collapses long labels to a bare ellipsis.
+                                // Cap by display width before rendering.
                                 .child(
-                                    div().min_w(px(0.)).truncate().child(
-                                        text(SharedString::from(build.name.clone()))
-                                            .text_size(px(arc::TEXT_SM))
-                                            .text_color(theme.text),
-                                    ),
+                                    text(SharedString::from(kit::clip(&build.name, 34)))
+                                        .text_size(px(arc::TEXT_SM))
+                                        .text_color(if is_selected {
+                                            theme.text_accent
+                                        } else {
+                                            theme.text
+                                        }),
                                 )
                                 .child(
                                     text(SharedString::from(format!(
-                                        "{} · {}",
+                                        "{} · {} · {}",
                                         build.duration(),
-                                        build.age()
+                                        build.age(),
+                                        kit::clip(&build.short_context(), 18),
                                     )))
                                     .text_size(px(arc::TEXT_XS))
                                     .text_color(theme.text_muted),
-                                )
-                                .when(!build.context.is_empty(), |d| {
-                                    d.child(
-                                        div().min_w(px(0.)).truncate().child(
-                                            text(SharedString::from(build.context.clone()))
-                                                .text_size(px(arc::TEXT_XS))
-                                                .text_color(theme.text_placeholder),
-                                        ),
-                                    )
-                                }),
+                                ),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.runtime.selected_build = Some(target);
@@ -4169,13 +4243,21 @@ impl Root {
                         .into_any_element()
                 })
                 .collect();
-            list = list.children(rows);
-        }
+            list.child(
+                div()
+                    .id("build-history-scroll")
+                    .flex_1()
+                    .min_h(px(0.))
+                    .overflow_y_scroll()
+                    .children(rows),
+            )
+        };
 
         let detail = match selected.and_then(|i| builds.get(i)) {
             Some(build) => self.build_detail_pane(theme, build, cx),
             None => card(theme)
                 .flex_1()
+                .h_full()
                 .p(px(16.))
                 .flex()
                 .items_center()
@@ -4191,6 +4273,7 @@ impl Root {
         div()
             .flex()
             .gap(px(12.))
+            .h(px(540.))
             .child(list.into_any_element())
             .child(detail)
             .into_any_element()
@@ -4222,24 +4305,40 @@ impl Root {
                 )
                 .into_any_element()
         };
-        let mut meta = div()
-            .flex()
-            .flex_wrap()
-            .gap(px(12.))
-            .items_center()
-            .child(meta_item("clock", build.duration()))
-            .child(meta_item("info", build.at.clone()))
-            .child(meta_item(
-                "layers",
-                format!("{} 步骤 · {} 缓存", build.steps.len(), build.cached_steps()),
-            ));
+        // Two short rows instead of one wrapping run of mixed long values.
+        // Every value is capped by display width so a long image tag cannot
+        // push the rest of the metadata onto an arbitrary second line.
+        let mut meta = div().flex().flex_col().gap(px(5.)).child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(px(12.))
+                .items_center()
+                .child(meta_item("clock", build.duration()))
+                .child(meta_item("info", build.at.clone()))
+                .child(meta_item(
+                    "layers",
+                    format!("{} 步骤 · {} 缓存", build.steps.len(), build.cached_steps()),
+                )),
+        );
+        let mut refs = div().flex().flex_wrap().gap(px(12.)).items_center();
         if !build.tag.is_empty() {
-            meta = meta.child(meta_item("box", build.tag.clone()));
+            refs = refs.child(meta_item("box", kit::clip(&build.tag, 40)));
         }
         if !build.context.is_empty() {
-            meta = meta.child(meta_item("folder", build.context.clone()));
+            refs = refs.child(meta_item("folder", kit::clip(&build.context, 36)));
         }
+        if !build.digest.is_empty() {
+            refs = refs.child(
+                text(SharedString::from(format!("@{}", build.digest)))
+                    .font_family(arc::mono())
+                    .text_size(px(arc::TEXT_XS))
+                    .text_color(theme.text_placeholder),
+            );
+        }
+        meta = meta.child(refs);
 
+        let internal_steps = build.steps.iter().filter(|s| s.internal).count();
         let mut tabs = div().flex().items_center().gap(px(6.));
         for (kind, label) in BuildDetailTab::ALL {
             let k = *kind;
@@ -4248,8 +4347,14 @@ impl Root {
                 BuildDetailTab::InternalSteps => "build-tab-internal",
                 BuildDetailTab::RawOutput => "build-tab-raw",
             };
+            // OrbStack puts the step count on the tab itself.
+            let label = match k {
+                BuildDetailTab::AllSteps => format!("{label} ({})", build.steps.len()),
+                BuildDetailTab::InternalSteps => format!("{label} ({internal_steps})"),
+                BuildDetailTab::RawOutput => (*label).to_string(),
+            };
             tabs = tabs.child(
-                Button::new(id, *label)
+                Button::new(id, label)
                     .style(if k == tab {
                         ButtonStyle::Primary
                     } else {
@@ -4278,11 +4383,10 @@ impl Root {
         let body: AnyElement = match tab {
             BuildDetailTab::RawOutput => log_block(theme, &build.log, "无输出", CodeKind::Log),
             _ => {
-                let steps: Vec<(usize, &kbox::BuildStep)> = build
+                let steps: Vec<&kbox::BuildStep> = build
                     .steps
                     .iter()
-                    .enumerate()
-                    .filter(|(_, s)| tab == BuildDetailTab::AllSteps || s.internal)
+                    .filter(|s| tab == BuildDetailTab::AllSteps || s.internal)
                     .collect();
                 if steps.is_empty() {
                     div()
@@ -4311,13 +4415,35 @@ impl Root {
                 } else {
                     let rows: Vec<AnyElement> = steps
                         .into_iter()
-                        .map(|(index, step)| {
+                        .map(|step| {
+                            // A blank stage (e.g. "exporting to image") gets no
+                            // bracketed number: mixing [3/4] and [7] reads like
+                            // two different numbering schemes.
                             let label = if step.label.is_empty() {
-                                (index + 1).to_string()
+                                String::new()
                             } else {
-                                step.label.clone()
+                                format!("[{}]", step.label)
                             };
                             let is_export = step.command.to_lowercase().contains("exporting");
+                            // Truncate before rendering: GPUI's truncate() on a
+                            // nested text child collapses to a bare ellipsis.
+                            // This also makes 展开全部 actually reveal something.
+                            let command = if expanded {
+                                step.command.clone()
+                            } else {
+                                kit::clip(&step.command, 66)
+                            };
+                            // A cached step has no duration: showing both
+                            // "cached" and "—" is just noise.
+                            let duration = if step.duration.is_empty() {
+                                if step.cached {
+                                    String::new()
+                                } else {
+                                    "—".to_string()
+                                }
+                            } else {
+                                step.duration.clone()
+                            };
                             let line = div()
                                 .flex()
                                 .items_center()
@@ -4326,8 +4452,20 @@ impl Root {
                                 .border_b_1()
                                 .border_color(theme.border_variant)
                                 .child(
-                                    div().flex_none().w(px(46.)).child(
-                                        text(SharedString::from(format!("[{label}]")))
+                                    div().flex_none().w(px(10.)).child(kit::dot(
+                                        if step.failed {
+                                            theme.error
+                                        } else {
+                                            theme.success
+                                        },
+                                        6.,
+                                    )),
+                                )
+                                .child(
+                                    // Wide enough for [internal] to stay on one
+                                    // line instead of breaking into [inter nal].
+                                    div().flex_none().w(px(76.)).child(
+                                        text(SharedString::from(label))
                                             .font_family(arc::mono())
                                             .text_size(px(arc::TEXT_XS))
                                             .text_color(theme.text_placeholder),
@@ -4337,9 +4475,8 @@ impl Root {
                                     div()
                                         .flex_1()
                                         .min_w(px(0.))
-                                        .when(!expanded, |d| d.truncate())
                                         .child(
-                                            text(SharedString::from(step.command.clone()))
+                                            text(SharedString::from(command))
                                                 .font_family(arc::mono())
                                                 .text_size(px(arc::TEXT_XS))
                                                 .text_color(theme.text),
@@ -4353,13 +4490,11 @@ impl Root {
                                     )
                                 })
                                 .child(
-                                    text(SharedString::from(if step.duration.is_empty() {
-                                        "—".to_string()
-                                    } else {
-                                        step.duration.clone()
-                                    }))
-                                    .text_size(px(arc::TEXT_XS))
-                                    .text_color(theme.text_muted),
+                                    div().flex_none().w(px(52.)).flex().justify_end().child(
+                                        text(SharedString::from(duration))
+                                            .text_size(px(arc::TEXT_XS))
+                                            .text_color(theme.text_muted),
+                                    ),
                                 );
                             if is_export {
                                 div()
@@ -4368,11 +4503,23 @@ impl Root {
                                     .child(line)
                                     .child(
                                         div()
-                                            .ml(px(54.))
+                                            .ml(px(102.))
+                                            .mt(px(2.))
+                                            .mb(px(4.))
                                             .w(px(120.))
-                                            .h(px(2.))
+                                            .h(px(4.))
                                             .rounded_full()
-                                            .bg(theme.accent),
+                                            .bg(theme.border_variant)
+                                            // A track + fill reads as a progress
+                                            // bar; a bare solid line reads as an
+                                            // underline.
+                                            .child(
+                                                div()
+                                                    .w(px(104.))
+                                                    .h(px(4.))
+                                                    .rounded_full()
+                                                    .bg(theme.accent),
+                                            ),
                                     )
                                     .into_any_element()
                             } else {
@@ -4398,12 +4545,29 @@ impl Root {
                     .items_start()
                     .gap(px(10.))
                     .child(
-                        div().flex_1().min_w(px(0.)).child(
-                            text(SharedString::from(build.name.clone()))
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.))
+                            // A short repository name is the title; the full
+                            // build root is secondary context, never a
+                            // two-line 100-character headline.
+                            .child(
+                                text(SharedString::from(kit::clip(
+                                    &build.display_name(),
+                                    46,
+                                )))
                                 .text_size(px(arc::TEXT_BASE))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(theme.text),
-                        ),
+                            )
+                            .child(
+                                text(SharedString::from(kit::clip(&build.name, 88)))
+                                    .text_size(px(arc::TEXT_XS))
+                                    .text_color(theme.text_placeholder),
+                            ),
                     )
                     .child(kit::pill(
                         if ok { "已完成" } else { "失败" },
@@ -4423,11 +4587,23 @@ impl Root {
                     ),
             )
             .child(meta)
-            .child(code_line(
-                theme,
-                &kbox::display_command(&build.argv),
-                CodeKind::Command,
-            ))
+            .child(
+                // A command is a bounded code block, not coloured text floating
+                // on the card: give it a surface so wrapped lines stay grouped.
+                div()
+                    .w_full()
+                    .min_w(px(0.))
+                    .p(px(8.))
+                    .rounded(kit::corner(6.))
+                    .border_1()
+                    .border_color(theme.border_variant)
+                    .bg(theme.element)
+                    .child(code_line(
+                        theme,
+                        &kbox::display_command(&build.argv),
+                        CodeKind::Command,
+                    )),
+            )
             .child(tabs)
             .child(body)
             .into_any_element()
@@ -4567,6 +4743,7 @@ impl Root {
             steps,
             tag,
             context,
+            digest: kbox::build_digest(output),
         });
         // Keep the newest build selected so the detail pane is never blank.
         self.runtime.selected_build = Some(self.runtime.builds.len() - 1);

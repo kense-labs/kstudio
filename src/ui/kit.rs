@@ -449,6 +449,31 @@ pub fn runner_glyph(theme: &Theme, state: &str, size: f32) -> Div {
     }
 }
 
+/// GPUI's `truncate()` collapses long text nested inside a flex child down to
+/// a bare ellipsis (the container resolves to zero width), so cap labels by
+/// display width *before* handing them to the renderer. CJK glyphs count as
+/// two units and a trailing `…` marks a clipped value; full values stay
+/// available in the raw-output tab and in the detail pane's secondary line.
+pub fn clip(text: &str, units: usize) -> String {
+    let width = |c: char| if c.is_ascii() { 1 } else { 2 };
+    if text.chars().map(width).sum::<usize>() <= units {
+        return text.to_string();
+    }
+    let budget = units.saturating_sub(1);
+    let mut out = String::new();
+    let mut used = 0;
+    for c in text.chars() {
+        let w = width(c);
+        if used + w > budget {
+            break;
+        }
+        out.push(c);
+        used += w;
+    }
+    out.push('…');
+    out
+}
+
 /// Small status chips carry dynamic text (machine names, states, labels), so
 /// they all share one width cap and ellipsis instead of stretching their row.
 pub fn chip_text(text: impl Into<SharedString>) -> Div {
@@ -1259,5 +1284,31 @@ mod registry_tests {
                 "{path} 没有登记到 assets.rs 的 icons! 清单"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod text_tests {
+    use super::clip;
+
+    #[test]
+    fn clip_keeps_short_values_untouched() {
+        assert_eq!(clip("alpine:3.20", 34), "alpine:3.20");
+    }
+
+    #[test]
+    fn clip_preserves_the_discriminating_prefix() {
+        let long = "workspace/kmp/staged/aster-sec-smoke-88864-1793177361/v0.1-agent";
+        let out = clip(long, 34);
+        assert!(out.ends_with('…'));
+        assert!(out.starts_with("workspace/kmp/staged/aster-sec"));
+        assert!(out.chars().count() < long.chars().count());
+    }
+
+    #[test]
+    fn clip_counts_cjk_as_two_units() {
+        let out = clip("构建历史一二三四五六七八九十", 12);
+        assert!(out.ends_with('…'));
+        assert!(out.chars().count() <= 7);
     }
 }
