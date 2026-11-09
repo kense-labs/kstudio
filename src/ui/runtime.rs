@@ -35,13 +35,12 @@ pub enum RailContainer {
     Runtime,
 }
 
-/// The sidebar pages of the runtime container. Compose, Pool, Snapshots and
-/// Builds are hidden variants reachable by deep link: Compose/Pool/Snapshots
-/// are sections of the 容器 page and Builds is a section of the 镜像 page.
-/// Activity, Events and System form the 运维 group and are real sidebar
-/// destinations again -- stats charts, the event stream, kbox info and disk
-/// usage are collected on every poll and must be discoverable, not deep-link only.
-/// Runtime settings also live behind the gear button in the window title bar.
+/// The sidebar pages of the runtime container. Compose, Pool and Snapshots
+/// are hidden variants reachable by deep link: they are sections of the
+/// 容器 page. Builds is its own sidebar page -- an OrbStack-style history of
+/// builds started from the app (kbox has no build-history query), with the
+/// step list beside it. Activity, Events and System form the 运维 group.
+/// Runtime settings live behind the gear button in the window title bar.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum RuntimePage {
     #[default]
@@ -82,8 +81,9 @@ impl RuntimePage {
         // page; the variant stays for deep links and dialog ownership.
         RuntimePage::Network,
         RuntimePage::Volume,
-        // Builds is a section of the 镜像 page now (KStudio's own recent-build
-        // log, not kbox state); the variant stays for deep links and dialogs.
+        // KStudio's own recent-build log (kbox has no build-history query),
+        // shown as a history list on the left and the steps on the right.
+        RuntimePage::Builds,
         // 运维 is back in the sidebar: these pages render data that was
         // otherwise collected but invisible (stats charts, events, info, df).
         RuntimePage::Activity,
@@ -120,12 +120,12 @@ impl RuntimePage {
             RuntimePage::Activity => "activity",
             RuntimePage::Events => "scroll-text",
             RuntimePage::System => "settings",
+            RuntimePage::Builds => "hammer",
             // Hidden variants stay unique too, so a promoted page never
             // collides with a visible one.
             RuntimePage::Compose => "workflow",
             RuntimePage::Pool => "zap",
             RuntimePage::Snapshots => "clock",
-            RuntimePage::Builds => "cpu",
         }
     }
 
@@ -139,8 +139,8 @@ impl RuntimePage {
             RuntimePage::Images
             | RuntimePage::Snapshots
             | RuntimePage::Network
-            | RuntimePage::Volume => "资源",
-            RuntimePage::Builds => "资源",
+            | RuntimePage::Volume
+            | RuntimePage::Builds => "资源",
             RuntimePage::Activity | RuntimePage::Events | RuntimePage::System => "运维",
         }
     }
@@ -157,6 +157,24 @@ pub enum RuntimeDetail {
     Build(String),
     Network(String),
     Volume(String),
+}
+
+/// Tabs on the build detail pane: OrbStack's "All Steps" / "Internal Steps",
+/// plus the raw builder output for logs that have no parseable steps.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum BuildDetailTab {
+    #[default]
+    AllSteps,
+    InternalSteps,
+    RawOutput,
+}
+
+impl BuildDetailTab {
+    pub const ALL: &'static [(BuildDetailTab, &'static str)] = &[
+        (BuildDetailTab::AllSteps, "所有步骤"),
+        (BuildDetailTab::InternalSteps, "内部步骤"),
+        (BuildDetailTab::RawOutput, "原始输出"),
+    ];
 }
 
 impl RuntimeDetail {
@@ -288,6 +306,8 @@ pub struct RuntimeUi {
     pub builds: Vec<kbox::BuildRecord>,
     pub samples: VecDeque<kbox::ResourceSample>,
     pub selected_build: Option<usize>,
+    pub build_detail_tab: BuildDetailTab,
+    pub build_steps_expanded: bool,
     pub notice: Option<String>,
     /// Per-table sort (column index, descending) and "show all rows" state.
     pub table_sort: HashMap<&'static str, (usize, bool)>,
@@ -343,6 +363,8 @@ impl Default for RuntimeUi {
             builds: Vec::new(),
             samples: VecDeque::new(),
             selected_build: None,
+            build_detail_tab: BuildDetailTab::default(),
+            build_steps_expanded: false,
             notice: None,
             table_sort: HashMap::new(),
             table_show_all: HashSet::new(),
@@ -1416,6 +1438,7 @@ impl Root {
         };
         let mut items: Vec<AnyElement> = Vec::new();
         let mut last_group = "";
+        let build_count = self.runtime.builds.len();
         for item in RuntimePage::ALL {
             if item.group() != last_group {
                 items.push(nav_group_label(&theme, item.group()).into_any_element());
@@ -1430,6 +1453,7 @@ impl Root {
                 RuntimePage::Pool if !data.pool.is_empty() => Some(data.pool.len()),
                 RuntimePage::Network if !data.networks.is_empty() => Some(data.networks.len()),
                 RuntimePage::Volume if !data.volumes.is_empty() => Some(data.volumes.len()),
+                RuntimePage::Builds if build_count > 0 => Some(build_count),
                 _ => None,
             };
             let page = *item;
@@ -1869,8 +1893,9 @@ impl Root {
                     .cloned()
                     .collect();
                 sections.push(self.image_table(&theme, &images, cx));
-                // Recent GUI-initiated builds belong with the images they made.
-                sections.push(self.builds_page(&theme, cx));
+                // The full master/detail history has its own page now; keep a
+                // small pointer here so a build started from 镜像 is findable.
+                sections.push(self.builds_teaser_card(&theme, cx));
             }
             RuntimePage::Snapshots => {
                 let snapshots: Vec<_> = data
@@ -3206,7 +3231,7 @@ impl Root {
             RuntimeDetail::Box(_) => self.box_detail_card(&theme, cx),
             RuntimeDetail::Image(_) => self.image_detail_card(&theme, cx),
             RuntimeDetail::Compose(_) => self.compose_services_card(&theme, cx),
-            RuntimeDetail::Build(_) => self.build_detail_card(&theme),
+            RuntimeDetail::Build(_) => self.build_detail_card(&theme, cx),
             RuntimeDetail::Network(_) | RuntimeDetail::Volume(_) => {
                 self.resource_detail_card(&theme, detail)
             }
@@ -3915,25 +3940,29 @@ impl Root {
         )
     }
 
-    fn build_detail_card(&self, theme: &Theme) -> AnyElement {
-        let Some(index) = self.runtime.selected_build else {
-            return div().into_any_element();
+    /// The deep-linked / full-window build detail uses the same pane as the
+    /// Builds page, so the two never drift apart.
+    fn build_detail_card(&mut self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        // A deep link names the build by id; pick it so the shared pane shows
+        // the right record instead of whatever the list last selected.
+        let deep_id = match &self.route {
+            Route::RuntimeDetail(RuntimeDetail::Build(id)) => Some(id.clone()),
+            _ => None,
         };
-        let Some(build) = self.runtime.builds.get(index) else {
-            return div().into_any_element();
+        if let Some(id) = deep_id {
+            if let Some(index) = self.runtime.builds.iter().position(|b| b.id == id) {
+                self.runtime.selected_build = Some(index);
+            }
+        }
+        let Some(build) = self
+            .runtime
+            .selected_build
+            .and_then(|i| self.runtime.builds.get(i))
+            .cloned()
+        else {
+            return kit::empty_state(theme, "hammer", "找不到这条构建记录").into_any_element();
         };
-        let command = kbox::display_command(&build.argv);
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(10.))
-            .child(row(theme, "ID".into(), build.id.clone()))
-            .child(row(theme, "名称".into(), build.name.clone()))
-            .child(row(theme, "状态".into(), build.status.clone()))
-            .child(row(theme, "耗时".into(), format!("{} ms", build.duration_ms)))
-            .child(code_line(theme, &command, CodeKind::Command))
-            .child(log_block(theme, &build.log, "无输出", CodeKind::Log))
-            .into_any_element()
+        self.build_detail_pane(theme, &build, cx)
     }
 
     fn page_subtitle(&self, which: RuntimePage) -> String {
@@ -3954,89 +3983,454 @@ impl Root {
         }
     }
 
-    /// OrbStack-style build history: one row per GUI-initiated `kbox build`,
-    /// grouped by outcome, with the command and step log in a detail dialog.
+    /// A small pointer from the Images page to the standalone Builds page.
+    /// The full master/detail view lives there; this card only shows where the
+    /// builds started from 镜像 went.
+    fn builds_teaser_card(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let builds = &self.runtime.builds;
+        let mut body = card(theme).p(px(14.)).flex().flex_col().gap(px(8.)).child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(section_title(theme, "最近构建", Some(builds.len())).flex_1())
+                .child(
+                    Button::new("images-builds-link", "查看全部")
+                        .style(ButtonStyle::Ghost)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.navigate(Route::Runtime(RuntimePage::Builds), window, cx)
+                        })),
+                ),
+        );
+        match builds.last() {
+            None => {
+                body = body.child(
+                    text("在上方点「构建」发起一次 kbox build")
+                        .text_size(px(arc::TEXT_XS))
+                        .text_color(theme.text_placeholder),
+                );
+            }
+            Some(build) => {
+                let id = build.id.clone();
+                body = body.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(kit::dot(
+                            if build.is_ok() {
+                                theme.success
+                            } else {
+                                theme.error
+                            },
+                            7.,
+                        ))
+                        .child(
+                            div().flex_1().min_w(px(0.)).truncate().child(
+                                text(SharedString::from(build.name.clone()))
+                                    .text_size(px(arc::TEXT_SM))
+                                    .text_color(theme.text),
+                            ),
+                        )
+                        .child(
+                            text(SharedString::from(format!(
+                                "{} · {}",
+                                build.duration(),
+                                build.age()
+                            )))
+                            .text_size(px(arc::TEXT_XS))
+                            .text_color(theme.text_muted),
+                        )
+                        .child(
+                            Button::new("images-latest-build", "详情")
+                                .style(ButtonStyle::Ghost)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.show(
+                                        Route::RuntimeDetail(RuntimeDetail::Build(id.clone())),
+                                        cx,
+                                    );
+                                    cx.notify();
+                                })),
+                        ),
+                );
+            }
+        }
+        body.into_any_element()
+    }
+
+    /// OrbStack-style build history: the list on the left and the selected
+    /// build's steps on the right, on one page. kbox has no build-history
+    /// query, so this is the log of builds started from the app.
     fn builds_page(&mut self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let builds = self.runtime.builds.clone();
         let selected = self.runtime.selected_build;
-        let mut body = card(theme)
-            .p(px(14.))
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .child(section_title(theme, "最近构建", Some(builds.len())));
-        if builds.is_empty() {
-            return body
-                .child(kit::empty_state(theme, "layers", "暂无构建记录"))
-                .child(
-                    div()
-                        .flex()
-                        .justify_center()
-                        .gap(px(8.))
-                        .child(
-                            text("kbox build -t my-app:latest .")
-                                .font_family(arc::mono())
-                                .text_size(px(arc::TEXT_XS))
-                                .text_color(theme.text_muted),
-                        ),
-                )
-                .into_any_element();
-        }
-        let rows: Vec<AnyElement> = builds
+        let needle = self.runtime.query.trim().to_lowercase();
+        let visible: Vec<(usize, &kbox::BuildRecord)> = builds
             .iter()
             .enumerate()
             .rev()
-            .map(|(index, build)| {
-                let is_selected = selected == Some(index);
-                let target = index;
-                let build_label = build.name.clone();
-                div()
-                    .id(SharedString::from(format!("build-row-{index}")))
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .py(px(7.))
-                    .px(px(6.))
-                    .rounded(kit::corner(6.))
-                    .cursor_pointer()
-                    .border_b_1()
-                    .border_color(theme.border_variant)
-                    .when(is_selected, |d| d.bg(theme.element_selected))
-                    .when(!is_selected, |d| d.hover(|st| st.bg(theme.ghost_hover)))
-                    .child(kit::dot(
-                        if build.status == "completed" { theme.success } else { theme.error },
-                        7.,
-                    ))
-                    .child(
-                        text(SharedString::from(build.name.clone()))
-                            .flex_1()
-                            .text_size(px(arc::TEXT_SM))
-                            .text_color(theme.text),
-                    )
-                    .child(
-                        text(SharedString::from(format!("{} ms", build.duration_ms)))
-                            .text_size(px(arc::TEXT_XS))
-                            .text_color(theme.text_muted),
-                    )
-                    .child(
-                        text(SharedString::from(build.at.clone()))
-                            .text_size(px(arc::TEXT_XS))
-                            .text_color(theme.text_placeholder),
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.runtime.selected_build = Some(target);
-                        this.runtime.dialog = RuntimeDialog::None;
-                        this.show(
-                            Route::RuntimeDetail(RuntimeDetail::Build(build_label.clone())),
-                            cx,
-                        );
-                        cx.notify();
-                    }))
-                    .into_any_element()
+            .filter(|(_, b)| {
+                needle.is_empty()
+                    || [&b.name, &b.tag, &b.context, &b.status]
+                        .iter()
+                        .any(|s| s.to_lowercase().contains(&needle))
             })
             .collect();
-        body = body.children(rows);
-        body.into_any_element()
+
+        let mut list = card(theme)
+            .w(px(300.))
+            .flex_none()
+            .p(px(10.))
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .child(section_title(theme, "构建历史", Some(visible.len())));
+        if visible.is_empty() {
+            list = list.child(kit::empty_state(
+                theme,
+                "hammer",
+                if builds.is_empty() {
+                    "暂无构建记录"
+                } else {
+                    "没有匹配的构建"
+                },
+            ));
+            if builds.is_empty() {
+                list = list.child(
+                    text("在镜像页点「构建」发起一次 kbox build")
+                        .text_size(px(arc::TEXT_XS))
+                        .text_color(theme.text_placeholder),
+                );
+            }
+        } else {
+            let rows: Vec<AnyElement> = visible
+                .into_iter()
+                .map(|(index, build)| {
+                    let is_selected = selected == Some(index);
+                    let target = index;
+                    div()
+                        .id(SharedString::from(format!("build-row-{index}")))
+                        .flex()
+                        .items_start()
+                        .gap(px(8.))
+                        .py(px(7.))
+                        .px(px(8.))
+                        .rounded(kit::corner(6.))
+                        .cursor_pointer()
+                        .border_b_1()
+                        .border_color(theme.border_variant)
+                        .when(is_selected, |d| d.bg(theme.element_selected))
+                        .when(!is_selected, |d| d.hover(|st| st.bg(theme.ghost_hover)))
+                        .child(div().mt(px(4.)).child(kit::dot(
+                            if build.is_ok() {
+                                theme.success
+                            } else {
+                                theme.error
+                            },
+                            7.,
+                        )))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.))
+                                .flex()
+                                .flex_col()
+                                .gap(px(2.))
+                                .child(
+                                    div().min_w(px(0.)).truncate().child(
+                                        text(SharedString::from(build.name.clone()))
+                                            .text_size(px(arc::TEXT_SM))
+                                            .text_color(theme.text),
+                                    ),
+                                )
+                                .child(
+                                    text(SharedString::from(format!(
+                                        "{} · {}",
+                                        build.duration(),
+                                        build.age()
+                                    )))
+                                    .text_size(px(arc::TEXT_XS))
+                                    .text_color(theme.text_muted),
+                                )
+                                .when(!build.context.is_empty(), |d| {
+                                    d.child(
+                                        div().min_w(px(0.)).truncate().child(
+                                            text(SharedString::from(build.context.clone()))
+                                                .text_size(px(arc::TEXT_XS))
+                                                .text_color(theme.text_placeholder),
+                                        ),
+                                    )
+                                }),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.runtime.selected_build = Some(target);
+                            cx.notify();
+                        }))
+                        .into_any_element()
+                })
+                .collect();
+            list = list.children(rows);
+        }
+
+        let detail = match selected.and_then(|i| builds.get(i)) {
+            Some(build) => self.build_detail_pane(theme, build, cx),
+            None => card(theme)
+                .flex_1()
+                .p(px(16.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(kit::empty_state(
+                    theme,
+                    "hammer",
+                    "选择左侧的一条构建查看详情",
+                ))
+                .into_any_element(),
+        };
+
+        div()
+            .flex()
+            .gap(px(12.))
+            .child(list.into_any_element())
+            .child(detail)
+            .into_any_element()
+    }
+
+    /// The right-hand pane: status, metadata, tabs and a step list. Shared
+    /// by the Builds page and the deep-linked build detail sub-page.
+    fn build_detail_pane(
+        &mut self,
+        theme: &Theme,
+        build: &kbox::BuildRecord,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let tab = self.runtime.build_detail_tab;
+        let expanded = self.runtime.build_steps_expanded;
+        let ok = build.is_ok();
+        let detail_id = build.id.clone();
+
+        let meta_item = |icon_name: &'static str, value: String| {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .child(kit::icon(icon_name, 12., theme.text_muted))
+                .child(
+                    text(SharedString::from(value))
+                        .text_size(px(arc::TEXT_XS))
+                        .text_color(theme.text_muted),
+                )
+                .into_any_element()
+        };
+        let mut meta = div()
+            .flex()
+            .flex_wrap()
+            .gap(px(12.))
+            .items_center()
+            .child(meta_item("clock", build.duration()))
+            .child(meta_item("info", build.at.clone()))
+            .child(meta_item(
+                "layers",
+                format!("{} 步骤 · {} 缓存", build.steps.len(), build.cached_steps()),
+            ));
+        if !build.tag.is_empty() {
+            meta = meta.child(meta_item("box", build.tag.clone()));
+        }
+        if !build.context.is_empty() {
+            meta = meta.child(meta_item("folder", build.context.clone()));
+        }
+
+        let mut tabs = div().flex().items_center().gap(px(6.));
+        for (kind, label) in BuildDetailTab::ALL {
+            let k = *kind;
+            let id = match k {
+                BuildDetailTab::AllSteps => "build-tab-all",
+                BuildDetailTab::InternalSteps => "build-tab-internal",
+                BuildDetailTab::RawOutput => "build-tab-raw",
+            };
+            tabs = tabs.child(
+                Button::new(id, *label)
+                    .style(if k == tab {
+                        ButtonStyle::Primary
+                    } else {
+                        ButtonStyle::Ghost
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.runtime.build_detail_tab = k;
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+            );
+        }
+        tabs = tabs.child(div().flex_1()).child(
+            Button::new(
+                "build-expand-all",
+                if expanded { "收起" } else { "展开全部" },
+            )
+            .style(ButtonStyle::Ghost)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.runtime.build_steps_expanded = !this.runtime.build_steps_expanded;
+                cx.notify();
+            }))
+            .into_any_element(),
+        );
+
+        let body: AnyElement = match tab {
+            BuildDetailTab::RawOutput => log_block(theme, &build.log, "无输出", CodeKind::Log),
+            _ => {
+                let steps: Vec<(usize, &kbox::BuildStep)> = build
+                    .steps
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, s)| tab == BuildDetailTab::AllSteps || s.internal)
+                    .collect();
+                if steps.is_empty() {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .child(kit::empty_state(
+                            theme,
+                            "scroll-text",
+                            if build.steps.is_empty() {
+                                "此构建没有可解析的步骤，请查看原始输出"
+                            } else {
+                                "没有内部步骤"
+                            },
+                        ))
+                        .child(
+                            Button::new("build-show-raw", "查看原始输出")
+                                .style(ButtonStyle::Outlined)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.runtime.build_detail_tab = BuildDetailTab::RawOutput;
+                                    cx.notify();
+                                }))
+                                .into_any_element(),
+                        )
+                        .into_any_element()
+                } else {
+                    let rows: Vec<AnyElement> = steps
+                        .into_iter()
+                        .map(|(index, step)| {
+                            let label = if step.label.is_empty() {
+                                (index + 1).to_string()
+                            } else {
+                                step.label.clone()
+                            };
+                            let is_export = step.command.to_lowercase().contains("exporting");
+                            let line = div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .py(px(6.))
+                                .border_b_1()
+                                .border_color(theme.border_variant)
+                                .child(
+                                    div().flex_none().w(px(46.)).child(
+                                        text(SharedString::from(format!("[{label}]")))
+                                            .font_family(arc::mono())
+                                            .text_size(px(arc::TEXT_XS))
+                                            .text_color(theme.text_placeholder),
+                                    ),
+                                )
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w(px(0.))
+                                        .when(!expanded, |d| d.truncate())
+                                        .child(
+                                            text(SharedString::from(step.command.clone()))
+                                                .font_family(arc::mono())
+                                                .text_size(px(arc::TEXT_XS))
+                                                .text_color(theme.text),
+                                        ),
+                                )
+                                .when(step.cached, |d| {
+                                    d.child(
+                                        text("cached")
+                                            .text_size(px(arc::TEXT_XS))
+                                            .text_color(theme.text_placeholder),
+                                    )
+                                })
+                                .child(
+                                    text(SharedString::from(if step.duration.is_empty() {
+                                        "—".to_string()
+                                    } else {
+                                        step.duration.clone()
+                                    }))
+                                    .text_size(px(arc::TEXT_XS))
+                                    .text_color(theme.text_muted),
+                                );
+                            if is_export {
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .child(line)
+                                    .child(
+                                        div()
+                                            .ml(px(54.))
+                                            .w(px(120.))
+                                            .h(px(2.))
+                                            .rounded_full()
+                                            .bg(theme.accent),
+                                    )
+                                    .into_any_element()
+                            } else {
+                                line.into_any_element()
+                            }
+                        })
+                        .collect();
+                    div().flex().flex_col().children(rows).into_any_element()
+                }
+            }
+        };
+
+        card(theme)
+            .flex_1()
+            .min_w(px(0.))
+            .p(px(14.))
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(px(10.))
+                    .child(
+                        div().flex_1().min_w(px(0.)).child(
+                            text(SharedString::from(build.name.clone()))
+                                .text_size(px(arc::TEXT_BASE))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(theme.text),
+                        ),
+                    )
+                    .child(kit::pill(
+                        if ok { "已完成" } else { "失败" },
+                        if ok { theme.success } else { theme.error },
+                    ))
+                    .child(
+                        Button::new("build-open-detail", "全窗口详情")
+                            .style(ButtonStyle::Ghost)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.show(
+                                    Route::RuntimeDetail(RuntimeDetail::Build(detail_id.clone())),
+                                    cx,
+                                );
+                                cx.notify();
+                            }))
+                            .into_any_element(),
+                    ),
+            )
+            .child(meta)
+            .child(code_line(
+                theme,
+                &kbox::display_command(&build.argv),
+                CodeKind::Command,
+            ))
+            .child(tabs)
+            .child(body)
+            .into_any_element()
     }
 
     /// Activity Monitor: CPU / memory / network / disk sampled every core tick,
@@ -4152,21 +4546,30 @@ impl Root {
     }
 
     fn record_build(&mut self, argv: &[String], ok: bool, duration_ms: u64, output: &str) {
-        let name = argv
-            .iter()
-            .skip_while(|a| a.as_str() != "-t")
-            .nth(1)
-            .cloned()
-            .unwrap_or_else(|| "build".to_string());
+        let (tag, context) = kbox::build_target(argv);
+        let name = if tag.is_empty() {
+            "build".to_string()
+        } else {
+            tag.clone()
+        };
+        let log: String = output.chars().take(16_000).collect();
+        let steps = kbox::parse_build_steps(&log);
+        let now = chrono::Local::now();
         self.runtime.builds.push(kbox::BuildRecord {
             id: format!("build-{}", self.runtime.builds.len() + 1),
             name,
             status: if ok { "completed".into() } else { "failed".into() },
             duration_ms,
-            at: chrono::Local::now().format("%H:%M:%S").to_string(),
+            at: now.format("%Y-%m-%d %H:%M:%S").to_string(),
+            started_at: now.timestamp(),
             argv: argv.to_vec(),
-            log: output.chars().take(4000).collect(),
+            log,
+            steps,
+            tag,
+            context,
         });
+        // Keep the newest build selected so the detail pane is never blank.
+        self.runtime.selected_build = Some(self.runtime.builds.len() - 1);
     }
 
     fn runtime_settings_card(&mut self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {

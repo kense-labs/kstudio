@@ -349,6 +349,7 @@ pub fn icon_colors(name: &str) -> Option<(u32, u32)> {
         | "git-pull-request"
         | "git-pull-request-draft"
         | "workflow"
+        | "hammer"
         | "list"
         | "scroll-text" => (0xffa95c, 0xea6a2a),
         "layers" => tiles::WORKSPACES,
@@ -1225,6 +1226,37 @@ mod registry_tests {
                 assets.load(&path).ok().flatten().is_some(),
                 "{} 的图标 {path} 没有登记到 assets.rs 的 icons! 清单",
                 kind.id
+            );
+        }
+    }
+
+    /// Sidebar pages and the build detail pane reference icons by name at
+    /// runtime; an SVG on disk that isn't in `icons!` renders as an empty box.
+    #[test]
+    fn every_runtime_icon_is_bundled() {
+        use gpui::AssetSource;
+        let assets = crate::ui::assets::Assets;
+        for page in crate::ui::runtime::RuntimePage::ALL {
+            let path = format!("icons/{}.svg", page.icon());
+            assert!(
+                assets.load(&path).ok().flatten().is_some(),
+                "{path} 没有登记到 assets.rs 的 icons! 清单"
+            );
+        }
+        // Used only inside the build detail pane, not by a sidebar page.
+        for name in [
+            "hammer",
+            "clock",
+            "info",
+            "layers",
+            "box",
+            "folder",
+            "scroll-text",
+        ] {
+            let path = format!("icons/{name}.svg");
+            assert!(
+                assets.load(&path).ok().flatten().is_some(),
+                "{path} 没有登记到 assets.rs 的 icons! 清单"
             );
         }
     }

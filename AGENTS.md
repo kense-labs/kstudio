@@ -232,6 +232,16 @@ The CLI equivalents are `kstudio schedule ls|add|rm|run|log`.
 - `kstudio quit` quits the running app, whose window may be closed (it keeps running with an icon in the menu bar or tray). Sessions keep running on their machines. Only when asked. Opening `kstudio` while it runs only brings its window forward.
 - External plugin UIs run in the system browser, never inside the KStudio window. The **打开外部插件…** palette command starts a `127.0.0.1`-only host (`src/plugin_host.rs`) with a fresh one-shot token. Don't try to embed a WebView (Tauri 2 / Electrobun / `wry`) in the GPUI main process; extend `plugin_host.rs` for real plugin RPC instead. `[settings.plugins]` controls it — see [External plugins](README.md#external-plugins).
 
+## Brand icons (don't improvise)
+
+KStudio's app icon is a **near-black `(18,24,30)` rounded-square badge with a white K and blue serifs**. The K is **60.4% of the badge** (`TARGET_RATIO = 0.604`, 498×514px inside the 824×824 badge); `BADGE = 824` in a 1024 canvas (100px transparent margins) is the macOS icon grid and must never change.
+
+- `scripts/make-brand-icons.py` is the single source of truth for all eight shipped variants. Never hand-edit `assets/brand/*.png`, `kstudio.icns`, `kstudio.ico` or `icon.svg`, and never change `BG` / `BADGE` / `TARGET_RATIO` to "fix" how the icon looks. Ratios `0.76` and `0.68` were tried and explicitly rejected by the user; `0.602` is the old value.
+- The KWork white-background logo is a reference for the **60.4% ratio only** — KStudio keeps its dark badge and white K. A white badge looks larger on a dark Dock because of the irradiation illusion, and a dark badge blends into the dark background; measure the badge / K bounding boxes before concluding there is a size bug.
+- `python3 scripts/check-brand-icons.py` verifies the constants, the background colour, the K ratio in every shipped raster **and** the PNG embedded in `kstudio.icns`. `scripts/bundle-macos.sh` and CI both run it before a build/merge. If it fails, the assets are stale or off-spec: fix the assets, don't relax the check.
+- macOS can show the icon from three places: `assets/brand/kstudio.icns`, `dist/KStudio.app/Contents/Resources/kstudio.icns` and the dev shim at `~/Library/Caches/kstudio/KStudio.app/Contents/Resources/kstudio.icns`. After regenerating, sync all three, repackage, restart the app and `killall Dock` — otherwise the Dock keeps showing an old icon.
+- Regenerating needs Pillow (`/usr/bin/python3 -m pip install --user Pillow`) and macOS `iconutil`; verifying needs neither.
+
 ## Don'ts
 
 - Don't edit `config.toml` or `state.json` by hand while the tools can do it.

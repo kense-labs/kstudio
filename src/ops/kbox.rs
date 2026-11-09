@@ -843,15 +843,302 @@ pub async fn compose_services(project: &str) -> Vec<ServiceRecord> {
         .collect()
 }
 
+/// One row of a build's step list. kbox has no build-history query, so the
+/// builder's own output is the only source; we keep what BuildKit-style logs
+/// print and degrade to an empty list (the UI then shows the raw output).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BuildStep {
+    /// `[2/4]` or `internal` as printed, when present.
+    pub label: String,
+    /// The instruction or description, e.g. `RUN pip install ...`.
+    pub command: String,
+    /// The builder reported this step came from cache.
+    pub cached: bool,
+    /// Duration as printed, e.g. `0.0s`.
+    pub duration: String,
+    /// OrbStack hides these behind its "Internal Steps" tab.
+    pub internal: bool,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct BuildRecord {
     pub id: String,
     pub name: String,
     pub status: String,
     pub duration_ms: u64,
+    /// Wall-clock time of the build (kept for the detail header).
     pub at: String,
+    /// Unix seconds, for the "1 week ago" label in the history list.
+    pub started_at: i64,
     pub argv: Vec<String>,
     pub log: String,
+    pub steps: Vec<BuildStep>,
+    pub tag: String,
+    pub context: String,
+}
+
+impl BuildRecord {
+    pub fn age(&self) -> String {
+        relative_time(self.started_at)
+    }
+
+    pub fn duration(&self) -> String {
+        format_duration(self.duration_ms)
+    }
+
+    pub fn cached_steps(&self) -> usize {
+        self.steps.iter().filter(|s| s.cached).count()
+    }
+
+    pub fn is_ok(&self) -> bool {
+        self.status == "completed"
+    }
+}
+
+/// `1200` -> "1.2s", `40` -> "40 ms". Build steps are usually sub-second.
+pub fn format_duration(ms: u64) -> String {
+    if ms < 1000 {
+        format!("{ms} ms")
+    } else {
+        format!("{:.1}s", ms as f64 / 1000.)
+    }
+}
+
+/// A short age in Chinese, like the rest of the runtime UI.
+pub fn relative_time(at: i64) -> String {
+    if at <= 0 {
+        return String::new();
+    }
+    let seconds = chrono::Utc::now().timestamp().saturating_sub(at).max(0);
+    match seconds {
+        0..=59 => "刚刚".into(),
+        60..=3599 => format!("{} 分钟前", seconds / 60),
+        3600..=86_399 => format!("{} 小时前", seconds / 3600),
+        86_400..=604_799 => format!("{} 天前", seconds / 86_400),
+        604_800..=2_591_999 => format!("{} 周前", seconds / 604_800),
+        2_592_000..=31_535_999 => format!("{} 个月前", seconds / 2_592_000),
+        _ => format!("{} 年前", seconds / 31_536_000),
+    }
+}
+
+/// The `-t` tag and the build context from `kbox build -t tag path`.
+pub fn build_target(argv: &[String]) -> (String, String) {
+    let (mut tag, mut context) = (String::new(), String::new());
+    let mut i = 0;
+    while i < argv.len() {
+        match argv[i].as_str() {
+            "-t" | "--tag" => {
+                if let Some(v) = argv.get(i + 1) {
+                    tag = v.clone();
+                }
+                i += 2;
+            }
+            "-f" | "--file" => i += 2,
+            a if a.starts_with('-') => i += 1,
+            a => {
+                if a != "build" && context.is_empty() {
+                    context = a.to_string();
+                }
+                i += 1;
+            }
+        }
+    }
+    (tag, context)
+}
+
+const BUILD_INSTRUCTIONS: &[&str] = &[
+    "ADD",
+    "ARG",
+    "CMD",
+    "COPY",
+    "ENTRYPOINT",
+    "ENV",
+    "EXPOSE",
+    "FROM",
+    "HEALTHCHECK",
+    "LABEL",
+    "ONBUILD",
+    "RUN",
+    "SHELL",
+    "STOPSIGNAL",
+    "USER",
+    "VOLUME",
+    "WORKDIR",
+];
+
+const INTERNAL_MARKERS: &[&str] = &[
+    "exporting to image",
+    "naming to",
+    "writing image",
+    "load build definition",
+    "load .dockerignore",
+    "load metadata for",
+    "resolve image config",
+    "importing cache manifest",
+];
+
+/// Drops BuildKit's `#7 ` prefix from a progress line.
+fn strip_build_number(line: &str) -> &str {
+    let t = line.trim();
+    let Some(rest) = t.strip_prefix('#') else {
+        return t;
+    };
+    rest.trim_start_matches(|c: char| c.is_ascii_digit())
+        .trim_start()
+}
+
+/// `[2/4] RUN ...` -> ("2/4", "RUN ..."); otherwise ("", line).
+fn split_stage(line: &str) -> (String, &str) {
+    let t = line.trim();
+    if let Some(rest) = t.strip_prefix('[') {
+        if let Some(end) = rest.find(']') {
+            return (rest[..end].to_string(), rest[end + 1..].trim());
+        }
+    }
+    (String::new(), t)
+}
+
+/// "DONE 0.1s" / "exporting layers 0.1s done" -> "0.1s".
+fn step_duration(line: &str) -> Option<String> {
+    line.split_whitespace().find_map(|word| {
+        let w = word.trim_matches(|c: char| c == ',' || c == ';');
+        let digits = w.strip_suffix('s')?;
+        digits.parse::<f32>().ok().map(|_| w.to_string())
+    })
+}
+
+/// Pulls a step list out of a builder's log. Tolerant by design: BuildKit
+/// `#N [stage M/K] RUN ...`, plain Dockerfile instructions, `CACHED` and
+/// `DONE 0.0s` markers all work; anything else yields fewer steps and the UI
+/// falls back to the raw output tab.
+pub fn parse_build_steps(log: &str) -> Vec<BuildStep> {
+    let mut steps: Vec<BuildStep> = Vec::new();
+    for raw in log.replace('\r', "\n").lines() {
+        let line = strip_build_number(raw.trim());
+        if line.is_empty() {
+            continue;
+        }
+        let lower = line.to_ascii_lowercase();
+        if lower == "cached" || lower.ends_with(" cached") {
+            if let Some(last) = steps.last_mut() {
+                last.cached = true;
+            }
+            continue;
+        }
+        if lower.starts_with("done") || lower.ends_with("done") || lower.contains("exporting") {
+            if let Some(duration) = step_duration(line) {
+                if let Some(last) = steps.last_mut() {
+                    if last.duration.is_empty() {
+                        last.duration = duration;
+                    }
+                }
+                continue;
+            }
+        }
+        let (stage, command) = split_stage(line);
+        let head = command
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .to_ascii_uppercase();
+        let instruction = BUILD_INSTRUCTIONS.contains(&head.as_str());
+        let internal_stage = stage.contains("internal");
+        let internal_marker = INTERNAL_MARKERS.iter().any(|m| lower.contains(m));
+        if !(instruction || internal_stage || internal_marker) {
+            continue;
+        }
+        steps.push(BuildStep {
+            label: stage,
+            command: command.to_string(),
+            cached: false,
+            duration: String::new(),
+            internal: internal_stage || internal_marker || head == "FROM",
+        });
+    }
+    steps
+}
+
+#[cfg(test)]
+mod build_tests {
+    use super::*;
+
+    #[test]
+    fn parses_buildkit_steps_with_cache_and_duration() {
+        let log = "\
+#1 [internal] load build definition from Dockerfile
+#1 DONE 0.0s
+#4 [1/4] FROM docker.io/library/python:3.11-slim@sha256:abc
+#4 CACHED
+#5 [2/4] RUN pip install --no-cache-dir --quiet pytest==8.4.1 jsonschema==23.0 || true
+#5 CACHED
+#6 [3/4] WORKDIR /workdir
+#6 CACHED
+#7 exporting to image
+#7 exporting layers 0.1s done
+#7 DONE 0.1s";
+        let steps = parse_build_steps(log);
+        let run = steps
+            .iter()
+            .find(|s| s.command.starts_with("RUN pip"))
+            .expect("RUN step");
+        assert_eq!(run.label, "2/4");
+        assert!(run.cached);
+        assert!(!run.internal);
+        let export = steps
+            .iter()
+            .find(|s| s.command.contains("exporting to image"))
+            .expect("export step");
+        assert!(export.internal);
+        assert_eq!(export.duration, "0.1s");
+        assert!(
+            steps
+                .iter()
+                .find(|s| s.command.starts_with("FROM"))
+                .expect("FROM step")
+                .internal
+        );
+    }
+
+    #[test]
+    fn parses_plain_dockerfile_instructions() {
+        let steps =
+            parse_build_steps("FROM alpine:3\nRUN echo hi\nCOPY . /app\nexporting to image\n");
+        assert_eq!(steps.len(), 4);
+        assert_eq!(steps[1].command, "RUN echo hi");
+        assert!(steps[3].internal);
+    }
+
+    #[test]
+    fn unknown_logs_produce_no_steps() {
+        assert!(parse_build_steps("kbox: image built successfully\nno step data").is_empty());
+    }
+
+    #[test]
+    fn build_target_reads_tag_and_context() {
+        let argv = vec![
+            "build".into(),
+            "-t".into(),
+            "my-app:latest".into(),
+            ".".into(),
+        ];
+        assert_eq!(build_target(&argv), ("my-app:latest".into(), ".".into()));
+    }
+
+    #[test]
+    fn relative_time_scales() {
+        let now = chrono::Utc::now().timestamp();
+        assert_eq!(relative_time(now), "刚刚");
+        assert_eq!(relative_time(now - 90), "1 分钟前");
+        assert_eq!(relative_time(now - 8 * 86_400), "1 周前");
+        assert_eq!(relative_time(0), "");
+    }
+
+    #[test]
+    fn duration_is_human() {
+        assert_eq!(format_duration(0), "0 ms");
+        assert_eq!(format_duration(400), "400 ms");
+        assert_eq!(format_duration(1200), "1.2s");
+    }
 }
 
 /// One Activity Monitor sample. CPU is a percentage, memory/disk MB, network KB/s.

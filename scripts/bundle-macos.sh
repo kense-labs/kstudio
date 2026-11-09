@@ -13,6 +13,12 @@
 set -eu
 
 cd "$(dirname "$0")/.."
+
+# Gate the build on the icon contract. A stale kstudio.icns can leave an old
+# logo in the Dock even when dock-1024.png looks correct, so this must fail
+# the bundle rather than warn.
+python3 scripts/check-brand-icons.py >/dev/null
+
 release=
 universal=
 skip_agents=

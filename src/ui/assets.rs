@@ -30,6 +30,7 @@ icons!(
     "external-link",
     "folder-open",
     "git-branch",
+    "hammer",
     "hard-drive",
     "inbox",
     "info",

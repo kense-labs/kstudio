@@ -5,13 +5,15 @@ Why this exists
 ---------------
 TARGET_RATIO controls only the K mark's share of the visible rounded-square
 badge. BADGE (824px inside the 1024 canvas) fixes the app icon's own size and
-must never change -- shrinking the mark must not shrink the icon itself.
+must never change -- resizing the mark must not resize the icon itself.
 
-The K mark is intentionally the same size as KBuddy's shipping app icon.
-Measured from kbuddy/desktop/app/build/stable-macos-arm64/KBuddy.app across
-all ten icns slots: the dark K is 308/512 = 60.2%. (KBuddy-dev is a different,
-smaller badge: 243/512 = 47.5%.) Do not "fix" this by matching other Dock
-apps' 76% motifs or by changing BADGE; keep parity with KBuddy stable.
+TARGET_RATIO is 0.604, measured from the KWork white-background logo
+(32px K inside a 53px badge = 60.4%). KStudio keeps its dark, near-black
+background and white K; only the motif size matches that reference. Enlarging
+the K to 0.76 -- a typical macOS motif share -- made the blue serifs nearly
+touch the squircle corners, and 0.68 was tried as a middle ground; both were
+rejected. BADGE stays 824/1024 (100px transparent on each side, the standard
+macOS icon grid), so the app icon's own size never changes.
 
 This script is the single source of truth. It reads masters that are never
 overwritten, so running it twice produces byte-identical output:
@@ -48,9 +50,10 @@ ROOT = Path(__file__).resolve().parent.parent
 BRAND = ROOT / "assets" / "brand"
 
 # The K mark's width as a fraction of the visible rounded-square badge.
-# Exact parity with KBuddy stable's AppIcon (60.2%); BADGE stays 824/1024 so
-# the app icon's own size never changes.
-TARGET_RATIO = 0.602
+# 0.604 matches the KWork white-background logo (32/53 = 60.4%); KStudio's
+# dark background and white K stay as-is. 0.68 / 0.76 were rejected for
+# reading too large. BADGE stays 824/1024 so the icon's own size is fixed.
+TARGET_RATIO = 0.604
 BG = (18, 24, 30, 255)  # the flat dark canvas of the original artwork
 BADGE = 824  # opaque square inside the 1024 canvas of the macOS mask
 
