@@ -31,7 +31,7 @@ install_runners 和 runner_action 默认等待操作完成并返回日志末尾�
 
 智能体会话：用户机器上的持久终端，每个终端运行一种 AI 智能体 CLI（Claude Code、Codex、OpenCode、Gemini CLI、Amp、Pi）或普通 shell，由机器上的 KStudio 代理保持运行，断线后仍可保留。用户在 KStudio 应用中查看并输入。session_list 列出会话及各机器可用的智能体；session_start 启动会话，可选提供首条提示；session_read 以文本返回屏幕；session_send 向会话输入；session_stop 结束会话。会话属于用户：仅在用户明确要求时才能启动、输入或停止。
 
-任务箱：把任务交给独立工作的智能体 CLI，在用户某台机器的独立 Docker 容器中运行，使用新检出的仓库和新分支；容器充当沙箱，因此关闭权限提示。box_create 创建任务箱（repo、prompt、agent）；box_list 列出任务箱（running、paused、git）；box_send 追加要求，已暂停时会恢复（智能体一段时间没有输出时会自动暂停）；session_read 和 session_question 可用于运行中任务箱的 session_id；box_destroy 删除任务箱及其中尚未推送的工作。仅在用户明确要求时创建或销毁任务箱。
+任务箱：把任务交给独立工作的智能体 CLI，在用户某台机器的独立 kbox MicroVM 中运行，使用新检出的仓库和新分支；容器充当沙箱，因此关闭权限提示。box_create 创建任务箱（repo、prompt、agent）；box_list 列出任务箱（running、paused、git）；box_send 追加要求，已暂停时会恢复（智能体一段时间没有输出时会自动暂停）；session_read 和 session_question 可用于运行中任务箱的 session_id；box_destroy 删除任务箱及其中尚未推送的工作。仅在用户明确要求时创建或销毁任务箱。
 
 GitHub：github_inbox（审查请求、分配的议题、用户的 PR）、github_repos（收藏优先）、github_repo（开放议题和 PR、Actions 运行及机器上的检出位置）、github_item（通过 URL 或 owner/name#123 获取议题或 PR 完整内容）。派生仓库的 `parent` 指明来源仓库，议题和 PR 通常也在来源仓库，应对其调用 github_repo。local_checkouts 列出机器上的 Git 检出；git_sync 执行获取、拉取或推送。修复议题时，在该仓库检出中启动会话并把议题作为提示；当 `can_push` 为 false 且用户有派生仓库时，在派生仓库中处理。"#;
 
@@ -726,7 +726,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "box_create",
-            "description": "Hand a task to an agent in a new box: KStudio clones the repo onto a new branch in a container of its own on one of the user's machines (one with Docker; the first box there builds KStudio's image, a few minutes), runs the repo's .agents/setup, and starts the agent CLI there on the prompt with its permission prompts off (the container is its sandbox). It can push and open pull requests with the user's GitHub login. The box pauses by itself when its agent has been quiet for a while; box_send picks it up again. Waits until the agent has started (wait: false returns an operation_id to poll). Only when the user asked for it.",
+            "description": "Hand a task to an agent in a new box: KStudio clones the repo onto a new branch in a container of its own on one of the user's machines (one with kbox; the first box there builds KStudio's image, a few minutes), runs the repo's .agents/setup, and starts the agent CLI there on the prompt with its permission prompts off (the container is its sandbox). It can push and open pull requests with the user's GitHub login. The box pauses by itself when its agent has been quiet for a while; box_send picks it up again. Waits until the agent has started (wait: false returns an operation_id to poll). Only when the user asked for it.",
             "inputSchema": schema(json!({
                 "repo": { "type": "string", "description": "owner/name on GitHub, a git URL, or a checkout's folder on machine_id (see local_checkouts): the box starts from that checkout with its uncommitted changes." },
                 "prompt": { "type": "string", "description": "The task: what the agent is asked to do (an issue's URL and text works well)." },

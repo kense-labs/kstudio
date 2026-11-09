@@ -451,6 +451,7 @@ impl Render for ScheduleDialog {
             "新建计划任务",
             Some("计划任务保存在机器上并由其执行，因此 KStudio 未打开时也会运行。".into()),
         )
+        .child(super::dialogs::dismiss_close("sd-close", cx))
         .child(
             div()
                 .id("sd-body")

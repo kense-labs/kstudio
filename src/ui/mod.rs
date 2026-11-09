@@ -47,8 +47,8 @@ mod workspaces;
 use std::sync::Arc;
 
 use gpui::{
-    App, Application, Bounds, Focusable, TitlebarOptions, Window, WindowBounds, WindowOptions,
-    point, prelude::*, px, size,
+    App, Application, Bounds, DisplayId, Focusable, Pixels, Size, TitlebarOptions, Window,
+    WindowBounds, WindowOptions, point, prelude::*, px, size,
 };
 
 use crate::fleet::Engine;
@@ -264,6 +264,39 @@ fn compact_traffic_lights(window: &Window) {
     let _ = window;
 }
 
+/// True when any part of `rect` still lands on one of the live screens.
+/// Pure so the "unplugged display" case can be tested without a GPUI window.
+fn overlaps_screen(rect: &Bounds<Pixels>, screen: &Bounds<Pixels>) -> bool {
+    rect.origin.x < screen.origin.x + screen.size.width
+        && rect.origin.x + rect.size.width > screen.origin.x
+        && rect.origin.y < screen.origin.y + screen.size.height
+        && rect.origin.y + rect.size.height > screen.origin.y
+}
+
+/// Restoring saved bounds verbatim can put a window back on a display that
+/// was unplugged (it was dragged there before quitting). macOS and Windows
+/// usually relocate such a window, GPUI does not; keep at least an overlap
+/// with a live screen, otherwise re-centre.
+fn on_screen_bounds(
+    bounds: WindowBounds,
+    default_size: Size<Pixels>,
+    display: Option<DisplayId>,
+    cx: &App,
+) -> WindowBounds {
+    let WindowBounds::Windowed(rect) = bounds else {
+        return bounds;
+    };
+    let visible = cx
+        .displays()
+        .into_iter()
+        .any(|d| overlaps_screen(&rect, &d.bounds()));
+    if visible {
+        bounds
+    } else {
+        WindowBounds::Windowed(Bounds::centered(display, default_size, cx))
+    }
+}
+
 fn open_main_window(engine: Arc<Engine>, view: Option<&str>, cx: &mut App) -> Option<()> {
     let has_token = |token: &str| view.is_some_and(|v| v.split(',').any(|p| p.trim() == token));
     // `--view size:960x640` (screenshots and layout checks) overrides the default size.
@@ -290,9 +323,11 @@ fn open_main_window(engine: Arc<Engine>, view: Option<&str>, cx: &mut App) -> Op
         None => (w, h),
     };
     let left = left_as_it_was().lock().unwrap().take();
+    let default_size = size(px(w), px(h));
     let bounds = left.as_ref().and_then(|l| l.bounds).unwrap_or_else(|| {
-        WindowBounds::Windowed(Bounds::centered(display, size(px(w), px(h)), cx))
+        WindowBounds::Windowed(Bounds::centered(display, default_size, cx))
     });
+    let bounds = on_screen_bounds(bounds, default_size, display, cx);
     // macOS 26 draws 14pt traffic lights 23pt apart: a ~60pt cluster, wider
     // than the compact rail. `compact_traffic_lights` pulls them to 16pt
     // apart (~46pt total), and GPUI keeps that spacing on later resizes.
@@ -785,12 +820,36 @@ fn builtin_display(_: &App) -> Option<gpui::DisplayId> {
     None
 }
 
-/// A press on our own title bar: a double click zooms (on macOS, whatever the
-/// system setting says); otherwise the window follows the mouse. On macOS GPUI
-/// only does this in the top 28 points, so we ask AppKit to drag from the event.
+/// The one entry point for dragging a window from our own title bar.
+///
+/// macOS, VS Code and Zed all treat the top strip as a single region: a press
+/// moves the window, a double click zooms, a fullscreen window ignores it,
+/// and controls inside the strip never start a drag. GPUI's
+/// `start_window_move` is a no-op on macOS, so there we hand the live
+/// `mouseDown` to AppKit; elsewhere GPUI asks the compositor to move us.
 #[allow(unexpected_cfgs)] // objc's msg_send! checks a cfg this crate doesn't declare
-pub(crate) fn title_bar_press(e: &gpui::MouseDownEvent, window: &mut gpui::Window) {
-    if e.click_count == 2 {
+pub(crate) fn title_bar_press(
+    e: &gpui::MouseDownEvent,
+    window: &mut gpui::Window,
+    cx: &mut gpui::App,
+) {
+    // The press belongs to the window, not to a row or a second handler
+    // behind the scrim. Buttons already stop propagation themselves.
+    cx.stop_propagation();
+    // A fullscreen window has no title bar; AppKit would otherwise try to
+    // tear it out of fullscreen on a stray press. A merely zoomed/maximized
+    // window keeps its title bar: macOS and Wayland both un-zoom and move it
+    // when dragged, so that case must stay enabled.
+    if window.is_fullscreen() {
+        return;
+    }
+    // Ctrl+click is macOS's right click, never a drag.
+    if e.modifiers.control {
+        return;
+    }
+    // Double (or any further) click zooms. On macOS this respects the
+    // system's AppleActionOnDoubleClick setting.
+    if e.click_count >= 2 {
         if cfg!(target_os = "macos") {
             window.titlebar_double_click();
         } else {
@@ -813,10 +872,62 @@ pub(crate) fn title_bar_press(e: &gpui::MouseDownEvent, window: &mut gpui::Windo
         let ns_window: *mut Object = msg_send![view, window];
         let app: *mut Object = msg_send![class!(NSApplication), sharedApplication];
         let event: *mut Object = msg_send![app, currentEvent];
-        if !ns_window.is_null() && !event.is_null() {
-            let _: () = msg_send![ns_window, performWindowDragWithEvent: event];
+        // `currentEvent` is thread-global. Only a genuine mouse-down for
+        // this very window can be handed to AppKit; a stale or foreign event
+        // would make performWindowDragWithEvent: silently misbehave.
+        if ns_window.is_null() || event.is_null() {
+            return;
         }
+        let event_window: *mut Object = msg_send![event, window];
+        if event_window != ns_window {
+            return;
+        }
+        let _: () = msg_send![ns_window, performWindowDragWithEvent: event];
     }
     #[cfg(not(target_os = "macos"))]
     window.start_window_move();
+}
+
+#[cfg(test)]
+mod window_drag_tests {
+    use super::*;
+    use gpui::{point, size};
+
+    fn rect(x: f32, y: f32, w: f32, h: f32) -> Bounds<Pixels> {
+        Bounds {
+            origin: point(px(x), px(y)),
+            size: size(px(w), px(h)),
+        }
+    }
+
+    #[test]
+    fn a_window_dragged_fully_onto_a_second_display_is_still_visible() {
+        let laptop = rect(0., 0., 1440., 900.);
+        let external = rect(1440., 0., 1920., 1080.);
+        let window = rect(1600., 120., 1000., 700.);
+        assert!(overlaps_screen(&window, &external));
+        assert!(!overlaps_screen(&window, &laptop));
+    }
+
+    #[test]
+    fn unplugging_that_display_leaves_no_overlap() {
+        let laptop = rect(0., 0., 1440., 900.);
+        // The old external-display position must be rejected once only the
+        // laptop remains, so on_screen_bounds re-centres the window.
+        let orphan = rect(1600., 120., 1000., 700.);
+        assert!(!overlaps_screen(&orphan, &laptop));
+    }
+
+    #[test]
+    fn a_partly_off_screen_window_is_not_treated_as_lost() {
+        let screen = rect(0., 0., 1440., 900.);
+        assert!(overlaps_screen(&rect(1300., 800., 400., 300.), &screen));
+        assert!(!overlaps_screen(&rect(1500., 0., 400., 300.), &screen));
+        assert!(!overlaps_screen(&rect(0., 950., 400., 300.), &screen));
+    }
+
+    #[test]
+    fn the_shared_title_bar_height_is_the_only_drag_band() {
+        assert_eq!(super::activity_bar::TITLEBAR_HEIGHT, 44.);
+    }
 }

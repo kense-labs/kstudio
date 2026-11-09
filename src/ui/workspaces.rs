@@ -625,7 +625,14 @@ impl Root {
                         .text_size(px(11.5))
                         .line_height(px(17.))
                         .text_color(theme.text_muted)
-                        .children(c.output_tail.iter().map(|l| div().child(l.clone())))
+                        .min_w(px(0.))
+                        .overflow_hidden()
+                        .children(kit::code_lines(
+                            &theme,
+                            &c.output_tail.join("\n"),
+                            kit::CodeKind::Log,
+                            200,
+                        ))
                         .when(c.output_tail.is_empty(), |d| {
                             d.child(div().text_color(theme.text_placeholder).child("（无输出）"))
                         }),

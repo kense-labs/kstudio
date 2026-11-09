@@ -60,7 +60,7 @@ pub fn extra_name(id: &str) -> &'static str {
 
 /// The extras new machines come with unless the user picks otherwise.
 pub fn default_extras() -> Vec<String> {
-    ["docker", "gh", "node", "claude", "codex", "tailscale"]
+    ["gh", "node", "claude", "codex", "tailscale"]
         .map(String::from)
         .to_vec()
 }

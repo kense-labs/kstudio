@@ -99,6 +99,9 @@ impl Render for MoveDialog {
             .unwrap_or_default();
         let quiet = |text: String| {
             div()
+                .w_full()
+                .min_w(px(0.))
+                .flex_wrap()
                 .text_size(px(11.5))
                 .text_color(theme.text_placeholder)
                 .child(text)
@@ -218,6 +221,7 @@ impl Render for MoveDialog {
                 .into(),
             ),
         )
+        .child(super::dialogs::dismiss_close("mv-close", cx))
         .child(field(&theme, "智能体", agent, None))
         .child(field(&theme, "随会话转移的内容", quiet(what), None))
         .child(field(

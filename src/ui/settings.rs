@@ -612,11 +612,14 @@ impl SettingsPage {
                     .child(
                         div()
                             .flex()
+                            .min_w(px(0.))
                             .items_center()
                             .gap(px(10.))
                             .child(kit::color_tile(icon_name, 20.))
                             .child(
                                 div()
+                                    .min_w(px(0.))
+                                    .truncate()
                                     .font_family(mono_font())
                                     .text_size(px(13.))
                                     .child(name.clone()),
@@ -624,6 +627,7 @@ impl SettingsPage {
                             .child(
                                 div()
                                     .flex_1()
+                                    .min_w(px(0.))
                                     .truncate()
                                     .text_size(px(12.))
                                     .text_color(color)
@@ -815,6 +819,8 @@ impl SettingsPage {
                 d.child(
                     div()
                         .flex()
+                        .min_w(px(0.))
+                        .flex_wrap()
                         .items_center()
                         .gap(px(8.))
                         .child(

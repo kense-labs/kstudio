@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
-    SharedString, StatefulInteractiveElement, Subscription, Window, div, prelude::*, px,
+    IntoElement, SharedString, StatefulInteractiveElement, Subscription, Window, div, prelude::*,
+    px,
 };
 
 use super::github::Load;
@@ -60,8 +61,24 @@ pub(super) fn frame(
     title: impl Into<SharedString>,
     intro: Option<SharedString>,
 ) -> gpui::Div {
+    frame_wide(theme, title, intro, 500.)
+}
+
+/// The same shell at a different width, for dialogs that need two panes
+/// (e.g. Copy files). Keeping it here means every dialog still shares one
+/// border/rounded/background/title/intro spec and one close affordance.
+pub(super) fn frame_wide(
+    theme: &Theme,
+    title: impl Into<SharedString>,
+    intro: Option<SharedString>,
+    width: f32,
+) -> gpui::Div {
     div()
-        .w(px(500.))
+        // The shell is the positioning context for the shared close button,
+        // so every dialog anchors it identically without repeating insets.
+        .relative()
+        .max_w_full()
+        .w(px(width))
         .flex()
         .flex_col()
         .gap(px(14.))
@@ -74,16 +91,51 @@ pub(super) fn frame(
         .text_color(theme.text)
         .child(
             div()
+                .min_w(px(0.))
+                // Reserve the right gutter for the shared close icon.
+                .pr(px(28.))
+                .truncate()
                 .text_size(px(16.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(title.into()),
         )
         .children(intro.map(|t| {
             div()
+                .w_full()
+                .min_w(px(0.))
+                .whitespace_normal()
                 .text_size(px(12.5))
                 .text_color(theme.text_muted)
                 .child(t)
         }))
+}
+
+/// The one close affordance for non-action dialogs: an icon-only "x" with a
+/// 关闭 tooltip. Callers attach their own dismiss handler via `.on_click(...)`;
+/// entity dialogs emit `DialogEvent::Dismissed`, runtime dialogs clear state.
+pub(super) fn close_button(id: &'static str) -> Button {
+    Button::icon_only(id, "x").tooltip("关闭")
+}
+
+/// Pins `close_button` to the dialog's top-right corner. `frame()` owns the
+/// `.relative()` context, so no dialog hard-codes its own positioning.
+pub(super) fn close_slot(child: impl IntoElement) -> gpui::Div {
+    div().absolute().top(px(14.)).right(px(14.)).child(child)
+}
+
+/// The standard close affordance for entity dialogs: the shared icon button,
+/// wired to `DialogEvent::Dismissed` (the same path as their Cancel buttons).
+/// `Root::on_dialog_event` closes the modal; nothing is duplicated per dialog.
+pub(super) fn dismiss_close<T>(id: &'static str, cx: &mut Context<T>) -> AnyElement
+where
+    T: 'static + EventEmitter<DialogEvent>,
+{
+    close_slot(
+        close_button(id)
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Dismissed)))
+            .into_any_element(),
+    )
+    .into_any_element()
 }
 
 pub(super) fn field(
@@ -95,6 +147,7 @@ pub(super) fn field(
     div()
         .flex()
         .flex_col()
+        .min_w(px(0.))
         .gap(px(6.))
         .child(
             label(theme, name)
@@ -104,6 +157,8 @@ pub(super) fn field(
         .child(input)
         .children(help.map(|h| {
             div()
+                .min_w(px(0.))
+                .whitespace_normal()
                 .text_size(px(11.5))
                 .text_color(theme.text_placeholder)
                 .child(h)
@@ -129,6 +184,8 @@ pub(super) fn error_line(theme: &Theme, error: &Option<String>) -> Option<impl I
 pub(super) fn footer(children: Vec<AnyElement>) -> impl IntoElement {
     div()
         .flex()
+        .min_w(px(0.))
+        .flex_wrap()
         .justify_end()
         .gap(px(8.))
         .pt(px(4.))
@@ -283,6 +340,7 @@ impl Render for AddMachineDialog {
             "添加机器",
             Some("KStudio 使用系统 SSH、密钥和 ~/.ssh/config 连接机器。检查均为只读，未经你同意不会安装任何内容。".into()),
         )
+        .child(dismiss_close("am-close", cx))
         .child(field(&theme, "名称", self.name.clone(), None))
         .child(field(&theme, "SSH 主机", self.host.clone(), Some("必须能够通过密钥登录，且无需交互输入密码。")))
         .child(
@@ -667,6 +725,7 @@ impl Render for InstallDialog {
                 .into(),
             ),
         )
+        .child(dismiss_close("inst-close", cx))
         .child(field(&theme, "注册到", scope_picker, None))
         .child(
             div()
@@ -1030,6 +1089,7 @@ impl Render for RenameDialog {
             ),
         };
         frame(&theme, title, Some(intro.into()))
+        .child(dismiss_close("rn-close", cx))
             .child(field(&theme, field_name, self.name.clone(), None))
             .children(error_line(&theme, &self.error))
             .child(footer(vec![
@@ -1262,6 +1322,7 @@ impl Render for AddDisplayDialog {
             .collect();
         if self.asking {
             return password_frame(&theme, &self.machine_name, "接入新显示器")
+            .child(dismiss_close("ad-pw-close", cx))
                 .child(field(&theme, "你的密码", self.password.clone(), None))
                 .children(error_line(&theme, &self.error))
                 .child(footer(vec![
@@ -1290,6 +1351,7 @@ impl Render for AddDisplayDialog {
             "添加虚拟显示器",
             Some(format!("相当于为 {} 接入另一块屏幕：窗口可移入其中，KStudio 会单独显示。显示器会保留，直到你移除或机器重启。", self.machine_name).into()),
         )
+        .child(dismiss_close("ad-close", cx))
         .child(field(&theme, "名称", self.name.clone(), None))
         .child(div().flex().flex_col().gap(px(6.)).child(label(&theme, "尺寸").text_size(px(12.)).text_color(theme.text_muted)).child(div().flex().gap(px(8.)).children(sizes)))
         .children(error_line(&theme, &self.error))
@@ -1423,6 +1485,7 @@ impl Render for MonitorPasswordDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         password_frame(&theme, &self.machine_name, "移除虚拟显示器")
+        .child(dismiss_close("mp-close", cx))
             .child(field(&theme, "你的密码", self.password.clone(), None))
             .children(error_line(&theme, &self.error))
             .child(footer(vec![
@@ -1513,6 +1576,7 @@ impl Render for ConfirmDialog {
         let theme = cx.theme();
         let option = self.option;
         frame(&theme, self.title.clone(), Some(self.detail.clone().into()))
+        .child(dismiss_close("cf-close", cx))
             .track_focus(&self.focus)
             .children(self.option_label.map(|l| {
                 checkbox(
@@ -1670,6 +1734,7 @@ impl Render for PowerDialog {
             format!("{} {}?", self.action.label(), self.machine_name),
             Some(self.detail.clone().into()),
         )
+        .child(dismiss_close("pw-close", cx))
         .track_focus(&self.focus)
         .when(self.asking, |d| {
             d.child(field(
@@ -1997,6 +2062,7 @@ impl Render for NewWorkspaceDialog {
                     .into(),
             ),
         )
+        .child(dismiss_close("nw-close", cx))
         .child(field(&theme, "机器", picker, None))
         .child(field(
             &theme,
@@ -3459,6 +3525,7 @@ impl Render for NewSessionDialog {
             "新建会话",
             Some("在你的一台机器上通过终端运行智能体或 Shell。关闭 KStudio 后会话仍会继续，可从侧边栏返回。".into()),
         )
+        .child(dismiss_close("ns-close", cx))
         .child(body)
         .child(footer(vec![
             Button::new("ns-cancel", "取消").style(ButtonStyle::Ghost).on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Dismissed))).into_any_element(),

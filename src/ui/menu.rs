@@ -1264,7 +1264,13 @@ impl Root {
                     .py(px(5.))
                     .text_size(px(12.))
                     .text_color(theme.text_placeholder)
-                    .child(text)
+                    .child(
+                        div()
+                            .w(px(width - 24.))
+                            .whitespace_normal()
+                            .overflow_hidden()
+                            .child(text),
+                    )
                     .into_any_element(),
                 Item::Off { label, glyph } => div()
                     .flex()
@@ -1338,6 +1344,7 @@ impl Root {
                         .absolute()
                         .inset_0()
                         .occlude()
+                        .on_mouse_down(MouseButton::Left, super::frame::scrim_title_bar_drag)
                         .on_mouse_down(MouseButton::Left, cx.listener(close))
                         .on_mouse_down(MouseButton::Right, cx.listener(close)),
                 )

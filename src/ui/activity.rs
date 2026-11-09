@@ -608,18 +608,17 @@ fn command_detail(
                 })),
         )
         .into_any_element();
-    let mut lines: Vec<AnyElement> = vec![
-        div()
-            .text_color(theme.text_accent)
-            .child(format!("$ {}", c.command))
-            .into_any_element(),
-    ];
-    lines.extend(c.output_tail.iter().map(|l| {
-        div()
-            .text_color(theme.text_muted)
-            .child(l.clone())
-            .into_any_element()
-    }));
+    let mut lines: Vec<AnyElement> = vec![kit::code_line(
+        &theme,
+        &format!("$ {}", c.command),
+        kit::CodeKind::Command,
+    )];
+    lines.extend(kit::code_lines(
+        &theme,
+        &c.output_tail.join("\n"),
+        kit::CodeKind::Log,
+        200,
+    ));
     if c.output_tail.is_empty() {
         lines.push(
             div()

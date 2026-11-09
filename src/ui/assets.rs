@@ -41,6 +41,7 @@ icons!(
     "memory-stick",
     "minus",
     "monitor",
+    "monitor-plus",
     "network",
     "panel-bottom",
     "play",
@@ -523,8 +524,14 @@ pub fn relaunch_from_named_app_if_bare() {
         std::fs::create_dir_all(&resources)?;
         let _ = std::fs::remove_file(&shim);
         std::os::unix::fs::symlink(&exe, &shim)?;
-        if !icns.is_file() {
-            std::fs::write(&icns, include_bytes!("../../assets/brand/kstudio.icns"))?;
+        // Keep the Dock icon in sync with the bundled artwork. Writing only
+        // when the shim was missing left a stale icon forever after a redesign.
+        let bundled: &[u8] = include_bytes!("../../assets/brand/kstudio.icns");
+        let stale = std::fs::read(&icns)
+            .map(|current| current.as_slice() != bundled)
+            .unwrap_or(true);
+        if stale {
+            std::fs::write(&icns, bundled)?;
         }
         let version = env!("CARGO_PKG_VERSION");
         std::fs::write(

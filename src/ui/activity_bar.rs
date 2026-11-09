@@ -13,7 +13,9 @@ use super::theme::{ActiveTheme, Theme};
 /// Width of the icon rail. The traffic-light cluster is compacted to ~46px
 /// (see `compact_traffic_lights` in mod.rs); 56px leaves ~5px on each side.
 pub const WIDTH: f32 = 56.;
-/// macOS titlebar / traffic-light band above the rail icons (Aster `h-11`).
+/// The one draggable title bar. The icon rail, both sidebar headers, the
+/// toolbar, the sidebar sash and every modal scrim use it, so the whole top
+/// strip acts as a single continuous title bar with no dead 8px seam.
 pub const TITLEBAR_HEIGHT: f32 = 44.;
 
 impl Root {
@@ -62,8 +64,8 @@ impl Root {
                         .id("activity-bar-drag")
                         .h(px(TITLEBAR_HEIGHT))
                         .flex_none()
-                        .on_mouse_down(MouseButton::Left, |e, window, _| {
-                            super::title_bar_press(e, window)
+                        .on_mouse_down(MouseButton::Left, |e, window, cx| {
+                            super::title_bar_press(e, window, cx)
                         }),
                 )
             })

@@ -500,7 +500,9 @@ impl Root {
                     )
                     .child(
                         div()
-                            .flex_none()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .truncate()
                             .text_size(px(12.))
                             .text_color(color)
                             .child(state),

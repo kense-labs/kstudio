@@ -1598,6 +1598,8 @@ impl Root {
                     .child(
                         div()
                             .flex()
+                            .min_w(px(0.))
+                            .flex_wrap()
                             .gap(px(6.))
                             .text_size(px(11.5))
                             .text_color(theme.text_placeholder)
@@ -1605,7 +1607,7 @@ impl Root {
                             .when(with_machine, |d| d.child("·"))
                             .child(x.agent_name.clone())
                             .child("·")
-                            .child(div().font_family(mono_font()).child(x.cwd.clone()))
+                            .child(div().min_w(px(0.)).truncate().font_family(mono_font()).child(x.cwd.clone()))
                             .child("·")
                             .child(format!("启动于 {}", format::ago(x.created_at))),
                     )

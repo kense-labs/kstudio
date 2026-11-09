@@ -13,7 +13,8 @@ use gpui::{
 use super::kit::Button;
 
 /// How far in from a side the window resizes, and how big a corner is.
-const EDGE: f32 = 5.;
+/// 7pt matches the hit area of a native macOS edge; 5pt was easy to miss.
+const EDGE: f32 = 7.;
 const CORNER: f32 = 12.;
 
 /// What to ask for when opening a window: on Wayland, our own frame (GNOME
@@ -76,6 +77,15 @@ pub fn window_buttons(window: &Window, _cx: &App) -> Option<AnyElement> {
 pub fn title_bar_menu(e: &MouseDownEvent, window: &mut Window) {
     if ours(window) && window.window_controls().window_menu {
         window.show_window_menu(e.position);
+    }
+}
+
+/// A modal scrim covers the window, but macOS/VS Code still let you drag the
+/// window by its title bar while a dialog is open. Only the shared top strip
+/// does that; pressing the scrim below it keeps its usual behaviour.
+pub fn scrim_title_bar_drag(e: &MouseDownEvent, window: &mut Window, cx: &mut App) {
+    if f32::from(e.position.y) <= super::activity_bar::TITLEBAR_HEIGHT {
+        super::title_bar_press(e, window, cx);
     }
 }
 

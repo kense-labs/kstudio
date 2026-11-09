@@ -99,11 +99,10 @@ pub struct BoxPrefill {
 
 impl EventEmitter<DialogEvent> for BoxDialog {}
 
-/// A machine a box can run on: online, not Windows, with Docker.
+/// A machine a box can run on: online and not Windows. The create script
+/// checks kbox on that machine (ssh may drop ~/.kbox/bin from PATH).
 fn can_run(m: &Machine) -> bool {
-    m.status == "online"
-        && !m.platform.starts_with("windows")
-        && m.probe.as_ref().is_some_and(|p| p.docker.is_some())
+    m.status == "online" && !m.platform.starts_with("windows")
 }
 
 /// "~/Developer/app" for "/Users/me/Developer/app" (or /home/me/...).
@@ -892,9 +891,9 @@ impl Render for BoxDialog {
             }));
             div().flex().flex_col().gap(px(8.)).child(div().flex().flex_wrap().gap(px(6.)).children(machines)).child(
                 div().text_size(px(11.5)).text_color(if any { theme.text_placeholder } else { theme.warning }).child(if any {
-                    "在该机器的 Docker 容器中运行，使用新克隆的代码和独立分支。机器上的首个任务箱需要构建 KStudio 镜像（几分钟）。"
+                    "在该机器的 Kbox MicroVM 中运行，使用新克隆的代码和独立分支。机器上的首个任务箱需要构建 KStudio 镜像（几分钟）。"
                 } else {
-                    "任务箱在 Docker 中运行：请在 Linux 机器或 Mac 上安装 Docker（Docker Desktop、OrbStack 或 Colima）。"
+                    "任务箱在 Kbox MicroVM 中运行：请在该机器安装 Kbox（~/.kbox/bin/kbox，或设置 KBOX_BIN）。"
                 }),
             )
         });
@@ -918,6 +917,7 @@ impl Render for BoxDialog {
             .child(field(&theme, "智能体", agent, None))
             .children(place.map(|p| field(&theme, "机器", p, None)));
         frame(&theme, "新建任务箱", Some("智能体在独立容器中自主处理任务，并关闭权限提示。任务箱一段时间没有活动后会暂停，追加要求后继续。".into()))
+        .child(super::dialogs::dismiss_close("bx-close", cx))
             .key_context(CONTEXT)
             .on_action(cx.listener(|this, _: &PickUp, window, cx| this.move_highlight(-1, window, cx)))
             .on_action(cx.listener(|this, _: &PickDown, window, cx| this.move_highlight(1, window, cx)))

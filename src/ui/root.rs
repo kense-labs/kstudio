@@ -20,7 +20,7 @@ use super::dialogs::{
 use super::format;
 use super::input::{InputEvent, TextInput};
 use super::kit::{self, Button, ButtonStyle, icon, spinner};
-use super::runtime::{RailContainer, RuntimePage, RuntimeUi};
+use super::runtime::{RailContainer, RuntimeDetail, RuntimePage, RuntimeUi};
 use super::settings::SettingsPage;
 use super::terminal::TerminalView;
 use super::theme::{ActiveTheme, Theme, mono_font, ui_font};
@@ -307,6 +307,8 @@ pub enum Route {
     Services(String),
     /// The kbox runtime container and which of its pages is showing.
     Runtime(RuntimePage),
+    /// A full-window detail sub-page reached from a runtime table row.
+    RuntimeDetail(RuntimeDetail),
     Settings,
     About,
 }
@@ -504,6 +506,7 @@ pub struct Root {
     pub(super) runtime_cli_input: Entity<TextInput>,
     pub(super) runtime_core_input: Entity<TextInput>,
     pub(super) runtime_full_input: Entity<TextInput>,
+    pub(super) runtime_registry_input: Entity<TextInput>,
     /// Reusable form fields for runtime actions, keyed by field name.
     pub(super) runtime_inputs: HashMap<&'static str, Entity<TextInput>>,
     /// Sessions being handed to another agent.
@@ -532,6 +535,10 @@ impl Root {
         let runtime_full_input = cx.new(|cx| TextInput::new(cx, "秒"));
         runtime_full_input.update(cx, |field, cx| {
             field.set_text(runtime_config.full_secs.to_string(), cx)
+        });
+        let runtime_registry_input = cx.new(|cx| TextInput::new(cx, "留空使用默认镜像源"));
+        runtime_registry_input.update(cx, |field, cx| {
+            field.set_text(runtime_config.registry.clone(), cx)
         });
         let mut subscriptions = vec![cx.subscribe_in(
             &filter,
@@ -568,10 +575,42 @@ impl Root {
         let mut runtime_inputs: HashMap<&'static str, Entity<TextInput>> = HashMap::new();
         for (key, placeholder) in super::runtime::FORM_FIELDS {
             let input = cx.new(|cx| TextInput::new(cx, *placeholder));
+            if *key == "registry" {
+                let configured = runtime_config.registry.clone();
+                input.update(cx, |field, cx| field.set_text(configured, cx));
+            }
             subscriptions.push(cx.subscribe_in(
                 &input,
                 window,
                 move |this, _, event: &InputEvent, _, cx| {
+                    if super::runtime::is_tag_field(key) {
+                        // Multi-value fields keep their committed values in
+                        // `form`; the TextInput is only a draft. Enter commits.
+                        if !matches!(event, InputEvent::Submit) {
+                            return;
+                        }
+                        let draft = this
+                            .runtime_inputs
+                            .get(key)
+                            .map(|field| field.read(cx).text().trim().to_string())
+                            .unwrap_or_default();
+                        if draft.is_empty() {
+                            return;
+                        }
+                        let current = this
+                            .runtime
+                            .form
+                            .get(key)
+                            .cloned()
+                            .unwrap_or_default();
+                        let committed = super::runtime::commit_tags(&current, &draft);
+                        this.runtime.form.insert(key, committed);
+                        if let Some(field) = this.runtime_inputs.get(key) {
+                            field.update(cx, |f, cx| f.set_text("", cx));
+                        }
+                        cx.notify();
+                        return;
+                    }
                     if matches!(event, InputEvent::Changed) {
                         if let Some(field) = this.runtime_inputs.get(key) {
                             let value = field.read(cx).text().to_string();
@@ -797,6 +836,7 @@ impl Root {
             runtime_cli_input,
             runtime_core_input,
             runtime_full_input,
+            runtime_registry_input,
             runtime_inputs,
             handing_off: Default::default(),
             clipboard_seen: ClipboardSeen {
@@ -991,7 +1031,7 @@ impl Root {
             }
             _ => {}
         }
-        self.active_container = if matches!(route, Route::Runtime(_)) {
+        self.active_container = if matches!(route, Route::Runtime(_) | Route::RuntimeDetail(_)) {
             RailContainer::Runtime
         } else {
             RailContainer::Main
@@ -1210,7 +1250,10 @@ impl Root {
                     "pool" => RuntimePage::Pool,
                     "images" => RuntimePage::Images,
                     "snapshots" => RuntimePage::Snapshots,
-                    "networkvol" => RuntimePage::NetworkVol,
+                    "network" => RuntimePage::Network,
+                    "volume" => RuntimePage::Volume,
+                    // Old deep links still land on the network page.
+                    "networkvol" => RuntimePage::Network,
                     "builds" => RuntimePage::Builds,
                     "activity" => RuntimePage::Activity,
                     "events" => RuntimePage::Events,
@@ -1224,7 +1267,8 @@ impl Root {
                     } else if selected == "dialog" {
                         self.runtime.dialog = match page {
                             RuntimePage::Images => super::runtime::RuntimeDialog::ImageActions,
-                            RuntimePage::NetworkVol => super::runtime::RuntimeDialog::NetworkActions,
+                            RuntimePage::Network => super::runtime::RuntimeDialog::NetworkActions,
+                            RuntimePage::Volume => super::runtime::RuntimeDialog::VolumeActions,
                             RuntimePage::Snapshots => super::runtime::RuntimeDialog::SnapshotActions,
                             RuntimePage::Pool => super::runtime::RuntimeDialog::PoolActions,
                             RuntimePage::Compose => super::runtime::RuntimeDialog::ComposeActions,
@@ -1233,11 +1277,42 @@ impl Root {
                         };
                     } else if page == RuntimePage::Compose {
                         self.runtime.selected_compose = Some(selected.to_string());
-                        self.runtime.dialog = super::runtime::RuntimeDialog::ComposeServices;
                         self.load_compose_services(cx);
+                        self.show(
+                            Route::RuntimeDetail(RuntimeDetail::Compose(selected.to_string())),
+                            cx,
+                        );
+                    } else if selected == "detail" && page == RuntimePage::Images {
+                        // Screenshot deep link: open the first image's detail
+                        // dialog, whose long history / JSON used to overflow.
+                        let name = self
+                            .runtime
+                            .data
+                            .images
+                            .first()
+                            .map(|i| format!("{}:{}", i.repository, i.tag))
+                            .unwrap_or_else(|| "alpine:latest".into());
+                        self.select_image(name, cx);
+                        // `runtime:images:detail:<tab>` picks the initial
+                        // section so every tab has screenshot coverage.
+                        self.runtime.image_detail_tab = match tab {
+                            "layers" => super::runtime::ImageDetailTab::Layers,
+                            "config" => super::runtime::ImageDetailTab::Config,
+                            "raw" => super::runtime::ImageDetailTab::Raw,
+                            _ => super::runtime::ImageDetailTab::Overview,
+                        };
+                    } else if page == RuntimePage::Network {
+                        self.open_detail_route(
+                            super::runtime::RuntimeDetail::Network(selected.to_string()),
+                            cx,
+                        );
+                    } else if page == RuntimePage::Volume {
+                        self.open_detail_route(
+                            super::runtime::RuntimeDetail::Volume(selected.to_string()),
+                            cx,
+                        );
                     } else {
                         self.runtime.selected_box = Some(selected.to_string());
-                        self.runtime.dialog = super::runtime::RuntimeDialog::BoxDetail;
                         if tab == "logs" {
                             self.runtime.detail_tab = super::runtime::DetailTab::Logs;
                         } else if tab == "stats" {
@@ -1248,6 +1323,10 @@ impl Root {
                             self.runtime.log_generation = self.runtime.log_generation.wrapping_add(1);
                         }
                         self.load_detail(cx);
+                        self.show(
+                            Route::RuntimeDetail(RuntimeDetail::Box(selected.to_string())),
+                            cx,
+                        );
                     }
                 }
             }
@@ -1473,6 +1552,11 @@ impl Root {
             }
             "activity" => self.show(Route::Activity, cx),
             "about" => self.navigate(Route::About, window, cx),
+            // The Licenses dialog, for the app-wide dialog-shell screenshot.
+            "licenses" => {
+                self.navigate(Route::About, window, cx);
+                self.show_licenses_dialog(window, cx);
+            }
             // "desktop:<machine>", or "desktop:<machine>@<display>" for one of its displays.
             "desktop" => match arg.split_once('@') {
                 Some((machine, display)) => {
@@ -1717,6 +1801,7 @@ impl Root {
             .items_center()
             .justify_center()
             .occlude()
+            .on_mouse_down(MouseButton::Left, super::frame::scrim_title_bar_drag)
             .child(
                 div()
                     .id("settings-dialog")
@@ -2780,6 +2865,19 @@ impl Root {
         cx.notify();
     }
 
+    /// One entry point for the Licenses dialog, used by the About action and by
+    /// the `licenses` screenshot deep link so both stack the same modal.
+    pub(super) fn show_licenses_dialog(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let dialog = cx.new(|cx| super::about::LicensesDialog::new(cx));
+        self.show_modal(Modal::Licenses(dialog.clone()), window, cx);
+        self._subscriptions
+            .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+    }
+
     pub(super) fn on_dialog_event<D>(
         &mut self,
         _: &Entity<D>,
@@ -3034,7 +3132,7 @@ impl Root {
         }
     }
 
-    fn go_back(&mut self, _: &GoBack, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn go_back(&mut self, _: &GoBack, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(prev) = self.back.pop() {
             let current = std::mem::replace(&mut self.route, prev);
             self.forward.push(current);
@@ -3077,6 +3175,11 @@ impl Root {
             self.runtime.dialog = super::runtime::RuntimeDialog::None;
             self.runtime.pending = None;
             cx.notify();
+            return;
+        }
+        // A detail sub-page behaves like a page: Escape returns to its list.
+        if matches!(self.route, Route::RuntimeDetail(_)) {
+            self.go_back(&GoBack, window, cx);
             return;
         }
         if self.palette.is_some() {
@@ -3461,8 +3564,8 @@ impl Root {
                     .px(px(16.))
                     .border_b_1()
                     .border_color(theme.border_variant)
-                    .on_mouse_down(MouseButton::Left, |e, window, _| {
-                        super::title_bar_press(e, window)
+                    .on_mouse_down(MouseButton::Left, |e, window, cx| {
+                        super::title_bar_press(e, window, cx)
                     })
                     .child(
                         div()
@@ -4209,7 +4312,10 @@ impl Root {
             .id("sidebar-resize")
             .group("sidebar-resize")
             .absolute()
-            .top_0()
+            // A press in the title bar moves the window; the sash starts below
+            // it, as in VS Code. Without this the two gestures overlapped and
+            // dragging the divider also tore the window away.
+            .top(px(super::activity_bar::TITLEBAR_HEIGHT))
             .bottom_0()
             .left(px(super::activity_bar::WIDTH + self.sidebar_width - 4.))
             .w(px(6.))
@@ -4501,13 +4607,13 @@ impl Root {
         let s = self.snapshot.clone();
         let (section, title) = route_title(&s, &self.route);
         let add_machine = (self.active_container != RailContainer::Runtime).then(|| {
-            Button::new("toolbar-add-machine", "添加机器")
-                .style(ButtonStyle::Primary)
-                .icon("plus")
-                .map(|b| match super::shortcuts::label_for(cx, "add-machine") {
-                    k if self.show_keys && !k.is_empty() => b.key_hint(k),
-                    _ => b,
-                })
+            Button::icon_only("toolbar-add-machine", "monitor-plus")
+                .hover_bg(theme.element_selected)
+                .hover_ink(theme.text)
+                .tooltip(tip(
+                    "添加机器",
+                    &super::shortcuts::label_for(cx, "add-machine"),
+                ))
                 .on_click(cx.listener(|this, _, window, cx| this.show_add_machine(window, cx)))
                 .into_any_element()
         });
@@ -4518,7 +4624,7 @@ impl Root {
             .flex_none()
             .items_center()
             .gap(px(10.))
-            .h(px(52.))
+            .h(px(super::activity_bar::TITLEBAR_HEIGHT))
             .pl(px(16.))
             .pr(px(16.))
             .border_b_1()
@@ -4526,7 +4632,7 @@ impl Root {
             // The whole bar moves the window (except its buttons), like a title bar.
             .on_mouse_down(
                 gpui::MouseButton::Left,
-                |e: &gpui::MouseDownEvent, window, _| super::title_bar_press(e, window),
+                |e: &gpui::MouseDownEvent, window, cx| super::title_bar_press(e, window, cx),
             )
             .on_mouse_down(
                 gpui::MouseButton::Right,
@@ -4588,6 +4694,27 @@ impl Root {
             )
             .child(div().flex_1())
             .children(add_machine)
+            // One fixed home for the Kbox version/status: the right of the
+            // window title bar, shared by every runtime page.
+            .children(
+                (self.active_container == RailContainer::Runtime)
+                    .then(|| self.kbox_status(&theme)),
+            )
+            // Settings sits to the RIGHT of the version badge: icon-only with
+            // a tooltip, so the page header keeps its width for page actions.
+            .children(
+                (self.active_container == RailContainer::Runtime).then(|| {
+                    Button::icon_only("runtime-settings-titlebar", "settings")
+                        .hover_bg(theme.element_selected)
+                        .hover_ink(theme.text)
+                        .tooltip("设置")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.runtime.dialog = super::runtime::RuntimeDialog::Settings;
+                            cx.notify();
+                        }))
+                        .into_any_element()
+                }),
+            )
             .children(super::frame::window_buttons(window, cx))
     }
 
@@ -5199,6 +5326,7 @@ impl Root {
             Route::Workspaces => self.render_workspaces(cx).into_any_element(),
             Route::Boxes => self.render_boxes(cx).into_any_element(),
             Route::Runtime(page) => self.render_runtime_page(page, cx),
+            Route::RuntimeDetail(detail) => self.render_runtime_detail_page(&detail, cx),
             Route::Workspace(id) => self.render_workspace(&id, cx),
             Route::Activity => self.render_activity(cx).into_any_element(),
             Route::Usage => self.render_usage(cx),
@@ -5417,10 +5545,7 @@ impl Render for Root {
             .on_action(cx.listener(|this, _: &OpenLicenses, window, cx| {
                 // The About tab lives inside Settings but its licenses are a
                 // dialog of their own, stacked above the Settings popup.
-                let dialog = cx.new(|cx| super::about::LicensesDialog::new(cx));
-                this.show_modal(Modal::Licenses(dialog.clone()), window, cx);
-                this._subscriptions
-                    .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+                this.show_licenses_dialog(window, cx);
             }))
             .on_action(cx.listener(Self::dismiss))
             .on_drag_move(cx.listener(Self::resize_sidebar))
@@ -5470,6 +5595,7 @@ impl Render for Root {
                         // Blocks the page; a click beside the dialog doesn't close it
                         // (and lose what was typed): Cancel, Escape or finishing it do.
                         .occlude()
+                        .on_mouse_down(MouseButton::Left, super::frame::scrim_title_bar_drag)
                         .child(
                             div()
                                 .id("modal")
@@ -5538,6 +5664,10 @@ fn route_title(s: &Snapshot, route: &Route) -> (Option<&'static str>, String) {
         Route::Run => (None, "运行".into()),
         Route::Schedules => (None, "定时任务".into()),
         Route::Runtime(page) => (Some("运行时"), page.title().into()),
+        Route::RuntimeDetail(detail) => (
+            Some("运行时"),
+            format!("{} / {}", detail.parent().title(), detail.key()),
+        ),
         Route::Workspace(id) => (
             Some("智能体工作区"),
             s.workspaces

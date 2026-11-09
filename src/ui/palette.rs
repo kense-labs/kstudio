@@ -894,6 +894,8 @@ impl Root {
                     }
                 } else {
                     div()
+                        .min_w(px(0.))
+                        .truncate()
                         .text_size(px(11.5))
                         .text_color(theme.text_placeholder)
                         .child(item.side)
@@ -1064,6 +1066,7 @@ impl Root {
                 .items_start()
                 .pt(px(72.))
                 .occlude()
+                .on_mouse_down(gpui::MouseButton::Left, super::frame::scrim_title_bar_drag)
                 .on_click(cx.listener(|this, _, window, cx| this.close_palette(window, cx)))
                 .child(panel)
                 .into_any_element(),

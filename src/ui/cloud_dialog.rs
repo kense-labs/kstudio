@@ -185,6 +185,7 @@ impl Render for CloudDialog {
             Load::Ready(o) => o.clone(),
             Load::Loading => {
                 return frame(&theme, "新建云机器", None)
+                .child(super::dialogs::dismiss_close("cloud-close-loading", cx))
                     .child(
                         div()
                             .flex()
@@ -202,6 +203,7 @@ impl Render for CloudDialog {
             }
             Load::Failed(e) => {
                 return frame(&theme, "新建云机器", None)
+                .child(super::dialogs::dismiss_close("cloud-close-error", cx))
                     .children(error_line(&theme, &Some(e.clone())))
                     .child(footer(vec![cancel]));
             }
@@ -214,6 +216,7 @@ impl Render for CloudDialog {
                 )
             });
             return frame(&theme, "新建云机器", None)
+            .child(super::dialogs::dismiss_close("cloud-close-empty", cx))
                 .child(
                     div()
                         .text_size(px(12.5))
@@ -605,6 +608,7 @@ impl Render for CloudDialog {
                 .into(),
             ),
         )
+        .child(super::dialogs::dismiss_close("cloud-close", cx))
         .child(
             div()
                 .id("cloud-body")

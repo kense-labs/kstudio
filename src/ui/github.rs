@@ -1773,6 +1773,8 @@ impl Root {
                             .child(
                                 div()
                                     .flex()
+                                    .min_w(px(0.))
+                                    .flex_wrap()
                                     .items_center()
                                     .gap(px(8.))
                                     .text_size(px(13.))
@@ -1784,6 +1786,8 @@ impl Root {
                                     )
                                     .child(
                                         div()
+                                            .min_w(px(0.))
+                                            .truncate()
                                             .font_family(mono_font())
                                             .text_size(px(11.5))
                                             .text_color(theme.text_muted)
@@ -1793,6 +1797,8 @@ impl Root {
                             .child(
                                 div()
                                     .flex()
+                                    .min_w(px(0.))
+                                    .flex_wrap()
                                     .items_center()
                                     .gap(px(8.))
                                     .text_size(px(11.5))
@@ -1803,7 +1809,7 @@ impl Root {
                                         11.,
                                         theme.text_placeholder,
                                     ))
-                                    .child(div().font_family(mono_font()).child(c.branch.clone()))
+                                    .child(div().min_w(px(0.)).truncate().font_family(mono_font()).child(c.branch.clone()))
                                     .child(format!("· {sync}"))
                                     .child(if c.dirty == 0 {
                                         "· 无更改".to_string()
@@ -1975,6 +1981,9 @@ impl Root {
                     .child(
                         div()
                             .w(px(width))
+                            .min_w(px(0.))
+                            .whitespace_normal()
+                            .overflow_hidden()
                             .text_size(px(20.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(theme.text)
@@ -2306,15 +2315,20 @@ fn markdown(theme: &Theme, text: &str, width: f32) -> AnyElement {
                     blocks.push(
                         div()
                             .w(px(width))
+                            .min_w(px(0.))
+                            .overflow_hidden()
                             .p(px(10.))
                             .rounded(crate::ui::kit::corner(6.))
                             .bg(theme.element)
                             .font_family(mono_font())
                             .text_size(px(12.))
                             .text_color(theme.text_muted)
-                            .children(lines.into_iter().map(|l| {
-                                div().child(if l.is_empty() { " ".to_string() } else { l })
-                            }))
+                            .children(kit::code_lines(
+                                &theme,
+                                &lines.join("\n"),
+                                kit::CodeKind::Plain,
+                                300,
+                            ))
                             .into_any_element(),
                     )
                 }
@@ -2386,9 +2400,19 @@ fn markdown(theme: &Theme, text: &str, width: f32) -> AnyElement {
         blocks.push(
             div()
                 .w(px(width))
+                .min_w(px(0.))
+                .overflow_hidden()
+                .p(px(10.))
+                .rounded(crate::ui::kit::corner(6.))
+                .bg(theme.element)
                 .font_family(mono_font())
                 .text_size(px(12.))
-                .children(lines.into_iter().map(|l| div().child(l)))
+                .children(kit::code_lines(
+                    &theme,
+                    &lines.join("\n"),
+                    kit::CodeKind::Plain,
+                    300,
+                ))
                 .into_any_element(),
         );
     }

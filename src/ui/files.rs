@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
+    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable,
     ScrollHandle, SharedString, Subscription, Window, div, prelude::*, px,
 };
 
@@ -567,34 +567,19 @@ impl Render for CopyDialog {
             None => "复制".into(),
         };
         let hidden = self.show_hidden;
-        div()
+        super::dialogs::frame_wide(&theme, "复制文件", None, 860.)
             .id("copy-dialog")
             .track_focus(&self.focus)
-            .w(px(860.))
-            .flex()
-            .flex_col()
-            .gap(px(14.))
-            .p(px(18.))
-            .rounded(crate::ui::kit::corner(10.))
-            .bg(theme.elevated)
-            .border_1()
-            .border_color(theme.border)
-            .when(!crate::ui::kit::square(), |d| d.shadow_lg())
-            .text_color(theme.text)
             .on_key_down(cx.listener(|_, e: &gpui::KeyDownEvent, _, cx| {
                 if e.keystroke.key == "escape" {
                     cx.emit(DialogEvent::Dismissed)
                 }
             }))
-            .child(
-                div()
-                    .text_size(px(16.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("复制文件"),
-            )
+            .child(super::dialogs::dismiss_close("cp-close", cx))
             .child(
                 div()
                     .flex()
+                    .min_w(px(0.))
                     .gap(px(10.))
                     .child(self.pane_view(&theme, Side::From, cx))
                     .child(
@@ -609,18 +594,24 @@ impl Render for CopyDialog {
             .children((!replaces.is_empty()).then(|| {
                 div()
                     .flex()
+                    .min_w(px(0.))
                     .items_center()
                     .gap(px(8.))
                     .text_size(px(12.))
                     .text_color(theme.warning)
-                    .child(icon("triangle-alert", 13., theme.warning))
-                    .child(format!(
-                        "将替换目标位置已有的 {}。",
-                        match replaces.as_slice() {
-                            [one] => one.clone(),
-                            many => format!("{} items", many.len()),
-                        }
-                    ))
+                    .child(icon("triangle-alert", 16., theme.warning))
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .truncate()
+                            .child(format!(
+                                "将替换目标位置已有的 {}。",
+                                match replaces.as_slice() {
+                                    [one] => one.clone(),
+                                    many => format!("{} items", many.len()),
+                                }
+                            )),
+                    )
             }))
             .children(same_place.then(|| {
                 div()
@@ -631,45 +622,44 @@ impl Render for CopyDialog {
             .children(self.error.clone().map(|e| {
                 div()
                     .flex()
+                    .min_w(px(0.))
                     .gap(px(8.))
                     .text_size(px(12.5))
                     .text_color(theme.error)
-                    .child(icon("circle-x", 13., theme.error))
-                    .child(e)
+                    .child(icon("circle-x", 16., theme.error))
+                    .child(div().min_w(px(0.)).truncate().child(e))
             }))
-            .child(
+            .child(super::dialogs::footer(vec![
+                kit::checkbox(&theme, "cp-hidden", hidden, "隐藏文件", {
+                    let this = cx.entity().downgrade();
+                    move |on, _, cx| {
+                        let on = *on;
+                        let _ = this.update(cx, |this, cx| {
+                            this.show_hidden = on;
+                            cx.notify()
+                        });
+                    }
+                })
+                .into_any_element(),
                 div()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .child(kit::checkbox(&theme, "cp-hidden", hidden, "隐藏文件", {
-                        let this = cx.entity().downgrade();
-                        move |on, _, cx| {
-                            let on = *on;
-                            let _ = this.update(cx, |this, cx| {
-                                this.show_hidden = on;
-                                cx.notify()
-                            });
-                        }
-                    }))
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_size(px(12.))
-                            .text_color(theme.text_placeholder)
-                            .child(summary),
-                    )
-                    .child(
-                        Button::new("cp-cancel", "取消")
-                            .style(ButtonStyle::Ghost)
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Dismissed))),
-                    )
-                    .child(
-                        Button::new("cp-go", copy_label)
-                            .style(ButtonStyle::Primary)
-                            .disabled(!ready)
-                            .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
-                    ),
-            )
+                    .flex_1()
+                    .min_w(px(0.))
+                    .truncate()
+                    .text_size(px(12.))
+                    .text_color(theme.text_placeholder)
+                    .child(summary)
+                    .into_any_element(),
+                Button::new("cp-cancel", "取消")
+                    .style(ButtonStyle::Ghost)
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Dismissed)))
+                    .into_any_element(),
+                Button::new("cp-go", copy_label.clone())
+                    .style(ButtonStyle::Primary)
+                    .disabled(!ready)
+                    .max_w(px(280.))
+                    .tooltip(copy_label)
+                    .on_click(cx.listener(|this, _, _, cx| this.submit(cx)))
+                    .into_any_element(),
+            ]))
     }
 }

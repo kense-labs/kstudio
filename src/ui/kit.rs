@@ -4,11 +4,12 @@
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt, AnyView, App, ClickEvent, Div, ElementId, FontWeight, Hsla,
-    IntoElement, ParentElement, RenderOnce, SharedString, Styled, Svg, Transformation, Window, div,
-    img, percentage, prelude::*, px, svg,
+    Animation, AnimationExt, AnyElement, AnyView, App, ClickEvent, Div, ElementId, FontWeight, Hsla,
+    IntoElement, ParentElement, Pixels, RenderOnce, SharedString, Styled, Svg, Transformation,
+    Window, div, img, percentage, prelude::*, px, svg,
 };
 
+use super::arc;
 use super::theme::{ActiveTheme, Theme, mono_font};
 
 pub fn icon(name: &str, size: f32, color: Hsla) -> Svg {
@@ -420,8 +421,15 @@ pub fn spinner(id: impl Into<ElementId>, size: f32, color: Hsla) -> impl IntoEle
     )
 }
 
+/// Monospaced text for paths, ids, URLs and commands. Bounded by default:
+/// callers put this inside a `flex_1().min_w(0)` slot, and a long unbroken
+/// token must never widen the surrounding row.
 pub fn mono(text: impl Into<SharedString>) -> Div {
-    div().font_family(mono_font()).child(text.into())
+    div()
+        .min_w(px(0.))
+        .overflow_hidden()
+        .font_family(mono_font())
+        .child(text.into())
 }
 
 pub fn dot(color: Hsla, size: f32) -> Div {
@@ -440,9 +448,17 @@ pub fn runner_glyph(theme: &Theme, state: &str, size: f32) -> Div {
     }
 }
 
+/// Small status chips carry dynamic text (machine names, states, labels), so
+/// they all share one width cap and ellipsis instead of stretching their row.
+pub fn chip_text(text: impl Into<SharedString>) -> Div {
+    div().min_w(px(0.)).truncate().child(text.into())
+}
+
 pub fn pill(text: impl Into<SharedString>, color: Hsla) -> Div {
     div()
         .flex_none()
+        .max_w(px(220.))
+        .overflow_hidden()
         .px(px(6.))
         .h(px(18.))
         .flex()
@@ -452,12 +468,14 @@ pub fn pill(text: impl Into<SharedString>, color: Hsla) -> Div {
         .text_color(color)
         .text_size(px(11.))
         .font_weight(FontWeight::MEDIUM)
-        .child(text.into())
+        .child(chip_text(text))
 }
 
 pub fn chip(theme: &Theme, text: impl Into<SharedString>) -> Div {
     div()
         .flex_none()
+        .max_w(px(220.))
+        .overflow_hidden()
         .px(px(5.))
         .h(px(18.))
         .flex()
@@ -469,7 +487,7 @@ pub fn chip(theme: &Theme, text: impl Into<SharedString>) -> Div {
         .text_color(theme.text_muted)
         .text_size(px(11.))
         .font_family(mono_font())
-        .child(text.into())
+        .child(chip_text(text))
 }
 
 /// Shortcut labels are written Mac-style ("⇧⌘R"); elsewhere they read "Ctrl+Shift+R".
@@ -484,6 +502,8 @@ pub fn keys(text: &str) -> String {
 pub fn kbd(theme: &Theme, text: impl Into<SharedString>) -> Div {
     div()
         .flex_none()
+        .max_w(px(200.))
+        .overflow_hidden()
         .px(px(4.))
         .h(px(16.))
         .flex()
@@ -494,7 +514,7 @@ pub fn kbd(theme: &Theme, text: impl Into<SharedString>) -> Div {
         .text_color(theme.text_placeholder)
         .text_size(px(10.5))
         .font_family(mono_font())
-        .child(keys(&text.into()))
+        .child(chip_text(keys(&text.into())))
 }
 
 /// A thin horizontal meter. `fraction` is clamped to 0..=1.
@@ -529,6 +549,7 @@ pub fn section_title(theme: &Theme, title: impl Into<SharedString>, count: Optio
     let tui = square();
     div()
         .flex()
+        .min_w(px(0.))
         .items_center()
         .gap(px(6.))
         .text_size(px(13.))
@@ -544,7 +565,7 @@ pub fn section_title(theme: &Theme, title: impl Into<SharedString>, count: Optio
                     .child("──"),
             )
         })
-        .child(title.into())
+        .child(div().min_w(px(0.)).truncate().child(title.into()))
         .children(count.map(|n| {
             div()
                 .font_family(mono_font())
@@ -562,6 +583,7 @@ fn rule_line(theme: &Theme) -> Div {
 
 pub fn label(theme: &Theme, text: impl Into<SharedString>) -> Div {
     div()
+        .min_w(px(0.))
         .text_size(px(11.))
         .text_color(theme.text_placeholder)
         .child(text.into())
@@ -639,6 +661,13 @@ pub struct Button {
     loading: bool,
     key_hint: Option<SharedString>,
     tooltip: Option<SharedString>,
+    /// Per-button hover override: a bare icon button in the title bar needs
+    /// a visible surface, not Ghost's 6% tint.
+    hover_bg: Option<Hsla>,
+    hover_ink: Option<Hsla>,
+    /// Optional width cap for dynamic labels (machine names, paths). Without
+    /// it a long label widens the whole flex row.
+    max_width: Option<f32>,
     on_click: Option<ClickHandler>,
 }
 
@@ -653,6 +682,9 @@ impl Button {
             loading: false,
             key_hint: None,
             tooltip: None,
+            hover_bg: None,
+            hover_ink: None,
+            max_width: None,
             on_click: None,
         }
     }
@@ -686,6 +718,13 @@ impl Button {
         self
     }
 
+    /// Cap the button width; the label then ellipsises instead of widening
+    /// its row. Use together with `.tooltip(full_text)` for long values.
+    pub fn max_w(mut self, width: Pixels) -> Self {
+        self.max_width = Some(f32::from(width));
+        self
+    }
+
     pub fn key_hint(mut self, hint: impl Into<SharedString>) -> Self {
         self.key_hint = Some(keys(&hint.into()).into());
         self
@@ -693,6 +732,18 @@ impl Button {
 
     pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
         self.tooltip = Some(text.into());
+        self
+    }
+
+    /// Override the hover surface (and optionally the label colour) for this
+    /// button only; every other button keeps its style's default hover.
+    pub fn hover_bg(mut self, color: Hsla) -> Self {
+        self.hover_bg = Some(color);
+        self
+    }
+
+    pub fn hover_ink(mut self, color: Hsla) -> Self {
+        self.hover_ink = Some(color);
         self
     }
 
@@ -762,14 +813,18 @@ impl RenderOnce for Button {
             ),
         };
         let disabled = self.disabled || self.loading;
+        let hover = self.hover_bg.unwrap_or(hover);
+        let hover_ink = self.hover_ink.unwrap_or(fg);
         let mut el = div()
             .id(self.id.clone())
             .flex()
             .flex_none()
+            .min_w(px(0.))
             .items_center()
             .justify_center()
             .gap(px(8.))
             .h(px(36.))
+            .when_some(self.max_width, |d, w| d.max_w(px(w)).overflow_hidden())
             .when(icon_only, |d| d.w(px(36.)))
             .when(!icon_only, |d| d.px(px(if tui { 3. } else { 12. })))
             .rounded(corner(8.))
@@ -781,7 +836,7 @@ impl RenderOnce for Button {
             .when(disabled, |d| d.opacity(0.5))
             .when(!disabled, |d| d.cursor_pointer())
             // One hover style per element (GPUI checks in debug builds).
-            .when(!disabled, |d| d.hover(move |s| s.bg(hover)));
+            .when(!disabled, |d| d.hover(move |s| s.bg(hover).text_color(hover_ink)));
         if self.loading {
             el = el.child(spinner(
                 ElementId::Name(format!("{}-spin", self.id).into()),
@@ -797,11 +852,12 @@ impl RenderOnce for Button {
             el = el.child(icon(i, if icon_only { 15. } else { 13. }, color));
         }
         if let Some(label) = self.label {
-            el = el.child(if tui {
+            let text = if tui {
                 SharedString::from(format!("[ {label} ]"))
             } else {
                 label
-            });
+            };
+            el = el.child(div().min_w(px(0.)).truncate().child(text));
         }
         if let Some(hint) = self.key_hint {
             el = el.child(
@@ -869,8 +925,15 @@ pub fn checkbox(
     text: impl Into<SharedString>,
     on_toggle: impl Fn(&bool, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
-    div()
+    checkbox_row(theme, checked, text)
         .id(id)
+        .on_click(move |_, w, cx| on_toggle(&!checked, w, cx))
+}
+
+/// The same checkbox visuals without a baked-in handler, so a view can attach
+/// its own `cx.listener` that needs `&mut Root` rather than just `&mut App`.
+pub fn checkbox_row(theme: &Theme, checked: bool, text: impl Into<SharedString>) -> Div {
+    div()
         .flex()
         .items_center()
         .gap(px(8.))
@@ -889,8 +952,225 @@ pub fn checkbox(
                 .bg(if checked { theme.accent } else { theme.canvas })
                 .when(checked, |d| d.child(icon("check", 11., theme.accent_text))),
         )
-        .child(text.into())
-        .on_click(move |_, w, cx| on_toggle(&!checked, w, cx))
+        .child(div().min_w(px(0.)).truncate().child(text.into()))
+}
+
+/// An on/off switch: state is shown by the knob's position, not a check mark.
+/// Returns a plain `Div` so the caller can attach its own id and listener.
+pub fn switch(
+    theme: &Theme,
+    on: bool,
+    state_label: impl Into<SharedString>,
+) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .cursor_pointer()
+        .child(
+            div()
+                .relative()
+                .flex_none()
+                .w(px(36.))
+                .h(px(20.))
+                .rounded(corner(10.))
+                .bg(if on { theme.accent } else { theme.border_variant })
+                .child(
+                    div()
+                        .absolute()
+                        .top(px(3.))
+                        .left(px(if on { 19. } else { 3. }))
+                        .size(px(14.))
+                        .rounded(corner(7.))
+                        .bg(if on { theme.accent_text } else { theme.text }),
+                ),
+        )
+        .child(
+            div()
+                .text_size(px(12.5))
+                .text_color(if on { theme.text } else { theme.text_muted })
+                .child(state_label.into()),
+        )
+}
+
+// ---------------------------------------------------------------------------
+// Code / log text. One renderer for the whole app: Fira Code, restrained
+// semantic colours, and long unbroken tokens split into wrapping pieces so a
+// path, digest or URL can never widen its container.
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum CodeKind {
+    #[default]
+    Plain,
+    Command,
+    Json,
+    Log,
+}
+
+/// Restrained semantic colours: enough to read structure, never a rainbow.
+fn code_color(raw: &str, kind: CodeKind, t: &Theme) -> Hsla {
+    let tok = raw.trim_matches(|c: char| {
+        !c.is_alphanumeric() && !matches!(c, '-' | '_' | '.' | '/' | ':' | '=')
+    });
+    let low = tok.to_lowercase();
+    if tok.is_empty() {
+        return t.text_muted;
+    }
+    match kind {
+        CodeKind::Plain => t.text_muted,
+        CodeKind::Command => {
+            if low == "kbox" {
+                t.accent
+            } else if tok == "--" {
+                t.text_placeholder
+            } else if tok.starts_with('-') {
+                t.warning
+            } else if matches!(
+                low.as_str(),
+                "run" | "create" | "build" | "pull" | "push" | "start" | "stop" | "restart"
+                    | "rm" | "kill" | "exec" | "logs" | "inspect" | "ps" | "images" | "compose"
+                    | "snapshot" | "network" | "volume" | "pool" | "config" | "up" | "down"
+                    | "status" | "history" | "prune" | "update" | "attach" | "port-forward"
+                    | "container-update" | "login" | "logout" | "tag" | "save" | "load"
+                    | "import" | "export" | "commit" | "diff" | "cp" | "top" | "wait" | "rename"
+                    | "system-prune" | "image-prune" | "image-inspect" | "port" | "shell"
+                    | "monitor" | "scale-api" | "unpause" | "pause" | "rmi" | "stats" | "events"
+                    | "version" | "info" | "df" | "restore" | "ls" | "connect"
+                    | "disconnect" | "install" | "list"
+            ) {
+                t.accent2
+            } else if tok.starts_with('"') || tok.starts_with('\'') {
+                t.success
+            } else if tok.contains('/') || tok.contains(':') {
+                t.success
+            } else if tok.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+                t.info
+            } else {
+                t.text
+            }
+        }
+        CodeKind::Json => {
+            if tok.starts_with('"') && tok.ends_with(':') {
+                t.accent
+            } else if tok.starts_with('"') {
+                t.success
+            } else if matches!(low.as_str(), "true" | "false" | "null") {
+                t.error
+            } else if tok.chars().any(|c| c.is_ascii_digit()) {
+                t.info
+            } else if matches!(tok, "{" | "}" | "[" | "]" | "," | ":") {
+                t.text_placeholder
+            } else {
+                t.text
+            }
+        }
+        CodeKind::Log => {
+            if low.contains("error") || low.contains("failed") || low.contains("fatal") {
+                t.error
+            } else if low.contains("warn") {
+                t.warning
+            } else if low.contains("ok") || low.contains("done") || low.contains("ready")
+                || low.contains("success") || low.contains("cached")
+            {
+                t.success
+            } else if tok.starts_with('[') {
+                t.accent
+            } else if tok.contains(':') && tok.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+                t.text_muted
+            } else {
+                t.text
+            }
+        }
+    }
+}
+
+/// One line of highlighted code (shared by runtime, GitHub, logs). Long lines wrap inside the container instead
+/// of spilling out of it: indentation is kept as one non-breaking run, and
+/// very long tokens (paths, digests, URLs) are split so they can wrap too.
+pub fn code_line(theme: &Theme, line: &str, kind: CodeKind) -> AnyElement {
+    let indent_len = line.len() - line.trim_start_matches([' ', '\t']).len();
+    let (indent, rest) = line.split_at(indent_len);
+    let mut spans: Vec<AnyElement> = Vec::new();
+    let push = |spans: &mut Vec<AnyElement>, raw: &str, color: Hsla| {
+        let rendered = raw.replace('\t', "\u{a0}\u{a0}").replace(' ', "\u{a0}");
+        let chars: Vec<char> = rendered.chars().collect();
+        for piece in chars.chunks(32) {
+            spans.push(
+                div().child(SharedString::from(piece.iter().collect::<String>()))
+                    .font_family(arc::mono())
+                    .text_size(px(arc::TEXT_XS))
+                    .text_color(color)
+                    .into_any_element(),
+            );
+        }
+    };
+    if !indent.is_empty() {
+        push(&mut spans, indent, theme.text_placeholder);
+    }
+    for chunk in rest.split_inclusive(' ') {
+        push(&mut spans, chunk, code_color(chunk.trim(), kind, theme));
+    }
+    div()
+        .w_full()
+        .min_w(px(0.))
+        .flex()
+        .flex_wrap()
+        .children(spans)
+        .into_any_element()
+}
+
+/// Wrapped lines for a bounded code/log panel. Long content is capped so the
+/// element tree stays cheap, and the cap is always disclosed instead of
+/// silently dropping lines.
+pub fn code_lines(
+    theme: &Theme,
+    content: &str,
+    kind: CodeKind,
+    max_lines: usize,
+) -> Vec<AnyElement> {
+    let all: Vec<&str> = content.lines().collect();
+    let shown = all.len().min(max_lines.max(1));
+    let mut lines: Vec<AnyElement> = all[..shown]
+        .iter()
+        .map(|line| code_line(theme, line, kind))
+        .collect();
+    if all.len() > shown {
+        lines.push(
+            div()
+                .w_full()
+                .min_w(px(0.))
+                .text_size(px(arc::TEXT_XS))
+                .text_color(theme.text_placeholder)
+                .child(format!("… 另有 {} 行未显示", all.len() - shown))
+                .into_any_element(),
+        );
+    }
+    lines
+}
+
+/// The standard code/log surface: bounded, wrapping, Fira Code.
+pub fn log_block(
+    theme: &Theme,
+    content: &str,
+    empty: &'static str,
+    kind: CodeKind,
+) -> AnyElement {
+    let mut lines = code_lines(theme, content, kind, 500);
+    if lines.is_empty() {
+        lines.push(code_line(theme, empty, CodeKind::Plain));
+    }
+    div()
+        .w_full()
+        .min_w(px(0.))
+        .overflow_hidden()
+        .p(px(12.))
+        .rounded(corner(8.))
+        .bg(theme.element)
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .children(lines)
+        .into_any_element()
 }
 
 /// Items in explicit rows of `per_row`. GPUI measures a wrapping flex row
@@ -900,9 +1180,17 @@ pub fn rows_of(items: Vec<gpui::AnyElement>, per_row: usize, gap: f32) -> Div {
     let mut iter = items.into_iter().peekable();
     while iter.peek().is_some() {
         let row: Vec<gpui::AnyElement> = iter.by_ref().take(per_row.max(1)).collect();
-        rows.push(div().flex().gap(px(gap)).children(row));
+        // Bounded rows keep long option names from widening the dialog.
+        rows.push(
+            div()
+                .flex()
+                .min_w(px(0.))
+                .overflow_hidden()
+                .gap(px(gap))
+                .children(row),
+        );
     }
-    div().flex().flex_col().gap(px(gap)).children(rows)
+    div().flex().flex_col().min_w(px(0.)).gap(px(gap)).children(rows)
 }
 
 #[cfg(test)]

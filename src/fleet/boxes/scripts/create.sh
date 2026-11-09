@@ -1,5 +1,5 @@
 # Creates a box on this machine: KStudio's box image (built here the first
-# time), a checkout of the repository, the agent's home and a container
+# time), a checkout of the repository, the agent's home and a kbox MicroVM
 # running as this user, then the repository's .agents/setup in it.
 # Prepended: OR_ID OR_CONTAINER OR_HOSTNAME OR_IMAGE OR_DOCKERFILE OR_REPO
 # OR_LOCAL OR_REPO_SHOWN OR_REF OR_BRANCH OR_AUTH OR_FILES OR_COPY OR_MOUNTS
@@ -13,16 +13,16 @@
 # (~/.claude, ~/.codex, ...) mounted into the agent's home when they're here,
 # so the box's agent is signed in as it is here; OR_ENSURE: the ones made
 # first (the box's agent's), so a sign-in in the box stays. OR_DB_DIRS: those
-# with databases, not shared where Docker runs in a VM (a Mac); the box gets
+# with databases, not shared where kbox runs in a VM (a Mac); the box gets
 # copies of OR_DB_COPY (their sign-in) instead.
-# Prints docker=<path> and path=<the box's folder>.
+# Prints kbox=<path> and path=<the box's folder>.
 set -u
-PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:$HOME/.orbstack/bin"
+PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:$HOME/.kbox/bin"
 fail() { echo "error: $*" >&2; exit 1; }
 
-docker=$(command -v docker) || fail "Docker isn't installed on $(hostname). Boxes run in Docker: install it there (on a Mac: Docker Desktop, OrbStack or Colima)."
-docker info >/dev/null 2>&1 </dev/null || fail "Docker is installed on $(hostname), but $(id -un) can't use it: start Docker, or add $(id -un) to the docker group."
-printf 'docker=%s\n' "$docker"
+kbox=$(command -v kbox) || fail "kbox isn't installed on $(hostname). Boxes run in kbox: install it there (~/.kbox/bin/kbox), or set KBOX_BIN."
+kbox version >/dev/null 2>&1 </dev/null || fail "kbox is installed on $(hostname), but it can't run: check ~/.kbox/bin/kbox."
+printf 'kbox=%s\n' "$kbox"
 command -v git >/dev/null 2>&1 || fail "git isn't installed on $(hostname)."
 command -v base64 >/dev/null 2>&1 || fail "base64 isn't installed on $(hostname)."
 
@@ -33,15 +33,15 @@ mkdir -p "$dir/repo" "$dir/home/.kstudio" || fail "Couldn't make $dir."
 printf 'path=%s\n' "$dir"
 
 # The image: built once per machine (a few minutes), shared by its boxes.
-if ! docker image inspect "$OR_IMAGE" >/dev/null 2>&1 </dev/null; then
+if ! kbox image-inspect "$OR_IMAGE" >/dev/null 2>&1 </dev/null; then
   echo "▸ Building the box image (the first time on this machine: a few minutes)"
   mkdir -p "$root/.image" || fail "Couldn't make $root/.image."
   printf '%s\n' "$OR_DOCKERFILE" > "$root/.image/Dockerfile"
   # Its steps as they start, each once.
-  docker build -t "$OR_IMAGE" --label kstudio.box-image=1 --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" "$root/.image" </dev/null 2>&1 \
+  kbox build -t "$OR_IMAGE" --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" "$root/.image" </dev/null 2>&1 \
     | grep --line-buffered -E '^#[0-9]+ \[[0-9]+/|^Step [0-9]+/|ERROR|[Ee]rror:' | awk '!seen[$0]++ { print; fflush() }'
-  docker image inspect "$OR_IMAGE" >/dev/null 2>&1 </dev/null || fail "The box image didn't build (see above)."
-  echo "✓ Built the box image"
+  kbox image-inspect "$OR_IMAGE" >/dev/null 2>&1 </dev/null || fail "The box image didn't build (see above)."
+  echo "✓ Built the kbox image"
 fi
 
 # The checkout.
@@ -112,11 +112,10 @@ printf '%s\n' "$OR_FILES" | while IFS="$tab" read -r f_path f_mode f_data; do
   chmod "$f_mode" "$home/$f_path"
 done
 [ -f "$home/.kstudio/start" ] || fail "Couldn't write the box's files."
-# Docker in a VM (a Mac, Docker Desktop) can't lock files here for the
-# container, which databases need.
+# kbox runs in a VM on a Mac, so its virtio-fs mounts can't lock SQLite
+# files in the machine's own agent folders. Copy their sign-ins instead.
 or_vm=
 [ "$(uname -s)" = Darwin ] && or_vm=1
-docker info --format '{{.OperatingSystem}}' 2>/dev/null </dev/null | grep -q "Docker Desktop" && or_vm=1
 [ -n "$or_vm" ] && OR_COPY="$OR_COPY $OR_DB_COPY"
 for f in $OR_COPY; do
   if [ -f "$HOME/$f" ] && [ ! -e "$home/$f" ]; then
@@ -134,28 +133,28 @@ for d in $OR_MOUNTS; do
     case " $OR_DB_DIRS " in *" $d "*) continue ;; esac
   fi
   if [ -d "$HOME/$d" ]; then
-    # Made here first, so Docker doesn't make them (as root) in the box's home.
+    # Made here first, so kbox doesn't make them (as root) in the box's home.
     mkdir -p "$home/$d"
     or_mounts="$or_mounts -v $HOME/$d:/home/box/$d"
     echo "✓ Shares this machine's ~/$d"
   fi
 done
 
-# The container: this user, the checkout at the same path as here (agents
+# The MicroVM: this user, the checkout at the same path as here (agents
 # keep their conversations by folder), the home at /home/box.
 echo "▸ Starting the box"
-docker rm -f "$OR_CONTAINER" >/dev/null 2>&1 </dev/null
+kbox rm -f "$OR_CONTAINER" >/dev/null 2>&1 </dev/null
 # shellcheck disable=SC2086
-docker run -d --name "$OR_CONTAINER" --label kstudio.box="$OR_ID" --hostname "$OR_HOSTNAME" --init \
+kbox run -d --name "$OR_CONTAINER" --label kstudio.box="$OR_ID" --hostname "$OR_HOSTNAME" --init \
   --user "$(id -u):$(id -g)" -e HOME=/home/box -e KSTUDIO_BOX="$OR_ID" -e KSTUDIO_WORKDIR="$dir/repo" \
   -v "$dir/repo:$dir/repo" -v "$home:/home/box" $or_mounts -w "$dir/repo" \
   ${OR_CPUS:+--cpus "$OR_CPUS"} ${OR_MEM:+--memory "$OR_MEM"} \
-  --entrypoint sh "$OR_IMAGE" -c 'trap "exit 0" TERM INT; while :; do sleep 3600 & wait $!; done' </dev/null >/dev/null \
-  || fail "Docker couldn't start the box's container."
+  --entrypoint sh "$OR_IMAGE" -- -c 'trap "exit 0" TERM INT; while :; do sleep 3600 & wait $!; done' </dev/null >/dev/null \
+  || fail "kbox couldn't start the box's MicroVM."
 
 if [ -f "$dir/repo/.agents/setup" ]; then
   echo "▸ Running .agents/setup"
-  docker exec -w "$dir/repo" "$OR_CONTAINER" sh -c 'set -a; . "$HOME/.kstudio/env" 2>/dev/null; set +a; if [ -x .agents/setup ]; then exec ./.agents/setup; else exec sh .agents/setup; fi' </dev/null 2>&1
+  kbox exec -w "$dir/repo" "$OR_CONTAINER" -- sh -c 'set -a; . "$HOME/.kstudio/env" 2>/dev/null; set +a; if [ -x .agents/setup ]; then exec ./.agents/setup; else exec sh .agents/setup; fi' </dev/null 2>&1
   or_setup=$?
   [ "$or_setup" -eq 0 ] && echo "✓ .agents/setup finished" || echo "! .agents/setup exited with $or_setup; the agent starts anyway"
 fi

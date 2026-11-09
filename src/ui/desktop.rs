@@ -1638,7 +1638,7 @@ impl Render for DesktopView {
                     // a title bar here would (a double click zooms it).
                     this.moving = this.drags_window(e.position);
                     if this.moving {
-                        super::title_bar_press(e, w);
+                        super::title_bar_press(e, w, cx);
                         return;
                     }
                     this.mouse_button(e.button, e.position, true, w, cx)
@@ -2077,9 +2077,11 @@ impl Render for DesktopWindow {
             .into_any_element();
         let mut extra = vec![button];
         extra.extend(super::frame::window_buttons(window, cx));
-        // When the app draws the frame (Linux on Wayland), the toolbar is the
-        // title bar: it moves the window and opens the window menu.
-        let title_bar = super::frame::ours(window);
+        // The toolbar is the title bar on every platform: macOS asks AppKit
+        // to drag, Wayland asks GPUI. Only our own frame has a native window
+        // menu to open on right click. (`frame::ours` is Linux-only, so
+        // gating the drag on it left macOS desktop windows undraggable.)
+        let ours = super::frame::ours(window);
         div()
             .relative()
             .size_full()
@@ -2093,11 +2095,11 @@ impl Render for DesktopWindow {
             .when(cfg!(target_os = "macos") && !full, |d| d.pt(px(28.)))
             .child(
                 div()
-                    .when(title_bar, |d| {
-                        d.on_mouse_down(MouseButton::Left, |e: &MouseDownEvent, window, _| {
-                            super::title_bar_press(e, window)
-                        })
-                        .on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, window, _| {
+                    .on_mouse_down(MouseButton::Left, |e: &MouseDownEvent, window, cx| {
+                        super::title_bar_press(e, window, cx)
+                    })
+                    .when(ours, |d| {
+                        d.on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, window, _| {
                             super::frame::title_bar_menu(e, window)
                         })
                     })

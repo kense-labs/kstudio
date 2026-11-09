@@ -124,9 +124,9 @@ const AGENT_DIRS: &[&str] = &[
     ".local/share/opencode",
 ];
 
-/// The agent folders with databases in them (SQLite). Where Docker runs in a
-/// VM (a Mac), a container can't lock files in the machine's folders, so these
-/// aren't shared there: the box gets a copy of their sign-in (`DB_COPY`).
+/// The agent folders with databases in them (SQLite). Where kbox runs in a
+/// VM (a Mac), its virtio-fs mounts can't lock files in the machine's folders,
+/// so these aren't shared there: the box gets a copy of their sign-in (`DB_COPY`).
 const DB_DIRS: &[&str] = &[".codex", ".local/share/opencode"];
 const DB_COPY: &[&str] = &[
     ".codex/auth.json",
@@ -243,7 +243,7 @@ pub struct CreateBox {
     pub prompt: String,
     /// An agent CLI from `BOX_AGENTS`; Claude Code when empty.
     pub agent: String,
-    /// The machine; else the one with Docker and the most free memory.
+    /// The machine; else the online one with the most free memory.
     pub machine: Option<String>,
     /// Its name; else from the task.
     pub name: Option<String>,
@@ -395,20 +395,19 @@ impl Engine {
         Ok((op, id))
     }
 
-    /// The machine a box goes on: the one asked for, or the one with Docker and
-    /// the most free memory.
+    /// The machine a box goes on: the one asked for, or the online non-Windows
+    /// machine with the most free memory. kbox availability is checked by the
+    /// create script on that machine, so no Docker probe is needed here.
     fn box_machine(&self, asked: Option<&str>) -> Result<MachineSpec, String> {
         let snap = self.current();
         let usable = |m: &crate::fleet::model::Machine| {
             m.status == "online" && !m.platform.starts_with("windows") && !m.is_disconnected()
         };
-        let has_docker =
-            |m: &crate::fleet::model::Machine| m.probe.as_ref().is_some_and(|p| p.docker.is_some());
         let m = match asked.map(str::trim).filter(|a| !a.is_empty()) {
             Some(a) => {
                 let m = snap.machines.iter().find(|m| m.id == a || m.name.eq_ignore_ascii_case(a)).ok_or_else(|| format!("没有名为 {a} 的机器。"))?;
                 if m.platform.starts_with("windows") {
-                    return Err(format!("任务箱尚不支持 Windows 机器（{}）。请选择 Linux 机器或带 Docker 的 Mac。", m.name));
+                    return Err(format!("任务箱尚不支持 Windows 机器（{}）。请选择 Linux 或 macOS 机器。", m.name));
                 }
                 if m.status != "online" {
                     return Err(format!("{} isn't online.", m.name));
@@ -418,9 +417,9 @@ impl Engine {
             None => snap
                 .machines
                 .iter()
-                .filter(|m| usable(m) && has_docker(m))
+                .filter(|m| usable(m))
                 .max_by_key(|m| m.probe.as_ref().and_then(|p| p.mem_total.zip(p.mem_used)).map(|(t, u)| t.saturating_sub(u)).unwrap_or(0))
-                .ok_or("你的机器都无法运行任务箱：需要一台在线且带 Docker 的机器（Linux 机器，或带 Docker Desktop、OrbStack、Colima 的 Mac）。")?,
+                .ok_or("你的机器都无法运行任务箱：需要一台在线、非 Windows 且装有 kbox 的机器（~/.kbox/bin/kbox，或设置 KBOX_BIN）。")?,
         };
         self.machine(&m.id)
             .map(|(s, _)| s)
@@ -596,7 +595,7 @@ impl Engine {
             "task": plan.task,
             "image": image,
             "container": container,
-            "docker": field("docker").unwrap_or_default(),
+            "kbox": field("kbox").unwrap_or_default(),
             "type_prompt": l.typed,
             "idle_minutes": plan.idle_minutes,
             "created": Utc::now().timestamp(),

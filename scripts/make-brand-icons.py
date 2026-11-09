@@ -1,0 +1,141 @@
+#!/usr/bin/env /usr/bin/python3
+"""Regenerate every KStudio app-icon variant from the two stable masters.
+
+Why this exists
+---------------
+TARGET_RATIO controls only the K mark's share of the visible rounded-square
+badge. BADGE (824px inside the 1024 canvas) fixes the app icon's own size and
+must never change -- shrinking the mark must not shrink the icon itself.
+
+The K mark is intentionally the same size as KBuddy's shipping app icon.
+Measured from kbuddy/desktop/app/build/stable-macos-arm64/KBuddy.app across
+all ten icns slots: the dark K is 308/512 = 60.2%. (KBuddy-dev is a different,
+smaller badge: 243/512 = 47.5%.) Do not "fix" this by matching other Dock
+apps' 76% motifs or by changing BADGE; keep parity with KBuddy stable.
+
+This script is the single source of truth. It reads masters that are never
+overwritten, so running it twice produces byte-identical output:
+
+  assets/brand/k-glyph.png        the K mark cropped from the original art,
+                                  on the flat dark background (737x761)
+  assets/brand/k-badge-mask.png   the macOS squircle alpha mask (1024x1024)
+
+Run with /usr/bin/python3 (the system Python has Pillow):
+
+    /usr/bin/python3 scripts/make-brand-icons.py
+"""
+from __future__ import annotations
+
+import base64
+import subprocess
+import tempfile
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+BRAND = ROOT / "assets" / "brand"
+
+# The K mark's width as a fraction of the visible rounded-square badge.
+# Exact parity with KBuddy stable's AppIcon (60.2%); BADGE stays 824/1024 so
+# the app icon's own size never changes.
+TARGET_RATIO = 0.602
+BG = (18, 24, 30, 255)  # the flat dark canvas of the original artwork
+BADGE = 824  # opaque square inside the 1024 canvas of the macOS mask
+
+GLYPH_MASTER = BRAND / "k-glyph.png"
+MASK_MASTER = BRAND / "k-badge-mask.png"
+
+ICONSET_SIZES = {
+    "icon_16x16.png": 16,
+    "icon_16x16@2x.png": 32,
+    "icon_32x32.png": 32,
+    "icon_32x32@2x.png": 64,
+    "icon_128x128.png": 128,
+    "icon_128x128@2x.png": 256,
+    "icon_256x256.png": 256,
+    "icon_256x256@2x.png": 512,
+    "icon_512x512.png": 512,
+    "icon_512x512@2x.png": 1024,
+}
+ICO_SIZES = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
+
+
+def compose(glyph: Image.Image, mask: Image.Image | None, canvas: int, badge: int) -> Image.Image:
+    """Dark canvas with the K centred on it, optionally clipped to the squircle."""
+    out = Image.new("RGBA", (canvas, canvas), BG)
+    width = round(TARGET_RATIO * badge)
+    height = round(width * glyph.height / glyph.width)
+    mark = glyph.resize((width, height), Image.LANCZOS)
+    out.paste(mark, ((canvas - width) // 2, (canvas - height) // 2))
+    if mask is not None:
+        # The glyph rectangle sits well inside the badge, so restoring the
+        # original alpha only affects the rounded corners.
+        out.putalpha(mask if mask.size == (canvas, canvas) else mask.resize((canvas, canvas), Image.LANCZOS))
+    return out
+
+
+def glyph_bbox(im: Image.Image) -> tuple[int, int, int, int]:
+    """Bounding box of the light K mark, ignoring transparent pixels."""
+    px = im.convert("RGBA").load()
+    w, h = im.size
+    x0 = y0 = 10**9
+    x1 = y1 = -1
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a > 40 and (r + g + b) / 3 > 110:
+                x0, y0 = min(x0, x), min(y0, y)
+                x1, y1 = max(x1, x), max(y1, y)
+    return x0, y0, x1, y1
+
+
+def main() -> None:
+    if not GLYPH_MASTER.is_file() or not MASK_MASTER.is_file():
+        raise SystemExit("missing master artwork (k-glyph.png / k-badge-mask.png)")
+    glyph = Image.open(GLYPH_MASTER).convert("RGB")
+    mask = Image.open(MASK_MASTER).convert("L")
+
+    icon1024 = compose(glyph, None, 1024, 1024)
+    dock1024 = compose(glyph, mask, 1024, BADGE)
+
+    icon1024.convert("RGB").save(BRAND / "icon-1024.png")
+    dock1024.save(BRAND / "dock-1024.png")
+    for size, name in ((512, "512"), (128, "128")):
+        icon1024.resize((size, size), Image.LANCZOS).convert("RGB").save(BRAND / f"icon-{name}.png")
+    dock1024.resize((512, 512), Image.LANCZOS).save(BRAND / "dock-512.png")
+
+    # Windows: one multi-resolution .ico from the full-bleed square.
+    icon1024.save(BRAND / "kstudio.ico", sizes=ICO_SIZES)
+
+    # The SVG is a thin wrapper around the 1024px PNG used by docs/web.
+    b64 = base64.b64encode((BRAND / "icon-1024.png").read_bytes()).decode()
+    (BRAND / "icon.svg").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        'width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="KStudio">\n'
+        f'  <image width="1024" height="1024" xlink:href="data:image/png;base64,{b64}"/>\n'
+        "</svg>\n",
+        encoding="utf-8",
+    )
+
+    # macOS .icns: every slot comes from the same rounded-square master.
+    with tempfile.TemporaryDirectory() as tmp:
+        iconset = Path(tmp) / "kstudio.iconset"
+        iconset.mkdir()
+        for name, size in ICONSET_SIZES.items():
+            dock1024.resize((size, size), Image.LANCZOS).save(iconset / name)
+        out = BRAND / "kstudio.icns"
+        out.unlink(missing_ok=True)
+        subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(out)], check=True)
+
+    # Report the measured ratios so a regression is visible in build logs.
+    for label, im, badge in (("icon-1024", icon1024, 1024), ("dock-1024", dock1024, BADGE)):
+        x0, y0, x1, y1 = glyph_bbox(im)
+        print(f"{label}: K = {x1 - x0 + 1}x{y1 - y0 + 1}px, "
+              f"{(x1 - x0 + 1) / badge * 100:.1f}% of badge (target {TARGET_RATIO * 100:.1f}%)")
+    print("wrote icon-1024/512/128, dock-1024/512, kstudio.icns, kstudio.ico, icon.svg")
+
+
+if __name__ == "__main__":
+    main()

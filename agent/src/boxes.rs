@@ -7,7 +7,7 @@
 //! (the checkout, at the same path inside the container) and `home/` (the
 //! agent's home, /home/box, with this user's agent folders like ~/.claude and
 //! ~/.codex mounted in it, so the agent is signed in as it is here). Its
-//! session runs the agent inside with `docker exec`, by way of
+//! session runs the agent inside with `kbox exec`, by way of
 //! `home/.kstudio/start`, which KStudio wrote: the first time it starts the agent
 //! on the task, after that it continues the agent's last conversation. Text
 //! for the agent waits in `home/.kstudio/next` until it starts.
@@ -90,11 +90,10 @@ fn err(message: impl Into<String>) -> Value {
     json!({ "ok": false, "error": message.into() })
 }
 
-/// The docker command: where KStudio found it when it made the box, else on
-/// the PATH (a Mac's Docker Desktop, OrbStack and Colima put it outside the
-/// PATH ssh gives).
-fn docker(b: &Value) -> String {
-    if let Some(d) = b["docker"]
+/// The kbox command: where KStudio found it when it made the box, else on
+/// the PATH (ssh often drops ~/.kbox/bin, so check it explicitly).
+fn kbox(b: &Value) -> String {
+    if let Some(d) = b["kbox"]
         .as_str()
         .filter(|d| std::path::Path::new(d).is_file())
     {
@@ -107,20 +106,20 @@ fn docker(b: &Value) -> String {
         .map(PathBuf::from)
         .collect();
     dirs.extend(["/usr/local/bin", "/opt/homebrew/bin", "/usr/bin"].map(PathBuf::from));
-    dirs.push(home.join(".orbstack/bin"));
+    dirs.push(home.join(".kbox/bin"));
     dirs.into_iter()
-        .map(|d| d.join("docker"))
+        .map(|d| d.join("kbox"))
         .find(|p| p.is_file())
         .map(|p| p.display().to_string())
-        .unwrap_or_else(|| "docker".into())
+        .unwrap_or_else(|| "kbox".into())
 }
 
-fn run_docker(b: &Value, args: &[&str]) -> Result<String, String> {
-    let out = Command::new(docker(b))
+fn run_kbox(b: &Value, args: &[&str]) -> Result<String, String> {
+    let out = Command::new(kbox(b))
         .args(args)
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| format!("couldn't run docker: {e}"))?;
+        .map_err(|e| format!("couldn't run kbox: {e}"))?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     } else {
@@ -130,7 +129,7 @@ fn run_docker(b: &Value, args: &[&str]) -> Result<String, String> {
             .rev()
             .map(str::trim)
             .find(|l| !l.is_empty())
-            .unwrap_or("docker failed")
+            .unwrap_or("kbox failed")
             .to_string())
     }
 }
@@ -154,7 +153,7 @@ fn sh_quote(s: &str) -> String {
 /// The session's command: start the container (a paused box) and run the
 /// agent in it, in the checkout (at the same path in there as here).
 fn run_line(b: &Value) -> String {
-    let (d, c) = (sh_quote(&docker(b)), b["container"].as_str().unwrap_or(""));
+    let (d, c) = (sh_quote(&kbox(b)), b["container"].as_str().unwrap_or(""));
     let repo = folder(b["id"].as_str().unwrap_or("")).join("repo");
     let env: String = ["TERM", "COLORTERM"]
         .iter()
@@ -162,7 +161,7 @@ fn run_line(b: &Value) -> String {
         .map(|v| format!(" -e {v}"))
         .collect();
     format!(
-        "{d} start {c} >/dev/null 2>&1; exec {d} exec -it{env} -w {} {c} sh /home/box/.kstudio/start",
+        "{d} start {c} >/dev/null 2>&1; exec {d} exec -it{env} -w {} {c} -- sh /home/box/.kstudio/start",
         sh_quote(&repo.display().to_string())
     )
 }
@@ -207,7 +206,7 @@ fn stop_sessions(id: &str) {
 /// A shell's command: bash in the box's container and checkout, with the
 /// sign-ins the machine's shell has (like its agent).
 fn shell_line(b: &Value) -> String {
-    let (d, c) = (sh_quote(&docker(b)), b["container"].as_str().unwrap_or(""));
+    let (d, c) = (sh_quote(&kbox(b)), b["container"].as_str().unwrap_or(""));
     let repo = folder(b["id"].as_str().unwrap_or("")).join("repo");
     let env: String = ["TERM", "COLORTERM"]
         .iter()
@@ -216,7 +215,7 @@ fn shell_line(b: &Value) -> String {
         .collect();
     // Not a login shell: Debian's /etc/profile would drop the agent CLIs' folder from the PATH.
     format!(
-        "exec {d} exec -it{env} -w {} {c} bash -i",
+        "exec {d} exec -it{env} -w {} {c} -- bash -i",
         sh_quote(&repo.display().to_string())
     )
 }
@@ -320,7 +319,7 @@ pub fn resume(req: &Value) -> Value {
         None => {}
     }
     let container = b["container"].as_str().unwrap_or("").to_string();
-    if let Err(e) = run_docker(&b, &["start", &container]) {
+    if let Err(e) = run_kbox(&b, &["start", &container]) {
         return err(format!("its container didn't start: {e}"));
     }
     let typed = b["type_prompt"].as_bool() == Some(true);
@@ -462,7 +461,7 @@ fn pause_box(b: &mut Value) -> Result<(), String> {
     let id = b["id"].as_str().unwrap_or("").to_string();
     stop_sessions(&id);
     let container = b["container"].as_str().unwrap_or("").to_string();
-    if let Err(e) = run_docker(b, &["stop", "-t", "10", &container]) {
+    if let Err(e) = run_kbox(b, &["stop", "-t", "10", &container]) {
         // Gone already is stopped enough.
         if !e.contains("No such container") {
             return Err(format!("its container didn't stop: {e}"));
@@ -490,7 +489,7 @@ pub fn delete(req: &Value) -> Value {
     let b = read(id).unwrap_or_else(|| json!({ "id": id, "container": format!("kstudio-{id}") }));
     stop_sessions(id);
     let container = b["container"].as_str().unwrap_or("").to_string();
-    if let Err(e) = run_docker(&b, &["rm", "-f", &container])
+    if let Err(e) = run_kbox(&b, &["rm", "-f", &container])
         && !e.contains("No such container")
     {
         return err(format!("its container wasn't removed: {e}"));
@@ -499,7 +498,7 @@ pub fn delete(req: &Value) -> Value {
         // Files the agent made with sudo belong to root: remove them from a container.
         if let Some(image) = b["image"].as_str() {
             let mount = format!("{}:/box", path.display());
-            let _ = run_docker(
+            let _ = run_kbox(
                 &b,
                 &[
                     "run",
@@ -508,9 +507,9 @@ pub fn delete(req: &Value) -> Value {
                     "0",
                     "-v",
                     &mount,
-                    "--entrypoint",
-                    "sh",
                     image,
+                    "--",
+                    "sh",
                     "-c",
                     "rm -rf /box/repo /box/home",
                 ],
@@ -657,12 +656,12 @@ mod tests {
     #[test]
     fn the_agent_runs_in_the_checkout_with_the_machines_sign_ins() {
         let line = run_line(
-            &json!({ "id": "box-ab12cd", "container": "kstudio-box-ab12cd", "docker": "/nonexistent/docker" }),
+            &json!({ "id": "box-ab12cd", "container": "kstudio-box-ab12cd", "kbox": "/nonexistent/kbox" }),
         );
         let repo = folder("box-ab12cd").join("repo").display().to_string();
         assert!(
             line.contains(&format!(
-                "-w '{repo}' kstudio-box-ab12cd sh /home/box/.kstudio/start"
+                "-w '{repo}' kstudio-box-ab12cd -- sh /home/box/.kstudio/start"
             )),
             "{line}"
         );

@@ -464,6 +464,7 @@ impl Render for VmDialog {
             "新建虚拟机",
             Some("在你的一台机器上创建 Windows 或 Linux，配置 SSH 密钥并添加到机器列表。".into()),
         )
+        .child(super::dialogs::dismiss_close("vm-close", cx))
         .child(
             div()
                 .id("vm-body")

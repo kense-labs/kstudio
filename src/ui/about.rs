@@ -332,29 +332,30 @@ impl Render for LicensesDialog {
             .iter()
             .enumerate()
             .map(|(i, (name, by, license))| component_row(&theme, i, name, by, license));
-        div()
-            .track_focus(&self.focus)
-            .w(px(500.))
-            .flex()
-            .flex_col()
-            .gap(px(14.))
-            .p(px(18.))
-            .rounded(crate::ui::kit::corner(10.))
-            .bg(theme.elevated)
-            .border_1()
-            .border_color(theme.border)
-            .when(!crate::ui::kit::square(), |d| d.shadow_lg())
-            .text_color(theme.text)
-            .child(div().text_size(px(16.)).font_weight(FontWeight::SEMIBOLD).child("开源许可"))
-            .child(div().text_size(px(12.5)).text_color(theme.text_muted).child(
-                "KStudio 由 Kense 根据 Apache License 2.0 开源。以下组件按各自许可证使用，完整许可文本已随应用附带。",
-            ))
-            .child(card(&theme).children(rows))
-            .child(
-                div().flex().justify_end().child(
-                    Button::new("licenses-close", "关闭").style(ButtonStyle::Primary).on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Dismissed))),
-                ),
-            )
+        // Use the app-wide dialog shell and close affordance: every non-action
+        // dialog closes from the same top-right icon button.
+        super::dialogs::frame(
+            &theme,
+            "开源许可",
+            Some(
+                "KStudio 由 Kense 根据 Apache License 2.0 开源。以下组件按各自许可证使用，完整许可文本已随应用附带。"
+                    .into(),
+            ),
+        )
+        .track_focus(&self.focus)
+        .child(super::dialogs::close_slot(
+            super::dialogs::close_button("licenses-close")
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Dismissed)))
+                .into_any_element(),
+        ))
+        .child(
+            div()
+                .id("licenses-list")
+                .flex_none()
+                .h(px(320.))
+                .overflow_y_scroll()
+                .child(card(&theme).children(rows)),
+        )
     }
 }
 

@@ -28,6 +28,10 @@ pub struct RuntimeSettings {
     pub core_secs: u64,
     pub full_secs: u64,
     pub events_enabled: bool,
+    /// Optional default registry mirror. `serde(default)` keeps older
+    /// runtime.json files readable instead of dropping all their settings.
+    #[serde(default)]
+    pub registry: String,
 }
 
 impl Default for RuntimeSettings {
@@ -37,7 +41,81 @@ impl Default for RuntimeSettings {
             core_secs: 3,
             full_secs: 30,
             events_enabled: true,
+            registry: String::new(),
         }
+    }
+}
+
+/// Prefix a short image reference with the configured registry mirror.
+/// Fully qualified references (`docker.io/library/alpine:latest`,
+/// `localhost:5000/app`) are left untouched.
+pub fn with_registry(registry: &str, image: &str) -> String {
+    let host = registry.trim().trim_end_matches('/');
+    let image = image.trim();
+    if host.is_empty() || image.is_empty() {
+        return image.to_string();
+    }
+    // The app's default reference is fully qualified; a mirror should still
+    // replace Docker Hub for it, otherwise configuring a mirror does nothing
+    // until the user edits the image field by hand.
+    if let Some(rest) = image.strip_prefix("docker.io/library/") {
+        return format!("{host}/{rest}");
+    }
+    if has_registry_host(image) {
+        return image.to_string();
+    }
+    format!("{host}/{image}")
+}
+
+fn has_registry_host(image: &str) -> bool {
+    let Some((first, _)) = image.split_once('/') else {
+        return false;
+    };
+    first.contains('.') || first.contains(':') || first == "localhost"
+}
+
+#[cfg(test)]
+mod registry_tests {
+    use super::*;
+
+    #[test]
+    fn an_empty_mirror_leaves_the_reference_alone() {
+        assert_eq!(with_registry("", "alpine:latest"), "alpine:latest");
+        assert_eq!(with_registry("  ", " docker.io/library/alpine "), "docker.io/library/alpine");
+    }
+
+    #[test]
+    fn a_mirror_prefixes_short_names_only() {
+        assert_eq!(
+            with_registry("mirror.example.com/", "alpine:latest"),
+            "mirror.example.com/alpine:latest"
+        );
+        // A third-party fully qualified reference keeps its own host.
+        assert_eq!(
+            with_registry("mirror.example.com", "ghcr.io/org/app:1"),
+            "ghcr.io/org/app:1"
+        );
+        assert_eq!(
+            with_registry("mirror.example.com", "localhost:5000/app:1"),
+            "localhost:5000/app:1"
+        );
+    }
+
+    #[test]
+    fn a_mirror_replaces_the_docker_hub_default() {
+        assert_eq!(
+            with_registry("mirror.example.com", "docker.io/library/alpine:latest"),
+            "mirror.example.com/alpine:latest"
+        );
+    }
+
+    #[test]
+    fn older_settings_files_still_deserialize() {
+        let old = r#"{"cli_path":"","core_secs":5,"full_secs":60,"events_enabled":false}"#;
+        let parsed: RuntimeSettings = serde_json::from_str(old).unwrap();
+        assert_eq!(parsed.core_secs, 5);
+        assert!(!parsed.events_enabled);
+        assert!(parsed.registry.is_empty());
     }
 }
 
@@ -344,6 +422,152 @@ fn table_rows(text: &str) -> Vec<Vec<String>> {
 
 fn cell(row: &[String], index: usize) -> String {
     row.get(index).cloned().unwrap_or_default()
+}
+
+/// One row of `kbox history`: a layer and how it was made.
+#[derive(Clone, Debug, Default)]
+pub struct ImageLayer {
+    pub created: String,
+    pub created_by: String,
+    pub size: String,
+    pub comment: String,
+}
+
+/// `kbox image-inspect`, flattened into fields the detail dialog can show
+/// without dumping raw JSON at the user.
+#[derive(Clone, Debug, Default)]
+pub struct ImageInspect {
+    pub summary: Vec<(String, String)>,
+    pub config: Vec<(String, String)>,
+    pub raw: String,
+}
+
+pub fn parse_image_history(text: &str) -> Vec<ImageLayer> {
+    table_rows(text)
+        .iter()
+        .map(|r| ImageLayer {
+            created: cell(r, 0),
+            created_by: cell(r, 1),
+            size: cell(r, 2),
+            comment: cell(r, 3),
+        })
+        .collect()
+}
+
+fn human_bytes(n: f64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut i = 0;
+    let mut v = n;
+    while v >= 1024.0 && i < UNITS.len() - 1 {
+        v /= 1024.0;
+        i += 1;
+    }
+    if i == 0 {
+        format!("{} {}", v as u64, UNITS[i])
+    } else {
+        format!("{v:.1} {}", UNITS[i])
+    }
+}
+
+fn json_value(v: &Value) -> String {
+    match v {
+        Value::Null => "—".into(),
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.to_string(),
+        Value::Bool(b) => b.to_string(),
+        Value::Array(a) if a.is_empty() => "—".into(),
+        Value::Array(a) => a.iter().map(json_value).collect::<Vec<_>>().join(", "),
+        Value::Object(o) if o.is_empty() => "—".into(),
+        Value::Object(o) => o
+            .iter()
+            .map(|(k, v)| format!("{k}={}", json_value(v)))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    }
+}
+
+/// kbox returns an array with one image; older/mock output can be a bare object.
+pub fn parse_image_inspect(text: &str) -> ImageInspect {
+    let Ok(parsed) = serde_json::from_str::<Value>(text.trim()) else {
+        return ImageInspect {
+            raw: text.trim().to_string(),
+            ..Default::default()
+        };
+    };
+    let raw = serde_json::to_string_pretty(&parsed).unwrap_or_else(|_| text.trim().to_string());
+    let image = match &parsed {
+        Value::Array(a) => a.first(),
+        other => Some(other),
+    };
+    let Some(image) = image else {
+        return ImageInspect {
+            raw,
+            ..Default::default()
+        };
+    };
+    let obj = image.as_object();
+    let get = |k: &str| obj.and_then(|o| o.get(k));
+
+    let mut summary = Vec::new();
+    for key in [
+        "Reference",
+        "Digest",
+        "Id",
+        "RepoTags",
+        "Size",
+        "LayerCount",
+        "PulledAt",
+        "Architecture",
+        "Os",
+    ] {
+        if let Some(v) = get(key) {
+            let value = if key == "Size" && v.is_number() {
+                human_bytes(v.as_f64().unwrap_or(0.0))
+            } else {
+                json_value(v)
+            };
+            if value != "—" {
+                summary.push((key.to_string(), value));
+            }
+        }
+    }
+
+    let mut config = Vec::new();
+    if let Some(cfg) = get("Config").and_then(Value::as_object) {
+        let order = [
+            "Cmd",
+            "Entrypoint",
+            "Env",
+            "ExposedPorts",
+            "Volumes",
+            "WorkingDir",
+            "User",
+            "StopSignal",
+            "Healthcheck",
+            "Labels",
+            "OnBuild",
+        ];
+        let mut keys: Vec<String> = order
+            .iter()
+            .filter(|k| cfg.contains_key(**k))
+            .map(|k| k.to_string())
+            .collect();
+        for k in cfg.keys() {
+            if !keys.contains(k) {
+                keys.push(k.clone());
+            }
+        }
+        for k in keys {
+            if let Some(v) = cfg.get(&k) {
+                config.push((k, json_value(v)));
+            }
+        }
+    }
+    ImageInspect {
+        summary,
+        config,
+        raw,
+    }
 }
 
 fn parse_info(text: &str) -> Vec<(String, String)> {

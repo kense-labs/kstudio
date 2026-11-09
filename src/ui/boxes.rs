@@ -32,10 +32,10 @@ impl Root {
             .iter()
             .map(|b| self.box_card(&theme, b, cx))
             .collect();
-        let docker = s
+        let kbox_ready = s
             .machines
             .iter()
-            .any(|m| m.status == "online" && m.probe.as_ref().is_some_and(|p| p.docker.is_some()));
+            .any(|m| m.status == "online" && !m.platform.starts_with("windows"));
 
         // Wrapped text needs its width known before layout (GPUI 0.2): what the button leaves.
         let intro_width = (self.content_width - 150.).clamp(240., 760.);
@@ -49,12 +49,12 @@ impl Root {
                     .child(
                         div().flex().flex_col().flex_none().w(px(intro_width)).gap(px(4.)).child(
                             div().text_size(px(12.5)).text_color(theme.text_muted).child(
-                                "将任务交给独立工作的智能体：智能体在任务箱中运行，任务箱是你某台机器上的独立容器，使用新检出的代码和独立分支，并关闭权限提示。智能体一段时间没有活动后任务箱会暂停，追加要求后会从上次进度继续。",
+                                "将任务交给独立工作的智能体：智能体在任务箱中运行，任务箱是你某台机器上的独立 Kbox MicroVM，使用新检出的代码和独立分支，并关闭权限提示。智能体一段时间没有活动后任务箱会暂停，追加要求后会从上次进度继续。",
                             ),
-                        ).child(div().text_size(px(12.)).text_color(theme.text_placeholder).child(if docker {
+                        ).child(div().text_size(px(12.)).text_color(theme.text_placeholder).child(if kbox_ready {
                             "智能体可通过 box_create MCP 工具或 `kstudio box new` 创建任务箱。"
                         } else {
-                            "任务箱在 Docker 中运行：请在 Linux 机器或 Mac 上安装 Docker（Docker Desktop、OrbStack 或 Colima）。"
+                            "任务箱在 Kbox MicroVM 中运行：请在该机器安装 Kbox（~/.kbox/bin/kbox，或设置 KBOX_BIN）。"
                         })),
                     )
                     .child(
@@ -137,6 +137,8 @@ impl Root {
                                     )
                                     .child(
                                         div()
+                                            .min_w(px(0.))
+                                            .truncate()
                                             .font_family(mono_font())
                                             .text_size(px(11.))
                                             .text_color(theme.text_placeholder)
@@ -226,6 +228,8 @@ impl Root {
                     .child(kit::icon("git-branch", 12., theme.text_placeholder))
                     .child(
                         div()
+                            .min_w(px(0.))
+                            .truncate()
                             .font_family(mono_font())
                             .text_size(px(11.5))
                             .text_color(theme.text_muted)
