@@ -20,9 +20,13 @@ overwritten, so running it twice produces byte-identical output:
                                   on the flat dark background (737x761)
   assets/brand/k-badge-mask.png   the macOS squircle alpha mask (1024x1024)
 
-Run with /usr/bin/python3 (the system Python has Pillow):
+Regenerating needs Pillow (not bundled with every system Python):
 
-    /usr/bin/python3 scripts/make-brand-icons.py
+    python3 -m pip install Pillow
+    python3 scripts/make-brand-icons.py
+
+To verify the committed assets without Pillow or iconutil, run
+`python3 scripts/check-brand-icons.py` instead.
 """
 from __future__ import annotations
 
@@ -31,7 +35,14 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError as exc:
+    raise SystemExit(
+        "Pillow is required to regenerate icons. Install it for the Python "
+        "you are running (python3 -m pip install Pillow), or verify the "
+        "committed assets with scripts/check-brand-icons.py instead."
+    ) from exc
 
 ROOT = Path(__file__).resolve().parent.parent
 BRAND = ROOT / "assets" / "brand"

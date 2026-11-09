@@ -11,7 +11,7 @@ use gpui::{AnyElement, Context, FontWeight, SharedString, div, prelude::*, px, r
 use super::github::Load;
 use super::kit::{self, Button, card, section_title, spinner};
 use super::overview::page;
-use super::root::Root;
+use super::root::{Root, labels};
 use super::theme::{ActiveTheme, mono_font};
 use crate::fleet::usage::{self, MachineUsage, Tokens};
 
@@ -93,7 +93,7 @@ impl Root {
                         div()
                             .text_size(px(22.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("用量"),
+                            .child(labels::USAGE),
                     )
                     .child(
                         div()

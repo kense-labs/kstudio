@@ -264,6 +264,37 @@ if command -v docker >/dev/null 2>&1; then
   fi
 fi
 
+# --- Kbox ---------------------------------------------------------------------
+# Runners installed as kbox MicroVMs. kbox has no `--no-trunc`, no `.Label`
+# template and `inspect` only emits JSON, so use the portable ps placeholders
+# and the `kstudio-` box name / runner image to identify ours. The index starts
+# high so it can never collide with the Docker `c<N>` groups above.
+PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:$HOME/.kbox/bin"
+export PATH
+if command -v kbox >/dev/null 2>&1; then
+  kbox ps -a --format '{{.Names}}|{{.Status}}|{{.Image}}' 2>/dev/null | {
+    j=1000
+    while IFS='|' read -r cname cstate cimage; do
+      case "$cname" in kstudio-*) ;; *) continue ;; esac
+      case "$cimage" in *actions-runner*) ;; *) continue ;; esac
+      case "$cstate" in
+        running|Up*|up*) cstate=running ;;
+        *) cstate=exited ;;
+      esac
+      p="c$j"
+      kv "$p.container" "$cname"
+      kv "$p.state" "$cstate"
+      kv "$p.image" "$cimage"
+      kv "$p.name" "${cname#kstudio-}"
+      kv "$p.kbox" "1"
+      if [ "$cstate" = running ]; then
+        kv "$p.config" "$(kbox exec --timeout 20 "$cname" -- sh -c 'cat /home/runner/.runner 2>/dev/null' 2>/dev/null | tr -d '\r\n')"
+      fi
+      j=$((j + 1))
+    done
+  }
+fi
+
 # The network card it's reached by (to wake it later), and what wants a look.
 case "$os" in
   linux)

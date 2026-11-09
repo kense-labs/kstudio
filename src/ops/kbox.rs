@@ -368,7 +368,10 @@ async fn run(argv: &[&str], timeout: Duration) -> Result<String, String> {
         Err(if text.is_empty() {
             format!("退出码 {}", output.status.code().unwrap_or(-1))
         } else {
-            text.lines().next().unwrap_or(&text).to_string()
+            // kbox prints the real reason on the lines after the first one
+            // (e.g. "Failed to remove image(s):" then "<ref>: Image not found").
+            // Keeping only line one made every failure look identical.
+            text.lines().take(4).collect::<Vec<_>>().join(" | ")
         })
     }
 }

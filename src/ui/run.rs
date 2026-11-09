@@ -9,7 +9,7 @@ use gpui::{AnyElement, Context, Focusable, FontWeight, SharedString, Window, div
 use super::format;
 use super::kit::{self, Button, ButtonStyle, card, section_title, spinner};
 use super::overview::page;
-use super::root::Root;
+use super::root::{Root, labels};
 use super::theme::{ActiveTheme, Theme, mono_font};
 use crate::fleet::model::{Machine, Operation};
 
@@ -104,7 +104,7 @@ impl Root {
                 div()
                     .text_size(px(22.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("运行"),
+                    .child(labels::RUN),
             )
             .child(
                 div()

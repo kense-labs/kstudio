@@ -215,9 +215,10 @@ pub struct InstallRunnersRequest {
     /// "service": launchd / systemd / Windows service (Linux needs passwordless sudo).
     /// "background": run.sh, no root needed, not restarted after a reboot.
     /// "docker": one container per runner from GitHub's actions-runner image, restarted by Docker.
+    /// "kbox": one kbox MicroVM per runner (macOS/Linux only, no Docker daemon).
     #[serde(default)]
     pub mode: Option<String>,
-    /// mode "docker": image to use (default ghcr.io/actions/actions-runner:<latest runner version>).
+    /// mode "docker" / "kbox": image to use (default ghcr.io/actions/actions-runner:<latest runner version>).
     #[serde(default)]
     pub image: Option<String>,
     /// mode "docker": give jobs the host's Docker socket (root-equivalent access to the machine).

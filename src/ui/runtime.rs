@@ -23,7 +23,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use super::arc;
 use super::kit::{self, CodeKind, code_line, log_block, Button, ButtonStyle, card, section_title};
 use super::overview::page;
-use super::root::{Root, Route};
+use super::root::{Root, Route, nav_group_label};
 use super::theme::{ActiveTheme, Theme};
 use crate::ops::kbox::{self, RuntimeData, RuntimePatch};
 
@@ -292,6 +292,8 @@ pub struct RuntimeUi {
     /// Per-table sort (column index, descending) and "show all rows" state.
     pub table_sort: HashMap<&'static str, (usize, bool)>,
     pub table_show_all: HashSet<&'static str>,
+    /// Current page (zero-based) for tables that opt into paging.
+    pub table_page: HashMap<&'static str, usize>,
     /// Raw `inspect` output for network / volume detail sub-pages.
     pub resource_detail: String,
     pub resource_detail_loading: bool,
@@ -344,6 +346,7 @@ impl Default for RuntimeUi {
             notice: None,
             table_sort: HashMap::new(),
             table_show_all: HashSet::new(),
+            table_page: HashMap::new(),
             resource_detail: String::new(),
             resource_detail_loading: false,
             event_kind: None,
@@ -842,6 +845,10 @@ fn metric_link(
         .into_any_element()
 }
 
+/// Rows per page for the volume table, the one inventory that routinely runs
+/// into the hundreds on a busy machine.
+const VOLUME_PAGE_SIZE: usize = 25;
+
 /// Generic typed-record table. Values are materialised once so headers can
 /// sort without re-running `cells`, and rows can navigate to a detail page.
 fn table_card<T>(
@@ -861,6 +868,44 @@ fn table_card<T>(
     )
 }
 
+/// The same table with explicit column widths: `Some(px)` pins a narrow
+/// metadata column, `None` shares the remaining width with the other columns.
+/// Long identifiers stay on a single line and show their full value on hover.
+fn table_card_widths<T>(
+    theme: &Theme,
+    title: &'static str,
+    headers: &'static [&'static str],
+    records: &[T],
+    empty: &'static str,
+    cells: impl Fn(&T) -> Vec<String>,
+    detail: Option<fn(&T) -> RuntimeDetail>,
+    sort: Option<(usize, bool)>,
+    show_all: bool,
+    widths: &'static [Option<f32>],
+    // Current page and rows per page. `Some` opts the table into paging
+    // instead of the default "first 40 + show the rest" behaviour.
+    page: usize,
+    page_size: Option<usize>,
+    cx: &mut Context<Root>,
+) -> AnyElement {
+    table_card_impl(
+        theme,
+        title,
+        headers,
+        records,
+        empty,
+        cells,
+        None,
+        detail,
+        sort,
+        show_all,
+        Some(widths),
+        page,
+        page_size,
+        cx,
+    )
+}
+
 /// The same table with an optional action in its title row. Every table now
 /// supports column sorting, row navigation and an explicit "show the rest"
 /// affordance instead of silently dropping everything after 40 rows.
@@ -875,6 +920,28 @@ fn table_card_action<T>(
     detail: Option<fn(&T) -> RuntimeDetail>,
     sort: Option<(usize, bool)>,
     show_all: bool,
+    cx: &mut Context<Root>,
+) -> AnyElement {
+    table_card_impl(
+        theme, title, headers, records, empty, cells, action, detail, sort, show_all, None, 0,
+        None, cx,
+    )
+}
+
+fn table_card_impl<T>(
+    theme: &Theme,
+    title: &'static str,
+    headers: &'static [&'static str],
+    records: &[T],
+    empty: &'static str,
+    cells: impl Fn(&T) -> Vec<String>,
+    action: Option<AnyElement>,
+    detail: Option<fn(&T) -> RuntimeDetail>,
+    sort: Option<(usize, bool)>,
+    show_all: bool,
+    widths: Option<&'static [Option<f32>]>,
+    page: usize,
+    page_size: Option<usize>,
     cx: &mut Context<Root>,
 ) -> AnyElement {
     let mut body = card(theme).p(px(14.)).flex().flex_col().gap(px(8.));
@@ -906,6 +973,13 @@ fn table_card_action<T>(
         });
     }
 
+    // Equal-width columns waste space on short metadata and squeeze long
+    // identifiers into two lines. Callers may pin narrow columns instead.
+    let column = |i: usize| match widths.and_then(|w| w.get(i).copied().flatten()) {
+        Some(w) => div().w(px(w)).flex_none(),
+        None => div().flex_1().min_w(px(0.)),
+    };
+
     let header = div()
         .flex()
         .gap(px(10.))
@@ -919,11 +993,10 @@ fn table_card_action<T>(
                 (true, _) => " ↑",
                 _ => "",
             };
-            let column = i;
-            div()
+            let sort_column = i;
+            column(i)
                 .id(SharedString::from(format!("table-{}-sort-{}", title, i)))
-                .flex_1()
-                .min_w(px(0.))
+                .truncate()
                 .cursor_pointer()
                 .text_size(px(arc::TEXT_XS))
                 .text_color(if active { theme.text } else { theme.text_muted })
@@ -933,21 +1006,34 @@ fn table_card_action<T>(
                         .runtime
                         .table_sort
                         .entry(title)
-                        .or_insert((column, false));
-                    if entry.0 == column {
+                        .or_insert((sort_column, false));
+                    if entry.0 == sort_column {
                         entry.1 = !entry.1;
                     } else {
-                        *entry = (column, false);
+                        *entry = (sort_column, false);
                     }
                     cx.notify();
                 }))
                 .into_any_element()
         }));
 
-    let limit = if show_all { usize::MAX } else { 40 };
-    let shown = order.len().min(limit);
+    // Tables with many rows (139 volumes is common) page instead of mounting
+    // everything: 25 rows per page keeps the DOM shallow and scroll stable.
+    // "Show all" still wins, and other tables keep the 40-row cap.
+    let total = order.len();
+    let paged = page_size.filter(|&size| size > 0 && !show_all);
+    let (start, limit, page_count, current_page) = match paged {
+        Some(size) => {
+            let page_count = total.div_ceil(size).max(1);
+            let current = page.min(page_count - 1);
+            (current * size, size, page_count, current)
+        }
+        None => (0, if show_all { usize::MAX } else { 40 }, 0, 0),
+    };
+    let shown = total.saturating_sub(start).min(limit);
     let lines: Vec<AnyElement> = order
         .iter()
+        .skip(start)
         .take(limit)
         .map(|&idx| {
             let vals = &values[idx];
@@ -962,16 +1048,18 @@ fn table_card_action<T>(
                 line = line.cursor_pointer().hover(|st| st.bg(theme.ghost_hover));
             }
             line = line.children(headers.iter().enumerate().map(|(i, _)| {
-                div()
-                    .flex_1()
-                    .min_w(px(0.))
+                let value = vals.get(i).cloned().unwrap_or_default();
+                let full = value.clone();
+                let pinned = widths.and_then(|w| w.get(i).copied().flatten()).is_some();
+                column(i)
+                    .id(SharedString::from(format!("table-{}-cell-{}-{}", title, idx, i)))
                     .overflow_hidden()
+                    .truncate()
                     .text_size(px(arc::TEXT_XS))
                     .font_family(arc::mono())
-                    .text_color(theme.text)
-                    .child(SharedString::from(
-                        vals.get(i).cloned().unwrap_or_default(),
-                    ))
+                    .text_color(if pinned { theme.text_muted } else { theme.text })
+                    .tooltip(move |window, cx| kit::Tooltip::view(full.clone().into(), window, cx))
+                    .child(SharedString::from(value))
                     .into_any_element()
             }));
             if let Some(make) = detail {
@@ -984,11 +1072,65 @@ fn table_card_action<T>(
         })
         .collect();
     body = body.child(header).children(lines);
-    if order.len() > shown {
+    if paged.is_some() && page_count > 1 {
+        let max_page = page_count - 1;
+        let prev = Button::new(
+            SharedString::from(format!("table-{}-prev-page", title)),
+            "上一页",
+        )
+        .style(ButtonStyle::Ghost)
+        .disabled(current_page == 0)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            let entry = this.runtime.table_page.entry(title).or_insert(0);
+            *entry = entry.saturating_sub(1);
+            cx.notify();
+        }));
+        let next = Button::new(
+            SharedString::from(format!("table-{}-next-page", title)),
+            "下一页",
+        )
+        .style(ButtonStyle::Ghost)
+        .disabled(current_page >= max_page)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            let entry = this.runtime.table_page.entry(title).or_insert(0);
+            *entry = (*entry + 1).min(max_page);
+            cx.notify();
+        }));
+        body = body.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(prev)
+                .child(
+                    div()
+                        .text_size(px(arc::TEXT_XS))
+                        .text_color(theme.text_muted)
+                        .child(format!(
+                            "第 {} / {} 页 · 共 {} 条",
+                            current_page + 1,
+                            page_count,
+                            total
+                        )),
+                )
+                .child(next)
+                .child(
+                    Button::new(
+                        SharedString::from(format!("table-{}-show-all", title)),
+                        "显示全部",
+                    )
+                    .style(ButtonStyle::Ghost)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.runtime.table_show_all.insert(title);
+                        cx.notify();
+                    })),
+                ),
+        );
+    } else if total > shown {
         body = body.child(
             Button::new(
                 SharedString::from(format!("table-{}-show-all", title)),
-                format!("显示其余 {} 条", order.len() - shown),
+                format!("显示其余 {} 条", total - shown),
             )
             .style(ButtonStyle::Ghost)
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -1276,21 +1418,7 @@ impl Root {
         let mut last_group = "";
         for item in RuntimePage::ALL {
             if item.group() != last_group {
-                items.push(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .h(px(28.))
-                        .mt(px(8.))
-                        .pl(px(10.))
-                        .pr(px(2.))
-                        .text_size(px(11.5))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(theme.text_placeholder)
-                        .child(item.group())
-                        .into_any_element(),
-                );
+                items.push(nav_group_label(&theme, item.group()).into_any_element());
                 last_group = item.group();
             }
             let selected = active == Some(*item);
@@ -1442,6 +1570,9 @@ impl Root {
         let query = self.runtime.query.clone();
         let mut sections: Vec<AnyElement> = Vec::new();
 
+        // Runtime settings live in the window title bar as an icon-only
+        // button (see Root::render_toolbar), so the System page has no
+        // page-level action button here.
         let dialog_action: Option<(&'static str, &'static str, RuntimeDialog)> = match which {
             RuntimePage::Overview | RuntimePage::Boxes => {
                 Some(("runtime-run-box", "运行容器", RuntimeDialog::Run))
@@ -1476,12 +1607,10 @@ impl Root {
                 "卷操作",
                 RuntimeDialog::VolumeActions,
             )),
-            RuntimePage::System => Some((
-                "runtime-settings-open",
-                "运行时设置",
-                RuntimeDialog::Settings,
-            )),
-            RuntimePage::Events | RuntimePage::Builds | RuntimePage::Activity => None,
+            RuntimePage::System
+            | RuntimePage::Events
+            | RuntimePage::Builds
+            | RuntimePage::Activity => None,
         };
         let primary_action = dialog_action.map(|(id, label, kind)| {
             Button::new(id, label)
@@ -1532,8 +1661,6 @@ impl Root {
                     .style(ButtonStyle::Outlined)
                     .on_click(cx.listener(|this, _, _, cx| this.runtime_refresh(cx))),
             );
-        // Runtime settings live in the window title bar as an icon-only
-        // button (see Root::render_toolbar), not in this page toolbar.
         sections.push(toolbar.into_any_element());
 
         if self.runtime.loading && data.version.is_empty() {
@@ -1801,16 +1928,22 @@ impl Root {
                 if volumes.is_empty() {
                     sections.push(self.empty_cta(&theme, "创建卷", "volume_cta", cx));
                 }
-                sections.push(table_card(
+                sections.push(table_card_widths(
                     &theme,
                     "卷",
-                    &["驱动", "卷名", "挂载点", "使用方"],
+                    // The identifier is the primary key, so it leads. Driver
+                    // and usage are short metadata: pin them, let the two long
+                    // columns take the remaining width.
+                    &["卷名", "驱动", "挂载点", "使用方"],
                     &volumes,
                     "暂无卷",
-                    |r| vec![r.driver.clone(), r.name.clone(), r.mount_point.clone(), r.in_use_by.clone()],
+                    |r| vec![r.name.clone(), r.driver.clone(), r.mount_point.clone(), r.in_use_by.clone()],
                     Some(|r: &kbox::VolumeRecord| RuntimeDetail::Volume(r.name.clone())),
                     self.runtime.table_sort.get("卷").copied(),
                     self.runtime.table_show_all.contains("卷"),
+                    &[None, Some(72.), None, Some(104.)],
+                    self.runtime.table_page.get("卷").copied().unwrap_or(0),
+                    Some(VOLUME_PAGE_SIZE),
                     cx,
                 ));
             }
@@ -3296,11 +3429,19 @@ impl Root {
             .iter()
             .map(|image| {
                 let name = format!("{}:{}", image.repository, image.tag);
-                let is_selected = selected.as_deref() == Some(name.as_str());
-                let target = name.clone();
-                let delete_target = name.clone();
+                // `<none>:<none>` is only a display placeholder: kbox resolves
+                // images by reference or digest, so dangling rows must use
+                // their short digest for rmi, history and image-inspect.
+                let reference = if image.repository == "<none>" || image.tag == "<none>" {
+                    image.digest.clone()
+                } else {
+                    name.clone()
+                };
+                let is_selected = selected.as_deref() == Some(reference.as_str());
+                let target = reference.clone();
+                let delete_target = reference.clone();
                 div()
-                    .id(SharedString::from(format!("image-row-{name}")))
+                    .id(SharedString::from(format!("image-row-{reference}")))
                     .flex()
                     .items_center()
                     .gap(px(10.))
@@ -3355,7 +3496,7 @@ impl Root {
                     )
                     .child(
                         div()
-                            .id(SharedString::from(format!("image-del-{name}")))
+                            .id(SharedString::from(format!("image-del-{reference}")))
                             .w(px(20.))
                             .h(px(20.))
                             .flex_none()

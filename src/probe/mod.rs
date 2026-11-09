@@ -218,9 +218,15 @@ fn parse_published(value: &str) -> Option<PublishedContainer> {
     })
 }
 
-/// The `dir` of a runner that lives in a container.
+/// The `dir` of a runner that lives in a Docker container.
 pub fn container_dir(container: &str) -> String {
     format!("docker://{container}")
+}
+
+/// The `dir` of a runner that lives in a kbox MicroVM. The prefix is how
+/// ops::run_action picks the kbox control script instead of Docker's.
+pub fn kbox_container_dir(container: &str) -> String {
+    format!("kbox://{container}")
 }
 
 impl ProbeResult {
@@ -976,6 +982,8 @@ pub fn parse(out: &str) -> ProbeResult {
 #[derive(Default)]
 struct ContainerLines {
     container: String,
+    /// The kbox probe sets `c<N>.kbox=1`: same record shape, different runtime.
+    kbox: bool,
     state: String,
     image: String,
     label_name: String,
@@ -991,6 +999,7 @@ impl ContainerLines {
     fn set(&mut self, field: &str, value: &str) {
         match field {
             "container" => self.container = value.to_string(),
+            "kbox" => self.kbox = value == "1",
             "state" => self.state = value.to_string(),
             "image" => self.image = value.to_string(),
             "name" => self.label_name = value.to_string(),
@@ -1026,7 +1035,11 @@ impl ContainerLines {
         });
         let running = self.state == "running";
         Some(ProbedRunner {
-            dir: container_dir(&self.container),
+            dir: if self.kbox {
+                kbox_container_dir(&self.container)
+            } else {
+                container_dir(&self.container)
+            },
             name,
             url,
             version: self.version.or_else(|| tag_version.map(str::to_string)),

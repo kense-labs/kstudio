@@ -480,6 +480,7 @@ enum ModeChoice {
     Service,
     Docker,
     Background,
+    Kbox,
 }
 
 impl InstallDialog {
@@ -590,6 +591,10 @@ impl InstallDialog {
                     image: Some(self.image.read(cx).text().trim().to_string())
                         .filter(|i| !i.is_empty()),
                     docker_socket: self.docker_socket,
+                },
+                ModeChoice::Kbox => crate::ops::InstallMode::Kbox {
+                    image: Some(self.image.read(cx).text().trim().to_string())
+                        .filter(|i| !i.is_empty()),
                 },
             },
         };
@@ -772,7 +777,7 @@ impl Render for InstallDialog {
 }
 
 impl InstallDialog {
-    /// Auto / Service / Docker / Background, with what the last check says about the machine.
+    /// Auto / Service / Docker / Background / Kbox, with the last check's machine facts.
     fn mode_picker(
         &self,
         theme: &Theme,
@@ -796,7 +801,7 @@ impl InstallDialog {
         } else {
             "后台进程"
         };
-        let options: [(ModeChoice, &'static str, &'static str, String, bool); 4] = [
+        let options: [(ModeChoice, &'static str, &'static str, String, bool); 5] = [
             (
                 ModeChoice::Auto,
                 "自动",
@@ -834,6 +839,13 @@ impl InstallDialog {
                 "后台进程",
                 "play",
                 "无需 root 权限，但机器重启后会停止。".into(),
+                true,
+            ),
+            (
+                ModeChoice::Kbox,
+                "Kbox MicroVM",
+                "hard-drive",
+                "每个 Runner 一台 kbox MicroVM，不需要 Docker daemon；workflow 里的 container: / services: 作业无法运行。".into(),
                 true,
             ),
         ];
@@ -895,7 +907,7 @@ impl InstallDialog {
                 }))
                 .into_any_element()
         };
-        let [a, b, c, d] = options;
+        let [a, b, c, d, e] = options;
         let row1 = div()
             .flex()
             .gap(px(8.))
@@ -906,6 +918,10 @@ impl InstallDialog {
             .gap(px(8.))
             .child(card(c, cx))
             .child(card(d, cx));
+        let row3 = div()
+            .flex()
+            .gap(px(8.))
+            .child(card(e, cx));
         let socket = self.docker_socket;
         div()
             .flex()
@@ -913,6 +929,7 @@ impl InstallDialog {
             .gap(px(8.))
             .child(row1)
             .child(row2)
+            .child(row3)
             .when(self.mode == ModeChoice::Docker, |el| {
                 el.child(self.image.clone()).child(checkbox(
                     theme,
@@ -924,6 +941,9 @@ impl InstallDialog {
                         cx.notify()
                     }),
                 ))
+            })
+            .when(self.mode == ModeChoice::Kbox, |el| {
+                el.child(self.image.clone())
             })
             .into_any_element()
     }

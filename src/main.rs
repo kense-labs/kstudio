@@ -337,11 +337,11 @@ struct InstallArgs {
     #[arg(long, value_name = "GROUP")]
     group: Option<String>,
 
-    /// Runner 运行方式：auto（优先服务，其次 Docker，最后后台）、service、background、docker
+    /// Runner 运行方式：auto（优先服务，其次 Docker，最后后台）、service、background、docker、kbox
     #[arg(long, value_name = "MODE", default_value = "auto")]
     mode: String,
 
-    /// --mode docker 使用的镜像 [默认：ghcr.io/actions/actions-runner:<最新 Runner 版本>]
+    /// --mode docker / kbox 使用的镜像 [默认：ghcr.io/actions/actions-runner:<最新 Runner 版本>]
     #[arg(long, value_name = "IMAGE")]
     image: Option<String>,
 

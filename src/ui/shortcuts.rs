@@ -11,6 +11,7 @@ use super::root::{
     ShowBoxes, ShowGithub, ShowJobs, ShowOverview, ShowRun, ShowRuntime, ShowSchedules, ShowUsage,
     ShowWorkspaces, SplitDown, SplitRight, SyncGitHub, ToggleActivity, ToggleSidebar,
 };
+use super::root::labels;
 use super::theme::Appearance;
 
 /// One shortcut the user can change.
@@ -23,7 +24,7 @@ pub struct Shortcut {
 }
 
 macro_rules! shortcut {
-    ($id:literal, $label:literal, $default:expr, $action:expr) => {
+    ($id:literal, $label:expr, $default:expr, $action:expr) => {
         Shortcut {
             id: $id,
             label: $label,
@@ -52,22 +53,22 @@ pub const ALL: &[Shortcut] = &[
         QuickOpen
     ),
     shortcut!("commands", "命令面板", "secondary-shift-p", CommandPalette),
-    shortcut!("overview", "概览", page("ctrl-1", "alt-1"), ShowOverview),
-    shortcut!("jobs", "任务", page("ctrl-2", "alt-2"), ShowJobs),
-    shortcut!("boxes", "任务箱", page("ctrl-3", "alt-3"), ShowBoxes),
-    shortcut!("github", "GitHub", page("ctrl-4", "alt-4"), ShowGithub),
-    shortcut!("usage", "用量", page("ctrl-5", "alt-5"), ShowUsage),
-    shortcut!("run", "在机器上运行", page("ctrl-6", "alt-6"), ShowRun),
+    shortcut!("overview", labels::OVERVIEW, page("ctrl-1", "alt-1"), ShowOverview),
+    shortcut!("jobs", labels::JOBS, page("ctrl-2", "alt-2"), ShowJobs),
+    shortcut!("boxes", labels::BOXES, page("ctrl-3", "alt-3"), ShowBoxes),
+    shortcut!("github", labels::GITHUB, page("ctrl-4", "alt-4"), ShowGithub),
+    shortcut!("usage", labels::USAGE, page("ctrl-5", "alt-5"), ShowUsage),
+    shortcut!("run", labels::RUN, page("ctrl-6", "alt-6"), ShowRun),
     shortcut!(
         "schedules",
-        "计划任务",
+        labels::SCHEDULES,
         page("ctrl-7", "alt-7"),
         ShowSchedules
     ),
-    shortcut!("runtime", "运行时", page("ctrl-8", "alt-8"), ShowRuntime),
-    shortcut!("workspaces", "智能体工作区", "", ShowWorkspaces),
-    shortcut!("activity", "动态", "secondary-j", ToggleActivity),
-    shortcut!("settings", "设置", "secondary-,", OpenSettings),
+    shortcut!("runtime", labels::RUNTIME, page("ctrl-8", "alt-8"), ShowRuntime),
+    shortcut!("workspaces", labels::WORKSPACES, "", ShowWorkspaces),
+    shortcut!("activity", labels::ACTIVITY, "secondary-j", ToggleActivity),
+    shortcut!("settings", labels::SETTINGS, "secondary-,", OpenSettings),
     shortcut!("check", "刷新所有机器", "secondary-r", CheckNow),
     shortcut!("sync", "同步 GitHub", "secondary-shift-r", SyncGitHub),
     shortcut!("add-machine", "添加机器", "secondary-n", AddMachine),

@@ -35,6 +35,8 @@ const CONTROL_SH: &str = include_str!("scripts/control.sh");
 const CONTROL_PS1: &str = include_str!("scripts/control.ps1");
 const INSTALL_DOCKER_SH: &str = include_str!("scripts/install_docker.sh");
 const CONTROL_DOCKER_SH: &str = include_str!("scripts/control_docker.sh");
+const INSTALL_KBOX_SH: &str = include_str!("scripts/install_kbox.sh");
+const CONTROL_KBOX_SH: &str = include_str!("scripts/control_kbox.sh");
 /// GitHub's official runner image; tagged with each runner release.
 const RUNNER_IMAGE: &str = "ghcr.io/actions/actions-runner";
 
@@ -123,6 +125,12 @@ pub enum InstallMode {
         /// Mount the host's Docker socket so jobs can use Docker (root-equivalent).
         docker_socket: bool,
     },
+    /// A MicroVM per runner from kbox, using the same official runner image.
+    /// kbox has no Docker daemon, so `container:` / `services:` jobs won't run.
+    Kbox {
+        /// None: ghcr.io/actions/actions-runner:<latest runner version>.
+        image: Option<String>,
+    },
 }
 
 impl InstallMode {
@@ -133,6 +141,7 @@ impl InstallMode {
             InstallMode::Service => "service",
             InstallMode::Background => "background",
             InstallMode::Docker { .. } => "docker",
+            InstallMode::Kbox { .. } => "kbox",
         }
     }
 
@@ -153,14 +162,22 @@ impl InstallMode {
                 image: image.clone(),
                 docker_socket,
             },
+            "kbox" | "microvm" => InstallMode::Kbox {
+                image: image.clone(),
+            },
             other => {
                 return Err(format!(
-                    "\"{other}\" 不是有效的安装模式。请使用 auto、service、background 或 docker。"
+                    "\"{other}\" 不是有效的安装模式。请使用 auto、service、background、docker 或 kbox。"
                 ));
             }
         };
-        if !matches!(mode, InstallMode::Docker { .. }) && (image.is_some() || docker_socket) {
-            return Err("image 和 docker_socket 仅适用于 \"docker\" 模式。".into());
+        if !matches!(mode, InstallMode::Docker { .. } | InstallMode::Kbox { .. })
+            && (image.is_some() || docker_socket)
+        {
+            return Err("image 和 docker_socket 仅适用于 \"docker\" / \"kbox\" 模式。".into());
+        }
+        if matches!(mode, InstallMode::Kbox { .. }) && docker_socket {
+            return Err("kbox 没有 Docker daemon，docker_socket 不适用于 \"kbox\" 模式。".into());
         }
         Ok(mode)
     }
@@ -642,16 +659,20 @@ impl Engine {
         }
         if let InstallMode::Docker {
             image: Some(image), ..
-        } = &req.mode
+        }
+        | InstallMode::Kbox { image: Some(image) } = &req.mode
         {
             if !valid_image(image) {
-                return Err(format!("“{image}”不是有效的 Docker 镜像引用。"));
+                return Err(format!("“{image}”不是有效的容器镜像引用。"));
             }
         }
-        if matches!(req.mode, InstallMode::Docker { .. }) && (spec.shell == Some(Shell::Powershell))
+        if matches!(
+            req.mode,
+            InstallMode::Docker { .. } | InstallMode::Kbox { .. }
+        ) && (spec.shell == Some(Shell::Powershell))
         {
             return Err(format!(
-                "Docker Runner 需要带 POSIX Shell 的机器；{} 使用 PowerShell。",
+                "容器 Runner 需要带 POSIX Shell 的机器；{} 使用 PowerShell。",
                 spec.name
             ));
         }
@@ -869,6 +890,9 @@ async fn install(
     {
         return install_docker(engine, op, req, spec, &probe, image.clone(), *docker_socket).await;
     }
+    if let InstallMode::Kbox { image } = &mode {
+        return install_kbox(engine, op, req, spec, image.clone()).await;
+    }
     let as_service = mode == InstallMode::Service;
     let shell = remote::shell_for(spec, Some(&probe));
 
@@ -958,6 +982,13 @@ fn mode_label(mode: &InstallMode) -> String {
             } else {
                 ""
             }
+        ),
+        InstallMode::Kbox { image } => format!(
+            "Kbox MicroVM{}",
+            image
+                .as_ref()
+                .map(|i| format!(" ({i})"))
+                .unwrap_or_default()
         ),
     }
 }
@@ -1081,6 +1112,111 @@ fn docker_install_script(
         ("OR_STUB", Param::Bool(stub)),
     ];
     with_params(Shell::Sh, &params, INSTALL_DOCKER_SH)
+}
+
+/// One kbox MicroVM per runner. kbox runs standard OCI images, so the same
+/// official runner image works; there is no Docker daemon to share.
+async fn install_kbox(
+    engine: &Arc<Engine>,
+    op: u64,
+    req: &InstallRequest,
+    spec: &MachineSpec,
+    image: Option<String>,
+) -> Result<(), String> {
+    if spec.shell == Some(Shell::Powershell) {
+        return Err("kbox Runner 只支持 macOS 与 Linux（Windows 机器使用 PowerShell）。".into());
+    }
+    let settings = engine.settings();
+    step(
+        engine,
+        op,
+        format!("正在向 GitHub 请求 {} 的注册令牌", req.scope),
+    );
+    let token = engine
+        .github()
+        .registration_token(&settings.github, &req.scope)
+        .await?;
+    let (image, fallback) = match image {
+        Some(i) => (i, String::new()),
+        None => {
+            step(engine, op, "正在查询最新 Runner 版本");
+            let version = engine
+                .github()
+                .latest_runner_release(&settings.github)
+                .await
+                .map(|r| r.version)
+                .unwrap_or_else(|| FALLBACK_RUNNER_VERSION.to_string());
+            (
+                format!("{RUNNER_IMAGE}:{version}"),
+                format!("{RUNNER_IMAGE}:latest"),
+            )
+        }
+    };
+    let url = engine.github().web_url(&settings.github, &req.scope);
+    let labels = kbox_labels(&req.labels).join(",");
+    let group = req.group.clone().unwrap_or_default();
+    step(
+        engine,
+        op,
+        format!("正在 {}（{}）上启动 Runner MicroVM", spec.name, spec.host.trim()),
+    );
+    let script = kbox_install_script(
+        &image,
+        &fallback,
+        &url,
+        &req.scope,
+        &token,
+        &req.names,
+        &labels,
+        &group,
+        false,
+    );
+    let ran = remote::run(
+        engine,
+        op,
+        spec,
+        Shell::Sh,
+        script,
+        &[token],
+        INSTALL_TIMEOUT,
+    )
+    .await;
+    record_installed(engine, op, req, spec, ran).await
+}
+
+/// The user's labels plus "kbox", so workflows can target MicroVM runners.
+fn kbox_labels(labels: &[String]) -> Vec<String> {
+    let mut out = labels.to_vec();
+    if !out.iter().any(|l| l.eq_ignore_ascii_case("kbox")) {
+        out.push("kbox".into());
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn kbox_install_script(
+    image: &str,
+    fallback: &str,
+    url: &str,
+    scope: &str,
+    token: &str,
+    names: &[String],
+    labels: &str,
+    group: &str,
+    stub: bool,
+) -> String {
+    let params = [
+        ("OR_IMAGE", Param::Str(image)),
+        ("OR_IMAGE_FALLBACK", Param::Str(fallback)),
+        ("OR_URL", Param::Str(url)),
+        ("OR_SCOPE", Param::Str(scope)),
+        ("OR_TOKEN", Param::Str(token)),
+        ("OR_NAMES", Param::List(names)),
+        ("OR_LABELS", Param::Str(labels)),
+        ("OR_GROUP", Param::Str(group)),
+        ("OR_STUB", Param::Bool(stub)),
+    ];
+    with_params(Shell::Sh, &params, INSTALL_KBOX_SH)
 }
 
 /// Adds what got installed to config.toml (even if a later runner failed) and refreshes.
@@ -1213,6 +1349,14 @@ async fn run_action(
                 format!("{} {} on {}", verb(action), runner.name, spec.name),
             );
             let script = match &container {
+                Some(c) if dir.starts_with("kbox://") => control_kbox_script(
+                    action,
+                    c,
+                    &token,
+                    delete_files,
+                    &release.version,
+                    &sha256,
+                ),
                 Some(c) => control_docker_script(
                     action,
                     c,
@@ -1323,6 +1467,34 @@ fn control_docker_script(
     with_params(Shell::Sh, &params, CONTROL_DOCKER_SH)
 }
 
+/// kbox boxes need their own control script: `inspect -f`, `exec` without
+/// `--`, and Docker labels don't exist there. The image is needed by `remove`
+/// to run config.sh in a throwaway box while the runner box is stopped.
+fn control_kbox_script(
+    action: RunnerAction,
+    container: &str,
+    token: &str,
+    delete_files: bool,
+    version: &str,
+    sha256: &[String],
+) -> String {
+    let image = if version.is_empty() {
+        format!("{RUNNER_IMAGE}:latest")
+    } else {
+        format!("{RUNNER_IMAGE}:{version}")
+    };
+    let params = [
+        ("OR_ACTION", Param::Str(action.kind())),
+        ("OR_CONTAINER", Param::Str(container)),
+        ("OR_TOKEN", Param::Str(token)),
+        ("OR_DELETE", Param::Bool(delete_files)),
+        ("OR_VERSION", Param::Str(version)),
+        ("OR_SHA256", Param::List(sha256)),
+        ("OR_IMAGE", Param::Str(&image)),
+    ];
+    with_params(Shell::Sh, &params, CONTROL_KBOX_SH)
+}
+
 /// Drops a removed runner from config.toml if it was listed there.
 fn forget_runner(engine: &Arc<Engine>, op: u64, runner: &Runner) {
     let (Some(mid), true) = (runner.machine_id.as_deref(), runner.declared) else {
@@ -1400,6 +1572,9 @@ async fn demo_install(
             return Err(format!("{} 上的 Docker 不可用：尚未安装", spec.name));
         }
         return demo_install_docker(engine, op, req, spec, image.clone(), *docker_socket).await;
+    }
+    if matches!(mode, InstallMode::Kbox { .. }) {
+        return Err("演示模式暂不支持 Kbox Runner，请在真实机器上试用。".into());
     }
     let as_service = mode == InstallMode::Service;
     step(
@@ -1710,6 +1885,21 @@ Match host x
                 docker_socket: true
             }
         );
+        assert_eq!(
+            InstallMode::parse("kbox", Some(" ghcr.io/me/runner:1 ".into()), false).unwrap(),
+            InstallMode::Kbox {
+                image: Some("ghcr.io/me/runner:1".into())
+            }
+        );
+        assert_eq!(
+            InstallMode::parse("microvm", None, false).unwrap(),
+            InstallMode::Kbox { image: None }
+        );
+        assert!(
+            InstallMode::parse("kbox", None, true).is_err(),
+            "docker_socket isn't a kbox option"
+        );
+        assert_eq!(kbox_labels(&["gpu".into()]), vec!["gpu", "kbox"]);
         assert!(InstallMode::parse("vm", None, false).is_err());
         assert!(
             InstallMode::parse("service", Some("x".into()), false).is_err(),
@@ -1799,6 +1989,26 @@ Match host x
         // The token is only ever piped in on stdin.
         assert!(script.contains("printf '%s' \"$OR_TOKEN\" | docker run --rm -i"));
         assert!(!script.contains("--token \"$OR_TOKEN\""));
+    }
+
+    #[test]
+    fn kbox_install_script_keeps_the_token_out_of_argv() {
+        let script = kbox_install_script(
+            "ghcr.io/actions/actions-runner:2.329.0",
+            "ghcr.io/actions/actions-runner:latest",
+            "https://github.com/acme",
+            "acme",
+            "SECRET'TOKEN",
+            &["b-01".into()],
+            "gpu,kbox",
+            "",
+            false,
+        );
+        assert!(script.starts_with("OR_IMAGE='ghcr.io/actions/actions-runner:2.329.0'\n"));
+        assert!(script.contains("OR_TOKEN='SECRET'\\''TOKEN'\n"));
+        assert!(script.contains("printf '%s' \"$OR_TOKEN\" | kbox run --rm -i"));
+        assert!(!script.contains("--token \"$OR_TOKEN\""));
+        assert!(!script.contains("docker "));
     }
 
     #[test]

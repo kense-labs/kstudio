@@ -7,7 +7,7 @@ use gpui::{AnyElement, Context, FontWeight, SharedString, Window, div, prelude::
 use super::github::Load;
 use super::kit::{self, Button, ButtonStyle, card, icon, section_title, spinner};
 use super::overview::page;
-use super::root::Root;
+use super::root::{Root, labels};
 use super::theme::{ActiveTheme, Theme, mono_font};
 use crate::fleet::schedules::{MachineSchedules, Schedule, ScheduleLog};
 
@@ -166,7 +166,7 @@ impl Root {
                     .flex_col()
                     .gap(px(4.))
                     .min_w(px(0.))
-                    .child(div().text_size(px(22.)).font_weight(FontWeight::SEMIBOLD).child("计划任务"))
+                    .child(div().text_size(px(22.)).font_weight(FontWeight::SEMIBOLD).child(labels::SCHEDULES))
                     .child(div().text_size(px(13.)).text_color(theme.text_muted).child("按设定时间在你的机器上运行命令或智能体会话，使用各机器的本地时间。任务由机器执行，无需保持 KStudio 打开。")),
             )
             .child(

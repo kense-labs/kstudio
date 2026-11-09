@@ -8,7 +8,7 @@ use gpui::{AnyElement, ClipboardItem, Context, FontWeight, SharedString, div, pr
 use super::format;
 use super::kit::{self, Button, ButtonStyle, card, icon, kv, section_title};
 use super::overview::{callout, page};
-use super::root::{Root, Route};
+use super::root::{Root, Route, labels};
 use super::theme::{ActiveTheme, Theme, mono_font};
 use crate::fleet::model::{WorkspaceCommand, WorkspaceInfo};
 
@@ -671,7 +671,7 @@ impl Root {
                             .flex()
                             .flex_col()
                             .gap(px(2.))
-                            .child(section_title(theme, "智能体工作区", Some(s.workspaces.len())))
+                            .child(section_title(theme, labels::WORKSPACES, Some(s.workspaces.len())))
                             .child(div().text_size(px(12.)).text_color(theme.text_placeholder).child("你在其他地方使用的 AI 工具可通过 KStudio 在这些机器文件夹中工作。")),
                     )
                     .child(
@@ -793,7 +793,7 @@ impl Root {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(section_title(theme, "智能体工作区", Some(mine.len())))
+                    .child(section_title(theme, labels::WORKSPACES, Some(mine.len())))
                     .child(
                         div()
                             .flex()

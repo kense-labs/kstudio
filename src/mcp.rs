@@ -564,7 +564,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "install_runners",
-            "description": "Install GitHub Actions runners on a machine and register each with the GitHub org/repo (`scope`) using a registration token from the user's gh login, then add them to config.toml. How they run (`mode`): \"auto\" (default) picks a boot-time service when the machine allows it (macOS, Windows, Linux with passwordless sudo), else Docker containers when Docker is available, else a background run.sh; \"docker\" runs one container per runner from GitHub's actions-runner image (no sudo, restarted by Docker, jobs get a clean Linux userland). Modifies the real machine and GitHub. Needs admin on the org (admin:org scope) or repo. Names default to \"<machine-id>-01\", \"-02\", ...",
+            "description": "Install GitHub Actions runners on a machine and register each with the GitHub org/repo (`scope`) using a registration token from the user's gh login, then add them to config.toml. How they run (`mode`): \"auto\" (default) picks a boot-time service when the machine allows it (macOS, Windows, Linux with passwordless sudo), else Docker containers when Docker is available, else a background run.sh; \"docker\" runs one container per runner from GitHub's actions-runner image (no sudo, restarted by Docker, jobs get a clean Linux userland); \"kbox\" runs one kbox MicroVM per runner from the same image (no Docker daemon, so container:/services: jobs are unsupported). Modifies the real machine and GitHub. Needs admin on the org (admin:org scope) or repo. Names default to \"<machine-id>-01\", \"-02\", ...",
             "inputSchema": schema(json!({
                 "machine_id": { "type": "string", "description": MACHINE_ID },
                 "scope": { "type": "string", "description": "GitHub org (\"acme\") or repo (\"acme/api\"). Optional when exactly one is watched." },
@@ -572,8 +572,8 @@ pub fn tools() -> Vec<Value> {
                 "count": { "type": "integer", "minimum": 1, "maximum": 32, "description": "How many to install when names is empty. Default 1." },
                 "labels": { "type": "array", "items": { "type": "string" }, "description": "Extra labels; self-hosted, OS and architecture are added by GitHub." },
                 "runner_group": { "type": "string", "description": "Org runner group (org scopes only)." },
-                "mode": { "type": "string", "enum": ["auto", "service", "background", "docker"], "description": "How the runners run. Default \"auto\" (service, else docker, else background)." },
-                "image": { "type": "string", "description": "mode docker only: runner image. Default ghcr.io/actions/actions-runner:<latest runner version>." },
+                "mode": { "type": "string", "enum": ["auto", "service", "background", "docker", "kbox"], "description": "How the runners run. Default \"auto\" (service, else docker, else background). \"kbox\" runs one kbox MicroVM per runner (no Docker daemon; container:/services: jobs are unsupported)." },
+                "image": { "type": "string", "description": "mode docker or kbox only: runner image. Default ghcr.io/actions/actions-runner:<latest runner version>." },
                 "docker_socket": { "type": "boolean", "description": "mode docker only: mount the host's Docker socket so jobs can use Docker. Root-equivalent access to the machine; only for trusted workflows. Default false." },
                 "as_service": { "type": "boolean", "description": "Legacy: false means mode \"background\". Prefer mode." },
                 "wait": { "type": "boolean", "description": "Wait for the install to finish. Default true." },

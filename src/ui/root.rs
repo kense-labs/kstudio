@@ -187,16 +187,16 @@ pub fn menus() -> Vec<Menu> {
                 MenuItem::action("前往…", QuickOpen),
                 MenuItem::action("命令面板…", CommandPalette),
                 MenuItem::separator(),
-                MenuItem::action("概览", ShowOverview),
-                MenuItem::action("任务", ShowJobs),
-                MenuItem::action("智能体任务", ShowBoxes),
-                MenuItem::action("工作区", ShowWorkspaces),
-                MenuItem::action("GitHub", ShowGithub),
-                MenuItem::action("用量", ShowUsage),
-                MenuItem::action("在机器上运行", ShowRun),
-                MenuItem::action("定时任务", ShowSchedules),
-                MenuItem::action("运行时", ShowRuntime),
-                MenuItem::action("动态", ToggleActivity),
+                MenuItem::action(labels::OVERVIEW, ShowOverview),
+                MenuItem::action(labels::JOBS, ShowJobs),
+                MenuItem::action(labels::BOXES, ShowBoxes),
+                MenuItem::action(labels::WORKSPACES, ShowWorkspaces),
+                MenuItem::action(labels::GITHUB, ShowGithub),
+                MenuItem::action(labels::USAGE, ShowUsage),
+                MenuItem::action(labels::RUN, ShowRun),
+                MenuItem::action(labels::SCHEDULES, ShowSchedules),
+                MenuItem::action(labels::RUNTIME, ShowRuntime),
+                MenuItem::action(labels::ACTIVITY, ToggleActivity),
                 MenuItem::separator(),
                 MenuItem::action("后退", GoBack),
                 MenuItem::action("前进", GoForward),
@@ -311,6 +311,97 @@ pub enum Route {
     RuntimeDetail(RuntimeDetail),
     Settings,
     About,
+}
+
+/// User-facing page names. The sidebar, the macOS 视图 menu, the toolbar
+/// title and the keyboard-shortcut panel all read from here, so a rename is
+/// one change instead of four that can drift apart. Entity names such as
+/// "任务箱" (a box, not a page) deliberately stay out of this table.
+pub(super) mod labels {
+    pub const OVERVIEW: &str = "概览";
+    pub const JOBS: &str = "Runner 任务";
+    pub const BOXES: &str = "智能体任务";
+    pub const WORKSPACES: &str = "智能体工作区";
+    pub const GITHUB: &str = "GitHub";
+    pub const USAGE: &str = "AI 用量";
+    pub const RUN: &str = "批量执行";
+    pub const SCHEDULES: &str = "定时任务";
+    pub const RUNTIME: &str = "运行时";
+    pub const ACTIVITY: &str = "操作记录";
+    pub const SETTINGS: &str = "设置";
+}
+
+/// The 开发 container's sidebar pages, in display order. Grouped the same way
+/// as the runtime container's menu: read-only state, work already in flight,
+/// and the ways to start something. Machine, session and detail pages live in
+/// the tree below the search box, not in this list.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum MainNav {
+    Overview,
+    Usage,
+    Activity,
+    Jobs,
+    Boxes,
+    Github,
+    Run,
+    Schedules,
+}
+
+impl MainNav {
+    /// One source of truth for both the nav's order and its section headings.
+    /// Adding a page here is all that's needed to give it a group.
+    const ALL: &'static [MainNav] = &[
+        MainNav::Overview,
+        MainNav::Usage,
+        MainNav::Activity,
+        MainNav::Jobs,
+        MainNav::Boxes,
+        MainNav::Github,
+        MainNav::Run,
+        MainNav::Schedules,
+    ];
+
+    fn group(self) -> &'static str {
+        match self {
+            // Where things stand, what they cost, and what just happened.
+            MainNav::Overview | MainNav::Usage | MainNav::Activity => "总览",
+            // Work in flight: runner queues, agent tasks, and GitHub's inbox.
+            MainNav::Jobs | MainNav::Boxes | MainNav::Github => "工作负载",
+            // Ways to start work, once now or on a schedule.
+            MainNav::Run | MainNav::Schedules => "执行",
+        }
+    }
+
+    /// The label shown in the sidebar; menus and titles share it.
+    fn label(self) -> &'static str {
+        match self {
+            MainNav::Overview => labels::OVERVIEW,
+            MainNav::Usage => labels::USAGE,
+            MainNav::Activity => labels::ACTIVITY,
+            MainNav::Jobs => labels::JOBS,
+            MainNav::Boxes => labels::BOXES,
+            MainNav::Github => labels::GITHUB,
+            MainNav::Run => labels::RUN,
+            MainNav::Schedules => labels::SCHEDULES,
+        }
+    }
+}
+
+/// A section heading in a container's nav list. Both containers share it, so
+/// 开发 and 运行时 group their pages with exactly the same look.
+pub(super) fn nav_group_label(theme: &Theme, title: &'static str) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .h(px(28.))
+        .mt(px(8.))
+        .pl(px(10.))
+        .pr(px(2.))
+        .text_size(px(11.5))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(theme.text_placeholder)
+        .child(title)
 }
 
 /// Drag payload for the sidebar's resize handle; renders nothing.
@@ -1781,7 +1872,7 @@ impl Root {
                     .text_size(px(15.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(theme.text)
-                    .child("设置"),
+                    .child(labels::SETTINGS),
             )
             .child(div().flex_1())
             .child(
@@ -3579,85 +3670,114 @@ impl Root {
                     ),
             )
             // Brand and settings live on the ActivityBar; this panel is navigation only.
-            .child(
+            .child({
+                let mut items: Vec<AnyElement> = Vec::new();
+                let mut last_group = "";
+                for item in MainNav::ALL {
+                    if item.group() != last_group {
+                        items.push(nav_group_label(&theme, item.group()).into_any_element());
+                        last_group = item.group();
+                    }
+                    let label = item.label();
+                    items.push(match *item {
+                        MainNav::Overview => self
+                            .nav_item(
+                                "nav-overview",
+                                "gauge",
+                                kit::tiles::OVERVIEW,
+                                label,
+                                None,
+                                Route::Overview,
+                                "overview",
+                                cx,
+                            )
+                            .into_any_element(),
+                        MainNav::Usage => self
+                            .nav_item(
+                                "nav-usage",
+                                "gauge",
+                                kit::tiles::USAGE,
+                                label,
+                                None,
+                                Route::Usage,
+                                "usage",
+                                cx,
+                            )
+                            .into_any_element(),
+                        // A live spinner while operations run, so it isn't a nav_item.
+                        MainNav::Activity => self
+                            .activity_nav(&theme, running_ops, cx)
+                            .into_any_element(),
+                        MainNav::Jobs => self
+                            .nav_item(
+                                "nav-jobs",
+                                "workflow",
+                                kit::tiles::JOBS,
+                                label,
+                                Some(s.counts.queued + s.counts.running),
+                                Route::Jobs,
+                                "jobs",
+                                cx,
+                            )
+                            .into_any_element(),
+                        MainNav::Boxes => self
+                            .nav_item(
+                                "nav-boxes",
+                                "box",
+                                super::boxes::TILE,
+                                label,
+                                Some(s.boxes.iter().filter(|b| b.state != "paused").count()),
+                                Route::Boxes,
+                                "boxes",
+                                cx,
+                            )
+                            .into_any_element(),
+                        MainNav::Github => self
+                            .nav_item(
+                                "nav-github",
+                                "agent-github",
+                                super::github::TILE,
+                                label,
+                                self.gh.waiting(),
+                                Route::Github,
+                                "github",
+                                cx,
+                            )
+                            .into_any_element(),
+                        MainNav::Run => self
+                            .nav_item(
+                                "nav-run",
+                                "zap",
+                                kit::tiles::RUN,
+                                label,
+                                None,
+                                Route::Run,
+                                "run",
+                                cx,
+                            )
+                            .into_any_element(),
+                        MainNav::Schedules => self
+                            .nav_item(
+                                "nav-schedules",
+                                "clock",
+                                super::schedules::TILE,
+                                label,
+                                None,
+                                Route::Schedules,
+                                "schedules",
+                                cx,
+                            )
+                            .into_any_element(),
+                    });
+                }
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(2.))
                     .px(px(10.))
                     .pt(px(if cfg!(target_os = "macos") { 10. } else { 12. }))
-                    .child(self.nav_item(
-                        "nav-overview",
-                        "gauge",
-                        kit::tiles::OVERVIEW,
-                        "概览",
-                        None,
-                        Route::Overview,
-                        "overview",
-                        cx,
-                    ))
-                    .child(self.nav_item(
-                        "nav-jobs",
-                        "workflow",
-                        kit::tiles::JOBS,
-                        "任务",
-                        Some(s.counts.queued + s.counts.running),
-                        Route::Jobs,
-                        "jobs",
-                        cx,
-                    ))
-                    .child(self.nav_item(
-                        "nav-boxes",
-                        "box",
-                        super::boxes::TILE,
-                        "智能体任务",
-                        Some(s.boxes.iter().filter(|b| b.state != "paused").count()),
-                        Route::Boxes,
-                        "boxes",
-                        cx,
-                    ))
-                    .child(self.nav_item(
-                        "nav-github",
-                        "agent-github",
-                        super::github::TILE,
-                        "GitHub",
-                        self.gh.waiting(),
-                        Route::Github,
-                        "github",
-                        cx,
-                    ))
-                    .child(self.nav_item(
-                        "nav-usage",
-                        "gauge",
-                        kit::tiles::USAGE,
-                        "用量",
-                        None,
-                        Route::Usage,
-                        "usage",
-                        cx,
-                    ))
-                    .child(self.nav_item(
-                        "nav-run",
-                        "zap",
-                        kit::tiles::RUN,
-                        "运行",
-                        None,
-                        Route::Run,
-                        "run",
-                        cx,
-                    ))
-                    .child(self.nav_item(
-                        "nav-schedules",
-                        "clock",
-                        super::schedules::TILE,
-                        "定时任务",
-                        None,
-                        Route::Schedules,
-                        "schedules",
-                        cx,
-                    ))
-                    .child(self.activity_nav(&theme, running_ops, cx)),
-            )
+                    .children(items)
+            })
             .child(
                 div().px(px(12.)).pt(px(12.)).pb(px(4.)).child(
                     div().relative().child(self.filter.clone()).child(
@@ -3768,7 +3888,7 @@ impl Root {
                 kit::tiles::ACTIVITY.1,
                 22.,
             ))
-            .child("动态")
+            .child(labels::ACTIVITY)
             .child(div().flex_1())
             .when(running > 0, |d| {
                 d.child(spinner("nav-activity-spin", 13., theme.accent))
@@ -4707,7 +4827,7 @@ impl Root {
                     Button::icon_only("runtime-settings-titlebar", "settings")
                         .hover_bg(theme.element_selected)
                         .hover_ink(theme.text)
-                        .tooltip("设置")
+                        .tooltip(labels::SETTINGS)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.runtime.dialog = super::runtime::RuntimeDialog::Settings;
                             cx.notify();
@@ -5655,32 +5775,32 @@ pub(super) fn github_status(theme: &Theme, s: &Snapshot) -> (gpui::Hsla, String)
 /// (section, title) for the toolbar.
 fn route_title(s: &Snapshot, route: &Route) -> (Option<&'static str>, String) {
     match route {
-        Route::Overview => (None, "概览".into()),
-        Route::Jobs => (None, "任务".into()),
-        Route::Workspaces => (Some("智能体任务"), "智能体工作区".into()),
-        Route::Boxes => (None, "智能体任务".into()),
-        Route::Activity => (None, "动态".into()),
-        Route::Usage => (None, "用量".into()),
-        Route::Run => (None, "运行".into()),
-        Route::Schedules => (None, "定时任务".into()),
-        Route::Runtime(page) => (Some("运行时"), page.title().into()),
+        Route::Overview => (None, labels::OVERVIEW.into()),
+        Route::Jobs => (None, labels::JOBS.into()),
+        Route::Workspaces => (Some(labels::BOXES), labels::WORKSPACES.into()),
+        Route::Boxes => (None, labels::BOXES.into()),
+        Route::Activity => (None, labels::ACTIVITY.into()),
+        Route::Usage => (None, labels::USAGE.into()),
+        Route::Run => (None, labels::RUN.into()),
+        Route::Schedules => (None, labels::SCHEDULES.into()),
+        Route::Runtime(page) => (Some(labels::RUNTIME), page.title().into()),
         Route::RuntimeDetail(detail) => (
-            Some("运行时"),
+            Some(labels::RUNTIME),
             format!("{} / {}", detail.parent().title(), detail.key()),
         ),
         Route::Workspace(id) => (
-            Some("智能体工作区"),
+            Some(labels::WORKSPACES),
             s.workspaces
                 .iter()
                 .find(|w| &w.id == id)
                 .map(|w| w.name.clone())
                 .unwrap_or_else(|| id.clone()),
         ),
-        Route::Settings => (None, "设置".into()),
+        Route::Settings => (None, labels::SETTINGS.into()),
         Route::About => (None, "关于".into()),
-        Route::Github => (None, "GitHub".into()),
-        Route::GithubRepo(name) => (Some("GitHub"), name.clone()),
-        Route::GithubItem(repo, n) => (Some("GitHub"), format!("{repo} #{n}")),
+        Route::Github => (None, labels::GITHUB.into()),
+        Route::GithubRepo(name) => (Some(labels::GITHUB), name.clone()),
+        Route::GithubItem(repo, n) => (Some(labels::GITHUB), format!("{repo} #{n}")),
         Route::Machine(id) => (
             Some("机器"),
             s.machines
@@ -5692,7 +5812,7 @@ fn route_title(s: &Snapshot, route: &Route) -> (Option<&'static str>, String) {
         Route::Session(id) => {
             let x = s.sessions.iter().find(|x| &x.id == id);
             let section = if x.is_some_and(|x| x.box_id.is_some()) {
-                "智能体任务"
+                labels::BOXES
             } else {
                 "会话"
             };
@@ -5734,7 +5854,7 @@ fn route_title(s: &Snapshot, route: &Route) -> (Option<&'static str>, String) {
                 Some(if machine.is_some() {
                     "Runner"
                 } else {
-                    "GitHub"
+                    labels::GITHUB
                 }),
                 r.map(|r| r.name.clone()).unwrap_or_else(|| id.clone()),
             )

@@ -469,7 +469,7 @@ pub struct LocalRunner {
     pub worker: bool,
     pub listener_pid: Option<u32>,
     pub worker_pid: Option<u32>,
-    /// Docker runners: the container (its `dir` is `docker://<container>`).
+    /// Docker or kbox runners: the box (its `dir` is `docker://` or `kbox://<box>`).
     pub container: Option<String>,
     pub image: Option<String>,
     /// "running" | "exited" | "restarting" | "created" | "paused" | "dead"
