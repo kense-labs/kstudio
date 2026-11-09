@@ -164,6 +164,18 @@ Data arrives in tiers: core state (containers, pool, stats) every 3 seconds, the
 
 kbox must be installed (`~/.kbox/bin/kbox` by default); KStudio detects it on startup and shows a clear empty state when it isn't.
 
+### Runtime inventory from the CLI
+
+`kstudio runtime` prints the same engine-independent inventory the app uses; `kstudio runtime --json` returns it as JSON for agents and scripts. `--backend kbox|docker` overrides detection (kbox is preferred when `~/.kbox/bin/kbox` exists, otherwise any Docker-compatible daemon). Each query fails independently, so one unavailable resource never blanks the rest.
+
+Build history lives in `$KSTUDIO_HOME/build-history.json` (`~/.config/kstudio` by default), survives restarts and is capped at 200 records. The GUI's labelled demo records are opt-in and are never written to it. Detail tabs come from a capability table: features the current engine cannot provide stay visible with a reason instead of disappearing.
+
+For screenshot tests, `KSTUDIO_RUNTIME_BACKEND=docker|kbox` overrides engine detection at startup, and `--view runtime:commands` opens the CLI cheat sheet. Together with the existing `runtime:<page>` deep links this makes every runtime page reachable without a click.
+
+The 运维 › 命令 page lists only kbox's own CLI (`kbox ps`, `kbox images`, `kbox build`, …) and KStudio's CLI. It never shows another engine's commands, regardless of the backend in use; the subtitle reads `14 commands · kbox`.
+
+In the app, runtime settings switch between kbox and any Docker-compatible engine; the polling loop then reads that engine's inventory and stats. Selecting a row opens a docked three-column detail (sidebar / resource list / detail) rather than replacing the list. Terminal and Files tabs run one-shot `docker exec` diagnostics and an `ls -la` browser; the 运维 › 命令 page is a copyable CLI cheat sheet. `scripts/check-runtime-parity.py` guards the cross-layer contract in CI — see `docs/runtime-parity.md` for the full OrbStack parity checklist.
+
 ## External plugins
 
 Run **打开外部插件…** in the command palette (⇧⌘P) to open a plugin UI in your own browser. KStudio stays a single, pure GPUI process: Tauri 2 and Electrobun are whole application frameworks, and even `wry` would need a second native window parented to ours, with its own event loop. Instead the plugin page is served from a short-lived HTTP listener on `127.0.0.1` and the system browser is simply asked to open it — no WebView is embedded and no browser runtime ships with the app.

@@ -410,6 +410,15 @@ struct DraggedSidebar;
 /// Drag payload for the divider between a terminal and a desktop.
 pub(super) struct DraggedSplit;
 
+/// Drag payload for the runtime detail dock's resource-list divider.
+pub(super) struct DraggedDetailPane;
+
+impl Render for DraggedDetailPane {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        gpui::Empty
+    }
+}
+
 impl Render for DraggedSplit {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         gpui::Empty
@@ -1349,6 +1358,7 @@ impl Root {
                     "activity" => RuntimePage::Activity,
                     "events" => RuntimePage::Events,
                     "system" => RuntimePage::System,
+                    "commands" => RuntimePage::Commands,
                     _ => RuntimePage::Overview,
                 };
                 self.navigate(Route::Runtime(page), window, cx);

@@ -49,6 +49,14 @@ pub enum MenuTarget {
         machine: String,
         path: String,
     },
+    /// A runtime resource row (container, image, volume, network, build).
+    RuntimeResource { kind: String, name: String },
+    /// The toolbar's Sort & Filter menu for one runtime table.
+    RuntimeSort {
+        title: &'static str,
+        columns: &'static [&'static str],
+        show_stopped: Option<bool>,
+    },
 }
 
 pub struct ContextMenu {
@@ -100,6 +108,10 @@ enum Action {
     Favorite(String, bool),
     OpenUrl(String),
     CopyUrl(String),
+    /// Sort a runtime resource table by a column (same toggle as a header click).
+    RuntimeSort(&'static str, usize),
+    /// Show or hide stopped containers.
+    RuntimeShowStopped(bool),
     ItemToAgent(String, u64, super::github::Handoff),
     UseAccount(String, Option<String>),
     WorkspaceSession(String),
@@ -275,6 +287,62 @@ impl Root {
             danger: false,
         };
         match &menu.target {
+            MenuTarget::RuntimeSort {
+                title,
+                columns,
+                show_stopped,
+            } => {
+                let mut items: Vec<Item> = columns
+                    .iter()
+                    .enumerate()
+                    .map(|(i, label)| {
+                        act(
+                            &format!("按 {label} 排序"),
+                            "arrow-up-down",
+                            Action::RuntimeSort(*title, i),
+                        )
+                    })
+                    .collect();
+                if let Some(on) = show_stopped {
+                    items.push(Item::Separator);
+                    items.push(act(
+                        if *on {
+                            "隐藏已停止容器"
+                        } else {
+                            "显示已停止容器"
+                        },
+                        "box",
+                        Action::RuntimeShowStopped(!*on),
+                    ));
+                }
+                items
+            }
+            MenuTarget::RuntimeResource { kind, name } => {
+                let engine = if self.runtime.backend == crate::runtime::BackendKind::Docker {
+                    "docker"
+                } else {
+                    "kbox"
+                };
+                let verb = match kind.as_str() {
+                    "container" => "logs -f",
+                    "image" => "history",
+                    _ => "inspect",
+                };
+                vec![
+                    act("复制名称", "copy", Action::CopyUrl(name.clone())),
+                    Item::Separator,
+                    act(
+                        "复制 inspect 命令",
+                        "terminal",
+                        Action::CopyUrl(format!("{engine} inspect {name}")),
+                    ),
+                    act(
+                        "复制日志/详情命令",
+                        "scroll-text",
+                        Action::CopyUrl(format!("{engine} {verb} {name}")),
+                    ),
+                ]
+            }
             MenuTarget::Machine(id) => {
                 let Some(m) = s.machines.iter().find(|m| &m.id == id) else {
                     return Vec::new();
@@ -1056,6 +1124,27 @@ impl Root {
     fn run_menu_action(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         self.context_menu = None;
         match action {
+            Action::RuntimeSort(title, column) => {
+                let entry = self
+                    .runtime
+                    .table_sort
+                    .entry(title)
+                    .or_insert((column, false));
+                if entry.0 == column {
+                    entry.1 = !entry.1;
+                } else {
+                    *entry = (column, false);
+                }
+                cx.notify();
+            }
+            Action::RuntimeShowStopped(on) => {
+                self.runtime.box_filter = if on {
+                    super::runtime::BoxFilter::All
+                } else {
+                    super::runtime::BoxFilter::Running
+                };
+                cx.notify();
+            }
             Action::NewTerminal(machine) => {
                 // A shell in the home folder, right away.
                 let direct = self

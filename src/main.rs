@@ -13,6 +13,7 @@ mod mcp;
 mod ops;
 mod plugin_host;
 mod probe;
+mod runtime;
 #[cfg_attr(not(feature = "gui"), allow(dead_code))]
 mod share;
 mod shell_command;
@@ -38,6 +39,16 @@ use crate::fleet::Engine;
 /// 在一个应用中管理所有机器：智能体会话、桌面、文件、GitHub、
 /// 工作区和自托管 Runner。智能体也可通过 `kstudio mcp` 操作，
 /// 或在任意命令中使用 --json。
+#[derive(Args)]
+struct RuntimeArgs {
+    /// 输出 JSON（供智能体与脚本使用）
+    #[arg(long)]
+    json: bool,
+    /// 指定运行时后端：kbox 或 docker
+    #[arg(long)]
+    backend: Option<String>,
+}
+
 #[derive(Parser)]
 #[command(
     name = "kstudio",
@@ -58,6 +69,8 @@ struct Cli {
 enum Command {
     /// 打开控制台窗口（默认）
     Open(OpenArgs),
+    /// 查看本地运行时清单（容器 / 镜像 / 卷 / 网络）
+    Runtime(RuntimeArgs),
     /// 概览机器、GitHub 状态和待处理事项
     Status(StatusArgs),
     /// 列出机器、资源和 Runner 概况
@@ -1665,6 +1678,65 @@ fn main() -> ExitCode {
     let code = match cli.command {
         None => open(cli.open, &runtime),
         Some(Command::Open(args)) => open(args, &runtime),
+        Some(Command::Runtime(a)) => {
+            let backend = crate::runtime::backend_for(a.backend.as_deref());
+            let kind = backend.kind();
+            let caps = backend.capabilities();
+            let result = runtime.block_on(async move { backend.inventory().await });
+            match result {
+                Ok(inventory) => {
+                    let history = crate::runtime::BuildHistory::load();
+                    if a.json {
+                        let payload = serde_json::json!({
+                            "backend": kind,
+                            "capabilities": {
+                                "terminal": caps.terminal,
+                                "files": caps.files,
+                                "stats": caps.stats,
+                                "logs": caps.logs,
+                                "builds": caps.builds,
+                                "kubernetes": caps.kubernetes,
+                                "linux_vm": caps.linux_vm,
+                                "devices": caps.devices,
+                            },
+                            "build_history": history.records().len(),
+                            "inventory": inventory,
+                        });
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&payload).unwrap_or_default()
+                        );
+                    } else {
+                        print!("{}", crate::runtime::format_inventory(&inventory));
+                        for (label, resource) in [
+                            ("容器", crate::runtime::ResourceKind::Containers),
+                            ("镜像", crate::runtime::ResourceKind::Images),
+                            ("卷", crate::runtime::ResourceKind::Volumes),
+                            ("网络", crate::runtime::ResourceKind::Networks),
+                            ("构建", crate::runtime::ResourceKind::Builds),
+                        ] {
+                            let tabs = crate::runtime::tabs_for(resource, caps);
+                            let available = tabs.iter().filter(|t| t.available).count();
+                            println!("  {label}：{available}/{} 个详情标签可用", tabs.len());
+                        }
+                        if history.is_empty() {
+                            println!("构建历史：暂无记录（{}）", history.path().display());
+                        } else {
+                            println!(
+                                "构建历史：{} 条（{}）",
+                                history.records().len(),
+                                history.path().display()
+                            );
+                        }
+                    }
+                    0
+                }
+                Err(e) => {
+                    eprintln!("错误：{e:#}");
+                    1
+                }
+            }
+        }
         Some(Command::Status(a)) => {
             let req = api::StatusRequest { refresh: a.refresh };
             run(

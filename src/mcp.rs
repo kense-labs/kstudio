@@ -337,6 +337,66 @@ async fn dispatch(
     a: Value,
 ) -> Result<Value, ApiError> {
     match name {
+        "runtime_inventory" | "runtime_summary" | "runtime_capabilities" => {
+            let backend = crate::runtime::backend_for(a.get("backend").and_then(Value::as_str));
+            if name == "runtime_capabilities" {
+                let caps = backend.capabilities();
+                let resources = [
+                    ("containers", crate::runtime::ResourceKind::Containers),
+                    ("images", crate::runtime::ResourceKind::Images),
+                    ("volumes", crate::runtime::ResourceKind::Volumes),
+                    ("networks", crate::runtime::ResourceKind::Networks),
+                    ("builds", crate::runtime::ResourceKind::Builds),
+                ];
+                let tabs: Vec<Value> = resources
+                    .iter()
+                    .map(|(label, kind)| {
+                        let specs = crate::runtime::tabs_for(*kind, caps);
+                        json!({
+                            "resource": label,
+                            "tabs": specs.iter().map(|s| json!({
+                                "key": s.key,
+                                "label": s.label,
+                                "available": s.available,
+                                "reason": if s.available { "" } else { s.reason },
+                                "default": s.default,
+                            })).collect::<Vec<_>>(),
+                        })
+                    })
+                    .collect();
+                return ok(json!({
+                    "backend": backend.kind(),
+                    "capabilities": {
+                        "terminal": caps.terminal,
+                        "files": caps.files,
+                        "stats": caps.stats,
+                        "logs": caps.logs,
+                        "builds": caps.builds,
+                        "kubernetes": caps.kubernetes,
+                        "linux_vm": caps.linux_vm,
+                        "devices": caps.devices,
+                    },
+                    "tabs": tabs,
+                }));
+            }
+            return match backend.inventory().await {
+                Ok(inventory) => {
+                    if name == "runtime_summary" {
+                        ok(json!({ "summary": inventory.summary() }))
+                    } else {
+                        ok(json!({ "inventory": inventory }))
+                    }
+                }
+                Err(e) => ok(json!({ "error": format!("{e:#}") })),
+            };
+        }
+        "runtime_build_history" => {
+            let history = crate::runtime::BuildHistory::load();
+            return ok(json!({
+                "count": history.records().len(),
+                "records": history.records(),
+            }));
+        }
         "status" | "fleet_status" => ok(api::status(engine, args(a)?, Surface::Mcp).await?),
         "get_machine" => ok(api::machine(engine, args(a)?).await?),
         "list_runners" => ok(json!({ "runners": api::runners(engine, args(a)?).await? })),
@@ -493,6 +553,36 @@ const RUNNER_ID: &str = "Runner id: \"<machine-id>/<runner-name>\", or \"github/
 /// The tool catalog. Descriptions are written for a model deciding what to call.
 pub fn tools() -> Vec<Value> {
     vec![
+        json!({
+            "name": "runtime_inventory",
+            "description": "List the local runtime's containers, images, volumes and networks. Uses the same engine-independent inventory as the GUI and `kstudio runtime --json`. Each query fails independently: `errors` names any resource that could not be read. Read-only.",
+            "inputSchema": schema(json!({
+                "backend": { "type": "string", "enum": ["kbox", "docker"], "description": "Runtime backend; omit for auto-detection." }
+            }), &[]),
+            "annotations": annotations("Runtime inventory", true, false, true, true),
+        }),
+        json!({
+            "name": "runtime_summary",
+            "description": "Counts and total sizes for the local runtime: containers, running containers, images, volumes, networks and bytes used. Cheaper than runtime_inventory when only totals are needed. Read-only.",
+            "inputSchema": schema(json!({
+                "backend": { "type": "string", "enum": ["kbox", "docker"], "description": "Runtime backend; omit for auto-detection." }
+            }), &[]),
+            "annotations": annotations("Runtime summary", true, false, true, true),
+        }),
+        json!({
+            "name": "runtime_capabilities",
+            "description": "Which runtime features the current engine supports (terminal, file browsing, stats, logs, builds) and which detail tabs are available per resource. Call before offering a terminal or file-browsing action; unavailable tabs carry a reason. Read-only.",
+            "inputSchema": schema(json!({
+                "backend": { "type": "string", "enum": ["kbox", "docker"], "description": "Runtime backend; omit for auto-detection." }
+            }), &[]),
+            "annotations": annotations("Runtime capabilities", true, false, true, true),
+        }),
+        json!({
+            "name": "runtime_build_history",
+            "description": "Builds started from KStudio, persisted across restarts: status, duration, tag, context and parsed steps. Labelled demo records are never included. Read-only.",
+            "inputSchema": schema(json!({}), &[]),
+            "annotations": annotations("Build history", true, false, true, true),
+        }),
         json!({
             "name": "status",
             "description": "Overview of all the user's machines: counts of working/idle/offline runners, queued jobs, GitHub connection, every machine with CPU/memory/disk/uptime and a runner summary, and an `attention` list of problems (unreachable machines, stopped runners, jobs no runner can take, low disk). Call this first. Uses the last machine check unless refresh=true, which re-checks every machine over ssh first.",
@@ -1383,7 +1473,7 @@ mod tests {
     #[test]
     fn tool_schemas_are_well_formed() {
         let tools = tools();
-        assert_eq!(tools.len(), 96);
+        assert_eq!(tools.len(), 100);
         let mut names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
         names.sort();
         names.dedup();

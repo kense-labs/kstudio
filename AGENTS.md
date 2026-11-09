@@ -242,6 +242,10 @@ KStudio's app icon is a **near-black `(18,24,30)` rounded-square badge with a wh
 - macOS can show the icon from three places: `assets/brand/kstudio.icns`, `dist/KStudio.app/Contents/Resources/kstudio.icns` and the dev shim at `~/Library/Caches/kstudio/KStudio.app/Contents/Resources/kstudio.icns`. After regenerating, sync all three, repackage, restart the app and `killall Dock` — otherwise the Dock keeps showing an old icon.
 - Regenerating needs Pillow (`/usr/bin/python3 -m pip install --user Pillow`) and macOS `iconutil`; verifying needs neither.
 
+## Runtime tools
+
+`runtime_inventory`, `runtime_summary`, `runtime_capabilities` and `runtime_build_history` are read-only MCP tools over the same engine-independent inventory as the GUI and `kstudio runtime --json`. A `backend` argument of `kbox` or `docker` overrides detection. Read `runtime_capabilities` before offering a container terminal or file-browsing action: kbox provides neither, and unavailable detail tabs carry a reason. Build history is persisted in `~/.config/kstudio/build-history.json`; labelled demo records are never included. Switching the engine in runtime settings changes what the polling loop reads; the switch takes effect on the next refresh.
+
 ## Don'ts
 
 - Don't edit `config.toml` or `state.json` by hand while the tools can do it.

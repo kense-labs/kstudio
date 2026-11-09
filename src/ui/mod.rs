@@ -35,6 +35,7 @@ mod services;
 mod sessions;
 mod settings;
 mod shortcuts;
+mod table;
 mod terminal;
 mod theme;
 mod themes;

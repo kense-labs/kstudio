@@ -172,7 +172,9 @@ pub struct BoxRecord {
 
 impl BoxRecord {
     pub fn running(&self) -> bool {
-        self.status.to_lowercase().contains("running") || self.status.eq_ignore_ascii_case("up")
+        let status = self.status.to_lowercase();
+        // Docker prints "Up 2 hours"; kbox prints "running" / "up".
+        status.contains("running") || status == "up" || status.starts_with("up ")
     }
 
     pub fn label(&self) -> &str {
@@ -846,7 +848,7 @@ pub async fn compose_services(project: &str) -> Vec<ServiceRecord> {
 /// One row of a build's step list. kbox has no build-history query, so the
 /// builder's own output is the only source; we keep what BuildKit-style logs
 /// print and degrade to an empty list (the UI then shows the raw output).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BuildStep {
     /// `[2/4]` or `internal` as printed, when present.
     pub label: String,
@@ -862,7 +864,7 @@ pub struct BuildStep {
     pub failed: bool,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct BuildRecord {
     pub id: String,
     pub name: String,

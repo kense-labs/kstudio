@@ -26,6 +26,7 @@ use super::overview::page;
 use super::root::{Root, Route, nav_group_label};
 use super::theme::{ActiveTheme, Theme};
 use crate::ops::kbox::{self, RuntimeData, RuntimePatch};
+use crate::runtime::backend::RuntimeBackend;
 
 /// Which navigation list the sidebar shows.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -56,6 +57,7 @@ pub enum RuntimePage {
     Activity,
     Events,
     System,
+    Commands,
 }
 
 impl RailContainer {
@@ -89,6 +91,7 @@ impl RuntimePage {
         RuntimePage::Activity,
         RuntimePage::Events,
         RuntimePage::System,
+        RuntimePage::Commands,
     ];
 
     pub fn title(self) -> &'static str {
@@ -105,6 +108,7 @@ impl RuntimePage {
             RuntimePage::Activity => "活动监控",
             RuntimePage::Events => "事件",
             RuntimePage::System => "系统",
+            RuntimePage::Commands => "命令",
         }
     }
 
@@ -120,6 +124,7 @@ impl RuntimePage {
             RuntimePage::Activity => "activity",
             RuntimePage::Events => "scroll-text",
             RuntimePage::System => "settings",
+            RuntimePage::Commands => "terminal",
             RuntimePage::Builds => "hammer",
             // Hidden variants stay unique too, so a promoted page never
             // collides with a visible one.
@@ -141,7 +146,10 @@ impl RuntimePage {
             | RuntimePage::Network
             | RuntimePage::Volume
             | RuntimePage::Builds => "资源",
-            RuntimePage::Activity | RuntimePage::Events | RuntimePage::System => "运维",
+            RuntimePage::Activity
+            | RuntimePage::Events
+            | RuntimePage::System
+            | RuntimePage::Commands => "运维",
         }
     }
 }
@@ -235,6 +243,8 @@ pub enum DetailTab {
     Overview,
     Logs,
     Stats,
+    Terminal,
+    Files,
 }
 
 impl DetailTab {
@@ -243,6 +253,8 @@ impl DetailTab {
             DetailTab::Overview => "概览",
             DetailTab::Logs => "日志",
             DetailTab::Stats => "统计",
+            DetailTab::Terminal => "终端",
+            DetailTab::Files => "文件",
         }
     }
 }
@@ -308,9 +320,25 @@ pub struct RuntimeUi {
     pub selected_build: Option<usize>,
     pub build_detail_tab: BuildDetailTab,
     pub build_steps_expanded: bool,
-    /// Show a labelled demo history while there are no real builds. Never
-    /// mixed into `builds`; the first real build takes over automatically.
+    /// Opt-in demo history. Off by default: an empty history shows an empty
+    /// state, never a made-up one. The first real build turns this off.
     pub build_demo: bool,
+    /// Persisted build history. `builds` is only an in-memory view of it.
+    pub build_history: crate::runtime::BuildHistory,
+    /// Which engine the polling loop reads. Switchable from runtime settings.
+    pub backend: crate::runtime::BackendKind,
+    /// Container terminal (one-shot exec) output and the Files tab state.
+    pub terminal_output: String,
+    pub file_path: String,
+    pub file_entries: Vec<crate::runtime::backend::FileEntry>,
+    pub file_error: Option<String>,
+    /// Width of the docked resource list; draggable, double-click resets.
+    pub detail_width: f32,
+    /// Inline toolbar search collapsed to a magnifier until opened.
+    pub search_expanded: bool,
+    /// Volume Files tab: listing read through a short-lived helper container.
+    pub volume_files: Vec<crate::runtime::backend::FileEntry>,
+    pub volume_file_error: Option<String>,
     pub notice: Option<String>,
     /// Per-table sort (column index, descending) and "show all rows" state.
     pub table_sort: HashMap<&'static str, (usize, bool)>,
@@ -326,6 +354,9 @@ pub struct RuntimeUi {
 
 impl Default for RuntimeUi {
     fn default() -> Self {
+        // Real builds survive a restart; demo records never enter this store.
+        let build_history = crate::runtime::BuildHistory::load();
+        let builds = build_history.records().to_vec();
         Self {
             data: RuntimeData::default(),
             operations: Vec::new(),
@@ -363,12 +394,22 @@ impl Default for RuntimeUi {
             log_follow: false,
             log_generation: 0,
             exec_output: String::new(),
-            builds: Vec::new(),
+            builds,
             samples: VecDeque::new(),
             selected_build: None,
             build_detail_tab: BuildDetailTab::default(),
             build_steps_expanded: false,
-            build_demo: true,
+            build_demo: false,
+            build_history,
+            backend: crate::runtime::detect(),
+            terminal_output: String::new(),
+            file_path: "/".to_string(),
+            file_entries: Vec::new(),
+            file_error: None,
+            detail_width: 300.,
+            search_expanded: false,
+            volume_files: Vec::new(),
+            volume_file_error: None,
             notice: None,
             table_sort: HashMap::new(),
             table_show_all: HashSet::new(),
@@ -441,16 +482,60 @@ impl RuntimeUi {
 /// patch, so a slow inventory command never blocks box state refreshes.
 pub fn spawn_polling(cx: &mut Context<Root>) -> Task<()> {
     cx.spawn(async move |this, cx| {
-        let full = kbox::collect_full().await;
-        let _ = this.update(cx, |this: &mut Root, cx| {
-            this.runtime.apply(full);
-            cx.notify();
-        });
+        let initial_backend = this
+            .update(cx, |this: &mut Root, _| this.runtime.backend)
+            .unwrap_or(crate::runtime::BackendKind::Kbox);
+        if initial_backend == crate::runtime::BackendKind::Docker {
+            let backend = crate::runtime::DockerBackend::default();
+            let inventory = backend.inventory().await.unwrap_or_else(|e| {
+                let mut inv = crate::runtime::model::Inventory::default();
+                inv.backend = crate::runtime::BackendKind::Docker;
+                inv.merge_errors("inventory", format!("{e:#}"));
+                inv
+            });
+            let _ = this.update(cx, |this: &mut Root, cx| {
+                this.runtime.data = crate::runtime::model::into_runtime_data(&inventory);
+                this.runtime.loading = false;
+                cx.notify();
+            });
+        } else {
+            let full = kbox::collect_full().await;
+            let _ = this.update(cx, |this: &mut Root, cx| {
+                this.runtime.apply(full);
+                cx.notify();
+            });
+        }
         let mut ticks = 0u32;
         loop {
             let config = kbox::settings();
             let core_secs = config.core_secs.clamp(1, 300);
             let full_every = (config.full_secs.max(core_secs) / core_secs).max(1) as u32;
+            let mode = this
+                .update(cx, |this: &mut Root, _| this.runtime.backend)
+                .unwrap_or(crate::runtime::BackendKind::Kbox);
+            if mode == crate::runtime::BackendKind::Docker {
+                let backend = crate::runtime::DockerBackend::default();
+                let inventory = backend.inventory().await.unwrap_or_else(|e| {
+                let mut inv = crate::runtime::model::Inventory::default();
+                inv.backend = crate::runtime::BackendKind::Docker;
+                inv.merge_errors("inventory", format!("{e:#}"));
+                inv
+            });
+                let sample = backend.stats().await.unwrap_or_default();
+                let _ = this.update(cx, |this: &mut Root, cx| {
+                    this.runtime.data = crate::runtime::model::into_runtime_data(&inventory);
+                    this.runtime.samples.push_back(sample);
+                    while this.runtime.samples.len() > 64 {
+                        this.runtime.samples.pop_front();
+                    }
+                    this.runtime.loading = false;
+                    cx.notify();
+                });
+                cx.background_executor()
+                    .timer(Duration::from_secs(core_secs))
+                    .await;
+                continue;
+            }
             let core = kbox::collect_core().await;
             let _ = this.update(cx, |this: &mut Root, cx| {
                 this.runtime.apply(core);
@@ -496,9 +581,19 @@ pub fn spawn_log_follow(cx: &mut Context<Root>) -> Task<()> {
                 .await;
             continue;
         };
-        let mut command = tokio::process::Command::new(kbox::cli_path());
+        let backend = this
+            .update(cx, |this: &mut Root, _| this.runtime.backend)
+            .unwrap_or(crate::runtime::BackendKind::Kbox);
+        let mut command = if backend == crate::runtime::BackendKind::Docker {
+            let mut c = tokio::process::Command::new("docker");
+            c.args(["logs", "-f", "--tail", "50", &name]);
+            c
+        } else {
+            let mut c = tokio::process::Command::new(kbox::cli_path());
+            c.args(["logs", "-f", "--tail", "50", &name]);
+            c
+        };
         command
-            .args(["logs", "-f", "--tail", "50", &name])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -548,9 +643,20 @@ pub fn spawn_events(cx: &mut Context<Root>) -> Task<()> {
                 .await;
             continue;
         }
-        let mut command = tokio::process::Command::new(kbox::cli_path());
+        let mode = this
+            .update(cx, |this: &mut Root, _| this.runtime.backend)
+            .unwrap_or(crate::runtime::BackendKind::Kbox);
+        let docker = mode == crate::runtime::BackendKind::Docker;
+        let mut command = if docker {
+            let mut c = tokio::process::Command::new("docker");
+            c.args(["events", "--format", "{{json .}}"]);
+            c
+        } else {
+            let mut c = tokio::process::Command::new(kbox::cli_path());
+            c.args(["events", "--json"]);
+            c
+        };
         command
-            .args(["events", "--json"])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -562,7 +668,12 @@ pub fn spawn_events(cx: &mut Context<Root>) -> Task<()> {
                 loop {
                     match lines.next_line().await {
                         Ok(Some(line)) => {
-                            if let Some(event) = kbox::parse_event(&line) {
+                            let parsed = if docker {
+                                crate::runtime::backend::parse_docker_event(&line)
+                            } else {
+                                kbox::parse_event(&line)
+                            };
+                            if let Some(event) = parsed {
                                 let _ = this.update(cx, |this: &mut Root, cx| {
                                     this.runtime.events.push_back(event);
                                     while this.runtime.events.len() > 200 {
@@ -971,18 +1082,7 @@ fn table_card_impl<T>(
     cx: &mut Context<Root>,
 ) -> AnyElement {
     let mut body = card(theme).p(px(14.)).flex().flex_col().gap(px(8.));
-    body = body.child(
-        div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(
-                section_title(theme, title, Some(records.len()))
-                    .flex_1()
-                    .min_w(px(0.)),
-            )
-            .children(action),
-    );
+    body = body.child(super::table::title_row(theme, title, records.len(), action));
     if records.is_empty() {
         body = body.child(kit::empty_state(theme, "box", empty));
         return body.into_any_element();
@@ -999,12 +1099,7 @@ fn table_card_impl<T>(
         });
     }
 
-    // Equal-width columns waste space on short metadata and squeeze long
-    // identifiers into two lines. Callers may pin narrow columns instead.
-    let column = |i: usize| match widths.and_then(|w| w.get(i).copied().flatten()) {
-        Some(w) => div().w(px(w)).flex_none(),
-        None => div().flex_1().min_w(px(0.)),
-    };
+    // Column geometry, header cells and row cells all come from super::table.
 
     let header = div()
         .flex()
@@ -1020,13 +1115,7 @@ fn table_card_impl<T>(
                 _ => "",
             };
             let sort_column = i;
-            column(i)
-                .id(SharedString::from(format!("table-{}-sort-{}", title, i)))
-                .truncate()
-                .cursor_pointer()
-                .text_size(px(arc::TEXT_XS))
-                .text_color(if active { theme.text } else { theme.text_muted })
-                .child(format!("{}{}", h, mark))
+            super::table::header_cell(theme, title, i, h, mark, active, widths)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let entry = this
                         .runtime
@@ -1063,37 +1152,35 @@ fn table_card_impl<T>(
         .take(limit)
         .map(|&idx| {
             let vals = &values[idx];
-            let mut line = div()
-                .id(SharedString::from(format!("table-{}-row-{}", title, idx)))
-                .flex()
-                .gap(px(10.))
-                .py(px(6.))
-                .border_b_1()
-                .border_color(theme.border_variant);
-            if detail.is_some() {
-                line = line.cursor_pointer().hover(|st| st.bg(theme.ghost_hover));
-            }
-            line = line.children(headers.iter().enumerate().map(|(i, _)| {
-                let value = vals.get(i).cloned().unwrap_or_default();
-                let full = value.clone();
-                let pinned = widths.and_then(|w| w.get(i).copied().flatten()).is_some();
-                column(i)
-                    .id(SharedString::from(format!("table-{}-cell-{}-{}", title, idx, i)))
-                    .overflow_hidden()
-                    .truncate()
-                    .text_size(px(arc::TEXT_XS))
-                    .font_family(arc::mono())
-                    .text_color(if pinned { theme.text_muted } else { theme.text })
-                    .tooltip(move |window, cx| kit::Tooltip::view(full.clone().into(), window, cx))
-                    .child(SharedString::from(value))
-                    .into_any_element()
-            }));
+            let mut line = super::table::row_container(theme, title, idx, detail.is_some());
+            line = line.children(super::table::data_cells(theme, title, idx, vals, widths));
             if let Some(make) = detail {
                 let route = make(&records[idx]);
                 line = line.on_click(cx.listener(move |this, _, _, cx| {
                     this.open_detail_route(route.clone(), cx);
                 }));
             }
+            // Every resource table shares the same right-click actions: copy
+            // the row's name or a ready-to-run inspect / logs command.
+            let row_name = vals.first().cloned().unwrap_or_default();
+            let row_kind = match title {
+                "容器" => "container",
+                "镜像" | "全部镜像" => "image",
+                "网络" => "network",
+                "卷" => "volume",
+                "构建历史" | "构建" => "build",
+                _ => "resource",
+            }
+            .to_string();
+            line = line.on_mouse_down(MouseButton::Right, {
+                super::menu::on_right_click(
+                    move || super::menu::MenuTarget::RuntimeResource {
+                        kind: row_kind.clone(),
+                        name: row_name.clone(),
+                    },
+                    cx,
+                )
+            });
             line.into_any_element()
         })
         .collect();
@@ -1396,6 +1483,8 @@ impl Root {
                 DetailTab::Overview => kbox::box_inspect(&name).await,
                 DetailTab::Logs => kbox::box_logs(&name).await,
                 DetailTab::Stats => kbox::box_stats(&name).await,
+                // Terminal and Files fetch through their own async panes.
+                DetailTab::Terminal | DetailTab::Files => Ok(String::new()),
             };
             let content = match result {
                 Ok(value) if !value.trim().is_empty() => value,
@@ -1551,20 +1640,31 @@ impl Root {
     /// there is one fixed place for the version on every runtime page.
     pub(super) fn kbox_status(&self, theme: &Theme) -> AnyElement {
         let data = &self.runtime.data;
+        let engine = self.runtime.backend.label();
         let (status_color, status_text) = if !data.installed {
             (
                 theme.error,
-                "Kbox 未安装：请安装 ~/.kbox/bin/kbox 或设置 KBOX_BIN".to_string(),
+                format!("{engine} 未安装：请安装运行时或设置 KBOX_BIN"),
             )
         } else if data.version.is_empty() {
-            (theme.text_placeholder, "正在检查 Kbox 运行时…".to_string())
+            (
+                theme.text_placeholder,
+                format!("正在检查 {engine} 运行时…"),
+            )
         } else if !data.errors.is_empty() {
             (
                 theme.warning,
-                format!("Kbox 可用，但有 {} 个采集命令失败", data.errors.len()),
+                format!("{engine} 可用，但有 {} 个采集命令失败", data.errors.len()),
             )
         } else {
-            (theme.success, format!("Kbox {} 可用", data.version))
+            (theme.success, format!("{engine} 可用"))
+        };
+        // Docker's inventory uses the engine name as its version; don't print
+        // "Docker Docker" in the title bar.
+        let caption = if data.version.is_empty() || data.version == engine {
+            engine.to_string()
+        } else {
+            format!("{engine} {}", data.version)
         };
         div()
             .id("runtime-status")
@@ -1580,7 +1680,7 @@ impl Root {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(kit::dot(status_color, 7.))
             .child(
-                text(SharedString::from(format!("Kbox {}", data.version)))
+                text(SharedString::from(caption))
                     .text_size(px(arc::TEXT_XS))
                     .font_family(arc::mono())
                     .text_color(theme.text_muted),
@@ -1638,7 +1738,8 @@ impl Root {
             RuntimePage::System
             | RuntimePage::Events
             | RuntimePage::Builds
-            | RuntimePage::Activity => None,
+            | RuntimePage::Activity
+            | RuntimePage::Commands => None,
         };
         let primary_action = dialog_action.map(|(id, label, kind)| {
             Button::new(id, label)
@@ -1650,6 +1751,100 @@ impl Root {
                 }))
                 .into_any_element()
         });
+        // Progressive disclosure: a magnifier until the user asks to search,
+        // then a 190pt field. A non-empty query always keeps the field open.
+        let search_open = self.runtime.search_expanded || !query.is_empty();
+        let search_control: AnyElement = if search_open {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .child(
+                    div()
+                        .w(px(190.))
+                        .flex_none()
+                        .child(self.runtime_filter.clone()),
+                )
+                .child(
+                    Button::new("runtime-search-collapse", "收起")
+                        .style(ButtonStyle::Ghost)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.runtime.search_expanded = false;
+                            this.runtime.query.clear();
+                            this.runtime_filter
+                                .update(cx, |field, cx| field.set_text("", cx));
+                            cx.notify();
+                        })),
+                )
+                .into_any_element()
+        } else {
+            Button::new("runtime-search-open", "搜索")
+                .icon("search")
+                .style(ButtonStyle::Ghost)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.runtime.search_expanded = true;
+                    cx.notify();
+                }))
+                .into_any_element()
+        };
+        // OrbStack-style Sort & Filter menu. Column labels match the headers
+        // of the shared table; the container page also toggles stopped boxes.
+        let sort_target: Option<(&'static str, &'static [&'static str], Option<bool>)> =
+            match which {
+                RuntimePage::Network => Some((
+                    "网络",
+                    &["名称", "驱动", "子网", "网关", "隔离", "端点"],
+                    None,
+                )),
+                RuntimePage::Volume => Some(("卷", &["卷名", "驱动", "挂载点", "使用方"], None)),
+                RuntimePage::Snapshots => {
+                    Some(("快照", &["名称", "来源", "大小", "创建"], None))
+                }
+                RuntimePage::System => Some((
+                    "磁盘占用",
+                    &["类型", "总数", "活动", "大小", "可回收"],
+                    None,
+                )),
+                RuntimePage::Boxes => Some((
+                    "容器",
+                    &[],
+                    Some(self.runtime.box_filter == BoxFilter::All),
+                )),
+                _ => None,
+            };
+        let sort_button: Option<AnyElement> =
+            sort_target.map(|(title, columns, show_stopped)| {
+                div()
+                    .id("runtime-sort-menu")
+                    .px(px(10.))
+                    .h(px(28.))
+                    .flex()
+                    .items_center()
+                    .cursor_pointer()
+                    .rounded(kit::corner(6.))
+                    .border_1()
+                    .border_color(theme.border)
+                    .text_size(px(arc::TEXT_XS))
+                    .text_color(theme.text_muted)
+                    .child("排序 / 筛选")
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(
+                            move |this, e: &gpui::MouseDownEvent, _, cx| {
+                                this.open_menu(
+                                    super::menu::MenuTarget::RuntimeSort {
+                                        title,
+                                        columns,
+                                        show_stopped,
+                                    },
+                                    e.position,
+                                    cx,
+                                );
+                            },
+                        ),
+                    )
+                    .into_any_element()
+            });
         let mut toolbar = div().flex().items_center().gap(px(10.));
         toolbar = toolbar
             .child(
@@ -1670,7 +1865,8 @@ impl Root {
                     ),
             )
             .child(div().flex_1())
-            .child(div().w(px(190.)).flex_none().child(self.runtime_filter.clone()))
+            .child(search_control)
+            .children(sort_button)
             .children((!query.is_empty()).then(|| {
                 Button::new("runtime-clear-search", "清除")
                     .style(ButtonStyle::Ghost)
@@ -1995,6 +2191,9 @@ impl Root {
                         .child(log_block(&theme, &data.stats, "无活动容器", CodeKind::Plain))
                         .into_any_element(),
                 );
+            }
+            RuntimePage::Commands => {
+                sections.push(self.commands_page(&theme, cx));
             }
             RuntimePage::System => {
                 let info: Vec<AnyElement> = data
@@ -2327,31 +2526,70 @@ impl Root {
                 record.as_ref().map(|r| r.command.clone()).unwrap_or_default(),
             ),
         ];
-        let tabs: Vec<AnyElement> = [DetailTab::Overview, DetailTab::Logs, DetailTab::Stats]
-            .iter()
-            .map(|item| {
-                let selected = tab == *item;
-                let target = *item;
-                div()
-                    .id(SharedString::from(format!("detail-tab-{:?}", item)))
-                    .px(px(12.))
-                    .h(px(26.))
-                    .flex()
-                    .items_center()
-                    .cursor_pointer()
-                    .rounded(kit::corner(6.))
-                    .text_size(px(arc::TEXT_XS))
-                    .text_color(if selected { theme.text } else { theme.text_muted })
-                    .when(selected, |d| d.bg(theme.element_selected))
-                    .child(item.title())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.runtime.detail_tab = target;
-                        this.load_detail(cx);
+        // The capability table decides which tabs work with the current engine.
+        // Unsupported ones stay visible with a reason instead of disappearing.
+        let caps = crate::runtime::Capabilities::for_kind(self.runtime.backend);
+        let specs = crate::runtime::tabs_for(crate::runtime::ResourceKind::Containers, caps);
+        let tabs: Vec<AnyElement> = [
+            DetailTab::Overview,
+            DetailTab::Logs,
+            DetailTab::Stats,
+            DetailTab::Terminal,
+            DetailTab::Files,
+        ]
+        .iter()
+        .map(|item| {
+            let selected = tab == *item;
+            let target = *item;
+            let key = match target {
+                DetailTab::Overview => "overview",
+                DetailTab::Logs => "logs",
+                DetailTab::Stats => "stats",
+                DetailTab::Terminal => "terminal",
+                DetailTab::Files => "files",
+            };
+            let spec = specs.iter().find(|s| s.key == key);
+            let available = spec.map(|s| s.available).unwrap_or(true);
+            let reason = spec.map(|s| s.reason.to_string()).unwrap_or_default();
+            let label = if available {
+                item.title().to_string()
+            } else {
+                format!("{} · 不可用", item.title())
+            };
+            div()
+                .id(SharedString::from(format!("detail-tab-{:?}", item)))
+                .px(px(12.))
+                .h(px(26.))
+                .flex()
+                .items_center()
+                .cursor_pointer()
+                .rounded(kit::corner(6.))
+                .text_size(px(arc::TEXT_XS))
+                .text_color(if !available {
+                    theme.text_placeholder
+                } else if selected {
+                    theme.text
+                } else {
+                    theme.text_muted
+                })
+                .when(selected && available, |d| d.bg(theme.element_selected))
+                .child(text(label))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if !available {
+                        this.runtime.notice = Some(reason.clone());
                         cx.notify();
-                    }))
-                    .into_any_element()
-            })
-            .collect();
+                        return;
+                    }
+                    this.runtime.detail_tab = target;
+                    if matches!(target, DetailTab::Files) {
+                        this.load_files(cx);
+                    }
+                    this.load_detail(cx);
+                    cx.notify();
+                }))
+                .into_any_element()
+        })
+        .collect();
         let content = self.runtime.detail_content.clone();
         let log_text = if tab == DetailTab::Logs && self.runtime.log_follow {
             self.runtime
@@ -2417,22 +2655,288 @@ impl Root {
                         .children(facts)
             .child(div().flex().gap(px(4.)).children(tabs))
             .child(self.log_toolbar(theme, cx))
-            .child(log_block(
-                theme,
-                &log_text,
-                if self.runtime.detail_loading {
-                    "读取中"
-                } else if self.runtime.log_follow {
-                    "等待日志"
-                } else {
-                    "无输出"
-                },
-                CodeKind::Log,
-            ))
+            .child(match tab {
+                DetailTab::Terminal => self.terminal_pane(theme, &name, cx),
+                DetailTab::Files => self.files_pane(theme, &name, cx),
+                _ => log_block(
+                    theme,
+                    &log_text,
+                    if self.runtime.detail_loading {
+                        "读取中"
+                    } else if self.runtime.log_follow {
+                        "等待日志"
+                    } else {
+                        "无输出"
+                    },
+                    CodeKind::Log,
+                )
+                .into_any_element(),
+            })
             .child(self.exec_panel(theme, cx))
             .child(self.box_extras_card(theme, cx))
             .child(actions)
             .into_any_element()
+    }
+
+    /// One-shot exec inside the container. This is the lightweight Terminal
+    /// tab: fast, copyable diagnostics over the same backend as the inventory,
+    /// without embedding a second PTY window in the detail pane.
+    fn terminal_pane(
+        &mut self,
+        theme: &Theme,
+        name: &str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if self.runtime.backend != crate::runtime::BackendKind::Docker {
+            return kit::empty_state(
+                theme,
+                "terminal",
+                "当前引擎未提供容器终端；在运行时设置里切换到 Docker 后可用。",
+            )
+            .into_any_element();
+        }
+        let mut commands = div().flex().items_center().gap(px(6.));
+        for (id, command) in [
+            ("uname", "uname -a"),
+            ("ls", "ls -la /"),
+            ("ps", "ps aux"),
+            ("env", "env"),
+        ] {
+            let target = name.to_string();
+            let cmd = command.to_string();
+            commands = commands.child(
+                Button::new(SharedString::from(format!("term-{id}")), id)
+                    .style(ButtonStyle::Outlined)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let _ = this;
+                        let target = target.clone();
+                        let cmd = cmd.clone();
+                        let backend = crate::runtime::DockerBackend::default();
+                        cx.spawn(async move |this, cx| {
+                            let out = backend
+                                .exec(&target, &cmd)
+                                .await
+                                .unwrap_or_else(|e| format!("{e:#}"));
+                            let _ = this.update(cx, |this: &mut Root, cx| {
+                                this.runtime.terminal_output = out;
+                                cx.notify();
+                            });
+                        })
+                        .detach();
+                    })),
+            );
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(commands)
+            .child(log_block(
+                theme,
+                &self.runtime.terminal_output,
+                "点上方命令在容器内执行",
+                CodeKind::Log,
+            ))
+            .into_any_element()
+    }
+
+    /// Files tab: `ls -la` inside the container, with directory navigation and
+    /// one-click path copying. Volumes use the same listing through a helper
+    /// container; that path is exposed by `DockerBackend::list_files`.
+    fn files_pane(&mut self, theme: &Theme, _name: &str, cx: &mut Context<Self>) -> AnyElement {
+        if self.runtime.backend != crate::runtime::BackendKind::Docker {
+            return kit::empty_state(
+                theme,
+                "folder",
+                "当前引擎未开放容器内文件浏览；在运行时设置里切换到 Docker 后可用。",
+            )
+            .into_any_element();
+        }
+        let path = self.runtime.file_path.clone();
+        let mut bar = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(text(path.clone()).text_size(px(arc::TEXT_XS)).text_color(theme.text_muted))
+            .child(
+                Button::new("files-up", "上级")
+                    .style(ButtonStyle::Outlined)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let current = this.runtime.file_path.clone();
+                        let parent = current
+                            .trim_end_matches('/')
+                            .rsplit_once('/')
+                            .map(|(head, _)| {
+                                if head.is_empty() {
+                                    "/".to_string()
+                                } else {
+                                    head.to_string()
+                                }
+                            })
+                            .unwrap_or_else(|| "/".to_string());
+                        this.runtime.file_path = parent;
+                        this.load_files(cx);
+                    })),
+            )
+            .child(
+                Button::new("files-refresh", "刷新")
+                    .style(ButtonStyle::Outlined)
+                    .on_click(cx.listener(|this, _, _, cx| this.load_files(cx))),
+            );
+        if let Some(error) = &self.runtime.file_error {
+            bar = bar.child(text(error.clone()).text_size(px(arc::TEXT_XS)).text_color(theme.error));
+        }
+        let entries = self.runtime.file_entries.clone();
+        let mut list = card(theme).p(px(10.)).flex().flex_col().gap(px(2.));
+        if entries.is_empty() {
+            list = list.child(kit::empty_state(theme, "folder", "目录为空，点「刷新」读取"));
+        }
+        for (index, entry) in entries.iter().enumerate() {
+            let child_path = if path == "/" {
+                format!("/{}", entry.name)
+            } else {
+                format!("{}/{}", path, entry.name)
+            };
+            let is_dir = entry.directory;
+            let label = format!(
+                "{}  {}  {}  {}",
+                if is_dir { "▸" } else { "·" },
+                entry.name,
+                entry.size,
+                entry.modified
+            );
+            list = list.child(
+                div()
+                    .id(SharedString::from(format!("file-{index}")))
+                    .px(px(8.))
+                    .py(px(4.))
+                    .cursor_pointer()
+                    .rounded(kit::corner(6.))
+                    .text_size(px(arc::TEXT_XS))
+                    .child(text(label))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if is_dir {
+                            this.runtime.file_path = child_path.clone();
+                            this.load_files(cx);
+                        } else {
+                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                child_path.clone(),
+                            ));
+                            this.runtime.notice = Some("已复制文件路径".into());
+                            cx.notify();
+                        }
+                    })),
+            );
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(bar)
+            .child(list)
+            .into_any_element()
+    }
+
+    fn load_files(&mut self, cx: &mut Context<Self>) {
+        let Some(name) = self.runtime.selected_box.clone() else {
+            return;
+        };
+        let path = self.runtime.file_path.clone();
+        let backend = crate::runtime::DockerBackend::default();
+        self.runtime.file_error = None;
+        let task = cx.spawn(async move |this, cx| {
+            let result = backend.list_files(&name, &path).await;
+            let _ = this.update(cx, |this: &mut Root, cx| match result {
+                Ok(entries) => {
+                    this.runtime.file_entries = entries;
+                    this.runtime.file_error = None;
+                    cx.notify();
+                }
+                Err(e) => {
+                    this.runtime.file_entries.clear();
+                    this.runtime.file_error = Some(format!("{e:#}"));
+                    cx.notify();
+                }
+            });
+        });
+        task.detach();
+    }
+
+    /// The runtime container is a kbox product: the cheat sheet lists only
+    /// kbox's own CLI and this app's CLI. No other engine's command line
+    /// belongs here, so a copied command always runs on the kbox engine.
+    fn runtime_command_groups() -> Vec<(&'static str, &'static [(&'static str, &'static str)])> {
+        const KSTUDIO: &[(&str, &str)] = &[
+            ("kstudio runtime", "打印容器/镜像/卷/网络清单与能力"),
+            ("kstudio runtime --json", "JSON 输出，供脚本与智能体使用"),
+            ("kstudio mcp", "启动 MCP 服务，供智能体调用工具"),
+        ];
+        const KBOX_LIST: &[(&str, &str)] = &[
+            ("kbox ps -a --format json", "列出所有容器（JSON）"),
+            ("kbox images", "列出本地镜像"),
+            ("kbox volume ls", "列出卷"),
+            ("kbox network ls", "列出网络"),
+            ("kbox run -it --rm -p 80:80 alpine:latest", "启动临时容器"),
+            ("kbox build -t my-app:latest .", "从当前目录构建镜像"),
+        ];
+        const KBOX_DIAG: &[(&str, &str)] = &[
+            ("kbox info", "运行时与虚拟化信息"),
+            ("kbox stats", "查看资源占用"),
+            ("kbox logs -f --tail 50 <box>", "跟随容器日志"),
+            ("kbox exec <box> -- sh -c \"uname -a\"", "在容器内执行命令"),
+            ("kbox events --json", "订阅运行时事件"),
+        ];
+        vec![
+            ("KStudio CLI", KSTUDIO),
+            ("kbox 清单与运行", KBOX_LIST),
+            ("诊断与排查", KBOX_DIAG),
+        ]
+    }
+
+    /// CLI cheat sheet: the same "explain + one-click copy" pattern as
+    /// OrbStack's Commands page, but strictly for kbox and KStudio itself.
+    fn commands_page(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let groups = Self::runtime_command_groups();
+        let mut column = div().flex().flex_col().gap(px(12.));
+        for (title, commands) in groups {
+            let mut block = card(theme)
+                .p(px(14.))
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(section_title(theme, title, Some(commands.len())));
+            for (index, (command, description)) in commands.iter().enumerate() {
+                let copy = command.to_string();
+                block = block.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(10.))
+                        .child(
+                            text(*description)
+                                .w(px(220.))
+                                .flex_none()
+                                .text_size(px(arc::TEXT_XS))
+                                .text_color(theme.text_muted),
+                        )
+                        .child(code_line(theme, *command, CodeKind::Command))
+                        .child(
+                            Button::new(
+                                SharedString::from(format!("cmd-copy-{title}-{index}")),
+                                "复制",
+                            )
+                            .style(ButtonStyle::Outlined)
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                    copy.clone(),
+                                ));
+                            })),
+                        ),
+                );
+            }
+            column = column.child(block.into_any_element());
+        }
+        column.into_any_element()
     }
 
     /// Kind chips for the event stream, derived from what actually arrived.
@@ -3081,6 +3585,11 @@ impl Root {
             .child(Self::group_label(theme, "选项"))
             .child(div().flex().items_center().gap(px(16.)).children(flag_rows))
             .child(
+                text("CLI 等价参数：--rm 停止后自动删除 · -d 后台运行 · -i 交互模式")
+                    .text_size(px(arc::TEXT_XS))
+                    .text_color(theme.text_placeholder),
+            )
+            .child(
                 div()
                     .id("run-advanced-toggle")
                     .flex()
@@ -3146,7 +3655,12 @@ impl Root {
     }
 
     /// Structured facts plus the raw inspect document for a resource object.
-    fn resource_detail_card(&self, theme: &Theme, detail: &RuntimeDetail) -> AnyElement {
+    fn resource_detail_card(
+        &mut self,
+        theme: &Theme,
+        detail: &RuntimeDetail,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let facts: Vec<(String, String)> = match detail {
             RuntimeDetail::Network(name) => self
                 .runtime
@@ -3194,6 +3708,7 @@ impl Root {
             .flex_col()
             .gap(px(12.))
             .child(card(theme).p(px(14.)).child(kv_list(theme, &facts)))
+            .children(self.volume_files_card(theme, detail, cx))
             .child(
                 div()
                     .flex()
@@ -3203,6 +3718,112 @@ impl Root {
                     .child(log_block(theme, &raw, "无原始数据", CodeKind::Json)),
             )
             .into_any_element()
+    }
+
+    /// Volume details get a Files section: volumes have no running process to
+    /// exec into, so a short-lived helper container mounts the volume and lists
+    /// it. kbox has no equivalent, so that engine gets an explained empty state.
+    fn volume_files_card(
+        &mut self,
+        theme: &Theme,
+        detail: &RuntimeDetail,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let RuntimeDetail::Volume(name) = detail else {
+            return None;
+        };
+        let mut block = card(theme)
+            .p(px(14.))
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .child(section_title(
+                theme,
+                "文件",
+                Some(self.runtime.volume_files.len()),
+            ));
+        let target = name.clone();
+        block = block.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(
+                    Button::new("volume-files-refresh", "浏览文件")
+                        .style(ButtonStyle::Outlined)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.load_volume_files(target.clone(), cx);
+                        })),
+                )
+                .child(
+                    Button::new("volume-files-clear", "清除")
+                        .style(ButtonStyle::Ghost)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.runtime.volume_files.clear();
+                            this.runtime.volume_file_error = None;
+                            cx.notify();
+                        })),
+                ),
+        );
+        if let Some(error) = &self.runtime.volume_file_error {
+            block = block.child(
+                text(error.clone())
+                    .text_size(px(arc::TEXT_XS))
+                    .text_color(theme.error),
+            );
+        } else if self.runtime.volume_files.is_empty() {
+            block = block.child(kit::empty_state(
+                theme,
+                "folder",
+                "点「浏览文件」通过 helper 容器读取卷内容（需要本地有 alpine:latest）",
+            ));
+        }
+        for (index, entry) in self.runtime.volume_files.iter().enumerate() {
+            let label = format!(
+                "{}  {}  {}  {}",
+                if entry.directory { "▸" } else { "·" },
+                entry.name,
+                entry.size,
+                entry.modified
+            );
+            block = block.child(
+                div()
+                    .id(SharedString::from(format!("volume-file-{index}")))
+                    .px(px(8.))
+                    .py(px(3.))
+                    .text_size(px(arc::TEXT_XS))
+                    .font_family(arc::mono())
+                    .child(label),
+            );
+        }
+        Some(block.into_any_element())
+    }
+
+    fn load_volume_files(&mut self, name: String, cx: &mut Context<Self>) {
+        if self.runtime.backend != crate::runtime::BackendKind::Docker {
+            self.runtime.volume_file_error =
+                Some("当前引擎未开放卷文件浏览；在运行时设置里切换到 Docker 后可用。".into());
+            cx.notify();
+            return;
+        }
+        let backend = crate::runtime::DockerBackend::default();
+        self.runtime.volume_file_error = None;
+        let task = cx.spawn(async move |this, cx| {
+            let result = backend.list_volume_files(&name, "/").await;
+            let _ = this.update(cx, |this: &mut Root, cx| match result {
+                Ok(entries) => {
+                    this.runtime.volume_files = entries;
+                    this.runtime.volume_file_error = None;
+                    cx.notify();
+                }
+                Err(e) => {
+                    this.runtime.volume_files.clear();
+                    this.runtime.volume_file_error = Some(format!("{e:#}"));
+                    cx.notify();
+                }
+            });
+        });
+        task.detach();
     }
 
     pub(super) fn render_runtime_detail_page(
@@ -3237,10 +3858,10 @@ impl Root {
             RuntimeDetail::Compose(_) => self.compose_services_card(&theme, cx),
             RuntimeDetail::Build(_) => self.build_detail_card(&theme, cx),
             RuntimeDetail::Network(_) | RuntimeDetail::Volume(_) => {
-                self.resource_detail_card(&theme, detail)
+                self.resource_detail_card(&theme, detail, cx)
             }
         };
-        page("runtime-detail-page", &self.page_scroll)
+        let detail_pane = page("runtime-detail-page", &self.page_scroll)
             .gap(px(12.))
             .child(header)
             .child(
@@ -3249,8 +3870,195 @@ impl Root {
                     .min_h(px(0.))
                     .w_full()
                     .child(body),
+            );
+        // OrbStack-style docked detail: the resource list stays visible on the
+        // left while the selected item's detail occupies the right pane. Root's
+        // sidebar is the first column, so the runtime container is three columns.
+        let list = self.runtime_detail_list(detail, &theme, cx);
+        let handle = div()
+            .id("runtime-detail-resize")
+            .group("runtime-detail-resize")
+            .w(px(6.))
+            .flex_none()
+            .h_full()
+            .cursor_col_resize()
+            .flex()
+            .justify_center()
+            .child(
+                div()
+                    .w(px(2.))
+                    .h_full()
+                    .bg(theme.border)
+                    .group_hover("runtime-detail-resize", |st| st.bg(theme.accent)),
             )
+            .on_drag(super::root::DraggedDetailPane, |_, _, _, cx| {
+                cx.new(|_| super::root::DraggedDetailPane)
+            })
+            .on_click(cx.listener(|this, e: &gpui::ClickEvent, _, cx| {
+                if e.click_count() == 2 {
+                    this.runtime.detail_width = 300.;
+                    cx.notify();
+                }
+            }));
+        div()
+            .size_full()
+            .flex()
+            .gap(px(6.))
+            .px(px(12.))
+            .pt(px(22.))
+            .on_drag_move(cx.listener(Self::resize_detail_pane))
+            .on_drop(cx.listener(|_, _: &super::root::DraggedDetailPane, _, cx| {
+                cx.notify();
+            }))
+            .child(list)
+            .child(handle)
+            .child(div().flex_1().min_w(px(0.)).child(detail_pane))
             .into_any_element()
+    }
+
+    /// Follows the docked resource-list divider. `bounds` is the dock itself,
+    /// so the pointer's x minus its origin is the list width plus the padding.
+    fn resize_detail_pane(
+        &mut self,
+        e: &gpui::DragMoveEvent<super::root::DraggedDetailPane>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if e.event.pressed_button != Some(MouseButton::Left) {
+            cx.stop_active_drag(window);
+            return;
+        }
+        let x = f32::from(e.event.position.x);
+        let left = f32::from(e.bounds.origin.x);
+        let width = (x - left - 12.).round().clamp(220., 560.);
+        if width != self.runtime.detail_width {
+            self.runtime.detail_width = width;
+            cx.notify();
+        }
+    }
+
+    /// Compact, always-visible list of the current resource domain. Selecting
+    /// an item keeps the same detail route but swaps the resource, so inspecting
+    /// something never replaces the list with a full-window page.
+    fn runtime_detail_list(
+        &mut self,
+        detail: &RuntimeDetail,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let parent = detail.parent();
+        let selected = detail.key().to_string();
+        let d = &self.runtime.data;
+        let items: Vec<(String, RuntimeDetail)> = match parent {
+            RuntimePage::Boxes => d
+                .boxes
+                .iter()
+                .map(|b| {
+                    let name = b.label().to_string();
+                    (name.clone(), RuntimeDetail::Box(name))
+                })
+                .collect(),
+            RuntimePage::Images => d
+                .images
+                .iter()
+                .map(|i| {
+                    let name = if i.tag.is_empty() {
+                        i.repository.clone()
+                    } else {
+                        format!("{}:{}", i.repository, i.tag)
+                    };
+                    (name.clone(), RuntimeDetail::Image(name))
+                })
+                .collect(),
+            RuntimePage::Network => d
+                .networks
+                .iter()
+                .map(|n| {
+                    let name = n.name.clone();
+                    (name.clone(), RuntimeDetail::Network(name))
+                })
+                .collect(),
+            RuntimePage::Volume => d
+                .volumes
+                .iter()
+                .map(|v| {
+                    let name = v.name.clone();
+                    (name.clone(), RuntimeDetail::Volume(name))
+                })
+                .collect(),
+            RuntimePage::Compose => d
+                .compose
+                .iter()
+                .map(|c| {
+                    let name = c.name.clone();
+                    (name.clone(), RuntimeDetail::Compose(name))
+                })
+                .collect(),
+            RuntimePage::Builds => self
+                .visible_builds()
+                .iter()
+                .map(|b| (b.display_name(), RuntimeDetail::Build(b.id.clone())))
+                .collect(),
+            _ => Vec::new(),
+        };
+        let mut list = card(theme)
+            .w(px(self.runtime.detail_width))
+            .flex_none()
+            .h_full()
+            .p(px(10.))
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .child(section_title(theme, parent.title(), Some(items.len())));
+        if items.is_empty() {
+            list = list.child(kit::empty_state(theme, parent.icon(), "当前没有可选资源"));
+        }
+        for (index, (label, target)) in items.into_iter().take(60).enumerate() {
+            let is_selected = target.key() == selected.as_str();
+            let menu_kind = match parent {
+                RuntimePage::Boxes => "container",
+                RuntimePage::Images => "image",
+                RuntimePage::Network => "network",
+                RuntimePage::Volume => "volume",
+                RuntimePage::Compose => "compose",
+                RuntimePage::Builds => "build",
+                _ => "resource",
+            }
+            .to_string();
+            let menu_name = target.key().to_string();
+            let click_target = target.clone();
+            list = list.child(
+                div()
+                    .id(SharedString::from(format!("runtime-dock-{index}")))
+                    .px(px(10.))
+                    .py(px(6.))
+                    .rounded(kit::corner(6.))
+                    .cursor_pointer()
+                    .text_size(px(arc::TEXT_XS))
+                    .text_color(if is_selected {
+                        theme.text
+                    } else {
+                        theme.text_muted
+                    })
+                    .when(is_selected, |d| d.bg(theme.element_selected))
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, _, cx| match &click_target {
+                        RuntimeDetail::Box(name) => this.select_box(name.clone(), cx),
+                        RuntimeDetail::Image(name) => this.select_image(name.clone(), cx),
+                        other => this.open_detail_route(other.clone(), cx),
+                    }))
+                    .on_mouse_down(MouseButton::Right, {
+                        super::menu::on_right_click(
+                            move || super::menu::MenuTarget::RuntimeResource {
+                                kind: menu_kind.clone(),
+                                name: menu_name.clone(),
+                            },
+                            cx,
+                        )
+                    }),
+            );
+        }
+        list.into_any_element()
     }
 
     /// All runtime dialogs share the app-wide `dialogs::frame` shell and the
@@ -3601,7 +4409,28 @@ impl Root {
                     .min_w(px(0.))
                     .child(code_line(theme, &name, CodeKind::Plain)),
             )
-            .children(chips);
+            .children(chips)
+            .child(
+                Button::new("image-copy-export", "复制导出命令")
+                    .style(ButtonStyle::Outlined)
+                    .on_click({
+                        let reference = name.clone();
+                        cx.listener(move |this, _, _, cx| {
+                            let engine = if this.runtime.backend
+                                == crate::runtime::BackendKind::Docker
+                            {
+                                "docker"
+                            } else {
+                                "kbox"
+                            };
+                            let file = reference.replace(['/', ':'], "-");
+                            let command = format!("{engine} save -o {file}.tar {reference}");
+                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(command));
+                            this.runtime.notice = Some("已复制导出命令".into());
+                            cx.notify();
+                        })
+                    }),
+            );
 
         let tabs = [
             ("概览", ImageDetailTab::Overview),
@@ -3944,18 +4773,17 @@ impl Root {
         )
     }
 
-    /// A labelled demo history stands in until the first real build, so the
-    /// master/detail page is never an unreviewable empty screen. Demo records
-    /// are never appended to `runtime.builds`.
+    /// Demo records are opt-in (the empty state's "载入示例数据" button) and
+    /// are never written to the persisted history. A real build turns them off.
     fn showing_build_demo(&self) -> bool {
-        self.runtime.build_demo && self.runtime.builds.is_empty()
+        self.runtime.build_demo
     }
 
     fn visible_builds(&self) -> Vec<kbox::BuildRecord> {
         if self.showing_build_demo() {
             kbox::demo_builds()
         } else {
-            self.runtime.builds.clone()
+            self.runtime.build_history.records().to_vec()
         }
     }
 
@@ -3990,7 +4818,16 @@ impl Root {
         match which {
             RuntimePage::Overview => format!("{} 运行中 · {} 镜像", d.running_boxes(), d.images.len()),
             RuntimePage::Boxes => format!("{} total", d.boxes.len()),
-            RuntimePage::Images => format!("{} images", d.images.len()),
+            RuntimePage::Images => format!(
+                "{} images · {}",
+                d.images.len(),
+                crate::runtime::human_bytes(
+                    d.images
+                        .iter()
+                        .map(|i| crate::runtime::parse_size(&i.size))
+                        .sum()
+                )
+            ),
             RuntimePage::Network => format!("{} networks", d.networks.len()),
             RuntimePage::Volume => format!("{} volumes", d.volumes.len()),
             RuntimePage::Snapshots => format!("{} snapshots", d.snapshots.len()),
@@ -4005,7 +4842,14 @@ impl Root {
             }
             RuntimePage::Activity => format!("{} samples", self.runtime.samples.len()),
             RuntimePage::Events => format!("{} events", self.runtime.events.len()),
-            RuntimePage::System => format!("Kbox {}", d.version),
+            RuntimePage::System => format!("{} {}", self.runtime.backend.label(), d.version),
+            RuntimePage::Commands => {
+                let groups = Self::runtime_command_groups();
+                format!(
+                    "{} commands · kbox",
+                    groups.iter().map(|(_, c)| c.len()).sum::<usize>()
+                )
+            }
         }
     }
 
@@ -4100,10 +4944,12 @@ impl Root {
         let builds = self.visible_builds();
         let demo = self.showing_build_demo();
         // Open on the newest build so the detail pane is never blank.
+        // `then_some` evaluates eagerly, so `len() - 1` panicked on an empty
+        // history in debug builds. `checked_sub` is lazy-safe and returns None.
         let selected = self
             .runtime
             .selected_build
-            .or_else(|| (!builds.is_empty()).then_some(builds.len() - 1));
+            .or_else(|| builds.len().checked_sub(1));
         let needle = self.runtime.query.trim().to_lowercase();
         let visible: Vec<(usize, &kbox::BuildRecord)> = builds
             .iter()
@@ -4164,9 +5010,23 @@ impl Root {
             if builds.is_empty() {
                 body = body
                     .child(
-                        text("在镜像页点「构建」发起一次 kbox build")
+                        text("在镜像页点「构建」发起一次 kbox build，或直接运行：")
                             .text_size(px(arc::TEXT_XS))
                             .text_color(theme.text_placeholder),
+                    )
+                    .child(code_line(
+                        theme,
+                        "kbox build -t my-app:latest .",
+                        CodeKind::Command,
+                    ))
+                    .child(
+                        Button::new("build-copy-command", "复制命令")
+                            .style(ButtonStyle::Outlined)
+                            .on_click(cx.listener(|_, _, _, cx| {
+                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                    "kbox build -t my-app:latest .".to_string(),
+                                ));
+                            })),
                     )
                     .child(
                         Button::new("build-demo-load", "载入示例数据")
@@ -4731,8 +5591,8 @@ impl Root {
         let log: String = output.chars().take(16_000).collect();
         let steps = kbox::parse_build_steps(&log);
         let now = chrono::Local::now();
-        self.runtime.builds.push(kbox::BuildRecord {
-            id: format!("build-{}", self.runtime.builds.len() + 1),
+        let record = kbox::BuildRecord {
+            id: format!("build-{}", self.runtime.build_history.records().len() + 1),
             name,
             status: if ok { "completed".into() } else { "failed".into() },
             duration_ms,
@@ -4744,9 +5604,14 @@ impl Root {
             tag,
             context,
             digest: kbox::build_digest(output),
-        });
+        };
+        if let Err(e) = self.runtime.build_history.append(record) {
+            self.runtime.notice = Some(format!("构建历史写入失败：{e:#}"));
+        }
+        self.runtime.builds = self.runtime.build_history.records().to_vec();
+        self.runtime.build_demo = false;
         // Keep the newest build selected so the detail pane is never blank.
-        self.runtime.selected_build = Some(self.runtime.builds.len() - 1);
+        self.runtime.selected_build = self.runtime.builds.len().checked_sub(1);
     }
 
     fn runtime_settings_card(&mut self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
@@ -4774,6 +5639,49 @@ impl Root {
             .child(field("镜像源", self.runtime_registry_input.clone()))
             .child(field("核心刷新（秒）", self.runtime_core_input.clone()))
             .child(field("清单刷新（秒）", self.runtime_full_input.clone()))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(
+                        text("运行时后端")
+                            .w(px(120.))
+                            .flex_none()
+                            .text_size(px(arc::TEXT_XS))
+                            .text_color(theme.text_muted),
+                    )
+                    .child(
+                        Button::new("runtime-backend-kbox", "kbox")
+                            .style(
+                                if self.runtime.backend == crate::runtime::BackendKind::Kbox {
+                                    ButtonStyle::Primary
+                                } else {
+                                    ButtonStyle::Outlined
+                                },
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.runtime.backend = crate::runtime::BackendKind::Kbox;
+                                this.runtime.notice = Some("已切换到 kbox，下一次刷新生效".into());
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("runtime-backend-docker", "Docker")
+                            .style(
+                                if self.runtime.backend == crate::runtime::BackendKind::Docker {
+                                    ButtonStyle::Primary
+                                } else {
+                                    ButtonStyle::Outlined
+                                },
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.runtime.backend = crate::runtime::BackendKind::Docker;
+                                this.runtime.notice = Some("已切换到 Docker，下一次刷新生效".into());
+                                cx.notify();
+                            })),
+                    ),
+            )
             .child(
                 div()
                     .flex()
