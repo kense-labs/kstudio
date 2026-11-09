@@ -69,6 +69,8 @@ enum Command {
     ChooseTheme,
     /// The machine or session on screen.
     Rename,
+    /// Open the external plugin host in the system browser.
+    OpenExternalPlugin,
 }
 
 #[derive(Clone)]
@@ -377,6 +379,14 @@ impl Root {
                 Command::Settings(tab) => self.open_settings_tab(tab, window, cx),
                 Command::Theme(mode) => theme::update_appearance(window, cx, |a, _| a.mode = mode),
                 Command::ChooseTheme => {}
+                Command::OpenExternalPlugin => {
+                    let plugins = self.engine.settings().plugins;
+                    match crate::plugin_host::open(&plugins) {
+                        // Don't put the URL in the notice: it carries the token.
+                        Ok(_) => self.notify_user("外部插件已在浏览器中打开。", false, cx),
+                        Err(e) => self.notify_user(e, true, cx),
+                    }
+                }
                 Command::Rename => {
                     if let Some((target, _)) = self.rename_target() {
                         self.show_rename(target, window, cx)
@@ -842,6 +852,12 @@ impl Root {
                 "palette",
                 None,
                 Run::Do(Command::Theme(Mode::System)),
+            ),
+            item(
+                "打开外部插件…",
+                "external-link",
+                None,
+                Run::Do(Command::OpenExternalPlugin),
             ),
             item("关于 KStudio", "info", None, Run::Go(Route::About)),
         ];

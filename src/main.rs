@@ -11,6 +11,7 @@ mod github;
 mod instance;
 mod mcp;
 mod ops;
+mod plugin_host;
 mod probe;
 #[cfg_attr(not(feature = "gui"), allow(dead_code))]
 mod share;

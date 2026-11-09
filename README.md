@@ -36,7 +36,7 @@ Agents can also **borrow a machine as a work environment**: an [agent workspace]
 
 ## Contents
 
-**Get started** · [Install](#install) · [Quick start](#quick-start) · [The app](#the-app) · [The runtime container](#the-runtime-container) · [Your settings](#your-settings-configtoml)
+**Get started** · [Install](#install) · [Quick start](#quick-start) · [The app](#the-app) · [The runtime container](#the-runtime-container) · [External plugins](#external-plugins) · [Your settings](#your-settings-configtoml)
 
 **Work with agents** · [Agent sessions](#agent-sessions) · [Boxes](#boxes) · [Agent workspaces](#agent-workspaces) · [Use it from AI agents](#use-it-from-ai-agents)
 
@@ -159,12 +159,26 @@ Data arrives in tiers: core state (containers, pool, stats) every 3 seconds, the
 
 kbox must be installed (`~/.kbox/bin/kbox` by default); KStudio detects it on startup and shows a clear empty state when it isn't.
 
+## External plugins
+
+Run **打开外部插件…** in the command palette (⇧⌘P) to open a plugin UI in your own browser. KStudio stays a single, pure GPUI process: Tauri 2 and Electrobun are whole application frameworks, and even `wry` would need a second native window parented to ours, with its own event loop. Instead the plugin page is served from a short-lived HTTP listener on `127.0.0.1` and the system browser is simply asked to open it — no WebView is embedded and no browser runtime ships with the app.
+
+The built-in host page (`src/plugin_host.rs`) is the starting point: `GET /api/status` reports the app version and transport, and `POST /api/echo` is a round trip over the same channel. Every request needs the random token minted when the command ran, so opening the plugin again invalidates older tabs. The listener binds `127.0.0.1` on a free port only, checks `Host` and `Origin` against that exact origin, caps requests at 64 KiB, times out idle connections, sends `no-store` and a `default-src 'none'` CSP, and exposes no shell or file access.
+
+```toml
+[settings.plugins]
+enabled = true          # show the palette command; the socket only starts when you run it
+url = ""                # optional: your plugin's own server, e.g. http://127.0.0.1:5173
+```
+
+`url` accepts only `http(s)` on `127.0.0.1`, `localhost` or `::1`; a remote host, `file://` or `javascript:` is refused rather than opened in your browser profile. Leave it empty to use KStudio's own host page. The channel is read-only status/echo today — wire real RPC into `plugin_host.rs` when a plugin needs more.
+
 ## Your settings: `config.toml`
 
 KStudio keeps everything you set in one file, `config.toml`, in `~/.config/kstudio/` (`%APPDATA%\kstudio\` on Windows), or in `$KSTUDIO_HOME` if that's set. Run `kstudio paths` to see where it is.
 
 - `[[machine]]` tables list your machines. Edit them by hand if you like: KStudio also edits them when you add machines or install runners, and keeps your comments.
-- `[settings]` holds the watched GitHub orgs and repos, the polling intervals, whether the clipboard is shared, and cloud machine options.
+- `[settings]` holds the watched GitHub orgs and repos, the polling intervals, whether the clipboard is shared, cloud machine options, and `[settings.plugins]` for the external plugin host.
 - `[ui]` holds the app's look: theme, icons, terminal font and size, shortcuts, favorite machines.
 - `state.json` holds the last machine check, and what Tailscale last said about each machine.
 - `direct.json` holds the machines paired for direct connections, and their addresses.

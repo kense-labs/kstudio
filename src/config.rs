@@ -559,6 +559,8 @@ pub struct Settings {
     pub prompts: std::collections::BTreeMap<String, String>,
     /// iPad pairing (see crate::share).
     pub share: ShareSettings,
+    /// External plugin UI in the system browser (see crate::plugin_host).
+    pub plugins: crate::plugin_host::PluginSettings,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -695,6 +697,7 @@ impl Default for Settings {
             cloud: CloudSettings::default(),
             prompts: Default::default(),
             share: ShareSettings::default(),
+            plugins: Default::default(),
         }
     }
 }
