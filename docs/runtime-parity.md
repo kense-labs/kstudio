@@ -40,14 +40,14 @@ layer, explicitly out of scope (kbox cannot provide it; a GUI cannot fake it).
 | Three columns (domains / list / detail) | 160 / 352 / ~1080 pt | root sidebar + docked resource list + detail pane | ✅ |
 | Selecting a row keeps the list | yes | `runtime_detail_list()` + `render_runtime_detail_page()` dock | ✅ |
 | Full-window detail as a zoom | yes | same route; dock is the default | ✅ |
-| Statistical subtitle | `50 total`, `17.87 GB total` | `page_subtitle()` incl. image bytes; backend name on System | ✅ |
+| Statistical subtitle | `50 total`, `17.87 GB total` | `page_subtitle()` uses Chinese units + image bytes, plus a `最后更新 HH:MM:SS` line; backend name on System | ✅ |
 | Tabs by capability | 5 / 3 / 2 / 0 | `tabs_for()` drives container tabs; unsupported ones stay visible with a reason | ✅ |
 | Sort / filter menu | Sort & Filter | toolbar Sort & Filter menu (per-column sort, "show stopped containers") plus column-header sorting and event kind chips | ✅ |
 | Collapsing search | 39 → 242 pt | magnifier → 190 pt inline field; ⌘⇧F cross-resource search | ✅ |
 | Empty states | data / feature-off / unavailable | empty builds (copyable command), kbox-missing, explained terminal/files states | ✅ |
 | Forms: intro, CLI flags, defaults, Help/Cancel/primary | yes | shared dialog shell, intro, `--rm/-d/-i/--restart`, defaults | ✅ |
 | One-click copy | everywhere | CLI, commands page, build command, file paths | ✅ |
-| Commands reference page | yes | 运维 › 命令, 14 commands in 3 groups, strictly kbox + KStudio CLI with no other engine's commands; subtitle `14 commands · kbox` | ✅ |
+| Commands reference page | yes | 运维 › 命令, 14 commands in 3 groups, strictly kbox + KStudio CLI with no other engine's commands; subtitle `14 条命令 · kbox` | ✅ |
 | Row-level delete, right-click actions | yes | inline Trash; docked rows open a right-click menu (copy name / inspect / logs command) | ✅ |
 | Draggable splitters between all three panes | two splitters | sidebar sash + dock divider (220–560 pt, double-click resets to 300) | ✅ |
 | Unified table component | native NSTable | `src/ui/table.rs` owns column geometry, header/data cells, row shells and title rows; `table_card_impl` adds sorting, paging and actions on top, shared by every resource table | ✅ |
@@ -60,7 +60,8 @@ layer, explicitly out of scope (kbox cannot provide it; a GUI cannot fake it).
 - `cargo check --workspace --locked` — no warnings.
 - `cargo test --workspace --locked` — the `runtime::` (22 tests) and `mcp::`
   unit tests cover parsing, capabilities, persistence, stats, Docker events,
-  volume listings and tool schemas; 385 passed. Four environment-dependent
+  volume listings and tool schemas; 383 passed (2 fixture-only tests removed
+  with the demo data). Four environment-dependent
   tests fail on this host (DNS, ssh timeout, runner state, Option-Backspace);
   a clean-HEAD worktree reproduces them, so they are pre-existing.
 - `python3 scripts/check-runtime-parity.py` — 12 files / 71 cross-layer

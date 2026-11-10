@@ -15,19 +15,20 @@
 | BLOCKED | 3（E21 / E22 / E23，GPUI AX 限制，见 §5） |
 | FAIL | 0（修复后复测） |
 | 采集截图 | 17 张，全部经视觉复核；5 张用系统截图后备采集/重采 |
-| 发现缺陷 | 3 个产品缺陷 + 1 个文档误判，均已修复 |
+| 发现缺陷 | 4 个产品缺陷 + 1 个文档误判，均已修复 |
 | 可测性改进 | 3 项（深链、环境变量、回归契约） |
 
-测试驱动发现了三个真实问题：一个 **P0 启动崩溃**（空构建历史）、一个 **UI 文案缺陷**
+测试与人工复核共发现四个真实问题：一个 **P0 启动崩溃**（空构建历史）、一个 **UI 文案缺陷**
 （Docker 引擎显示「Kbox Docker」）、一个 **命令页与引擎不匹配**（kbox 引擎下却列出大量
-`docker` 命令，见 D4）。三者均已修复并重新采集验证。
+`docker` 命令，见 D4）、一个 **示例数据残留**（构建空态仍有「载入示例数据」按钮，见 D5）。
+四者均已修复并重新采集验证。
 
 ## 2. 用例结果
 
 | ID | 结果 | 说明 | 证据 |
 |---|---|---|---|
 | E01 | PASS | `cargo check` 零警告；`check-runtime-parity.py` 77 项；`check-brand-icons.py` 通过（BADGE=824 / K=60.44% / 14 变体） | `00-contract.txt` |
-| E02 | PASS | `cargo test --workspace --locked`：385 passed / 4 failed；`runtime::` 22 个全绿、`mcp::tool_schemas` 通过。4 个失败为干净 HEAD 基线可复现的环境用例 | `00-tests.txt` |
+| E02 | PASS | `cargo test --workspace --locked`：383 passed / 4 failed（D5 删除了 2 个只针对示例数据的单测）；`runtime::` 22 个全绿、`mcp::tool_schemas` 通过。4 个失败为干净 HEAD 基线可复现的环境用例 | `00-tests.txt` |
 | E03 | PASS | `runtime --backend docker --json`：24 镜像 / 19 卷 / 10 网络 / 10,818,116,645 B（10.08 GB）、terminal=true | `01-cli-docker.json` |
 | E04 | PASS | `runtime --backend kbox`：1 镜像 / 4.00 MB，能力表 terminal=false | `01-cli-kbox.txt` |
 | E05 | PASS | MCP `initialize` OK；`tools/list` 100 个工具、含 4 个 runtime 工具；4 次 `tools/call` 全部 `isError=false` | 本报告 §6 |
@@ -38,7 +39,7 @@
 | E10 | PASS | 镜像：`1 images · 4.00 MB` 副标题、本地镜像行含 digest/大小/时间、最近构建指针 | `12-images.png` |
 | E11 | PASS | 卷：`0 volumes`、空态「暂无卷」、排序/筛选与卷操作按钮 | `13-volume.png` |
 | E12 | PASS | 网络：`0 networks`、排序/筛选按钮、创建网络入口 | `14-network.png` |
-| E13 | PASS（修复后） | 构建：`0 builds`、空态「暂无构建记录」+ 可复制 `kbox build -t my-app:latest .` + 「载入示例数据」，**无「示例」标识**；修复前应用启动即 panic | `15-builds.png` |
+| E13 | PASS（D5 后复测） | 构建：`0 builds`、空态「暂无构建记录」+ 可复制 `kbox build -t my-app:latest .`，**没有「载入示例数据」按钮**、无示例标识；修复前应用启动即 panic | `15-builds.png` |
 | E14 | PASS | 活动监控：1 samples、CPU/内存/网络/磁盘 4 卡、进程空态、趋势点、64 次采样说明 | `16-activity.png` |
 | E15 | PASS | 事件：`0 events`、kind chip「全部」、实时事件空态、资源统计、操作日志 | `17-events.png` |
 | E16 | PASS | 系统：`kbox 3.4.3` 副标题、运行时信息 15 项、磁盘占用 3 项 | `18-system.png` |
@@ -61,7 +62,7 @@
   `thread 'main' panicked at src/ui/runtime.rs:4929: attempt to subtract with overflow`。
 - 根因：`Option::or_else(|| (!builds.is_empty()).then_some(builds.len() - 1))` 中的
   `then_some` 参数**立即求值**，空列表时 `0usize - 1` 在 debug 构建溢出。
-  这是把 `build_demo` 默认改为 false（不再用示例数据占位）后暴露的回归。
+  这是移除示例数据、构建页改为直接读持久化历史后暴露的回归。
 - 修复：改为 `or_else(|| builds.len().checked_sub(1))`，并将 `checked_sub(1)` 锁进
   `check-runtime-parity.py`。
 - 复测：构建页正常渲染空态（`15-builds.png`），有记录时详情正常（`24-builds-persisted.png`）。
@@ -99,6 +100,23 @@
 - 复测：`19-commands.png`（默认 kbox）与 `19-docker-commands.png`
   （`KSTUDIO_RUNTIME_BACKEND=docker`，右上角显示 `Docker`）两页命令完全一致，
   均为 14 条 `kbox` / `kstudio` 命令，没有一条 docker 命令。
+
+### D5 · P1：构建空态仍保留「载入示例数据」按钮
+
+- 现象：用户复核 `15-builds.png` 时发现，构建历史为空时除「复制命令」外还有
+  **「载入示例数据」** 按钮；构建页列表还有「示例」pill 与「清除」入口，
+  镜像页「最近构建」卡会显示「最近构建 · 示例」。
+- 根因：上一轮只把 `build_demo` 默认改为 false，没有删除 opt-in 路径；
+  `kbox::demo_builds()`（12 条假记录）与 `DEMO_BUILD_COUNT` 仍留在代码里。
+- 修复（最终）：**彻底移除示例数据机制**——
+  `RuntimeUi::build_demo`、`showing_build_demo()`、`visible_builds()` 的 demo 分支、
+  副标题的示例分支、构建页的「示例」pill /「清除」/「载入示例数据」按钮、
+  镜像页的「最近构建 · 示例」标题、`record_build()` 里的 demo 关闭逻辑全部删除；
+  `src/ops/kbox.rs` 删除 `demo_builds()` / `DEMO_BUILD_COUNT` / 12 条假数据以及
+  2 个只针对假数据的单测（约 10 KB）。契约脚本增加否定检查，源码里一旦再出现
+  这些 demo 标识符即判失败。
+- 复测：重采 `15-builds.png`，空态只剩「暂无构建记录」+ 说明 + 可复制命令 +
+  「复制命令」按钮；`cargo check` 零警告。
 
 ## 4. 测试驱动的可测性改进
 
@@ -164,3 +182,158 @@ MCP 实调：`initialize` 返回 kstudio 0.1.0；`tools/list` 100 个工具；
 - 本轮新增/修改文件：`docs/e2e-test-plan.md`、`docs/e2e-test-report.md`、
   `docs/runtime-parity.md`、`scripts/check-runtime-parity.py`、`README.md`、
   `src/ui/root.rs`、`src/ui/runtime.rs`、`src/runtime/mod.rs`。代码改动**未提交**。
+
+## 9. 无焦点 / 无鼠标完整回归（2026-11-10 08:03）
+
+按 `docs/e2e-test-plan.md` §9–§11 执行，**24 个视图全部重采**，每视图同时保存
+截图、AX 快照、窗口元数据与「启动前后台/鼠标坐标」探针。
+
+| 指标 | 结果 |
+|---|---|
+| 视图 / 截图 | 24 / 24 PASS |
+| 前台应用 | 全程 `UU远程`，**KStudio 成为前台 0 次** |
+| 窗口 `is_focused` | 24/24 为 `false`，**0 次被聚焦** |
+| AX 树 | 每页 `ref_count=3`（GPUI 限制，符合预期） |
+| 禁用手段 | `focus-window` 0、`press` 0、物理坐标点击 0、按键注入 0 |
+| 鼠标 | 工具链无任何指针操作；坐标逐次变化记录在 `probe-log.json`，来自用户活跃会话 |
+
+**最终启动方案**：`open -g` + 自建 `KStudioRunner.app`（`LSUIElement=1`），
+launcher 脚本从 `current-view` / `current-backend` 读深链与后端、注入
+`KSTUDIO_HOME` 与 `/usr/local/bin` 后 `exec` 二进制；所有深链附加
+`,display:builtin`（`WindowOptions.focus=false`）。每轮 `pkill -x kstudio`
++ `pgrep` 确认进程退出，避免残留实例的单实例转发把窗口带到前台。
+
+**已排除的方案**（均有实测证据）：`subprocess.Popen` 裸二进制会让 app 偶发成为
+前台（首轮 12/24、进程组清理后 5/24）；`open -g --args --view ...` 虽完全不动
+前台/鼠标，但 LaunchServices 不传 `--args`，页面停在默认概览；
+`NSWorkspace.openApplication` 对裸二进制返回 PID 却不产生窗口。
+
+**表单专项 F01–F10**：全部 PASS。截图确认 `GB` 单位按钮、CPU `−/+`、网络
+`bridge/host/none`、重启 `no/always/...`、平台预设展开；`run:conflict` 显示
+黄色互斥提示且重启策略值为 `always`（预览不含 `--restart`，由单测保证）；
+`run:filled` 预置 `512 / 1.5 / bridge` 正确回填。构建空态只剩「复制命令」按钮。
+
+**本轮发现并修复的问题**：LaunchServices 启动的 app 继承的是系统 PATH，不含
+`/usr/local/bin`，导致 Docker 后端 4 张截图一度显示「部分数据读取失败」与
+`docker ps: No such file or directory`。launcher 注入 PATH 后重采，
+`21-docker-images.png` 恢复为 `24 images · 10.08 GB`、侧栏 `24/10/19`、无错误卡片。
+
+**交叉验证**：`cargo check --workspace --locked` 零警告、契约 82 项、
+`runtime::` 23 测试、全量 384 passed / 4 个既有环境失败、品牌契约 OK；
+采集结束后 `list-windows --app KStudio` 与 `pgrep -x kstudio` 均为空。
+
+证据：`/tmp/kstudio-e2e/` 下 24 张 `*.png` + `*.ax.json` + `*.meta.json`、
+`probe-log.json`（汇总与逐视图探针）、`probe.swift` / `window_id.swift` /
+`KStudioRunner.app`（无焦点启动器）。
+
+## 10. 阶段 1 优化与 26 视图回归（2026-11-10 09:02）
+
+**E2E 框架入库**：`scripts/e2e/collect.py` / `probe.swift` / `window_id.swift`。
+脚本自动生成 `LSUIElement` app 包、按 `current-pid` 精确终止自己启动的实例、
+逐视图记录前台与鼠标，并以硬断言输出 PASS/FAIL（失败返回非零）。macOS 反复
+重启应用时偶发激活 app，脚本会在进程真正退出后重采该视图（最多 3 次），
+**断言不放宽**。
+
+**阶段 1 已落地**：
+- 命令页接入全局搜索：按关键字过滤命令与说明、显示「找到 N 条命令」、
+  无命中显示「没有匹配的命令」空态（此前 `commands_page` 完全不读 query）。
+- 容器 / 镜像主表补齐共享表格行为：行右键菜单（复制名称 / inspect / 日志命令）、
+  空态区分「无数据」与「搜索无匹配」，后者不再误显示「运行第一个容器 / 拉取镜像」CTA。
+- 主操作按钮图标按对象语义区分（`play / layers / network / hard-drive / workflow /
+  zap / clock`），不再统一齿轮。
+- 新增截图深链 `runtime:commands:search:<keyword>` 与用例 G01 / G02，视图数 24 → 26。
+
+**本轮发现并修复的缺陷**：`commands:search` 深链一度被 `open_view` 的通用
+detail 分支当成容器名，截图显示的是「容器详情 search」而非命令页。已排除该
+token 进入资源详情路由，重采确认 G01 显示「找到 1 条命令 · 关键字 build」且只剩
+`kbox build -t my-app:latest .`，G02 显示「找到 0 条命令」+ 空态。
+
+**最终回归**：`python3 scripts/e2e/collect.py --all` → **PASS**，26/26 截图；
+前台全程 `微信`，KStudio 成为前台 **0** 次、启动顶替前台 **0** 次、窗口聚焦 **0** 次、
+鼠标坐标变化 **0** 次；每页 AX `ref_count=3`。
+
+**门禁**：`cargo check --workspace --locked` 零警告、契约 93 项、品牌图标 OK、
+`runtime::` 23 测试、全量 384 passed / 4 个既有环境失败。曾有一次跑出 383/5，
+随后连续 3 次复跑均为 384/4 且失败用例完全是同一组 4 个环境相关测试
+（DNS、ssh 超时、本地 runner、键盘模拟），属环境抖动，非本轮代码回归。
+
+**仍未完成**（按 §9 计划顺延）：容器/镜像/构建的**列头排序**（要保住复选框批量
+与镜像行内删除，需单独重构）、反馈闭环/弹窗拆分，以及阶段 3–4。中文副标题与
+数据新鲜度已在 §11 完成。
+
+## 11. 采集稳定性与界面对齐（2026-11-10 10:21）
+
+**根因修正**：上一轮 OCI 部署暴露「GUI 卡在正在读取运行时」。核对发现
+`KboxBackend::inventory()` 内部同样调用 `collect_core() + collect_full()`，
+所以「统一新数据层」并不能解决；真正原因是 `spawn_polling` 启动只跑重量级
+`collect_full()`，8 条 kbox 命令串行、每条 10 秒超时，任一卡住页面就无限转圈。
+
+**已落地**：
+- `collect_core()` / `collect_full()` 改为 `tokio::join!` 并发、单条超时 5 秒；
+  失败按命令收集，不再整页空白。
+- `spawn_polling` 启动先 apply 轻量 core patch 再 apply full；`RuntimeUi` 新增
+  `last_refresh`，spinner 只在「从未收到任何 patch」时出现。
+- 全页统计副标题统一中文（`2 个镜像 · 173.50 MB`、`0 个容器`、`14 条命令 · kbox`、
+  `1 次构建`…），标题下新增「最后更新 HH:MM:SS」。
+- 契约加检查项（现 98 项），含 `tokio::join!` 与 5 秒超时，防止回退成串行采集。
+
+**验收**：`collect.py --all --settle 3`（比默认更严格的冷启动窗口）→ **PASS**，
+26/26 截图；KStudio 前台 0、启动顶替 0、窗口聚焦 0。抽查 `12-images.png` 显示
+`2 个镜像 · 173.50 MB` + `最后更新 10:30:00` + dsh-acp 行 + 绿点 `Kbox 3.4.3`，
+`11-boxes.png` 显示 `0 个容器` + `最后更新 10:30:58`，两页均无 loading 卡片。
+
+**注意**：§2 里 E09/E10/E13/E14/E17/E25 记录的英文副标题是当时的事实快照，
+保留不改；本轮起所有页面副标题为中文。
+
+## 12. 操作按钮补图标（2026-11-10 10:36）
+
+用户复核容器详情页截图，指出「执行 / 端口转发 / 更新资源 / 底部 7 个动作」
+全是纯文字。右上「刷新」已有图标，保持不变。
+
+- 新增模块级 `action_icon(label)` 集中映射：删除→`trash-2`、强制停止→`zap`、
+  暂停→`pause`、恢复→`play`、重启→`rotate-ccw`、停止→`square`、
+  启动/运行→`play`、执行→`terminal`、端口转发→`network`、更新→`sliders-horizontal`、
+  创建→`plus`、拉取/导出→`arrow-down`、推送→`arrow-up`、构建→`hammer`、
+  校验→`circle-check`、断开→`unplug`、连接→`plug`、登录→`user-check`、
+  刷新→`refresh-cw`。
+- 应用范围：`action_buttons()`（所有操作弹窗，含端口转发/更新资源）、详情页
+  动作循环、容器批量条、`exec-run`、`files-refresh`、`log-follow`/`log-clear`、
+  `batch-clear`、`detail-remove`。
+- 详情页 tabs 也补了语义图标：概览 `info` / 日志 `scroll-text` / 统计 `activity` /
+  终端 `terminal` / 文件 `folder`，颜色随选中与「不可用」状态变化。
+- 契约加 5 项检查（现 103 项），防止图标回退成纯文字按钮。
+
+**验收**：`21-tabs.png` 截图确认每个按钮都有可区分的图标；26 视图 E2E
+`--all --settle 3` → **PASS**，KStudio 前台 0、启动顶替 0、窗口聚焦 0、鼠标变化 0。
+门禁：编译零警告、契约 103 项、品牌图标 OK、全量 384 passed / 4 个既有环境失败
+（一次 383/5 抖动，连续两次复跑均为 384/4 且失败名单一致）。
+
+## 13. 运行时功能 100% 覆盖（2026-11-10 10:53）
+
+用户要求运行时页面功能端到端测试百分百覆盖。截图只能证明渲染，因此建立
+**单一数据源 + 三类证据**的覆盖框架（详见 `docs/e2e-test-plan.md` §11）：
+
+- `scripts/e2e/gen-features.py` 从 `src/ui/runtime.rs` / `src/ops/kbox.rs` 生成
+  `runtime-features.json`：**128 项** —— 13 页面 / 10 对话框 / 27 动作模板 /
+  16 运行表单字段 / 5 详情 Tab / 5 工具栏 / 52 个引擎动词。
+- 把三段核心逻辑抽成可测纯函数：`compose_run_argv`、`expand_action_argv`、
+  `filter_command_groups`；`kbox::action` 的校验抽出 `validate_action_argv`。
+  UI 方法改为委托，行为不变。
+- 新增 `runtime_feature_tests` **9 个参数化 Rust 测试**：读取同一份清单，遍历
+  27 个动作模板（占位符展开、registry、白名单、图标）、52 个动词、16 个字段、
+  破坏性操作确认矩阵、非法字符拦截、命令搜索过滤、默认镜像与互斥。
+- `collect.py` 视图从 26 → **36**（补 3 个独立页 + 7 类操作弹窗），默认
+  `settle` 2.2s → 6s；`meta.json` 记录 settle。
+- `scripts/e2e/check-coverage.py` 绑定每项功能与证据：Rust 测试必须实际打印
+  `... ok`、截图必须 `shot_ok=true` 且 `settle>=5`、契约必须通过；
+  输出 `coverage.json`，低于 100% 返回非零。
+
+**结果**：`check-coverage.py` → **PASS 128/128 (100.00%)**；
+`collect.py --all` → 36/36 截图，前台/启动顶替/窗口聚焦/鼠标变化全 0。
+抽查 `40-dialog-images.png` 与 `45-dialog-compose.png` 确认对话框与按钮图标正确，
+`32-page-compose.png` 在 6 秒窗口下无 loading 卡片（绿点 `Kbox 3.4.3`）。
+
+**边界（必须说明）**：GPUI 无 AX 树，脚本无法真实点击按钮。这里的 100% 是
+「每个功能的**行为逻辑**有自动化断言 + 每个功能的 **GUI 可达性**有截图证据」，
+不等于「每个按钮都被自动按下」。真实交互自动化要等波次 2 的 CLI/MCP 写入入口。
+报告中 E21–E23 / E27 的 BLOCKED / SKIP 结论因此保持不变，不用截图冒充功能验证。

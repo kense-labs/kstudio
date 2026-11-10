@@ -1274,6 +1274,20 @@ impl Root {
         cx.notify();
     }
 
+    /// Screenshot-only helper: pre-fill one run-form field through the same
+    /// TextInput entity the user types into, so the form and preview agree.
+    fn set_run_form_field(
+        &mut self,
+        key: &'static str,
+        value: &str,
+        cx: &mut Context<Self>,
+    ) {
+        self.runtime.form.insert(key, value.to_string());
+        if let Some(field) = self.runtime_inputs.get(key) {
+            field.update(cx, |f, cx| f.set_text(value.to_string(), cx));
+        }
+    }
+
     /// Opens a view by name; see `--view` in main.rs.
     pub fn open_view(&mut self, view: &str, window: &mut Window, cx: &mut Context<Self>) {
         let (kind, arg) = view.split_once(':').unwrap_or((view, ""));
@@ -1343,7 +1357,8 @@ impl Root {
                 let page_name = parts.next().unwrap_or("");
                 let selected = parts.next().unwrap_or("");
                 let tab = parts.next().unwrap_or("");
-                let follow = parts.next() == Some("follow");
+                let extra = parts.next().unwrap_or("");
+                let follow = extra == "follow";
                 let page = match page_name {
                     "boxes" => RuntimePage::Boxes,
                     "compose" => RuntimePage::Compose,
@@ -1362,9 +1377,43 @@ impl Root {
                     _ => RuntimePage::Overview,
                 };
                 self.navigate(Route::Runtime(page), window, cx);
-                if !selected.is_empty() {
+                // Screenshot deep link: runtime:commands:search:<keyword>
+                // pre-fills the cross-resource search so command filtering is visible.
+                if page == RuntimePage::Commands && selected == "search" && !tab.is_empty() {
+                    self.runtime.query = tab.to_string();
+                    self.runtime_filter
+                        .update(cx, |field, cx| field.set_text(tab.to_string(), cx));
+                }
+                // The "search" token only pre-fills the command-page query;
+                // it is not a resource name, so it must not fall through to
+                // the generic detail route below.
+                if !selected.is_empty()
+                    && !(page == RuntimePage::Commands && selected == "search")
+                {
                     if selected == "run" {
                         self.runtime.dialog = super::runtime::RuntimeDialog::Run;
+                        // Screenshot deep links, inert outside --view:
+                        // run:advanced, run:presets[:network|restart|platform],
+                        // run:conflict and run:filled pre-set form values.
+                        if matches!(tab, "advanced" | "presets" | "conflict" | "filled") {
+                            self.runtime.run_advanced_open = true;
+                        }
+                        self.runtime.select_open = if tab == "presets" {
+                            Some(match extra {
+                                "restart" => "restart",
+                                "platform" => "platform",
+                                _ => "network",
+                            })
+                        } else {
+                            None
+                        };
+                        if tab == "conflict" {
+                            self.set_run_form_field("restart", "always", cx);
+                        } else if tab == "filled" {
+                            self.set_run_form_field("memory", "512", cx);
+                            self.set_run_form_field("cpus", "1.5", cx);
+                            self.set_run_form_field("network", "bridge", cx);
+                        }
                     } else if selected == "dialog" {
                         self.runtime.dialog = match page {
                             RuntimePage::Images => super::runtime::RuntimeDialog::ImageActions,

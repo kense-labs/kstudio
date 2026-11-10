@@ -291,6 +291,9 @@ pub struct RuntimeUi {
     pub busy: bool,
     pub events: VecDeque<kbox::RuntimeEvent>,
     pub loading: bool,
+    /// Timestamp of the last runtime patch that reached the UI. A stalled
+    /// inventory must not leave the page spinning forever.
+    pub last_refresh: String,
     pub selected_box: Option<String>,
     pub detail_tab: DetailTab,
     pub detail_content: String,
@@ -304,6 +307,10 @@ pub struct RuntimeUi {
     pub form: HashMap<&'static str, String>,
     pub dialog: RuntimeDialog,
     pub run_flags: HashSet<&'static str>,
+    /// Which enum field's preset list is open in the run dialog.
+    pub select_open: Option<&'static str>,
+    /// Unit for the numeric memory field ("m" or "g").
+    pub memory_unit: &'static str,
     /// The run dialog keeps advanced fields collapsed by default.
     pub run_advanced_open: bool,
     pub selected_image: Option<String>,
@@ -320,9 +327,7 @@ pub struct RuntimeUi {
     pub selected_build: Option<usize>,
     pub build_detail_tab: BuildDetailTab,
     pub build_steps_expanded: bool,
-    /// Opt-in demo history. Off by default: an empty history shows an empty
-    /// state, never a made-up one. The first real build turns this off.
-    pub build_demo: bool,
+    /// Build history is always the persisted records; there is no demo mode.
     /// Persisted build history. `builds` is only an in-memory view of it.
     pub build_history: crate::runtime::BuildHistory,
     /// Which engine the polling loop reads. Switchable from runtime settings.
@@ -364,6 +369,7 @@ impl Default for RuntimeUi {
             busy: false,
             events: VecDeque::new(),
             loading: true,
+            last_refresh: String::new(),
             selected_box: None,
             detail_tab: DetailTab::default(),
             detail_content: String::new(),
@@ -384,6 +390,8 @@ impl Default for RuntimeUi {
             ]),
             dialog: RuntimeDialog::None,
             run_flags: HashSet::from(["--rm"]),
+            select_open: None,
+            memory_unit: "g",
             run_advanced_open: false,
             selected_image: None,
             image_layers: Vec::new(),
@@ -399,7 +407,6 @@ impl Default for RuntimeUi {
             selected_build: None,
             build_detail_tab: BuildDetailTab::default(),
             build_steps_expanded: false,
-            build_demo: false,
             build_history,
             backend: crate::runtime::detect(),
             terminal_output: String::new(),
@@ -474,6 +481,7 @@ impl RuntimeUi {
         self.data.installed = kbox::cli_path().exists();
         if !at.is_empty() {
             self.loading = false;
+            self.last_refresh = at.to_string();
         }
     }
 }
@@ -499,6 +507,15 @@ pub fn spawn_polling(cx: &mut Context<Root>) -> Task<()> {
                 cx.notify();
             });
         } else {
+            // A fast core patch must land before the slow inventory. If one of
+            // collect_full's commands stalls, the page still renders the data
+            // we have (and shows the failing commands) instead of spinning
+            // forever with an empty version.
+            let core = kbox::collect_core().await;
+            let _ = this.update(cx, |this: &mut Root, cx| {
+                this.runtime.apply(core);
+                cx.notify();
+            });
             let full = kbox::collect_full().await;
             let _ = this.update(cx, |this: &mut Root, cx| {
                 this.runtime.apply(full);
@@ -738,6 +755,28 @@ mod tag_input_tests {
     use super::*;
 
     #[test]
+    fn run_flag_values_apply_units_and_exclusions() {
+        assert_eq!(
+            Root::run_flag_value("memory", " 512 ", "g", false),
+            Some("512g".into())
+        );
+        assert_eq!(
+            Root::run_flag_value("memory", "512", "m", false),
+            Some("512m".into())
+        );
+        assert_eq!(
+            Root::run_flag_value("cpus", "1.5", "g", false),
+            Some("1.5".into())
+        );
+        assert_eq!(Root::run_flag_value("restart", "always", "g", true), None);
+        assert_eq!(
+            Root::run_flag_value("restart", "always", "g", false),
+            Some("always".into())
+        );
+        assert_eq!(Root::run_flag_value("user", "  ", "g", false), None);
+    }
+
+    #[test]
     fn parsing_ignores_blank_entries_and_trims() {
         assert_eq!(parse_tags(" a , ,b,  "), vec!["a", "b"]);
         assert!(parse_tags("").is_empty());
@@ -756,6 +795,59 @@ mod tag_input_tests {
         assert_eq!(remove_tag("a,b", 9), "a,b");
         assert_eq!(remove_tag("a", 0), "");
     }
+}
+
+/// Semantic icon for a runtime action button. One mapping keeps every detail
+/// page, batch bar and action dialog on the same visual language.
+pub fn action_icon(label: &str) -> Option<&'static str> {
+    let icon = if label.contains("删除") || label.contains("移除") {
+        "trash-2"
+    } else if label.contains("强制停止") {
+        "zap"
+    } else if label.contains("暂停") {
+        "pause"
+    } else if label.contains("恢复") {
+        "play"
+    } else if label.contains("重启") {
+        "rotate-ccw"
+    } else if label.contains("停止") {
+        "square"
+    } else if label.contains("启动") || label.contains("运行") {
+        "play"
+    } else if label.contains("执行") {
+        "terminal"
+    } else if label.contains("端口转发") {
+        "network"
+    } else if label.contains("更新") {
+        "sliders-horizontal"
+    } else if label.contains("清理") {
+        "trash-2"
+    } else if label.contains("标签") {
+        "pencil"
+    } else if label.contains("登出") {
+        "unplug"
+    } else if label.contains("创建") {
+        "plus"
+    } else if label.contains("拉取") || label.contains("导出") {
+        "arrow-down"
+    } else if label.contains("推送") {
+        "arrow-up"
+    } else if label.contains("构建") {
+        "hammer"
+    } else if label.contains("校验") {
+        "circle-check"
+    } else if label.contains("断开") {
+        "unplug"
+    } else if label.contains("连接") {
+        "plug"
+    } else if label.contains("登录") {
+        "user-check"
+    } else if label.contains("刷新") {
+        "refresh-cw"
+    } else {
+        return None;
+    };
+    Some(icon)
 }
 
 /// Form fields shared by runtime actions. `(key, placeholder)`.
@@ -1701,49 +1793,44 @@ impl Root {
         // Runtime settings live in the window title bar as an icon-only
         // button (see Root::render_toolbar), so the System page has no
         // page-level action button here.
-        let dialog_action: Option<(&'static str, &'static str, RuntimeDialog)> = match which {
-            RuntimePage::Overview | RuntimePage::Boxes => {
-                Some(("runtime-run-box", "运行容器", RuntimeDialog::Run))
-            }
-            RuntimePage::Compose => Some((
-                "runtime-compose-actions",
-                "项目操作",
-                RuntimeDialog::ComposeActions,
-            )),
-            RuntimePage::Pool => Some((
-                "runtime-pool-actions",
-                "预热池操作",
-                RuntimeDialog::PoolActions,
-            )),
-            RuntimePage::Images => Some((
-                "runtime-image-actions",
-                "镜像操作",
-                RuntimeDialog::ImageActions,
-            )),
-            RuntimePage::Snapshots => Some((
-                "runtime-snapshot-actions",
-                "快照操作",
-                RuntimeDialog::SnapshotActions,
-            )),
-            RuntimePage::Network => Some((
-                "runtime-network-actions",
-                "网络操作",
-                RuntimeDialog::NetworkActions,
-            )),
-            RuntimePage::Volume => Some((
-                "runtime-volume-actions",
-                "卷操作",
-                RuntimeDialog::VolumeActions,
-            )),
-            RuntimePage::System
-            | RuntimePage::Events
-            | RuntimePage::Builds
-            | RuntimePage::Activity
-            | RuntimePage::Commands => None,
-        };
-        let primary_action = dialog_action.map(|(id, label, kind)| {
+        // Each action carries the icon that matches its object, not a generic
+        // settings gear (the previous behaviour made every page look alike).
+        let dialog_action: Option<(&'static str, &'static str, &'static str, RuntimeDialog)> =
+            match which {
+                RuntimePage::Overview | RuntimePage::Boxes => Some((
+                    "runtime-run-box", "运行容器", "play", RuntimeDialog::Run,
+                )),
+                RuntimePage::Compose => Some((
+                    "runtime-compose-actions", "项目操作", "workflow",
+                    RuntimeDialog::ComposeActions,
+                )),
+                RuntimePage::Pool => Some((
+                    "runtime-pool-actions", "预热池操作", "zap", RuntimeDialog::PoolActions,
+                )),
+                RuntimePage::Images => Some((
+                    "runtime-image-actions", "镜像操作", "layers", RuntimeDialog::ImageActions,
+                )),
+                RuntimePage::Snapshots => Some((
+                    "runtime-snapshot-actions", "快照操作", "clock",
+                    RuntimeDialog::SnapshotActions,
+                )),
+                RuntimePage::Network => Some((
+                    "runtime-network-actions", "网络操作", "network",
+                    RuntimeDialog::NetworkActions,
+                )),
+                RuntimePage::Volume => Some((
+                    "runtime-volume-actions", "卷操作", "hard-drive",
+                    RuntimeDialog::VolumeActions,
+                )),
+                RuntimePage::System
+                | RuntimePage::Events
+                | RuntimePage::Builds
+                | RuntimePage::Activity
+                | RuntimePage::Commands => None,
+            };
+        let primary_action = dialog_action.map(|(id, label, icon, kind)| {
             Button::new(id, label)
-                .icon("settings")
+                .icon(icon)
                 .style(ButtonStyle::Primary)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.runtime.dialog = kind;
@@ -1862,7 +1949,14 @@ impl Root {
                         text(SharedString::from(self.page_subtitle(which)))
                             .text_size(px(arc::TEXT_XS))
                             .text_color(theme.text_muted),
-                    ),
+                    )
+                    .when(!self.runtime.last_refresh.is_empty(), |d| {
+                        d.child(
+                            text(format!("最后更新 {}", self.runtime.last_refresh))
+                                .text_size(px(arc::TEXT_XS))
+                                .text_color(theme.text_placeholder),
+                        )
+                    }),
             )
             .child(div().flex_1())
             .child(search_control)
@@ -1887,7 +1981,10 @@ impl Root {
             );
         sections.push(toolbar.into_any_element());
 
-        if self.runtime.loading && data.version.is_empty() {
+        if self.runtime.loading
+            && data.version.is_empty()
+            && self.runtime.last_refresh.is_empty()
+        {
             sections.push(
                 card(&theme)
                     .p(px(16.))
@@ -2344,21 +2441,23 @@ impl Root {
         ] {
             let mut argv = vec![verb.to_string()];
             argv.extend(names.clone());
-            bar = bar.child(
-                Button::new(SharedString::from(format!("batch-{verb}")), label)
-                    .style(if verb == "rm" {
-                        ButtonStyle::Danger
-                    } else {
-                        ButtonStyle::Outlined
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.runtime_start(argv.clone(), cx)
-                    })),
-            );
+            let mut button = Button::new(SharedString::from(format!("batch-{verb}")), label)
+                .style(if verb == "rm" {
+                    ButtonStyle::Danger
+                } else {
+                    ButtonStyle::Outlined
+                });
+            if let Some(icon) = action_icon(label) {
+                button = button.icon(icon);
+            }
+            bar = bar.child(button.on_click(cx.listener(move |this, _, _, cx| {
+                this.runtime_start(argv.clone(), cx)
+            })));
         }
         bar.child(div().flex_1())
             .child(
                 Button::new("batch-clear", "取消选择")
+                    .icon("x")
                     .style(ButtonStyle::Ghost)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.runtime.checked.clear();
@@ -2394,16 +2493,29 @@ impl Root {
             .gap(px(8.))
             .child(section_title(theme, "全部容器", Some(boxes.len())));
         if boxes.is_empty() {
-            return body
-                .child(kit::empty_state(theme, "box", "暂无匹配的容器"))
-                .child(
-                    div()
-                        .flex()
-                        .justify_center()
-                        .child(code_line(theme, "kbox run -it --rm -p 80:80 alpine:latest", CodeKind::Command)),
-                )
-                .child(self.empty_cta(theme, "运行第一个容器", "box_cta_run", cx))
-                .into_any_element();
+            // "No data" and "no search hit" are different states; only the
+            // former invites the user to create their first container.
+            let searching = !query.trim().is_empty();
+            body = body.child(kit::empty_state(
+                theme,
+                "box",
+                if searching { "没有匹配的容器" } else { "暂无容器" },
+            ));
+            if !searching {
+                body = body
+                    .child(
+                        div()
+                            .flex()
+                            .justify_center()
+                            .child(code_line(
+                                theme,
+                                "kbox run -it --rm -p 80:80 alpine:latest",
+                                CodeKind::Command,
+                            )),
+                    )
+                    .child(self.empty_cta(theme, "运行第一个容器", "box_cta_run", cx));
+            }
+            return body.into_any_element();
         }
         let header = div()
             .flex()
@@ -2436,6 +2548,7 @@ impl Root {
                 ];
                 let detail_target = name.clone();
                 let toggle_target = name.clone();
+                let menu_name = name.clone();
                 div()
                     .id(SharedString::from(format!("box-row-{name}")))
                     .flex()
@@ -2486,6 +2599,15 @@ impl Root {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.select_box(detail_target.clone(), cx);
                     }))
+                    .on_mouse_down(MouseButton::Right, {
+                        super::menu::on_right_click(
+                            move || super::menu::MenuTarget::RuntimeResource {
+                                kind: "container".to_string(),
+                                name: menu_name.clone(),
+                            },
+                            cx,
+                        )
+                    })
                     .into_any_element()
             })
             .collect();
@@ -2556,23 +2678,33 @@ impl Root {
             } else {
                 format!("{} · 不可用", item.title())
             };
+            let color = if !available {
+                theme.text_placeholder
+            } else if selected {
+                theme.text
+            } else {
+                theme.text_muted
+            };
+            let tab_icon = match target {
+                DetailTab::Overview => "info",
+                DetailTab::Logs => "scroll-text",
+                DetailTab::Stats => "activity",
+                DetailTab::Terminal => "terminal",
+                DetailTab::Files => "folder",
+            };
             div()
                 .id(SharedString::from(format!("detail-tab-{:?}", item)))
                 .px(px(12.))
                 .h(px(26.))
                 .flex()
                 .items_center()
+                .gap(px(6.))
                 .cursor_pointer()
                 .rounded(kit::corner(6.))
                 .text_size(px(arc::TEXT_XS))
-                .text_color(if !available {
-                    theme.text_placeholder
-                } else if selected {
-                    theme.text
-                } else {
-                    theme.text_muted
-                })
+                .text_color(color)
                 .when(selected && available, |d| d.bg(theme.element_selected))
+                .child(kit::icon(tab_icon, 12., color))
                 .child(text(label))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if !available {
@@ -2631,17 +2763,19 @@ impl Root {
             ("强制停止", "kill"),
         ] {
             let argv = vec![verb.to_string(), target.clone()];
-            actions = actions.child(
-                Button::new(SharedString::from(format!("detail-{verb}")), label)
-                    .style(ButtonStyle::Outlined)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.runtime_start(argv.clone(), cx)
-                    })),
-            );
+            let mut button = Button::new(SharedString::from(format!("detail-{verb}")), label)
+                .style(ButtonStyle::Outlined);
+            if let Some(icon) = action_icon(label) {
+                button = button.icon(icon);
+            }
+            actions = actions.child(button.on_click(cx.listener(move |this, _, _, cx| {
+                this.runtime_start(argv.clone(), cx)
+            })));
         }
         let remove_argv = vec!["rm".to_string(), "-f".to_string(), target.clone()];
         actions = actions.child(
             Button::new("detail-remove", "删除")
+                .icon("trash-2")
                 .style(ButtonStyle::Danger)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.runtime_start(remove_argv.clone(), cx)
@@ -2780,6 +2914,7 @@ impl Root {
             )
             .child(
                 Button::new("files-refresh", "刷新")
+                    .icon("refresh-cw")
                     .style(ButtonStyle::Outlined)
                     .on_click(cx.listener(|this, _, _, cx| this.load_files(cx))),
             );
@@ -2896,8 +3031,31 @@ impl Root {
     /// CLI cheat sheet: the same "explain + one-click copy" pattern as
     /// OrbStack's Commands page, but strictly for kbox and KStudio itself.
     fn commands_page(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let groups = Self::runtime_command_groups();
+        // The toolbar search filters this page too; previously the commands
+        // cheat sheet ignored `runtime.query` entirely.
+        let query = self.runtime.query.clone();
+        let groups = Self::filter_command_groups(&query);
+        let matches: usize = groups.iter().map(|(_, c)| c.len()).sum();
         let mut column = div().flex().flex_col().gap(px(12.));
+        if !query.trim().is_empty() {
+            column = column.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(kit::label(theme, format!("找到 {matches} 条命令")))
+                    .child(
+                        text(format!("关键字「{}」", self.runtime.query.trim()))
+                            .text_size(px(arc::TEXT_XS))
+                            .text_color(theme.text_muted),
+                    ),
+            );
+        }
+        if matches == 0 {
+            return column
+                .child(kit::empty_state(theme, "search", "没有匹配的命令"))
+                .into_any_element();
+        }
         for (title, commands) in groups {
             let mut block = card(theme)
                 .p(px(14.))
@@ -3289,26 +3447,12 @@ impl Root {
 
     /// Expand a template like `["pull", "@pull_image"]` with live form values.
     fn run_action_template(&mut self, parts: &[&str], cx: &mut Context<Self>) {
-        let mut argv = Vec::new();
-        for part in parts {
-            if let Some(key) = part.strip_prefix('@') {
-                let value = if key == "!box" {
-                    self.runtime.selected_box.clone().unwrap_or_default()
-                } else if key == "pull_image" || key == "image" {
-                    // Configured mirror applies to pull/push/run references.
-                    kbox::with_registry(&kbox::settings().registry, &self.form_value(key))
-                } else {
-                    self.form_value(key)
-                };
-                if value.trim().is_empty() {
-                    return;
-                }
-                argv.push(value.trim().to_string());
-            } else {
-                argv.push(part.to_string());
-            }
-        }
-        if !argv.is_empty() {
+        if let Some(argv) = Self::expand_action_argv(
+            parts,
+            &self.runtime.form,
+            self.runtime.selected_box.as_deref(),
+            &kbox::settings().registry,
+        ) {
             self.runtime_start(argv, cx);
         }
     }
@@ -3375,18 +3519,251 @@ impl Root {
             .into_any_element()
     }
 
-    fn build_run_argv(&self) -> Vec<String> {
+    /// Enum-ish field: a text input (custom values still allowed) plus a
+    /// preset picker driven by live resources / fixed engine values.
+    fn enum_field(
+        &mut self,
+        theme: &Theme,
+        key: &'static str,
+        label: &'static str,
+        options: Vec<(String, String)>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let open = self.runtime.select_open == Some(key);
+        let input = self
+            .runtime_inputs
+            .get(key)
+            .cloned()
+            .map(|entity| entity.into_any_element());
+        let mut rhs = div()
+            .flex_1()
+            .min_w(px(0.))
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(div().flex_1().min_w(px(0.)).children(input))
+                    .child(
+                        Button::new(
+                            SharedString::from(format!("enum-toggle-{key}")),
+                            if open { "▴" } else { "▾" },
+                        )
+                        .style(ButtonStyle::Ghost)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.runtime.select_open =
+                                if this.runtime.select_open == Some(key) {
+                                    None
+                                } else {
+                                    Some(key)
+                                };
+                            cx.notify();
+                        })),
+                    ),
+            );
+        if open {
+            let rows: Vec<AnyElement> = options
+                .into_iter()
+                .map(|(value, hint)| {
+                    let picked = value.clone();
+                    let id = value
+                        .replace('/', "-")
+                        .replace(':', "-")
+                        .replace(' ', "-");
+                    div()
+                        .id(SharedString::from(format!("enum-pick-{key}-{id}")))
+                        .px(px(8.))
+                        .py(px(5.))
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .cursor_pointer()
+                        .rounded(kit::corner(6.))
+                        .hover(|st| st.bg(theme.ghost_hover))
+                        .child(
+                            text(SharedString::from(value.clone()))
+                                .text_size(px(arc::TEXT_XS))
+                                .font_family(arc::mono()),
+                        )
+                        .child(
+                            text(SharedString::from(hint))
+                                .text_size(px(arc::TEXT_XS))
+                                .text_color(theme.text_muted),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.runtime.form.insert(key, picked.clone());
+                            if let Some(field) = this.runtime_inputs.get(key) {
+                                field.update(cx, |f, cx| f.set_text(picked.clone(), cx));
+                            }
+                            this.runtime.select_open = None;
+                            cx.notify();
+                        }))
+                        .into_any_element()
+                })
+                .collect();
+            rhs = rhs.child(card(theme).p(px(4.)).flex().flex_col().children(rows));
+        }
+        div()
+            .flex()
+            .items_start()
+            .gap(px(10.))
+            .child(
+                text(label)
+                    .w(px(110.))
+                    .flex_none()
+                    .pt(px(5.))
+                    .text_size(px(arc::TEXT_XS))
+                    .text_color(theme.text_muted),
+            )
+            .child(rhs)
+            .into_any_element()
+    }
+
+    /// Numeric field with a unit (memory) or a stepper (CPU). The backing
+    /// value stays a plain number string so `form_value` is unchanged.
+    fn number_field(
+        &mut self,
+        theme: &Theme,
+        key: &'static str,
+        label: &'static str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let input = self
+            .runtime_inputs
+            .get(key)
+            .cloned()
+            .map(|entity| entity.into_any_element());
+        let memory = key == "memory";
+        let controls: Vec<AnyElement> = if memory {
+            vec![Button::new(
+                "memory-unit-toggle",
+                if self.runtime.memory_unit == "g" {
+                    "GB"
+                } else {
+                    "MB"
+                },
+            )
+            .style(ButtonStyle::Ghost)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.runtime.memory_unit = if this.runtime.memory_unit == "g" {
+                    "m"
+                } else {
+                    "g"
+                };
+                cx.notify();
+            }))
+            .into_any_element()]
+        } else {
+            vec![
+                Button::new("cpus-minus", "−")
+                    .style(ButtonStyle::Ghost)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.step_number("cpus", -0.5, cx)
+                    }))
+                    .into_any_element(),
+                Button::new("cpus-plus", "+")
+                    .style(ButtonStyle::Ghost)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.step_number("cpus", 0.5, cx)
+                    }))
+                    .into_any_element(),
+            ]
+        };
+        let hint = if memory {
+            "数字 + 单位；留空表示不限制"
+        } else {
+            "核数，可填小数；−/+ 每次调整 0.5"
+        };
+        div()
+            .flex()
+            .items_start()
+            .gap(px(10.))
+            .child(
+                text(label)
+                    .w(px(110.))
+                    .flex_none()
+                    .pt(px(5.))
+                    .text_size(px(arc::TEXT_XS))
+                    .text_color(theme.text_muted),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(div().flex_1().min_w(px(0.)).children(input))
+                            .children(controls),
+                    )
+                    .child(
+                        text(hint)
+                            .text_size(px(arc::TEXT_XS))
+                            .text_color(theme.text_placeholder),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn step_number(&mut self, key: &'static str, delta: f32, cx: &mut Context<Self>) {
+        let current = self.form_value(key).trim().parse::<f32>().unwrap_or(0.);
+        let next = (current + delta).max(0.);
+        let text = if next.fract() == 0. {
+            format!("{}", next as i64)
+        } else {
+            format!("{next}")
+        };
+        self.runtime.form.insert(key, text.clone());
+        if let Some(field) = self.runtime_inputs.get(key) {
+            field.update(cx, |f, cx| f.set_text(text, cx));
+        }
+        cx.notify();
+    }
+
+    /// Render one run-form field into its CLI value. Kept as a pure helper so
+    /// unit handling and the --rm / --restart exclusion are testable without
+    /// constructing a Root.
+    fn run_flag_value(key: &str, value: &str, unit: &str, rm: bool) -> Option<String> {
+        let value = value.trim();
+        if value.is_empty() || (key == "restart" && rm) {
+            return None;
+        }
+        Some(if key == "memory" {
+            format!("{value}{unit}")
+        } else {
+            value.to_string()
+        })
+    }
+
+    /// Pure builder for the run form: every field, flag and exclusion is
+    /// testable without constructing a Root or touching the engine.
+    fn compose_run_argv(
+        form: &HashMap<&'static str, String>,
+        flags: &HashSet<&'static str>,
+        memory_unit: &str,
+        registry: &str,
+    ) -> Vec<String> {
+        let value = |key: &str| form.get(key).cloned().unwrap_or_default();
         let mut argv = vec!["run".to_string()];
         for flag in ["--rm", "-d", "-i"] {
-            if self.runtime.run_flags.contains(flag) {
+            if flags.contains(flag) {
                 argv.push(flag.to_string());
             }
         }
-        let name = self.form_value("name");
+        let name = value("name");
         if !name.trim().is_empty() {
             argv.push("--name".into());
             argv.push(name.trim().into());
         }
+        let rm = flags.contains("--rm");
         for (key, flag) in [
             ("memory", "--memory"),
             ("cpus", "--cpus"),
@@ -3398,10 +3775,9 @@ impl Root {
             ("platform", "--platform"),
             ("hostname", "--hostname"),
         ] {
-            let value = self.form_value(key);
-            if !value.trim().is_empty() {
+            if let Some(rendered) = Self::run_flag_value(key, &value(key), memory_unit, rm) {
                 argv.push(flag.into());
-                argv.push(value.trim().into());
+                argv.push(rendered);
             }
         }
         for (key, flag) in [
@@ -3410,24 +3786,89 @@ impl Root {
             ("env", "-e"),
             ("labels", "--label"),
         ] {
-            for part in self.form_value(key).split(',').map(str::trim).filter(|v| !v.is_empty()) {
+            for part in value(key).split(',').map(str::trim).filter(|v| !v.is_empty()) {
                 argv.push(flag.into());
                 argv.push(part.to_string());
             }
         }
-        let image = self.form_value("image");
+        let image = value("image");
         let image = if image.trim().is_empty() {
             "docker.io/library/alpine:latest".to_string()
         } else {
             image.trim().to_string()
         };
-        argv.push(kbox::with_registry(&kbox::settings().registry, &image));
-        let command = self.form_value("command");
+        argv.push(kbox::with_registry(registry, &image));
+        let command = value("command");
         if !command.trim().is_empty() {
             argv.push("--".into());
             argv.extend(command.split_whitespace().map(str::to_string));
         }
         argv
+    }
+
+    /// Expand one action-dialog template. `@field` / `@!box` placeholders are
+    /// resolved from the form; an empty placeholder aborts the action instead
+    /// of sending a malformed command.
+    fn expand_action_argv(
+        parts: &[&str],
+        form: &HashMap<&'static str, String>,
+        selected_box: Option<&str>,
+        registry: &str,
+    ) -> Option<Vec<String>> {
+        let mut argv = Vec::new();
+        for part in parts {
+            if let Some(key) = part.strip_prefix('@') {
+                let raw = if key == "!box" {
+                    selected_box.unwrap_or_default().to_string()
+                } else {
+                    form.get(key).cloned().unwrap_or_default()
+                };
+                let value = if key == "pull_image" || key == "image" {
+                    kbox::with_registry(registry, &raw)
+                } else {
+                    raw
+                };
+                if value.trim().is_empty() {
+                    return None;
+                }
+                argv.push(value.trim().to_string());
+            } else {
+                argv.push(part.to_string());
+            }
+        }
+        (!argv.is_empty()).then_some(argv)
+    }
+
+    /// Filter the CLI cheat sheet by the cross-resource search query.
+    fn filter_command_groups(
+        query: &str,
+    ) -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
+        let needle = query.trim().to_lowercase();
+        Self::runtime_command_groups()
+            .into_iter()
+            .map(|(title, commands)| {
+                let filtered = commands
+                    .iter()
+                    .copied()
+                    .filter(|(command, description)| {
+                        needle.is_empty()
+                            || command.to_lowercase().contains(&needle)
+                            || description.to_lowercase().contains(&needle)
+                    })
+                    .collect::<Vec<_>>();
+                (title, filtered)
+            })
+            .filter(|(_, commands)| !commands.is_empty())
+            .collect()
+    }
+
+    fn build_run_argv(&self) -> Vec<String> {
+        Self::compose_run_argv(
+            &self.runtime.form,
+            &self.runtime.run_flags,
+            self.runtime.memory_unit,
+            &kbox::settings().registry,
+        )
     }
 
     /// A multi-value field: removable chips plus a draft input. The backing
@@ -3500,6 +3941,17 @@ impl Root {
                     .when(!chips.is_empty(), |d| {
                         d.child(div().flex().flex_wrap().gap(px(4.)).children(chips))
                     })
+                    .child(
+                        text(match key {
+                            "volumes" => "格式：宿主路径:容器路径[:模式]，如 /data:/app:ro",
+                            "ports" => "格式：宿主端口:容器端口[/协议]，如 8080:80/tcp",
+                            "env" => "格式：KEY=value",
+                            "labels" => "格式：key=value",
+                            _ => "输入后回车添加",
+                        })
+                        .text_size(px(arc::TEXT_XS))
+                        .text_color(theme.text_placeholder),
+                    )
                     .children(draft),
             )
             .into_any_element()
@@ -3523,10 +3975,10 @@ impl Root {
         .iter()
         .map(|(key, label)| self.form_field(theme, key, label))
         .collect();
-        let resources: Vec<AnyElement> = [("memory", "内存"), ("cpus", "CPU")]
-            .iter()
-            .map(|(key, label)| self.form_field(theme, key, label))
-            .collect();
+        let resources: Vec<AnyElement> = vec![
+            self.number_field(theme, "memory", "内存", cx),
+            self.number_field(theme, "cpus", "CPU", cx),
+        ];
 
         let flag_rows: Vec<AnyElement> = ["--rm", "-d", "-i"]
             .iter()
@@ -3548,18 +4000,41 @@ impl Root {
         let advanced_open = self.runtime.run_advanced_open;
         let advanced_count = 7 + TAG_KEYS.len();
         let advanced: Vec<AnyElement> = if advanced_open {
-            let mut v: Vec<AnyElement> = [
-                ("user", "用户"),
-                ("workdir", "工作目录"),
-                ("network", "网络"),
-                ("restart", "重启策略"),
-                ("entrypoint", "Entrypoint"),
-                ("platform", "平台"),
-                ("hostname", "主机名"),
+            let mut network_options: Vec<(String, String)> = vec![
+                ("bridge".into(), "默认桥接网络".into()),
+                ("host".into(), "共享宿主机网络".into()),
+                ("none".into(), "无网络".into()),
+            ];
+            for net in &self.runtime.data.networks {
+                network_options
+                    .push((net.name.clone(), format!("{} · {}", net.driver, net.subnet)));
+            }
+            let restart_options: Vec<(String, String)> = [
+                ("no", "不自动重启"),
+                ("always", "总是重启"),
+                ("unless-stopped", "除非手动停止"),
+                ("on-failure", "仅失败时重启"),
             ]
             .iter()
-            .map(|(key, label)| self.form_field(theme, key, label))
+            .map(|(v, hint)| (v.to_string(), hint.to_string()))
             .collect();
+            let platform_options: Vec<(String, String)> = [
+                ("linux/arm64", "本机架构"),
+                ("linux/amd64", "x86 兼容"),
+                ("linux/arm64/v8", "ARM v8"),
+            ]
+            .iter()
+            .map(|(v, hint)| (v.to_string(), hint.to_string()))
+            .collect();
+            let mut v: Vec<AnyElement> = vec![
+                self.form_field(theme, "user", "用户"),
+                self.form_field(theme, "workdir", "工作目录"),
+                self.enum_field(theme, "network", "网络", network_options, cx),
+                self.enum_field(theme, "restart", "重启策略", restart_options, cx),
+                self.form_field(theme, "entrypoint", "Entrypoint"),
+                self.enum_field(theme, "platform", "平台", platform_options, cx),
+                self.form_field(theme, "hostname", "主机名"),
+            ];
             for (key, label) in [
                 ("volumes", "挂载"),
                 ("ports", "端口"),
@@ -3588,6 +4063,16 @@ impl Root {
                 text("CLI 等价参数：--rm 停止后自动删除 · -d 后台运行 · -i 交互模式")
                     .text_size(px(arc::TEXT_XS))
                     .text_color(theme.text_placeholder),
+            )
+            .children(
+                (self.runtime.run_flags.contains("--rm")
+                    && !self.form_value("restart").trim().is_empty())
+                .then(|| {
+                    text("--rm 与 --restart 互斥：已忽略重启策略，关闭 --rm 后可设置")
+                        .text_size(px(arc::TEXT_XS))
+                        .text_color(theme.warning)
+                        .into_any_element()
+                }),
             )
             .child(
                 div()
@@ -4222,17 +4707,17 @@ impl Root {
             ("系统清理", "image-system-prune", vec!["system-prune"]),
         ];
         for (label, id, parts) in buttons {
-            actions = actions.child(
-                Button::new(id, label)
-                    .style(if id.contains("prune") {
-                        ButtonStyle::Danger
-                    } else {
-                        ButtonStyle::Outlined
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.run_action_template(&parts, cx);
-                    })),
-            );
+            let mut button = Button::new(id, label).style(if id.contains("prune") {
+                ButtonStyle::Danger
+            } else {
+                ButtonStyle::Outlined
+            });
+            if let Some(icon) = action_icon(label) {
+                button = button.icon(icon);
+            }
+            actions = actions.child(button.on_click(cx.listener(move |this, _, _, cx| {
+                this.run_action_template(&parts, cx);
+            })));
         }
         div()
             .flex()
@@ -4257,10 +4742,16 @@ impl Root {
             .gap(px(8.))
             .child(section_title(theme, "本地镜像", Some(images.len())));
         if images.is_empty() {
-            return body
-                .child(kit::empty_state(theme, "hard-drive", "暂无镜像"))
-                .child(self.empty_cta(theme, "拉取镜像", "image_cta_pull", cx))
-                .into_any_element();
+            let searching = !self.runtime.query.trim().is_empty();
+            body = body.child(kit::empty_state(
+                theme,
+                "hard-drive",
+                if searching { "没有匹配的镜像" } else { "暂无镜像" },
+            ));
+            if !searching {
+                body = body.child(self.empty_cta(theme, "拉取镜像", "image_cta_pull", cx));
+            }
+            return body.into_any_element();
         }
         let rows: Vec<AnyElement> = images
             .iter()
@@ -4277,6 +4768,7 @@ impl Root {
                 let is_selected = selected.as_deref() == Some(reference.as_str());
                 let target = reference.clone();
                 let delete_target = reference.clone();
+                let menu_name = reference.clone();
                 div()
                     .id(SharedString::from(format!("image-row-{reference}")))
                     .flex()
@@ -4350,6 +4842,15 @@ impl Root {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.select_image(target.clone(), cx);
                     }))
+                    .on_mouse_down(MouseButton::Right, {
+                        super::menu::on_right_click(
+                            move || super::menu::MenuTarget::RuntimeResource {
+                                kind: "image".to_string(),
+                                name: menu_name.clone(),
+                            },
+                            cx,
+                        )
+                    })
                     .into_any_element()
             })
             .collect();
@@ -4577,17 +5078,17 @@ impl Root {
         for (label, id, parts, danger) in buttons {
             let template: Vec<&'static str> = parts.to_vec();
             let is_danger = *danger;
-            row = row.child(
-                Button::new(*id, *label)
-                    .style(if is_danger {
-                        ButtonStyle::Danger
-                    } else {
-                        ButtonStyle::Outlined
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.run_action_template(&template, cx)
-                    })),
-            );
+            let mut button = Button::new(*id, *label).style(if is_danger {
+                ButtonStyle::Danger
+            } else {
+                ButtonStyle::Outlined
+            });
+            if let Some(icon) = action_icon(label) {
+                button = button.icon(icon);
+            }
+            row = row.child(button.on_click(cx.listener(move |this, _, _, cx| {
+                this.run_action_template(&template, cx)
+            })));
         }
         div()
             .flex()
@@ -4695,6 +5196,8 @@ impl Root {
             return div().into_any_element();
         }
         let following = self.runtime.log_follow;
+        let follow_label = if following { "停止跟随" } else { "跟随" };
+        let follow_icon = if following { "square" } else { "radio" };
         div()
             .flex()
             .items_center()
@@ -4702,7 +5205,8 @@ impl Root {
             .child(text("日志流").text_size(px(arc::TEXT_XS)).text_color(theme.text_muted))
             .child(div().flex_1())
             .child(
-                Button::new("log-follow", if following { "停止跟随" } else { "跟随" })
+                Button::new("log-follow", follow_label)
+                    .icon(follow_icon)
                     .style(if following {
                         ButtonStyle::Primary
                     } else {
@@ -4712,6 +5216,7 @@ impl Root {
             )
             .child(
                 Button::new("log-clear", "清空")
+                    .icon("x")
                     .style(ButtonStyle::Ghost)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.runtime.log_lines.clear();
@@ -4737,6 +5242,7 @@ impl Root {
                     .child(div().flex_1())
                     .child(
                         Button::new("exec-run", "执行")
+                            .icon("terminal")
                             .style(ButtonStyle::Outlined)
                             .on_click(cx.listener(|this, _, _, cx| this.exec_in_box(cx))),
                     ),
@@ -4773,18 +5279,9 @@ impl Root {
         )
     }
 
-    /// Demo records are opt-in (the empty state's "载入示例数据" button) and
-    /// are never written to the persisted history. A real build turns them off.
-    fn showing_build_demo(&self) -> bool {
-        self.runtime.build_demo
-    }
-
+    /// Only real, persisted builds are shown. There is no demo/fixture mode.
     fn visible_builds(&self) -> Vec<kbox::BuildRecord> {
-        if self.showing_build_demo() {
-            kbox::demo_builds()
-        } else {
-            self.runtime.build_history.records().to_vec()
-        }
+        self.runtime.build_history.records().to_vec()
     }
 
     /// The deep-linked / full-window build detail uses the same pane as the
@@ -4816,10 +5313,12 @@ impl Root {
     fn page_subtitle(&self, which: RuntimePage) -> String {
         let d = &self.runtime.data;
         match which {
-            RuntimePage::Overview => format!("{} 运行中 · {} 镜像", d.running_boxes(), d.images.len()),
-            RuntimePage::Boxes => format!("{} total", d.boxes.len()),
+            RuntimePage::Overview => {
+                format!("{} 运行中 · {} 个镜像", d.running_boxes(), d.images.len())
+            }
+            RuntimePage::Boxes => format!("{} 个容器", d.boxes.len()),
             RuntimePage::Images => format!(
-                "{} images · {}",
+                "{} 个镜像 · {}",
                 d.images.len(),
                 crate::runtime::human_bytes(
                     d.images
@@ -4828,25 +5327,19 @@ impl Root {
                         .sum()
                 )
             ),
-            RuntimePage::Network => format!("{} networks", d.networks.len()),
-            RuntimePage::Volume => format!("{} volumes", d.volumes.len()),
-            RuntimePage::Snapshots => format!("{} snapshots", d.snapshots.len()),
-            RuntimePage::Pool => format!("{} pools", d.pool.len()),
-            RuntimePage::Compose => format!("{} projects", d.compose.len()),
-            RuntimePage::Builds => {
-                if self.showing_build_demo() {
-                    format!("{} builds · 示例数据", kbox::DEMO_BUILD_COUNT)
-                } else {
-                    format!("{} builds", self.runtime.builds.len())
-                }
-            }
-            RuntimePage::Activity => format!("{} samples", self.runtime.samples.len()),
-            RuntimePage::Events => format!("{} events", self.runtime.events.len()),
+            RuntimePage::Network => format!("{} 个网络", d.networks.len()),
+            RuntimePage::Volume => format!("{} 个卷", d.volumes.len()),
+            RuntimePage::Snapshots => format!("{} 个快照", d.snapshots.len()),
+            RuntimePage::Pool => format!("{} 个预热池", d.pool.len()),
+            RuntimePage::Compose => format!("{} 个项目", d.compose.len()),
+            RuntimePage::Builds => format!("{} 次构建", self.runtime.builds.len()),
+            RuntimePage::Activity => format!("{} 个采样", self.runtime.samples.len()),
+            RuntimePage::Events => format!("{} 条事件", self.runtime.events.len()),
             RuntimePage::System => format!("{} {}", self.runtime.backend.label(), d.version),
             RuntimePage::Commands => {
                 let groups = Self::runtime_command_groups();
                 format!(
-                    "{} commands · kbox",
+                    "{} 条命令 · kbox",
                     groups.iter().map(|(_, c)| c.len()).sum::<usize>()
                 )
             }
@@ -4858,19 +5351,13 @@ impl Root {
     /// builds started from 镜像 went.
     fn builds_teaser_card(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let builds = self.visible_builds();
-        let demo = self.showing_build_demo();
         let mut body = card(theme).p(px(14.)).flex().flex_col().gap(px(8.)).child(
             div()
                 .flex()
                 .items_center()
                 .gap(px(8.))
                 .child(
-                    section_title(
-                        theme,
-                        if demo { "最近构建 · 示例" } else { "最近构建" },
-                        Some(builds.len()),
-                    )
-                    .flex_1(),
+                    section_title(theme, "最近构建", Some(builds.len())).flex_1(),
                 )
                 .child(
                     Button::new("images-builds-link", "查看全部")
@@ -4938,11 +5425,10 @@ impl Root {
 
     /// OrbStack-style build history: a scrollable list on the left and the
     /// selected build's steps on the right, in one fixed-height two-pane view.
-    /// kbox has no build-history query, so real records are builds started from
-    /// the app; until then a labelled demo set makes the UX reviewable.
+    /// kbox has no build-history query, so the list is exactly the builds
+    /// started from this app and persisted by `BuildHistory`.
     fn builds_page(&mut self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let builds = self.visible_builds();
-        let demo = self.showing_build_demo();
         // Open on the newest build so the detail pane is never blank.
         // `then_some` evaluates eagerly, so `len() - 1` panicked on an empty
         // history in debug builds. `checked_sub` is lazy-safe and returns None.
@@ -4963,23 +5449,11 @@ impl Root {
             })
             .collect();
 
-        let mut header = div()
+        let header = div()
             .flex()
             .items_center()
             .gap(px(8.))
             .child(section_title(theme, "构建历史", Some(visible.len())).flex_1());
-        if demo {
-            header = header.child(kit::pill("示例", theme.warning)).child(
-                Button::new("build-demo-clear", "清除")
-                    .style(ButtonStyle::Ghost)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.runtime.build_demo = false;
-                        this.runtime.selected_build = None;
-                        this.runtime.build_detail_tab = BuildDetailTab::AllSteps;
-                        cx.notify();
-                    })),
-            );
-        }
 
         let list = card(theme)
             .w(px(300.))
@@ -5026,15 +5500,6 @@ impl Root {
                                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(
                                     "kbox build -t my-app:latest .".to_string(),
                                 ));
-                            })),
-                    )
-                    .child(
-                        Button::new("build-demo-load", "载入示例数据")
-                            .style(ButtonStyle::Outlined)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.runtime.build_demo = true;
-                                this.runtime.selected_build = None;
-                                cx.notify();
                             })),
                     );
             }
@@ -5609,7 +6074,6 @@ impl Root {
             self.runtime.notice = Some(format!("构建历史写入失败：{e:#}"));
         }
         self.runtime.builds = self.runtime.build_history.records().to_vec();
-        self.runtime.build_demo = false;
         // Keep the newest build selected so the detail pane is never blank.
         self.runtime.selected_build = self.runtime.builds.len().checked_sub(1);
     }
@@ -5860,5 +6324,212 @@ impl Root {
             body = body.children(rows);
         }
         body.into_any_element()
+    }
+}
+
+
+#[cfg(test)]
+mod runtime_feature_tests {
+    use super::*;
+    use serde_json::Value;
+    use std::collections::{HashMap, HashSet};
+
+    /// The same manifest drives gen-features.py, these tests and
+    /// check-coverage.py. A new action in the UI is picked up automatically.
+    const FEATURES: &str = include_str!("../../scripts/e2e/runtime-features.json");
+
+    fn manifest() -> Vec<Value> {
+        serde_json::from_str::<Value>(FEATURES)
+            .expect("runtime-features.json parses")["features"]
+            .as_array()
+            .expect("features array")
+            .clone()
+    }
+
+    fn form(entries: &[(&'static str, &str)]) -> HashMap<&'static str, String> {
+        entries
+            .iter()
+            .map(|(key, value)| (*key, (*value).to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn feature_run_form_all_fields() {
+        let f = form(&[
+            ("image", "alpine:latest"),
+            ("name", "web"),
+            ("command", "echo hello"),
+            ("memory", "512"),
+            ("cpus", "1.5"),
+            ("user", "root"),
+            ("workdir", "/app"),
+            ("network", "bridge"),
+            ("entrypoint", "/bin/sh"),
+            ("platform", "linux/arm64"),
+            ("hostname", "web"),
+            ("volumes", "/data:/data,/logs:/logs"),
+            ("ports", "8080:80,443:443"),
+            ("env", "A=1,B=2"),
+            ("labels", "app=web,tier=dev"),
+        ]);
+        let flags: HashSet<&'static str> = ["-d", "-i"].iter().copied().collect();
+        let argv = Root::compose_run_argv(&f, &flags, "g", "");
+        assert_eq!(argv[0], "run");
+        for needle in [
+            "-d", "-i", "--name", "web", "--memory", "512g", "--cpus", "1.5", "-u",
+            "root", "-w", "/app", "--network", "bridge", "--entrypoint", "/bin/sh",
+            "--platform", "linux/arm64", "--hostname", "web", "-v", "/data:/data",
+            "-p", "8080:80", "-e", "A=1", "--label", "app=web", "alpine:latest",
+            "--", "echo", "hello",
+        ] {
+            assert!(argv.contains(&needle.to_string()), "missing {needle} in {argv:?}");
+        }
+        let all = manifest();
+        let fields: Vec<&str> = all
+            .iter()
+            .filter(|f| f["category"] == "run_field")
+            .filter_map(|f| f["label"].as_str())
+            .collect();
+        assert_eq!(fields.len(), 16, "run-field manifest changed");
+    }
+
+    #[test]
+    fn feature_run_form_flags_units_and_exclusions() {
+        let f = form(&[("image", "alpine"), ("memory", "256"), ("restart", "always")]);
+        let rm: HashSet<&'static str> = ["--rm"].iter().copied().collect();
+        let argv = Root::compose_run_argv(&f, &rm, "m", "");
+        assert!(argv.contains(&"--rm".to_string()));
+        assert!(argv.contains(&"256m".to_string()));
+        assert!(!argv.contains(&"--restart".to_string()), "--rm excludes --restart");
+        let no_rm: HashSet<&'static str> = HashSet::new();
+        let argv = Root::compose_run_argv(&f, &no_rm, "g", "");
+        assert!(argv.contains(&"always".to_string()));
+        assert!(argv.contains(&"256g".to_string()));
+    }
+
+    #[test]
+    fn feature_run_form_default_image_and_registry() {
+        let empty: HashMap<&'static str, String> = HashMap::new();
+        let flags: HashSet<&'static str> = HashSet::new();
+        let argv = Root::compose_run_argv(&empty, &flags, "g", "mirror.example/");
+        assert_eq!(
+            argv.last().map(String::as_str),
+            Some("mirror.example/alpine:latest")
+        );
+        assert!(!argv.iter().any(|a| a.starts_with("--")), "no optional flags");
+    }
+
+    #[test]
+    fn feature_action_templates_all() {
+        let actions: Vec<Value> = manifest()
+            .into_iter()
+            .filter(|f| f["category"] == "action")
+            .collect();
+        assert!(actions.len() >= 25, "action manifest shrank: {}", actions.len());
+        for action in actions {
+            let id = action["id"].as_str().unwrap();
+            let parts: Vec<&str> = action["template"]
+                .as_array()
+                .expect("template")
+                .iter()
+                .map(|v| v.as_str().unwrap())
+                .collect();
+            let mut f: HashMap<&'static str, String> = HashMap::new();
+            for part in &parts {
+                if let Some(key) = part.strip_prefix('@') {
+                    // Leak is fine in a test: keys are &'static str in the UI too.
+                    let key: &'static str = Box::leak(key.to_string().into_boxed_str());
+                    f.insert(key, "sample".to_string());
+                }
+            }
+            let argv = Root::expand_action_argv(&parts, &f, Some("box-1"), "")
+                .unwrap_or_else(|| panic!("{id} did not expand"));
+            assert_eq!(argv[0], parts[0], "{id} root verb");
+            assert!(
+                kbox::validate_action_argv(&argv).is_ok(),
+                "{id} produced an invalid argv: {argv:?}"
+            );
+            assert!(action_icon(action["label"].as_str().unwrap()).is_some(), "{id} has no icon");
+        }
+    }
+
+    #[test]
+    fn feature_action_template_empty_field_aborts() {
+        let parts = ["pull", "@pull_image"];
+        let empty: HashMap<&'static str, String> = HashMap::new();
+        assert!(Root::expand_action_argv(&parts, &empty, None, "").is_none());
+        let filled = form(&[("pull_image", " alpine:latest ")]);
+        let argv = Root::expand_action_argv(&parts, &filled, None, "reg/").unwrap();
+        assert_eq!(argv, vec!["pull", "reg/alpine:latest"]);
+        assert_eq!(
+            Root::expand_action_argv(&["inspect", "@!box"], &empty, Some("web"), "").unwrap(),
+            vec!["inspect", "web"]
+        );
+        assert!(Root::expand_action_argv(&["inspect", "@!box"], &empty, None, "").is_none());
+    }
+
+    #[test]
+    fn feature_action_validation_allowlist() {
+        let all = manifest();
+        let verbs: Vec<&str> = all
+            .iter()
+            .filter(|f| f["category"] == "verb")
+            .filter_map(|f| f["label"].as_str())
+            .collect();
+        assert_eq!(verbs.len(), 52, "ALLOWED_ROOTS changed");
+        for verb in verbs {
+            let argv = vec![verb.to_string(), "target".to_string()];
+            assert!(kbox::validate_action_argv(&argv).is_ok(), "{verb} rejected");
+        }
+    }
+
+    #[test]
+    fn feature_action_validation_rejects_unsafe() {
+        let empty: Vec<String> = Vec::new();
+        assert!(kbox::validate_action_argv(&empty).is_err());
+        assert!(kbox::validate_action_argv(&["sudo".into(), "rm".into()]).is_err());
+        for bad in ["a;rm", "a|b", "a&b", "a`b", "a$b", "a\nb"] {
+            assert!(kbox::validate_action_argv(&["rm".into(), bad.into()]).is_err(), "{bad}");
+        }
+        assert!(kbox::validate_action_argv(&["ps".into(), "-a".into()]).is_ok());
+    }
+
+    #[test]
+    fn feature_action_needs_confirm() {
+        for dangerous in [
+            vec!["rm", "web"], vec!["kill", "web"], vec!["rmi", "img"],
+            vec!["prune"], vec!["system-prune"], vec!["image-prune"],
+            vec!["update", "3.4.3"], vec!["network", "rm", "net"],
+            vec!["volume", "rm", "vol"], vec!["snapshot", "restore", "--name", "s"],
+            vec!["compose", "down"], vec!["pool", "stop"],
+        ] {
+            let argv: Vec<String> = dangerous.iter().map(|s| s.to_string()).collect();
+            assert!(kbox::needs_confirm(&argv), "{argv:?} must ask first");
+        }
+        for safe in [
+            vec!["ps", "-a"], vec!["images"], vec!["logs", "web"],
+            vec!["network", "ls"], vec!["volume", "create", "v"],
+        ] {
+            let argv: Vec<String> = safe.iter().map(|s| s.to_string()).collect();
+            assert!(!kbox::needs_confirm(&argv), "{argv:?} should not ask");
+        }
+    }
+
+    #[test]
+    fn feature_command_search_filter() {
+        let all = Root::filter_command_groups("");
+        assert_eq!(all.len(), 3);
+        assert_eq!(all.iter().map(|(_, c)| c.len()).sum::<usize>(), 14);
+        let hits = Root::filter_command_groups("build");
+        assert_eq!(hits.iter().map(|(_, c)| c.len()).sum::<usize>(), 1);
+        assert!(hits[0].1[0].0.contains("kbox build"));
+        assert!(Root::filter_command_groups("zzz-no-such").is_empty());
+        assert_eq!(
+            Root::filter_command_groups("KSTUDIO")
+                .iter()
+                .map(|(_, c)| c.len())
+                .sum::<usize>(),
+            3
+        );
     }
 }

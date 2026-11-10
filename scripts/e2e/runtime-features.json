@@ -1,0 +1,1466 @@
+{
+ "generated_by": "scripts/e2e/gen-features.py",
+ "counts": {
+  "pages": 13,
+  "dialogs": 10,
+  "actions": 27,
+  "run_fields": 16,
+  "tabs": 5,
+  "toolbar": 5,
+  "verbs": 52
+ },
+ "features": [
+  {
+   "id": "page.overview",
+   "category": "page",
+   "label": "Overview",
+   "source": "RuntimePage::Overview",
+   "evidence": {
+    "type": "shot",
+    "tag": "10-overview"
+   }
+  },
+  {
+   "id": "page.boxes",
+   "category": "page",
+   "label": "Boxes",
+   "source": "RuntimePage::Boxes",
+   "evidence": {
+    "type": "shot",
+    "tag": "11-boxes"
+   }
+  },
+  {
+   "id": "page.compose",
+   "category": "page",
+   "label": "Compose",
+   "source": "RuntimePage::Compose",
+   "evidence": {
+    "type": "shot",
+    "tag": "32-page-compose"
+   }
+  },
+  {
+   "id": "page.pool",
+   "category": "page",
+   "label": "Pool",
+   "source": "RuntimePage::Pool",
+   "evidence": {
+    "type": "shot",
+    "tag": "33-page-pool"
+   }
+  },
+  {
+   "id": "page.images",
+   "category": "page",
+   "label": "Images",
+   "source": "RuntimePage::Images",
+   "evidence": {
+    "type": "shot",
+    "tag": "12-images"
+   }
+  },
+  {
+   "id": "page.snapshots",
+   "category": "page",
+   "label": "Snapshots",
+   "source": "RuntimePage::Snapshots",
+   "evidence": {
+    "type": "shot",
+    "tag": "34-page-snapshots"
+   }
+  },
+  {
+   "id": "page.network",
+   "category": "page",
+   "label": "Network",
+   "source": "RuntimePage::Network",
+   "evidence": {
+    "type": "shot",
+    "tag": "14-network"
+   }
+  },
+  {
+   "id": "page.volume",
+   "category": "page",
+   "label": "Volume",
+   "source": "RuntimePage::Volume",
+   "evidence": {
+    "type": "shot",
+    "tag": "13-volume"
+   }
+  },
+  {
+   "id": "page.builds",
+   "category": "page",
+   "label": "Builds",
+   "source": "RuntimePage::Builds",
+   "evidence": {
+    "type": "shot",
+    "tag": "15-builds"
+   }
+  },
+  {
+   "id": "page.activity",
+   "category": "page",
+   "label": "Activity",
+   "source": "RuntimePage::Activity",
+   "evidence": {
+    "type": "shot",
+    "tag": "16-activity"
+   }
+  },
+  {
+   "id": "page.events",
+   "category": "page",
+   "label": "Events",
+   "source": "RuntimePage::Events",
+   "evidence": {
+    "type": "shot",
+    "tag": "17-events"
+   }
+  },
+  {
+   "id": "page.system",
+   "category": "page",
+   "label": "System",
+   "source": "RuntimePage::System",
+   "evidence": {
+    "type": "shot",
+    "tag": "18-system"
+   }
+  },
+  {
+   "id": "page.commands",
+   "category": "page",
+   "label": "Commands",
+   "source": "RuntimePage::Commands",
+   "evidence": {
+    "type": "shot",
+    "tag": "19-commands"
+   }
+  },
+  {
+   "id": "dialog.none",
+   "category": "dialog",
+   "label": "None",
+   "source": "RuntimeDialog::None",
+   "evidence": {
+    "type": "contract"
+   }
+  },
+  {
+   "id": "dialog.run",
+   "category": "dialog",
+   "label": "Run",
+   "source": "RuntimeDialog::Run",
+   "evidence": {
+    "type": "shot",
+    "tag": "27-run"
+   }
+  },
+  {
+   "id": "dialog.imageactions",
+   "category": "dialog",
+   "label": "ImageActions",
+   "source": "RuntimeDialog::ImageActions",
+   "evidence": {
+    "type": "shot",
+    "tag": "40-dialog-images"
+   }
+  },
+  {
+   "id": "dialog.networkactions",
+   "category": "dialog",
+   "label": "NetworkActions",
+   "source": "RuntimeDialog::NetworkActions",
+   "evidence": {
+    "type": "shot",
+    "tag": "41-dialog-network"
+   }
+  },
+  {
+   "id": "dialog.volumeactions",
+   "category": "dialog",
+   "label": "VolumeActions",
+   "source": "RuntimeDialog::VolumeActions",
+   "evidence": {
+    "type": "shot",
+    "tag": "42-dialog-volume"
+   }
+  },
+  {
+   "id": "dialog.snapshotactions",
+   "category": "dialog",
+   "label": "SnapshotActions",
+   "source": "RuntimeDialog::SnapshotActions",
+   "evidence": {
+    "type": "shot",
+    "tag": "43-dialog-snapshots"
+   }
+  },
+  {
+   "id": "dialog.poolactions",
+   "category": "dialog",
+   "label": "PoolActions",
+   "source": "RuntimeDialog::PoolActions",
+   "evidence": {
+    "type": "shot",
+    "tag": "44-dialog-pool"
+   }
+  },
+  {
+   "id": "dialog.composeactions",
+   "category": "dialog",
+   "label": "ComposeActions",
+   "source": "RuntimeDialog::ComposeActions",
+   "evidence": {
+    "type": "shot",
+    "tag": "45-dialog-compose"
+   }
+  },
+  {
+   "id": "dialog.settings",
+   "category": "dialog",
+   "label": "Settings",
+   "source": "RuntimeDialog::Settings",
+   "evidence": {
+    "type": "shot",
+    "tag": "46-dialog-settings"
+   }
+  },
+  {
+   "id": "dialog.confirm",
+   "category": "dialog",
+   "label": "Confirm",
+   "source": "RuntimeDialog::Confirm",
+   "evidence": {
+    "type": "contract"
+   }
+  },
+  {
+   "id": "action.net-create",
+   "category": "action",
+   "label": "创建网络",
+   "template": [
+    "network",
+    "create",
+    "--subnet",
+    "@net_subnet",
+    "--driver",
+    "@net_driver",
+    "--isolation",
+    "@net_isolation",
+    "@net_name"
+   ],
+   "danger": false,
+   "source": "action_buttons(net-create)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.net-rm",
+   "category": "action",
+   "label": "删除网络",
+   "template": [
+    "network",
+    "rm",
+    "@net_name"
+   ],
+   "danger": true,
+   "source": "action_buttons(net-rm)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.net-connect",
+   "category": "action",
+   "label": "连接",
+   "template": [
+    "network",
+    "connect",
+    "@net_name",
+    "@connect_box"
+   ],
+   "danger": false,
+   "source": "action_buttons(net-connect)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.net-disconnect",
+   "category": "action",
+   "label": "断开",
+   "template": [
+    "network",
+    "disconnect",
+    "@net_name",
+    "@connect_box"
+   ],
+   "danger": false,
+   "source": "action_buttons(net-disconnect)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.vol-create",
+   "category": "action",
+   "label": "创建卷",
+   "template": [
+    "volume",
+    "create",
+    "@vol_name"
+   ],
+   "danger": false,
+   "source": "action_buttons(vol-create)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.vol-rm",
+   "category": "action",
+   "label": "删除卷",
+   "template": [
+    "volume",
+    "rm",
+    "@vol_name"
+   ],
+   "danger": true,
+   "source": "action_buttons(vol-rm)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.snap-create",
+   "category": "action",
+   "label": "创建",
+   "template": [
+    "snapshot",
+    "create",
+    "--name",
+    "@snap_name",
+    "@snap_box"
+   ],
+   "danger": false,
+   "source": "action_buttons(snap-create)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.snap-restore",
+   "category": "action",
+   "label": "恢复",
+   "template": [
+    "snapshot",
+    "restore",
+    "--name",
+    "@snap_box",
+    "@snap_name"
+   ],
+   "danger": true,
+   "source": "action_buttons(snap-restore)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.snap-rm",
+   "category": "action",
+   "label": "删除",
+   "template": [
+    "snapshot",
+    "rm",
+    "@snap_name"
+   ],
+   "danger": true,
+   "source": "action_buttons(snap-rm)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.snap-prune",
+   "category": "action",
+   "label": "清理",
+   "template": [
+    "snapshot",
+    "prune"
+   ],
+   "danger": true,
+   "source": "action_buttons(snap-prune)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.pool-start",
+   "category": "action",
+   "label": "启动",
+   "template": [
+    "pool",
+    "start",
+    "--image",
+    "@pool_image",
+    "--size",
+    "@pool_size",
+    "--max",
+    "@pool_max",
+    "--ttl",
+    "@pool_ttl"
+   ],
+   "danger": false,
+   "source": "action_buttons(pool-start)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.pool-stop",
+   "category": "action",
+   "label": "停止",
+   "template": [
+    "pool",
+    "stop"
+   ],
+   "danger": true,
+   "source": "action_buttons(pool-stop)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.pool-status",
+   "category": "action",
+   "label": "校验配置",
+   "template": [
+    "pool",
+    "status",
+    "--json"
+   ],
+   "danger": false,
+   "source": "action_buttons(pool-status)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.compose-config",
+   "category": "action",
+   "label": "校验配置",
+   "template": [
+    "compose",
+    "config"
+   ],
+   "danger": false,
+   "source": "action_buttons(compose-config)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.compose-up",
+   "category": "action",
+   "label": "启动全部",
+   "template": [
+    "compose",
+    "up",
+    "-d"
+   ],
+   "danger": false,
+   "source": "action_buttons(compose-up)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.compose-down",
+   "category": "action",
+   "label": "停止全部",
+   "template": [
+    "compose",
+    "down"
+   ],
+   "danger": true,
+   "source": "action_buttons(compose-down)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.box-port-forward",
+   "category": "action",
+   "label": "端口转发",
+   "template": [
+    "port-forward",
+    "--host-port",
+    "@host_port",
+    "--guest-port",
+    "@guest_port",
+    "@!box"
+   ],
+   "danger": false,
+   "source": "action_buttons(box-port-forward)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.box-update-limits",
+   "category": "action",
+   "label": "更新资源",
+   "template": [
+    "container-update",
+    "--memory",
+    "@limit_memory",
+    "--cpus",
+    "@limit_cpus",
+    "@!box"
+   ],
+   "danger": false,
+   "source": "action_buttons(box-update-limits)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-pull",
+   "category": "action",
+   "label": "拉取",
+   "template": [
+    "pull",
+    "@pull_image"
+   ],
+   "danger": false,
+   "source": "image_actions_card(image-pull)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-push",
+   "category": "action",
+   "label": "推送",
+   "template": [
+    "push",
+    "@pull_image"
+   ],
+   "danger": false,
+   "source": "image_actions_card(image-push)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-build",
+   "category": "action",
+   "label": "构建",
+   "template": [
+    "build",
+    "-t",
+    "@build_tag",
+    "@build_path"
+   ],
+   "danger": false,
+   "source": "image_actions_card(image-build)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-prune",
+   "category": "action",
+   "label": "清理未使用",
+   "template": [
+    "image-prune"
+   ],
+   "danger": true,
+   "source": "image_actions_card(image-prune)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-login",
+   "category": "action",
+   "label": "登录",
+   "template": [
+    "login",
+    "@registry"
+   ],
+   "danger": false,
+   "source": "image_actions_card(image-login)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-logout",
+   "category": "action",
+   "label": "登出",
+   "template": [
+    "logout",
+    "@registry"
+   ],
+   "danger": false,
+   "source": "image_actions_card(image-logout)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-tag",
+   "category": "action",
+   "label": "打标签",
+   "template": [
+    "tag",
+    "@pull_image",
+    "@image_tag"
+   ],
+   "danger": false,
+   "source": "image_actions_card(image-tag)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-prune-all",
+   "category": "action",
+   "label": "清理全部未使用",
+   "template": [
+    "prune"
+   ],
+   "danger": true,
+   "source": "image_actions_card(image-prune-all)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-system-prune",
+   "category": "action",
+   "label": "系统清理",
+   "template": [
+    "system-prune"
+   ],
+   "danger": true,
+   "source": "image_actions_card(image-system-prune)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "run_field.image",
+   "category": "run_field",
+   "label": "image",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.name",
+   "category": "run_field",
+   "label": "name",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.command",
+   "category": "run_field",
+   "label": "command",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.memory",
+   "category": "run_field",
+   "label": "memory",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.cpus",
+   "category": "run_field",
+   "label": "cpus",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.user",
+   "category": "run_field",
+   "label": "user",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.workdir",
+   "category": "run_field",
+   "label": "workdir",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.network",
+   "category": "run_field",
+   "label": "network",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.restart",
+   "category": "run_field",
+   "label": "restart",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.entrypoint",
+   "category": "run_field",
+   "label": "entrypoint",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.platform",
+   "category": "run_field",
+   "label": "platform",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.hostname",
+   "category": "run_field",
+   "label": "hostname",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.volumes",
+   "category": "run_field",
+   "label": "volumes",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.ports",
+   "category": "run_field",
+   "label": "ports",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.env",
+   "category": "run_field",
+   "label": "env",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "run_field.labels",
+   "category": "run_field",
+   "label": "labels",
+   "source": "FORM_FIELDS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_run_form_all_fields"
+   }
+  },
+  {
+   "id": "tab.overview",
+   "category": "tab",
+   "label": "Overview",
+   "source": "DetailTab::Overview",
+   "evidence": {
+    "type": "shot",
+    "tag": "21-tabs"
+   }
+  },
+  {
+   "id": "tab.logs",
+   "category": "tab",
+   "label": "Logs",
+   "source": "DetailTab::Logs",
+   "evidence": {
+    "type": "shot",
+    "tag": "21-tabs"
+   }
+  },
+  {
+   "id": "tab.stats",
+   "category": "tab",
+   "label": "Stats",
+   "source": "DetailTab::Stats",
+   "evidence": {
+    "type": "shot",
+    "tag": "21-tabs"
+   }
+  },
+  {
+   "id": "tab.terminal",
+   "category": "tab",
+   "label": "Terminal",
+   "source": "DetailTab::Terminal",
+   "evidence": {
+    "type": "shot",
+    "tag": "21-tabs"
+   }
+  },
+  {
+   "id": "tab.files",
+   "category": "tab",
+   "label": "Files",
+   "source": "DetailTab::Files",
+   "evidence": {
+    "type": "shot",
+    "tag": "21-tabs"
+   }
+  },
+  {
+   "id": "toolbar.search",
+   "category": "toolbar",
+   "label": "search",
+   "source": "render_runtime_page toolbar",
+   "evidence": {
+    "type": "shot",
+    "tag": "19-commands"
+   }
+  },
+  {
+   "id": "toolbar.sort",
+   "category": "toolbar",
+   "label": "sort",
+   "source": "render_runtime_page toolbar",
+   "evidence": {
+    "type": "shot",
+    "tag": "19-commands"
+   }
+  },
+  {
+   "id": "toolbar.refresh",
+   "category": "toolbar",
+   "label": "refresh",
+   "source": "render_runtime_page toolbar",
+   "evidence": {
+    "type": "shot",
+    "tag": "19-commands"
+   }
+  },
+  {
+   "id": "toolbar.primary_action",
+   "category": "toolbar",
+   "label": "primary_action",
+   "source": "render_runtime_page toolbar",
+   "evidence": {
+    "type": "shot",
+    "tag": "19-commands"
+   }
+  },
+  {
+   "id": "toolbar.command_preview",
+   "category": "toolbar",
+   "label": "command_preview",
+   "source": "render_runtime_page toolbar",
+   "evidence": {
+    "type": "shot",
+    "tag": "19-commands"
+   }
+  },
+  {
+   "id": "verb.ps",
+   "category": "verb",
+   "label": "ps",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.version",
+   "category": "verb",
+   "label": "version",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.info",
+   "category": "verb",
+   "label": "info",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.stats",
+   "category": "verb",
+   "label": "stats",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.df",
+   "category": "verb",
+   "label": "df",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.images",
+   "category": "verb",
+   "label": "images",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.inspect",
+   "category": "verb",
+   "label": "inspect",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.logs",
+   "category": "verb",
+   "label": "logs",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.top",
+   "category": "verb",
+   "label": "top",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.port",
+   "category": "verb",
+   "label": "port",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.diff",
+   "category": "verb",
+   "label": "diff",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.history",
+   "category": "verb",
+   "label": "history",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.image-inspect",
+   "category": "verb",
+   "label": "image-inspect",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.start",
+   "category": "verb",
+   "label": "start",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.stop",
+   "category": "verb",
+   "label": "stop",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.restart",
+   "category": "verb",
+   "label": "restart",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.pause",
+   "category": "verb",
+   "label": "pause",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.unpause",
+   "category": "verb",
+   "label": "unpause",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.rm",
+   "category": "verb",
+   "label": "rm",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.kill",
+   "category": "verb",
+   "label": "kill",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.rename",
+   "category": "verb",
+   "label": "rename",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.pull",
+   "category": "verb",
+   "label": "pull",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.push",
+   "category": "verb",
+   "label": "push",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.rmi",
+   "category": "verb",
+   "label": "rmi",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.tag",
+   "category": "verb",
+   "label": "tag",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.image-prune",
+   "category": "verb",
+   "label": "image-prune",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.prune",
+   "category": "verb",
+   "label": "prune",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.system-prune",
+   "category": "verb",
+   "label": "system-prune",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.build",
+   "category": "verb",
+   "label": "build",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.save",
+   "category": "verb",
+   "label": "save",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.load",
+   "category": "verb",
+   "label": "load",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.import",
+   "category": "verb",
+   "label": "import",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.login",
+   "category": "verb",
+   "label": "login",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.logout",
+   "category": "verb",
+   "label": "logout",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.commit",
+   "category": "verb",
+   "label": "commit",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.export",
+   "category": "verb",
+   "label": "export",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.network",
+   "category": "verb",
+   "label": "network",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.volume",
+   "category": "verb",
+   "label": "volume",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.snapshot",
+   "category": "verb",
+   "label": "snapshot",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.compose",
+   "category": "verb",
+   "label": "compose",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.pool",
+   "category": "verb",
+   "label": "pool",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.update",
+   "category": "verb",
+   "label": "update",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.monitor",
+   "category": "verb",
+   "label": "monitor",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.run",
+   "category": "verb",
+   "label": "run",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.create",
+   "category": "verb",
+   "label": "create",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.exec",
+   "category": "verb",
+   "label": "exec",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.shell",
+   "category": "verb",
+   "label": "shell",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.attach",
+   "category": "verb",
+   "label": "attach",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.cp",
+   "category": "verb",
+   "label": "cp",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.wait",
+   "category": "verb",
+   "label": "wait",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.port-forward",
+   "category": "verb",
+   "label": "port-forward",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  },
+  {
+   "id": "verb.container-update",
+   "category": "verb",
+   "label": "container-update",
+   "source": "ALLOWED_ROOTS",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_validation_allowlist"
+   }
+  }
+ ]
+}

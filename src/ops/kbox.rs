@@ -380,7 +380,7 @@ async fn run(argv: &[&str], timeout: Duration) -> Result<String, String> {
 
 /// Runs a command, recording its own failure without affecting other fields.
 async fn read(label: &str, argv: &[&str], errors: &mut Vec<(String, String)>) -> Option<String> {
-    match run(argv, Duration::from_secs(10)).await {
+    match run(argv, Duration::from_secs(5)).await {
         Ok(text) => Some(text),
         Err(error) => {
             errors.push((label.to_string(), error));
@@ -693,20 +693,27 @@ pub fn parse_event(line: &str) -> Option<RuntimeEvent> {
 
 /// Fast state: boxes, warm pool and stats. Three processes per tick.
 pub async fn collect_core() -> RuntimePatch {
+    // All reads run concurrently: a single stalled kbox command must not
+    // stall the whole page (the old serial loop could take 3 x 10s).
+    let timeout = Duration::from_secs(5);
+    let (boxes_result, pool_result, stats_result) = tokio::join!(
+        run(&["ps", "-a", "--format", "json"], timeout),
+        run(&["pool", "status", "--json"], timeout),
+        run(&["stats"], timeout),
+    );
     let mut errors = Vec::new();
-    let boxes = read("boxes", &["ps", "-a", "--format", "json"], &mut errors)
-        .await
-        .map(|t| parse_boxes(&t))
-        .unwrap_or_default();
-    let pool = read("pool", &["pool", "status", "--json"], &mut errors)
-        .await
-        .map(|t| parse_pool(&t))
-        .unwrap_or_default();
-    let stats = read("stats", &["stats"], &mut errors)
-        .await
-        .unwrap_or_default()
-        .trim()
-        .to_string();
+    let mut take = |label: &str, result: Result<String, String>| -> String {
+        match result {
+            Ok(text) => text,
+            Err(error) => {
+                errors.push((label.to_string(), error));
+                String::new()
+            }
+        }
+    };
+    let boxes = parse_boxes(&take("boxes", boxes_result));
+    let pool = parse_pool(&take("pool", pool_result));
+    let stats = take("stats", stats_result).trim().to_string();
     RuntimePatch::Core {
         boxes,
         pool,
@@ -716,99 +723,86 @@ pub async fn collect_core() -> RuntimePatch {
     }
 }
 
-/// Slow inventory: versions, info, images, snapshots, networks, volumes,
-/// compose projects and disk usage. Each command fails independently.
 pub async fn collect_full() -> RuntimePatch {
+    // Slow inventory, but all commands start together: one failure costs one
+    // timeout, not eight. Failures are collected per command so a broken
+    // engine record degrades gracefully instead of blanking the page.
+    let timeout = Duration::from_secs(5);
+    let (version_r, info_r, images_r, snapshots_r, networks_r, volumes_r, compose_r, df_r) =
+        tokio::join!(
+            run(&["version"], timeout),
+            run(&["info"], timeout),
+            run(&["images"], timeout),
+            run(&["snapshot", "ls", "--json"], timeout),
+            run(&["network", "ls"], timeout),
+            run(&["volume", "ls"], timeout),
+            run(&["compose", "ls"], timeout),
+            run(&["df"], timeout),
+        );
     let mut errors = Vec::new();
-    let version = read("version", &["version"], &mut errors)
-        .await
-        .unwrap_or_default()
+    let mut take = |label: &str, result: Result<String, String>| -> String {
+        match result {
+            Ok(text) => text,
+            Err(error) => {
+                errors.push((label.to_string(), error));
+                String::new()
+            }
+        }
+    };
+    let version = take("version", version_r)
         .trim()
         .trim_start_matches("kbox version ")
         .to_string();
-    let info = read("info", &["info"], &mut errors)
-        .await
-        .map(|t| parse_info(&t))
-        .unwrap_or_default();
-
-    let images = read("images", &["images"], &mut errors)
-        .await
-        .map(|t| {
-            table_rows(&t)
-                .iter()
-                .map(|r| ImageRecord {
-                    repository: cell(r, 0),
-                    tag: cell(r, 1),
-                    digest: cell(r, 2),
-                    size: cell(r, 3),
-                    pulled: cell(r, 4),
-                })
-                .collect()
+    let info = parse_info(&take("info", info_r));
+    let images = table_rows(&take("images", images_r))
+        .iter()
+        .map(|r| ImageRecord {
+            repository: cell(r, 0),
+            tag: cell(r, 1),
+            digest: cell(r, 2),
+            size: cell(r, 3),
+            pulled: cell(r, 4),
         })
-        .unwrap_or_default();
-    let snapshots = read("snapshots", &["snapshot", "ls", "--json"], &mut errors)
-        .await
-        .map(|t| parse_snapshots(&t))
-        .unwrap_or_default();
-    let networks = read("networks", &["network", "ls"], &mut errors)
-        .await
-        .map(|t| {
-            table_rows(&t)
-                .iter()
-                .map(|r| NetworkRecord {
-                    name: cell(r, 0),
-                    driver: cell(r, 1),
-                    subnet: cell(r, 2),
-                    gateway: cell(r, 3),
-                    isolation: cell(r, 4),
-                    endpoints: cell(r, 5),
-                })
-                .collect()
+        .collect();
+    let snapshots = parse_snapshots(&take("snapshots", snapshots_r));
+    let networks = table_rows(&take("networks", networks_r))
+        .iter()
+        .map(|r| NetworkRecord {
+            name: cell(r, 0),
+            driver: cell(r, 1),
+            subnet: cell(r, 2),
+            gateway: cell(r, 3),
+            isolation: cell(r, 4),
+            endpoints: cell(r, 5),
         })
-        .unwrap_or_default();
-    let volumes = read("volumes", &["volume", "ls"], &mut errors)
-        .await
-        .map(|t| {
-            table_rows(&t)
-                .iter()
-                .map(|r| VolumeRecord {
-                    driver: cell(r, 0),
-                    name: cell(r, 1),
-                    mount_point: cell(r, 2),
-                    in_use_by: cell(r, 3),
-                })
-                .collect()
+        .collect();
+    let volumes = table_rows(&take("volumes", volumes_r))
+        .iter()
+        .map(|r| VolumeRecord {
+            driver: cell(r, 0),
+            name: cell(r, 1),
+            mount_point: cell(r, 2),
+            in_use_by: cell(r, 3),
         })
-        .unwrap_or_default();
-    let compose = read("compose", &["compose", "ls"], &mut errors)
-        .await
-        .map(|t| {
-            table_rows(&t)
-                .iter()
-                .map(|r| ComposeRecord {
-                    name: cell(r, 0),
-                    status: cell(r, 1),
-                    services: cell(r, 2),
-                })
-                .collect()
+        .collect();
+    let compose = table_rows(&take("compose", compose_r))
+        .iter()
+        .map(|r| ComposeRecord {
+            name: cell(r, 0),
+            status: cell(r, 1),
+            services: cell(r, 2),
         })
-        .unwrap_or_default();
-    let df = read("df", &["df"], &mut errors)
-        .await
-        .map(|t| {
-            table_rows(&t)
-                .iter()
-                .map(|r| DiskRow {
-                    kind: cell(r, 0),
-                    total: cell(r, 1),
-                    active: cell(r, 2),
-                    size: cell(r, 3),
-                    reclaimable: cell(r, 4),
-                })
-                .collect()
+        .collect();
+    let df = table_rows(&take("df", df_r))
+        .iter()
+        .map(|r| DiskRow {
+            kind: cell(r, 0),
+            total: cell(r, 1),
+            active: cell(r, 2),
+            size: cell(r, 3),
+            reclaimable: cell(r, 4),
         })
-        .unwrap_or_default();
-
+        .collect();
     RuntimePatch::Full {
         version,
         info,
@@ -1234,297 +1228,6 @@ mod build_tests {
         assert_eq!(build_digest("#3 FROM alpine@sha256:aabbccddeeff001122"), "");
     }
 
-    #[test]
-    fn demo_history_covers_every_detail_state() {
-        let builds = demo_builds();
-        assert_eq!(builds.len(), DEMO_BUILD_COUNT);
-        let newest = builds.last().expect("demo history is not empty");
-        assert!(newest.is_ok());
-        assert_eq!(newest.age(), "3 分钟前");
-        // Keep in sync with docs/builds-preview.html: the preview mirrors this
-        // parser in JS so the mock renders exactly what the app renders.
-        assert_eq!(newest.steps.len(), 7);
-        assert_eq!(newest.steps.iter().filter(|s| s.internal).count(), 4);
-        assert_eq!(newest.cached_steps(), 2, "the full build has cache hits");
-        assert_eq!(newest.digest, "9d1a2b3c4d5e", "the full build exports an image");
-        assert!(
-            builds
-                .iter()
-                .any(|b| !b.is_ok() && b.steps.iter().any(|s| s.failed)),
-            "a failed build marks its failing step"
-        );
-        assert!(
-            builds.iter().any(|b| b.steps.is_empty()),
-            "the legacy log exercises the raw-output fallback"
-        );
-        assert!(builds.iter().all(|b| !b.argv.is_empty() && !b.log.is_empty()));
-    }
-
-    #[test]
-    fn short_labels_keep_the_discriminating_part() {
-        let builds = demo_builds();
-        let newest = builds.last().expect("demo history is not empty");
-        assert_eq!(
-            newest.display_name(),
-            "agent-to-agent-injection-hard-multistep"
-        );
-        assert_eq!(newest.short_context(), "aster-sec-smoke-88864");
-        let alpine = builds
-            .iter()
-            .find(|b| b.name == "alpine:3.20")
-            .expect("alpine build");
-        assert_eq!(alpine.display_name(), "alpine");
-        assert_eq!(alpine.short_context(), ".");
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Demo build history
-//
-// kbox has no build-history query, so a fresh install shows an empty Builds
-// page. These records let the master/detail UI be reviewed without running a
-// real build. Every record goes through `parse_build_steps` / `build_digest`,
-// i.e. the demo exercises exactly the same path a real build takes. The UI
-// labels them 示例数据, lets the user dismiss them, and never writes them into
-// `RuntimeUi::builds` (a real build replaces the whole demo list).
-
-pub const DEMO_BUILD_COUNT: usize = 12;
-
-/// A full BuildKit build: internal steps, cache hits, durations and an export.
-const DEMO_LOG_FULL: &str = "\
-#1 [internal] load build definition from Dockerfile
-#1 DONE 0.0s
-#2 [internal] load metadata for docker.io/library/python:3.11-slim
-#2 DONE 0.2s
-#3 [1/4] FROM docker.io/library/python:3.11-slim@sha256:c9f8b2d7a1e34f0b
-#3 CACHED
-#4 [2/4] RUN pip install --no-cache-dir --quiet pytest==8.4.1 jsonschema==4.23.0 || true
-#4 CACHED
-#5 [3/4] RUN mkdir -p /logs/verifier /logs/agent /tests
-#5 DONE 0.3s
-#6 [4/4] WORKDIR /workdir
-#6 DONE 0.1s
-#7 exporting to image
-#7 exporting layers 0.1s done
-#7 writing image sha256:9d1a2b3c4d5e6f70819a2b3c4d5e6f708 0.1s done
-#7 DONE 0.2s";
-
-/// Everything hit the cache: the 0.0s / cached case from OrbStack's list.
-const DEMO_LOG_QUICK: &str = "\
-#1 [internal] load build definition from Dockerfile
-#1 DONE 0.0s
-#2 [1/2] FROM docker.io/library/alpine:3.20
-#2 CACHED
-#3 [2/2] RUN echo hello > /etc/motd
-#3 CACHED
-#4 exporting to image
-#4 exporting layers 0.0s done
-#4 writing image sha256:a1b2c3d4e5f60718293a4b5c6d7e8f90ab 0.0s done";
-
-/// A failed build: the last step is the one the builder reports as failing.
-const DEMO_LOG_FAILED: &str = "\
-#1 [internal] load build definition from Dockerfile
-#1 DONE 0.0s
-#2 [1/3] FROM docker.io/library/node:20-alpine
-#2 CACHED
-#3 [2/3] COPY package*.json ./
-#3 DONE 0.1s
-#4 [3/3] RUN npm ci --omit=dev && npm run build
-#4 ERROR: process \"/bin/sh -c npm ci --omit=dev && npm run build\" did not complete successfully: exit code 1
-------
- > [3/3] RUN npm ci --omit=dev && npm run build:
-0.184 npm ERR! code ENOENT
-failed to solve: process \"/bin/sh -c npm ci --omit=dev && npm run build\" did not complete successfully";
-
-/// A long build, so the list shows a multi-minute duration.
-const DEMO_LOG_SLOW: &str = "\
-#1 [internal] load build definition from Dockerfile
-#1 DONE 0.1s
-#2 [1/5] FROM docker.io/library/rust:1.82-bookworm
-#2 DONE 12.4s
-#3 [2/5] WORKDIR /workspace
-#3 DONE 0.1s
-#4 [3/5] COPY . .
-#4 DONE 1.2s
-#5 [4/5] RUN cargo build --release --locked
-#5 DONE 186.3s
-#6 [5/5] RUN strip target/release/kstudio
-#6 DONE 2.1s
-#7 exporting to image
-#7 exporting layers 8.4s done
-#7 writing image sha256:cc11dd22ee33ff44556677889900aabbcc 8.4s done";
-
-/// A tiny scratch build.
-const DEMO_LOG_MINIMAL: &str = "\
-#1 [internal] load build definition from Dockerfile
-#1 DONE 0.0s
-#2 [1/1] FROM scratch
-#2 CACHED
-#3 exporting to image
-#3 writing image sha256:00112233445566778899aabbccddeeff00 0.0s done";
-
-/// Legacy builder output: no parseable steps, so the UI falls back to the
-/// 原始输出 tab. Deliberately part of the demo to cover that path too.
-const DEMO_LOG_RAW: &str = "\
-kbox build: using legacy builder (no BuildKit progress output)
-Step 1/3 : FROM alpine:3.20
- ---> Using cache
-Successfully built 4a3b2c1d0e9f";
-
-struct DemoSpec {
-    name: &'static str,
-    tag: &'static str,
-    context: &'static str,
-    status: &'static str,
-    duration_ms: u64,
-    seconds_ago: i64,
-    log: &'static str,
-}
-
-/// Newest first; `demo_builds()` reverses it so the list renders newest on top.
-const DEMO_SPECS: &[DemoSpec] = &[
-    DemoSpec {
-        name: "workspace/kmp/staged/aster-sec-smoke-88864-1793177361/v0.1-agent-to-agent-injection-hard-multistep/environment",
-        tag: "docker.io/library/agent-to-agent-injection-hard-multistep:latest",
-        context: "./workspace/tmp/staged/aster-sec-smoke-88864",
-        status: "completed",
-        duration_ms: 4_600,
-        seconds_ago: 180,
-        log: DEMO_LOG_FULL,
-    },
-    DemoSpec {
-        name: "workspace/kmp/staged/aster-web-smoke-88/environment",
-        tag: "kbox/aster-web-smoke:latest",
-        context: "./workspace/tmp/staged/aster-web-smoke-88",
-        status: "completed",
-        duration_ms: 1_200,
-        seconds_ago: 3_720,
-        log: DEMO_LOG_QUICK,
-    },
-    DemoSpec {
-        name: ".venv/lib/python3.12/site-packages/harbor/environment",
-        tag: "harbor/environment:py3.12",
-        context: ".venv/lib/python3.12/site-packages/harbor/environment",
-        status: "failed",
-        duration_ms: 7_500,
-        seconds_ago: 7_800,
-        log: DEMO_LOG_FAILED,
-    },
-    DemoSpec {
-        name: "workspace/kmp/staged/aster-sec-smoke-83/environment",
-        tag: "kbox/aster-sec-smoke-83:latest",
-        context: "./workspace/tmp/staged/aster-sec-smoke-83",
-        status: "completed",
-        duration_ms: 40,
-        seconds_ago: 9_000,
-        log: DEMO_LOG_QUICK,
-    },
-    DemoSpec {
-        name: "workspace/kmp/staged/aster-sec-smoke-83/runner",
-        tag: "kbox/aster-sec-runner:v0.1",
-        context: "./workspace/tmp/staged/aster-sec-smoke-83",
-        status: "completed",
-        duration_ms: 28_000,
-        seconds_ago: 86_400,
-        log: DEMO_LOG_SLOW,
-    },
-    DemoSpec {
-        name: "workspace/kmp/staged/aster-web-smoke-8/environment",
-        tag: "kbox/aster-web-smoke-8:latest",
-        context: "./workspace/tmp/staged/aster-web-smoke-8",
-        status: "completed",
-        duration_ms: 250_600,
-        seconds_ago: 172_800,
-        log: DEMO_LOG_SLOW,
-    },
-    DemoSpec {
-        name: "workspace/kmp/staged/aster-code-smoke-7/environment",
-        tag: "kbox/aster-code-smoke-7:latest",
-        context: "./workspace/tmp/staged/aster-code-smoke-7",
-        status: "completed",
-        duration_ms: 400,
-        seconds_ago: 604_800,
-        log: DEMO_LOG_MINIMAL,
-    },
-    DemoSpec {
-        name: "workspace/kmp/staged/aster-office-smoke/environment",
-        tag: "kbox/aster-office-smoke:latest",
-        context: "./workspace/tmp/staged/aster-office-smoke",
-        status: "completed",
-        duration_ms: 204_300,
-        seconds_ago: 691_200,
-        log: DEMO_LOG_FULL,
-    },
-    DemoSpec {
-        name: "config/hugepages/aster/docker",
-        tag: "kbox/hugepages-aster:latest",
-        context: "config/hugepages/aster/docker",
-        status: "completed",
-        duration_ms: 7_000,
-        seconds_ago: 700_000,
-        log: DEMO_LOG_RAW,
-    },
-    DemoSpec {
-        name: "workspace/kmp/staged/aster-sec-6579-179/environment",
-        tag: "kbox/aster-sec-6579-179:latest",
-        context: "./workspace/tmp/staged/aster-sec-6579-179",
-        status: "completed",
-        duration_ms: 60,
-        seconds_ago: 780_000,
-        log: DEMO_LOG_QUICK,
-    },
-    DemoSpec {
-        name: "workspace/kmp/staged/aster-code-6591-17/environment",
-        tag: "kbox/aster-code-6591-17:latest",
-        context: "./workspace/tmp/staged/aster-code-6591-17",
-        status: "failed",
-        duration_ms: 200,
-        seconds_ago: 900_000,
-        log: DEMO_LOG_FAILED,
-    },
-    DemoSpec {
-        name: "alpine:3.20",
-        tag: "docker.io/library/alpine:3.20",
-        context: ".",
-        status: "completed",
-        duration_ms: 800,
-        seconds_ago: 1_209_600,
-        log: DEMO_LOG_MINIMAL,
-    },
-];
-
-/// Build the demo history. Cheap enough to call on every render (no I/O);
-/// the UI keeps the result out of the real build log.
-pub fn demo_builds() -> Vec<BuildRecord> {
-    let now = chrono::Local::now();
-    DEMO_SPECS
-        .iter()
-        .rev()
-        .enumerate()
-        .map(|(index, spec)| {
-            let started = now - chrono::Duration::seconds(spec.seconds_ago);
-            let log = spec.log.to_string();
-            BuildRecord {
-                id: format!("demo-build-{}", index + 1),
-                name: spec.name.to_string(),
-                status: spec.status.to_string(),
-                duration_ms: spec.duration_ms,
-                at: started.format("%Y-%m-%d %H:%M").to_string(),
-                started_at: started.timestamp(),
-                argv: vec![
-                    "build".into(),
-                    "-t".into(),
-                    spec.tag.into(),
-                    spec.context.into(),
-                ],
-                steps: parse_build_steps(&log),
-                log,
-                tag: spec.tag.to_string(),
-                context: spec.context.to_string(),
-                digest: build_digest(spec.log),
-            }
-        })
-        .collect()
 }
 
 /// One Activity Monitor sample. CPU is a percentage, memory/disk MB, network KB/s.
@@ -1642,8 +1345,9 @@ pub fn needs_confirm(argv: &[String]) -> bool {
             && argv.iter().any(|a| matches!(a.as_str(), "down" | "rm" | "kill")))
 }
 
-/// Validate and run one command. Returns its output or why it was refused.
-pub async fn action(argv: &[String]) -> Result<String, String> {
+/// Validate one action without running it. Split out so the entire command
+/// surface can be covered by unit tests with no engine side effects.
+pub fn validate_action_argv(argv: &[String]) -> Result<(), String> {
     let Some(first) = argv.first() else {
         return Err("没有命令".into());
     };
@@ -1656,6 +1360,12 @@ pub async fn action(argv: &[String]) -> Result<String, String> {
     {
         return Err("参数包含非法字符".into());
     }
+    Ok(())
+}
+
+/// Validate and run one command. Returns its output or why it was refused.
+pub async fn action(argv: &[String]) -> Result<String, String> {
+    validate_action_argv(argv)?;
     let refs: Vec<&str> = argv.iter().map(String::as_str).collect();
     let text = run(&refs, Duration::from_secs(30)).await?;
     Ok(text.trim().to_string())

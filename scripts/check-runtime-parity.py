@@ -105,7 +105,24 @@ CHECKS: list[tuple[str, list[str]]] = [
             '"kbox ps -a --format json"',
             '"kbox 清单与运行"',
             "runtime-sort-menu",
+            "fn enum_field",
+            "fn number_field",
+            "fn run_flag_value",
             "MenuTarget::RuntimeSort",
+            "没有匹配的命令",
+            "没有匹配的容器",
+            "没有匹配的镜像",
+            ".icon(icon)",
+            "last_refresh",
+            "最后更新",
+            "条命令 · kbox",
+            "个镜像",
+            "let core = kbox::collect_core().await;",
+            "pub fn action_icon",
+            "let tab_icon",
+            "let follow_icon",
+            '.icon("trash-2")',
+            '.icon("terminal")',
         ],
     ),
     (
@@ -114,6 +131,9 @@ CHECKS: list[tuple[str, list[str]]] = [
             "DraggedDetailPane",
             "impl Render for DraggedDetailPane",
             '"commands" => RuntimePage::Commands',
+            "set_run_form_field",
+            '"presets"',
+            "commands:search",
         ],
     ),
     (
@@ -134,6 +154,14 @@ CHECKS: list[tuple[str, list[str]]] = [
             "pub fn row_container",
             "pub fn title_row",
         ],
+    ),
+    (
+        "scripts/e2e/collect.py",
+        ["--all", "KStudioRunner.app", "probe-log.json", "frontmost_to_kstudio"],
+    ),
+    (
+        "scripts/e2e/probe.swift",
+        ["NSWorkspace", "CGEvent"],
     ),
     ("README.md", ["kstudio runtime", "build-history.json"]),
     (".github/workflows/ci.yml", ["check-runtime-parity.py"]),
@@ -164,6 +192,36 @@ def main() -> int:
         errors.append(
             "src/ui/runtime.rs: command cheat sheet must not contain another engine's CLI"
         )
+
+    # Build history is real only: no demo fixtures or "load demo" affordance
+    # may come back into the app.
+    for relative in ("src/ui/runtime.rs", "src/ops/kbox.rs"):
+        text = (ROOT / relative).read_text(encoding="utf-8")
+        for token in ("build_demo", "demo_builds", "DEMO_BUILD_COUNT", "载入示例数据"):
+            if token in text:
+                errors.append(f"{relative}: demo build fixtures are not allowed ({token})")
+
+    # The 100% feature-coverage framework must stay wired to the source.
+    for relative, needles in [
+        ("src/ui/runtime.rs", [
+            "runtime_feature_tests", "fn compose_run_argv",
+            "fn expand_action_argv", "fn filter_command_groups",
+        ]),
+        ("src/ops/kbox.rs", ["pub fn validate_action_argv"]),
+        ("scripts/e2e/gen-features.py", ["RuntimePage", "runtime-features.json"]),
+        ("scripts/e2e/check-coverage.py", ["coverage", "PASS"]),
+    ]:
+        text = (ROOT / relative).read_text(encoding="utf-8")
+        for needle in needles:
+            if needle not in text:
+                errors.append(f"{relative}: feature-coverage wiring missing ({needle})")
+
+    # Inventory reads must stay concurrent: the old serial 10s timeouts could
+    # leave the GUI spinning with an empty version when one kbox command stalled.
+    kbox_src = (ROOT / "src/ops/kbox.rs").read_text(encoding="utf-8")
+    for token in ("tokio::join!", "Duration::from_secs(5)"):
+        if token not in kbox_src:
+            errors.append(f"src/ops/kbox.rs: concurrent inventory reads missing ({token})")
 
     if errors:
         print("runtime parity: FAILED", file=sys.stderr)
