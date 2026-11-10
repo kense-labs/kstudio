@@ -4,7 +4,11 @@
 //!
 //! 效率：复用 HTTP 客户端；结果连 ETag 一起缓存在用户缓存目录，12 小时内
 //! 直接读缓存、零请求；之后带 `If-None-Match`，未变更时 GitHub 返回 304
-//! （不计入未认证 API 的 60 次/小时限额）。断网时回退到较旧的缓存。
+//! （不计入未认证 API 的 60 次/小时限额）。HTTP 失败或断网时回退到较旧的缓存。
+//!
+//! 端到端测试：debug 构建可用 `KSTUDIO_UPDATE_URL`（只接受 127.0.0.1 /
+//! localhost）与 `KSTUDIO_UPDATE_CACHE` 把这条链路指向本地 mock；release 构建
+//! 忽略这两个变量，永远只访问 kense-labs/kense。见 scripts/e2e/update_e2e.py。
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -37,14 +41,45 @@ pub struct Update {
     pub command: Option<String>,
 }
 
+/// 一次检查的目标与缓存位置。只有 `endpoint()` 读环境变量；`look_up_at`
+/// 直接接收它，测试可以构造本地 mock 端点而不改进程级环境变量。
+struct Endpoint {
+    url: String,
+    cache: Option<PathBuf>,
+}
+
+fn endpoint() -> Endpoint {
+    Endpoint {
+        url: releases_url(),
+        cache: cache_path(),
+    }
+}
+
+/// 只允许本地 mock 覆盖端点，debug 构建也不会被指向任意主机。
+#[cfg(debug_assertions)]
+fn releases_url() -> String {
+    local_override(std::env::var("KSTUDIO_UPDATE_URL").ok()).unwrap_or_else(|| RELEASES.to_string())
+}
+
+/// 只有本地明文 mock 能覆盖端点；其他值一律退回主仓地址。
+#[cfg(debug_assertions)]
+fn local_override(value: Option<String>) -> Option<String> {
+    value.filter(|url| is_local(url))
+}
+
+#[cfg(not(debug_assertions))]
+fn releases_url() -> String {
+    RELEASES.to_string()
+}
+
 /// 后台定时检查：TTL 内直接用缓存。
 pub async fn check() -> Result<Option<Update>, String> {
-    look_up(false).await
+    look_up_at(&endpoint(), false).await
 }
 
 /// 用户手动点「检查更新」：跳过 TTL，但仍带 ETag，没变化时依然是 304。
 pub async fn check_force() -> Result<Option<Update>, String> {
-    look_up(true).await
+    look_up_at(&endpoint(), true).await
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -76,6 +111,14 @@ fn now_secs() -> u64 {
         .as_secs()
 }
 
+#[cfg(debug_assertions)]
+fn cache_path() -> Option<PathBuf> {
+    std::env::var_os("KSTUDIO_UPDATE_CACHE")
+        .map(PathBuf::from)
+        .or_else(|| Some(dirs::cache_dir()?.join("kstudio").join("update.json")))
+}
+
+#[cfg(not(debug_assertions))]
 fn cache_path() -> Option<PathBuf> {
     Some(dirs::cache_dir()?.join("kstudio").join("update.json"))
 }
@@ -93,20 +136,33 @@ fn save_cache(path: &Path, cache: &Cache) {
     }
 }
 
-fn client() -> &'static reqwest::Client {
-    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
-            .timeout(Duration::from_secs(10))
-            .user_agent(concat!("kstudio/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .unwrap_or_else(|_| reqwest::Client::new())
-    })
+/// 本地 mock 必须直连：系统代理会把 127.0.0.1 的请求也转走（甚至回 502），
+/// 让 E2E 误以为 GitHub 出错。真正的 GitHub 请求仍走用户的代理设置。
+fn is_local(url: &str) -> bool {
+    url.starts_with("http://127.0.0.1:") || url.starts_with("http://localhost:")
 }
 
-async fn look_up(force: bool) -> Result<Option<Update>, String> {
-    let path = cache_path();
-    let cache = path.as_deref().and_then(load_cache).unwrap_or_default();
+fn client(local: bool) -> &'static reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    static LOCAL: OnceLock<reqwest::Client> = OnceLock::new();
+    let build = |no_proxy: bool| {
+        let mut builder = reqwest::Client::builder()
+            .timeout(Duration::from_secs(10))
+            .user_agent(concat!("kstudio/", env!("CARGO_PKG_VERSION")));
+        if no_proxy {
+            builder = builder.no_proxy();
+        }
+        builder.build().unwrap_or_else(|_| reqwest::Client::new())
+    };
+    if local {
+        LOCAL.get_or_init(|| build(true))
+    } else {
+        CLIENT.get_or_init(|| build(false))
+    }
+}
+
+async fn look_up_at(ep: &Endpoint, force: bool) -> Result<Option<Update>, String> {
+    let cache = ep.cache.as_deref().and_then(load_cache).unwrap_or_default();
     let now = now_secs();
     let how = how_installed();
     let current = env!("CARGO_PKG_VERSION");
@@ -114,23 +170,29 @@ async fn look_up(force: bool) -> Result<Option<Update>, String> {
         return Ok(cache.update(current, &how));
     }
 
-    let mut req = client()
-        .get(RELEASES)
+    let mut req = client(is_local(&ep.url))
+        .get(ep.url.as_str())
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28");
     if let Some(etag) = cache.etag.as_deref() {
         req = req.header("If-None-Match", etag);
     }
-    let reply = req
-        .send()
-        .await
-        .map_err(|e| format!("无法连接 GitHub：{e}"))?;
+    let reply = match req.send().await {
+        Ok(reply) => reply,
+        Err(e) => {
+            // 断网与 HTTP 错误一样：还有可用缓存就先展示旧结果。
+            if cache.usable(now) {
+                return Ok(cache.update(current, &how));
+            }
+            return Err(format!("无法连接 GitHub：{e}"));
+        }
+    };
 
     // 304：内容没变，沿用缓存，只刷新时间戳，不消耗 API 限额。
     if reply.status() == reqwest::StatusCode::NOT_MODIFIED {
         let mut fresh = cache;
         fresh.fetched_at = now;
-        if let Some(p) = path.as_deref() {
+        if let Some(p) = ep.cache.as_deref() {
             save_cache(p, &fresh);
         }
         return Ok(fresh.update(current, &how));
@@ -156,7 +218,7 @@ async fn look_up(force: bool) -> Result<Option<Update>, String> {
         release: pick(&list),
         fetched_at: now,
     };
-    if let Some(p) = path.as_deref() {
+    if let Some(p) = ep.cache.as_deref() {
         save_cache(p, &updated);
     }
     Ok(updated.update(current, &how))
@@ -353,6 +415,11 @@ fn linux_package(root: &Path) -> Installed {
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::time::Instant;
 
     #[test]
     fn compares_versions() {
@@ -519,5 +586,177 @@ mod tests {
         let second = rt.block_on(check_force()).expect("第二次检查应成功");
         assert_eq!(first, second);
         assert!(load_cache(&path).unwrap().fetched_at >= before);
+    }
+
+    /// 只回 304 的本地 GitHub 替身：记录请求次数与 If-None-Match，
+    /// 用来证明「TTL 内零请求」和「手动检查确实发了请求」。
+    struct Mock304 {
+        url: String,
+        hits: Arc<AtomicUsize>,
+        etags: Arc<Mutex<Vec<String>>>,
+        stop: Arc<AtomicBool>,
+        thread: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Mock304 {
+        fn start() -> Self {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            listener.set_nonblocking(true).unwrap();
+            let url = format!("http://{}/releases", listener.local_addr().unwrap());
+            let hits = Arc::new(AtomicUsize::new(0));
+            let etags = Arc::new(Mutex::new(Vec::<String>::new()));
+            let stop = Arc::new(AtomicBool::new(false));
+            let (h, e, s) = (hits.clone(), etags.clone(), stop.clone());
+            let thread = std::thread::spawn(move || {
+                let deadline = Instant::now() + Duration::from_secs(10);
+                while !s.load(Ordering::SeqCst) && Instant::now() < deadline {
+                    match listener.accept() {
+                        Ok((mut stream, _)) => {
+                            if let Ok(clone) = stream.try_clone() {
+                                clone.set_read_timeout(Some(Duration::from_secs(2))).ok();
+                                let mut reader = BufReader::new(clone);
+                                loop {
+                                    let mut line = String::new();
+                                    match reader.read_line(&mut line) {
+                                        Ok(0) => break,
+                                        Ok(_) if line.trim().is_empty() => break,
+                                        Ok(_) => {
+                                            if let Some((name, value)) = line.split_once(':') {
+                                                let name = name.trim();
+                                                if name.eq_ignore_ascii_case("if-none-match") {
+                                                    e.lock()
+                                                        .unwrap()
+                                                        .push(value.trim().to_string());
+                                                }
+                                            }
+                                        }
+                                        Err(err)
+                                            if err.kind() == std::io::ErrorKind::Interrupted =>
+                                        {
+                                            continue;
+                                        }
+                                        Err(_) => break,
+                                    }
+                                }
+                            }
+                            h.fetch_add(1, Ordering::SeqCst);
+                            let _ = stream.write_all(
+                                b"HTTP/1.1 304 Not Modified\r\nETag: \"mock\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                            );
+                        }
+                        Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                            std::thread::sleep(Duration::from_millis(5));
+                        }
+                        Err(_) => break,
+                    }
+                }
+            });
+            Self {
+                url,
+                hits,
+                etags,
+                stop,
+                thread: Some(thread),
+            }
+        }
+    }
+
+    impl Drop for Mock304 {
+        fn drop(&mut self) {
+            self.stop.store(true, Ordering::SeqCst);
+            if let Some(t) = self.thread.take() {
+                let _ = t.join();
+            }
+        }
+    }
+
+    fn test_dir(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("kstudio-update-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn ttl_skips_the_network_and_force_sends_etag() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let dir = test_dir("ttl");
+        let cache = dir.join("update.json");
+        let now = now_secs();
+        save_cache(
+            &cache,
+            &Cache {
+                etag: Some("\"cached\"".into()),
+                release: Some(release()),
+                fetched_at: now,
+            },
+        );
+        let mock = Mock304::start();
+        let ep = Endpoint {
+            url: mock.url.clone(),
+            cache: Some(cache.clone()),
+        };
+
+        let first = rt.block_on(look_up_at(&ep, false)).unwrap();
+        assert!(first.is_some());
+        assert_eq!(mock.hits.load(Ordering::SeqCst), 0, "TTL 内不应发请求");
+
+        let second = rt.block_on(look_up_at(&ep, true)).unwrap();
+        assert_eq!(first, second, "304 之后结果不变");
+        assert_eq!(mock.hits.load(Ordering::SeqCst), 1, "手动检查应发一次请求");
+        assert_eq!(*mock.etags.lock().unwrap(), vec!["\"cached\"".to_string()]);
+        assert!(
+            load_cache(&cache).unwrap().fetched_at >= now,
+            "304 刷新缓存时间戳"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn offline_falls_back_to_a_usable_cache() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let dir = test_dir("offline");
+        let cache = dir.join("update.json");
+        save_cache(
+            &cache,
+            &Cache {
+                etag: None,
+                release: Some(release()),
+                fetched_at: now_secs() - TTL - 60,
+            },
+        );
+        // 端口 1 没有监听者：一次真实的连接失败，不是伪造的错误分支。
+        let ep = Endpoint {
+            url: "http://127.0.0.1:1/releases".into(),
+            cache: Some(cache),
+        };
+        assert!(
+            rt.block_on(look_up_at(&ep, false)).unwrap().is_some(),
+            "断网时应回退到 7 天内的缓存"
+        );
+
+        let empty = Endpoint {
+            url: ep.url.clone(),
+            cache: Some(dir.join("missing.json")),
+        };
+        let err = rt.block_on(look_up_at(&empty, false)).unwrap_err();
+        assert!(err.contains("无法连接 GitHub"), "{err}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    fn only_a_local_mock_can_override_the_endpoint() {
+        assert_eq!(
+            local_override(Some("http://127.0.0.1:1234/releases".into())).as_deref(),
+            Some("http://127.0.0.1:1234/releases")
+        );
+        assert_eq!(
+            local_override(Some("http://localhost:9/x".into())).as_deref(),
+            Some("http://localhost:9/x")
+        );
+        assert_eq!(local_override(Some("https://evil.example/x".into())), None);
+        assert_eq!(local_override(None), None);
     }
 }

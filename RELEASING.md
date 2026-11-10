@@ -82,6 +82,24 @@ hours, and later requests send `If-None-Match` so an unchanged release returns
 304, which doesn't count against the unauthenticated API's 60 requests/hour.
 Failures fall back to that cache and retry with backoff.
 
+### Testing the update check
+
+```sh
+python3 scripts/e2e/check-update-wiring.py       # every hop: API -> CLI -> About page
+cargo build --locked -p kstudio --bin kstudio    # debug build (mock overrides)
+python3 scripts/e2e/update_e2e.py               # real CLI against a local mock API
+python3 scripts/e2e/update_e2e.py --live        # one real GitHub request, opt-in
+cargo test --bin kstudio live_check -- --ignored --nocapture
+```
+
+The E2E script drives the CLI through a local stand-in for the main repo's
+releases API: 200/304/503/connection failure, mixed `kbox-*` and `kstudio-*`
+tags, draft and prerelease releases, per-platform asset names, and the ETag
+cache. `--live` and `live_check` are opt-in because the unauthenticated GitHub
+API allows only 60 requests/hour per IP; CI runs the mock cases only. Debug
+builds accept `KSTUDIO_UPDATE_URL` (localhost only) and `KSTUDIO_UPDATE_CACHE`;
+release builds ignore both.
+
 ## Homebrew
 
 `brew install --cask kense-labs/tap/kstudio` installs KStudio on macOS and Linux

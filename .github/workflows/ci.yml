@@ -31,6 +31,26 @@ jobs:
         run: python3 scripts/e2e/gen-features.py --check
       - name: Runtime icon names are registered
         run: python3 scripts/check-runtime-icons.py
+      - name: Update check wiring contract
+        run: python3 scripts/e2e/check-update-wiring.py
+
+  # The update check is exercised through the real CLI against a local mock of
+  # the kense-labs/kense releases API. A headless debug build needs no GUI libs,
+  # and debug_assertions are what enable the mock URL/cache overrides.
+  update-e2e:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-10-16
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          key: update-e2e
+      - name: Build the headless debug CLI
+        run: cargo build --locked -p kstudio --bin kstudio --no-default-features
+      - name: Update check E2E (local mock of kense-labs/kense)
+        run: python3 scripts/e2e/update_e2e.py
 
   macos:
     runs-on: macos-15
