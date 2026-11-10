@@ -572,6 +572,26 @@ pub fn card(theme: &Theme) -> Div {
 }
 
 pub fn section_title(theme: &Theme, title: impl Into<SharedString>, count: Option<usize>) -> Div {
+    section_title_impl(theme, title, count, None)
+}
+
+/// A section heading with a leading semantic icon. The name must be one of the
+/// SVGs registered by `icons!` in assets.rs; check-runtime-icons.py guards it.
+pub fn section_title_with_icon(
+    theme: &Theme,
+    title: impl Into<SharedString>,
+    count: Option<usize>,
+    icon_name: &'static str,
+) -> Div {
+    section_title_impl(theme, title, count, Some(icon_name))
+}
+
+fn section_title_impl(
+    theme: &Theme,
+    title: impl Into<SharedString>,
+    count: Option<usize>,
+    icon_name: Option<&'static str>,
+) -> Div {
     let tui = square();
     div()
         .flex()
@@ -581,6 +601,7 @@ pub fn section_title(theme: &Theme, title: impl Into<SharedString>, count: Optio
         .text_size(px(13.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(theme.text)
+        .children(icon_name.map(|name| icon(name, 13., theme.text_muted).into_any_element()))
         // A TUI look: "── Title 3 ────────", the line running to the end of the row.
         .when(tui, |d| {
             d.child(

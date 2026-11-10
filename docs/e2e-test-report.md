@@ -1,5 +1,18 @@
 # KStudio 运行时端到端测试报告
 
+> **历史快照说明（请先看这里）**
+>
+> 本报告记录的是**双后端时代**的一次端到端测试（2026-11-09 ~ 11-10）。**当前版本
+> 已改为只支持 kbox 运行时，没有后端切换。** 以下正文保留为历史事实、未作删改，
+> 其中所有 `--backend docker` / `--backend kbox`、`KSTUDIO_RUNTIME_BACKEND=docker`、
+> GUI 后端切换、Docker 后端截图、D2/D4 复盘，以及后端抽象相关代码引用
+> （如 `DockerBackend` / `KboxBackend` / `detect()`）**均已失效，仅作历史存档，
+> 不要照做**。
+>
+> 当前状态以 `python3 scripts/e2e/collect.py --all`（32 视图）与
+> `scripts/e2e/check-coverage.py` 的门禁结果为准；跨层契约数以运行
+> `python3 scripts/check-runtime-parity.py` 的实时输出为准。
+
 - 执行时间：2026-11-09 22:44–23:0x（GMT+8）
 - 执行方式：`docs/e2e-test-plan.md` 的 L0–L3 分层用例，agent-desktop 1.0.2 可视化采集
 - 被测版本：kstudio `main` + 工作区 L1/L2 对齐改动（未提交），`target/debug/kstudio`
@@ -177,8 +190,10 @@ MCP 实调：`initialize` 返回 kstudio 0.1.0；`tools/list` 100 个工具；
 - 端到端测试确实抓到了单元测试覆盖不到的 P0 崩溃，证明「去示例数据」这类状态
   变更必须有真实 GUI 启动路径的验证；命令页的引擎错配则是在人工复核证据图时
   发现的，说明视觉证据需要结合「当前状态是否自洽」来读，而不只是看有没有渲染出来。
-- 建议：把 `runtime:builds` 空态、`KSTUDIO_RUNTIME_BACKEND=docker` 两页加入 CI 的
-  截图冒烟；若后续 GPUI 上游提供 AX 接口，再补齐 E21–E23 的交互自动化。
+- 说明（历史建议已失效，不要照做）：上文「把 `KSTUDIO_RUNTIME_BACKEND=docker`
+  两页加入 CI 截图冒烟」在当前版本**不再适用**——运行时已只支持 kbox，没有该
+  环境变量，也没有 Docker 后端页面可采集；CI 截图冒烟改以 `collect.py --all`
+  （32 视图）为准。若后续 GPUI 上游提供 AX 接口，再补齐 E21–E23 的交互自动化。
 - 本轮新增/修改文件：`docs/e2e-test-plan.md`、`docs/e2e-test-report.md`、
   `docs/runtime-parity.md`、`scripts/check-runtime-parity.py`、`README.md`、
   `src/ui/root.rs`、`src/ui/runtime.rs`、`src/runtime/mod.rs`。代码改动**未提交**。

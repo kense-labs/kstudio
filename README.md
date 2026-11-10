@@ -144,7 +144,7 @@ Keyboard: ⌘P goes to any machine, session or desktop by name, and ⇧⌘P (or 
 
 The ActivityBar has two containers: **开发** (the first button — your machines, sessions, boxes and coding work) and **运行时** (the second button — kbox). Switch with the rail buttons, **⌃8** (Alt-8 on Linux and Windows), or **前往运行时** in the command palette. The sidebar title band always names the container you are in.
 
-**运行时** is a lightweight management console over kbox: the inventory is a live projection of CLI output, while management commands go back through a narrow, whitelisted channel. KStudio never writes kbox's state file and keeps no second execution state machine. Every command runs `kbox` with an argument array (never a shell string); destructive operations ask first in the app-wide confirm dialog, and `-e` values are masked in the operation log.
+**运行时** is a lightweight management console over kbox: the inventory is a live projection of CLI output, while management commands go back through a narrow, whitelisted channel. KStudio never writes kbox's state file and keeps no second execution state machine. Every command runs `kbox` with an argument array (never a shell string); destructive operations ask first in the app-wide confirm dialog, and `-e` values are masked in the operation log. KStudio manages only kbox — there is no runtime backend switch.
 
 The sidebar groups nine pages in three groups (工作负载, 资源, 运维).
 
@@ -166,15 +166,15 @@ kbox must be installed (`~/.kbox/bin/kbox` by default); KStudio detects it on st
 
 ### Runtime inventory from the CLI
 
-`kstudio runtime` prints the same engine-independent inventory the app uses; `kstudio runtime --json` returns it as JSON for agents and scripts. `--backend kbox|docker` overrides detection (kbox is preferred when `~/.kbox/bin/kbox` exists, otherwise any Docker-compatible daemon). Each query fails independently, so one unavailable resource never blanks the rest.
+`kstudio runtime` prints the inventory of the kbox runtime the app manages; `kstudio runtime --json` returns it as JSON for agents and scripts. KStudio manages only kbox, so there is no `--backend` flag or engine-detection override, and the JSON always reports `"backend": "kbox"`. Each query fails independently, so one unavailable resource never blanks the rest.
 
-Build history lives in `$KSTUDIO_HOME/build-history.json` (`~/.config/kstudio` by default), survives restarts and is capped at 200 records. There is no demo data; an empty history shows an empty state instead. Detail tabs come from a capability table: features the current engine cannot provide stay visible with a reason instead of disappearing.
+Build history lives in `$KSTUDIO_HOME/build-history.json` (`~/.config/kstudio` by default), survives restarts and is capped at 200 records. There is no demo data; an empty history shows an empty state instead. Detail tabs are fixed per resource kind — containers show 概览/日志/统计 — and no longer come from a capability table with per-engine degraded states.
 
-For screenshot tests, `KSTUDIO_RUNTIME_BACKEND=docker|kbox` overrides engine detection at startup, and `--view runtime:commands` opens the CLI cheat sheet. Together with the existing `runtime:<page>` deep links this makes every runtime page reachable without a click.
+For screenshot tests, `--view runtime:commands` opens the CLI cheat sheet. Together with the existing `runtime:<page>` deep links this makes every runtime page reachable without a click.
 
-The 运维 › 命令 page lists only kbox's own CLI (`kbox ps`, `kbox images`, `kbox build`, …) and KStudio's CLI. It never shows another engine's commands, regardless of the backend in use; the subtitle reads `14 commands · kbox`.
+The 运维 › 命令 page lists only kbox's own CLI (`kbox ps`, `kbox images`, `kbox build`, …) and KStudio's CLI; the subtitle reads `14 commands · kbox`.
 
-In the app, runtime settings switch between kbox and any Docker-compatible engine; the polling loop then reads that engine's inventory and stats. Selecting a row opens a docked three-column detail (sidebar / resource list / detail) rather than replacing the list. Terminal and Files tabs run one-shot `docker exec` diagnostics and an `ls -la` browser; the 运维 › 命令 page is a copyable CLI cheat sheet. `scripts/check-runtime-parity.py` guards the cross-layer contract in CI — see `docs/runtime-parity.md` for the full OrbStack parity checklist.
+In the app, runtime settings cover only the CLI path, refresh intervals and event subscription — KStudio manages just kbox with no backend switch, and the polling loop reads the kbox inventory and stats. Selecting a row opens a docked three-column detail (sidebar / resource list / detail) rather than replacing the list; the 运维 › 命令 page is a copyable CLI cheat sheet. `scripts/check-runtime-parity.py` guards the cross-layer contract in CI — see `docs/runtime-parity.md` for the full OrbStack parity checklist.
 
 ## External plugins
 

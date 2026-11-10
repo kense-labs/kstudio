@@ -5,10 +5,20 @@ One source of truth: Rust tests include this JSON and iterate every action and
 form field; check-coverage.py verifies every feature has evidence. Adding a new
 button/dialog/page to runtime.rs automatically adds it here, so coverage cannot
 silently drift.
+
+    python3 scripts/e2e/gen-features.py            # (re)write the manifest
+    python3 scripts/e2e/gen-features.py --check    # verify it is up to date
+
+--check regenerates in memory and compares with the checked-in
+runtime-features.json. It never writes, is pure stdlib, and exits non-zero with
+a diff when the manifest has drifted from source (handy for CI).
 """
 
+import argparse
+import difflib
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,7 +42,61 @@ DIALOG_SHOTS = {
 }
 
 
+def render(payload: dict) -> str:
+    return json.dumps(payload, ensure_ascii=False, indent=1) + "\n"
+
+
+def check(payload: dict) -> int:
+    """Compare a freshly generated payload with the checked-in manifest.
+
+    Read-only (never writes): regenerate-in-memory vs the checked-in
+    runtime-features.json. Exits non-zero and prints a readable diff on drift.
+    """
+    if not OUT.exists():
+        print(f"FAIL: {OUT.name} is missing; run gen-features.py to create it",
+              file=sys.stderr)
+        return 1
+    try:
+        committed = json.loads(OUT.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(f"FAIL: cannot parse {OUT.name}: {exc}", file=sys.stderr)
+        return 1
+    if payload == committed:
+        print(f"OK: {OUT.name} is up to date "
+              f"({len(payload['features'])} features {payload['counts']})")
+        return 0
+    print(f"FAIL: {OUT.name} is out of date; regenerate with gen-features.py",
+          file=sys.stderr)
+    committed_ids = {f.get("id") for f in committed.get("features", [])
+                     if isinstance(f.get("id"), str)}
+    generated_ids = {f.get("id") for f in payload["features"]
+                     if isinstance(f.get("id"), str)}
+    added = sorted(generated_ids - committed_ids)
+    removed = sorted(committed_ids - generated_ids)
+    if added:
+        print(f"  only in regenerated: {added}", file=sys.stderr)
+    if removed:
+        print(f"  only in committed:   {removed}", file=sys.stderr)
+    if not added and not removed:
+        print("  (feature ids match; a field, counts, or ordering changed)",
+              file=sys.stderr)
+    diff = difflib.unified_diff(
+        render(committed).splitlines(keepends=True),
+        render(payload).splitlines(keepends=True),
+        fromfile=f"{OUT.name} (committed)",
+        tofile=f"{OUT.name} (regenerated from src)",
+    )
+    sys.stderr.writelines(diff)
+    return 1
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true",
+                        help="regenerate in memory and compare with the checked-in "
+                             "runtime-features.json; never writes, exits non-zero "
+                             "and prints a diff when out of date")
+    args = parser.parse_args()
     src = SRC.read_text(encoding="utf-8")
     kbox = KBOX.read_text(encoding="utf-8")
     features = []
@@ -109,8 +173,10 @@ def main() -> int:
             "evidence": {"type": "rust", "test": "feature_run_form_all_fields"},
         })
 
-    # Detail tabs and toolbar controls.
-    for tab in ["Overview", "Logs", "Stats", "Terminal", "Files"]:
+    # Detail tabs and toolbar controls. The runtime has a single engine, so
+    # every tab listed here is backed by kbox (no capability-gated tabs).
+    detail_tabs = ["Overview", "Logs", "Stats"]
+    for tab in detail_tabs:
         features.append({
             "id": f"tab.{tab.lower()}", "category": "tab", "label": tab,
             "source": f"DetailTab::{tab}",
@@ -137,11 +203,14 @@ def main() -> int:
         "generated_by": "scripts/e2e/gen-features.py",
         "counts": {
             "pages": len(pages), "dialogs": len(dialogs), "actions": len(actions),
-            "run_fields": len(run_fields), "tabs": 5, "toolbar": 5, "verbs": len(verbs),
+            "run_fields": len(run_fields), "tabs": len(detail_tabs),
+            "toolbar": 5, "verbs": len(verbs),
         },
         "features": features,
     }
-    OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    if args.check:
+        return check(payload)
+    OUT.write_text(render(payload), encoding="utf-8")
     print(f"wrote {OUT.name}: {len(features)} features {payload['counts']}")
     return 0
 

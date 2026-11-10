@@ -5,7 +5,7 @@
   "dialogs": 10,
   "actions": 27,
   "run_fields": 16,
-  "tabs": 5,
+  "tabs": 3,
   "toolbar": 5,
   "verbs": 52
  },
@@ -867,26 +867,6 @@
    "category": "tab",
    "label": "Stats",
    "source": "DetailTab::Stats",
-   "evidence": {
-    "type": "shot",
-    "tag": "21-tabs"
-   }
-  },
-  {
-   "id": "tab.terminal",
-   "category": "tab",
-   "label": "Terminal",
-   "source": "DetailTab::Terminal",
-   "evidence": {
-    "type": "shot",
-    "tag": "21-tabs"
-   }
-  },
-  {
-   "id": "tab.files",
-   "category": "tab",
-   "label": "Files",
-   "source": "DetailTab::Files",
    "evidence": {
     "type": "shot",
     "tag": "21-tabs"

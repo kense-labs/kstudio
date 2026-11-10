@@ -2,7 +2,7 @@
 """Runtime parity contract.
 
 A cheap, stdlib-only guard (like scripts/check-brand-icons.py) that keeps the
-engine-independent runtime layer, the GUI, the CLI and MCP from drifting apart.
+single-backend kbox runtime layer, the GUI, the CLI and MCP from drifting apart.
 It checks that the pieces exist and that the cross-layer names still match;
 behaviour is covered by the Rust unit tests.
 
@@ -19,8 +19,8 @@ CHECKS: list[tuple[str, list[str]]] = [
         "src/runtime/model.rs",
         [
             "pub fn tabs_for",
-            "pub fn into_runtime_data",
             "pub fn from_kbox",
+            'pub const BACKEND_LABEL: &str = "kbox"',
             "pub fn parse_size",
             "pub fn human_bytes",
             "ResourceKind::Containers",
@@ -28,21 +28,6 @@ CHECKS: list[tuple[str, list[str]]] = [
             "ResourceKind::Volumes",
             "ResourceKind::Networks",
             "ResourceKind::Builds",
-        ],
-    ),
-    (
-        "src/runtime/backend.rs",
-        [
-            "pub trait RuntimeBackend",
-            "pub struct KboxBackend",
-            "pub struct DockerBackend",
-            "pub fn stats_sample_from_json",
-            "pub fn parse_file_listing",
-            "pub async fn list_files",
-            "pub async fn exec",
-            "pub fn parse_docker_event",
-            "pub fn volume_listing_args",
-            "pub async fn list_volume_files",
         ],
     ),
     (
@@ -58,15 +43,17 @@ CHECKS: list[tuple[str, list[str]]] = [
     (
         "src/runtime/mod.rs",
         [
-            "pub fn detect",
+            "pub async fn collect_inventory",
             "pub fn format_inventory",
-            "Capabilities::for_kind",
-            "KSTUDIO_RUNTIME_BACKEND",
+            "Capabilities::kbox()",
+            "BACKEND_LABEL",
+            "kbox::collect_core()",
+            "kbox::collect_full()",
         ],
     ),
     (
         "src/main.rs",
-        ["mod runtime;", "Runtime(RuntimeArgs)", "crate::runtime::backend_for"],
+        ["mod runtime;", "Runtime(RuntimeArgs)", "crate::runtime::collect_inventory()"],
     ),
     (
         "src/mcp.rs",
@@ -75,6 +62,8 @@ CHECKS: list[tuple[str, list[str]]] = [
             '"runtime_summary"',
             '"runtime_capabilities"',
             '"runtime_build_history"',
+            "crate::runtime::collect_inventory()",
+            "crate::runtime::BACKEND_LABEL",
         ],
     ),
     (
@@ -82,21 +71,12 @@ CHECKS: list[tuple[str, list[str]]] = [
         [
             "RuntimePage::Commands",
             "runtime_detail_list",
-            "terminal_pane",
-            "files_pane",
             "commands_page",
-            "load_files",
-            "crate::runtime::Capabilities::for_kind",
-            "crate::runtime::model::into_runtime_data",
-            "pub backend: crate::runtime::BackendKind",
             "pub build_history: crate::runtime::BuildHistory",
             "resize_detail_pane",
             "DraggedDetailPane",
             "MenuTarget::RuntimeResource",
             "search_expanded",
-            "parse_docker_event",
-            "volume_files_card",
-            "load_volume_files",
             "table_card_impl",
             "checked_sub(1)",
             "super::table::data_cells",
@@ -119,10 +99,12 @@ CHECKS: list[tuple[str, list[str]]] = [
             "个镜像",
             "let core = kbox::collect_core().await;",
             "pub fn action_icon",
+            "crate::runtime::BACKEND_LABEL",
+            "kbox::parse_event(&line)",
             "let tab_icon",
+            "[DetailTab::Overview, DetailTab::Logs, DetailTab::Stats]",
             "let follow_icon",
             '.icon("trash-2")',
-            '.icon("terminal")',
         ],
     ),
     (
@@ -181,7 +163,7 @@ def main() -> int:
                 errors.append(f"{relative}: missing {needle!r}")
 
     # The command cheat sheet is a kbox product surface: no other engine's
-    # CLI may appear in it, even behind a backend switch.
+    # CLI may appear in it.
     runtime_src = (ROOT / "src/ui/runtime.rs").read_text(encoding="utf-8")
     start = runtime_src.find("fn runtime_command_groups")
     end = runtime_src.find("fn commands_page", start)
@@ -222,6 +204,30 @@ def main() -> int:
     for token in ("tokio::join!", "Duration::from_secs(5)"):
         if token not in kbox_src:
             errors.append(f"src/ops/kbox.rs: concurrent inventory reads missing ({token})")
+
+    # Single-backend contract: there is exactly one runtime engine (kbox).
+    # A second backend must never sneak back in via a trait, an env override,
+    # a CLI flag or a resurrected backend.rs.
+    if (ROOT / "src/runtime/backend.rs").exists():
+        errors.append("src/runtime/backend.rs: backend abstraction must stay deleted")
+    forbidden = (
+        "BackendKind", "DockerBackend", "KboxBackend", "RuntimeBackend",
+        "backend_for", "KSTUDIO_RUNTIME_BACKEND", "DOCKER_BIN",
+        "pub fn detect", '"kbox", "docker"',
+    )
+    guarded = (
+        "src/runtime/mod.rs", "src/runtime/model.rs",
+        "src/ui/runtime.rs", "src/ui/menu.rs",
+        "src/main.rs", "src/mcp.rs", "scripts/e2e/collect.py",
+    )
+    for relative in guarded:
+        path = ROOT / relative
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        for token in forbidden:
+            if token in text:
+                errors.append(f"{relative}: second runtime backend not allowed ({token})")
 
     if errors:
         print("runtime parity: FAILED", file=sys.stderr)

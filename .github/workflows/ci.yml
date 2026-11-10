@@ -27,6 +27,10 @@ jobs:
         run: python3 scripts/check-brand-icons.py
       - name: Runtime parity contract
         run: python3 scripts/check-runtime-parity.py
+      - name: Runtime feature manifest is up to date
+        run: python3 scripts/e2e/gen-features.py --check
+      - name: Runtime icon names are registered
+        run: python3 scripts/check-runtime-icons.py
 
   macos:
     runs-on: macos-15

@@ -932,3 +932,33 @@ mod window_drag_tests {
         assert_eq!(super::activity_bar::TITLEBAR_HEIGHT, 44.);
     }
 }
+
+#[cfg(test)]
+mod sidebar_layout_tests {
+    use super::activity_bar::TITLEBAR_HEIGHT;
+    use super::root::{NAV_GROUP_GAP, NAV_GROUP_HEIGHT, NAV_LIST_TOP_PAD};
+
+    /// Approximate line box of the 11.5px group heading text; the rest of the
+    /// 28px row is split evenly above and below by `items_center()`.
+    const GROUP_TEXT_LINE: f32 = 14.;
+
+    /// The first heading used to inherit both the list's top pad and the
+    /// inter-group margin, leaving a large dead strip under the title band in
+    /// both the 开发 and 运行时 sidebars.
+    #[test]
+    fn the_first_group_heading_sits_close_under_the_sidebar_header() {
+        let inset = NAV_LIST_TOP_PAD + (NAV_GROUP_HEIGHT - GROUP_TEXT_LINE) / 2.;
+        assert!(inset <= 12., "首行离侧边栏标题带过远：{inset}px");
+    }
+
+    #[test]
+    fn only_subsequent_groups_keep_their_breathing_room() {
+        assert_eq!(NAV_GROUP_GAP, 8.);
+        assert!(NAV_LIST_TOP_PAD < NAV_GROUP_GAP, "顶部间距应小于分组间距");
+    }
+
+    #[test]
+    fn shrinking_the_nav_pad_does_not_change_the_title_band() {
+        assert_eq!(TITLEBAR_HEIGHT, 44.);
+    }
+}

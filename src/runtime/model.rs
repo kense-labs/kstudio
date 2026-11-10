@@ -1,31 +1,17 @@
-//! Engine-independent runtime models.
+//! Runtime models for KStudio's single runtime engine: kbox.
 //!
-//! The UI, the CLI and MCP all consume these types instead of parsing a
-//! particular engine's stdout. `ops::kbox` remains the kbox adapter; the new
-//! `backend::DockerBackend` produces the same shapes from Docker's JSON.
+//! The UI, the CLI and MCP all consume these types instead of parsing the
+//! engine's stdout directly. `ops::kbox` is the CLI adapter; there is no
+//! backend selection, detection or persistence anywhere in the app.
 
 use serde::{Deserialize, Serialize};
 
 use crate::ops::kbox;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum BackendKind {
-    Kbox,
-    Docker,
-    #[default]
-    None,
-}
-
-impl BackendKind {
-    pub fn label(self) -> &'static str {
-        match self {
-            BackendKind::Kbox => "kbox",
-            BackendKind::Docker => "Docker",
-            BackendKind::None => "无运行时",
-        }
-    }
-}
+/// KStudio manages exactly one runtime engine. This is a label, not an enum:
+/// there is no second backend to select, detect or persist. The string is kept
+/// on `Inventory` / `Summary` so the CLI and MCP JSON shape stays stable.
+pub const BACKEND_LABEL: &str = "kbox";
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Container {
@@ -69,7 +55,7 @@ pub struct Network {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Inventory {
-    pub backend: BackendKind,
+    pub backend: String,
     pub containers: Vec<Container>,
     pub images: Vec<Image>,
     pub volumes: Vec<Volume>,
@@ -81,7 +67,7 @@ pub struct Inventory {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Summary {
-    pub backend: BackendKind,
+    pub backend: String,
     pub containers: usize,
     pub running: usize,
     pub images: usize,
@@ -94,7 +80,7 @@ pub struct Summary {
 impl Inventory {
     pub fn summary(&self) -> Summary {
         Summary {
-            backend: self.backend,
+            backend: self.backend.clone(),
             containers: self.containers.len(),
             running: self.containers.iter().filter(|c| c.running).count(),
             images: self.images.len(),
@@ -104,17 +90,13 @@ impl Inventory {
             volume_bytes: self.volumes.iter().map(|v| v.size_bytes).sum(),
         }
     }
-
-    pub fn merge_errors(&mut self, key: &str, message: impl Into<String>) {
-        self.errors.push((key.to_string(), message.into()));
-    }
 }
 
 /// Human sizes from either engine: `4.64 GB`, `205.1 MB`, `49 KB`, `Zero KB`.
 /// Unparseable values count as zero rather than corrupting a total.
 pub fn parse_size(input: &str) -> u64 {
     let raw = input.trim();
-    // kbox prints "4.64 GB"; Docker prints "28.6MB". Handle both shapes.
+    // kbox prints "4.64 GB" for some fields and "28.6MB" for others.
     let (number, unit) = match raw.split_once(char::is_whitespace) {
         Some((n, rest)) => (n.trim(), rest.trim()),
         None => {
@@ -146,7 +128,7 @@ pub fn parse_size(input: &str) -> u64 {
 /// existing 3s/30s collection loop.
 pub fn from_kbox(data: &kbox::RuntimeData) -> Inventory {
     Inventory {
-        backend: BackendKind::Kbox,
+        backend: BACKEND_LABEL.to_string(),
         containers: data
             .boxes
             .iter()
@@ -209,13 +191,11 @@ pub fn from_kbox(data: &kbox::RuntimeData) -> Inventory {
 }
 
 // ---------------------------------------------------------------------------
-// Capabilities: what the current engine can actually do. Tabs stay visible
-// when a capability is missing, but explain why instead of silently vanishing.
+// Capabilities: the static feature set of kbox. There is no second engine,
+// so no per-engine degradation table and no "switch backend" empty states.
 
 #[derive(Clone, Copy, Debug)]
 pub struct Capabilities {
-    pub terminal: bool,
-    pub files: bool,
     pub stats: bool,
     pub logs: bool,
     pub builds: bool,
@@ -227,44 +207,12 @@ pub struct Capabilities {
 impl Capabilities {
     pub const fn kbox() -> Self {
         Self {
-            terminal: false,
-            files: false,
             stats: true,
             logs: true,
             builds: true,
             kubernetes: false,
             linux_vm: false,
             devices: false,
-        }
-    }
-
-    pub const fn docker() -> Self {
-        Self {
-            terminal: true,
-            files: true,
-            stats: true,
-            logs: true,
-            builds: true,
-            kubernetes: false,
-            linux_vm: false,
-            devices: false,
-        }
-    }
-
-    pub fn for_kind(kind: BackendKind) -> Self {
-        match kind {
-            BackendKind::Kbox => Self::kbox(),
-            BackendKind::Docker => Self::docker(),
-            BackendKind::None => Self {
-                terminal: false,
-                files: false,
-                stats: false,
-                logs: false,
-                builds: false,
-                kubernetes: false,
-                linux_vm: false,
-                devices: false,
-            },
         }
     }
 }
@@ -282,54 +230,29 @@ pub enum ResourceKind {
 pub struct DetailTabSpec {
     pub key: &'static str,
     pub label: &'static str,
-    pub available: bool,
-    pub reason: &'static str,
     pub default: bool,
 }
 
-fn tab(
-    key: &'static str,
-    label: &'static str,
-    available: bool,
-    reason: &'static str,
-    default: bool,
-) -> DetailTabSpec {
-    DetailTabSpec {
-        key,
-        label,
-        available,
-        reason,
-        default,
-    }
+fn tab(key: &'static str, label: &'static str, default: bool) -> DetailTabSpec {
+    DetailTabSpec { key, label, default }
 }
 
-const NO_TERMINAL: &str = "当前引擎未提供交互式容器终端；接入 Docker Engine 后可用。";
-const NO_FILES: &str = "当前引擎未开放容器内文件浏览；接入 Docker Engine 后可用。";
-
-/// The OrbStack-style capability table: container 5 tabs, images 4, volumes 2
-/// (files first), networks/builds none. Unavailable tabs keep their label and
-/// carry a reason so the UI can render an explained empty state.
-pub fn tabs_for(kind: ResourceKind, caps: Capabilities) -> Vec<DetailTabSpec> {
+/// The detail tabs available per resource. Every tab here is backed by kbox;
+/// there is no capability-gated tab that only works with another engine.
+pub fn tabs_for(kind: ResourceKind) -> Vec<DetailTabSpec> {
     match kind {
         ResourceKind::Containers => vec![
-            tab("overview", "概览", true, "", true),
-            tab("logs", "日志", caps.logs, "当前引擎未提供容器日志流。", false),
-            tab("stats", "统计", caps.stats, "当前引擎未提供实时统计。", false),
-            tab("terminal", "终端", caps.terminal, NO_TERMINAL, false),
-            tab("files", "文件", caps.files, NO_FILES, false),
+            tab("overview", "概览", true),
+            tab("logs", "日志", false),
+            tab("stats", "统计", false),
         ],
         ResourceKind::Images => vec![
-            tab("overview", "概览", true, "", true),
-            tab("config", "配置", true, "", false),
-            tab("terminal", "终端", caps.terminal, NO_TERMINAL, false),
-            tab("files", "文件", caps.files, NO_FILES, false),
+            tab("overview", "概览", true),
+            tab("config", "配置", false),
         ],
-        ResourceKind::Volumes => vec![
-            tab("files", "文件", caps.files, NO_FILES, true),
-            tab("overview", "概览", true, "", false),
-        ],
-        ResourceKind::Networks => vec![tab("overview", "概览", true, "", true)],
-        ResourceKind::Builds => vec![tab("steps", "步骤", caps.builds, "", true)],
+        ResourceKind::Volumes => vec![tab("overview", "概览", true)],
+        ResourceKind::Networks => vec![tab("overview", "概览", true)],
+        ResourceKind::Builds => vec![tab("steps", "步骤", true)],
     }
 }
 
@@ -348,86 +271,6 @@ pub fn human_bytes(bytes: u64) -> String {
     }
 }
 
-/// Split `repo:tag` without mistaking a registry port for a tag.
-fn split_reference(reference: &str) -> (String, String) {
-    let slash = reference.rfind('/');
-    let colon = reference.rfind(':');
-    match (slash, colon) {
-        (Some(s), Some(c)) if c > s => {
-            (reference[..c].to_string(), reference[c + 1..].to_string())
-        }
-        (None, Some(c)) => (reference[..c].to_string(), reference[c + 1..].to_string()),
-        _ => (reference.to_string(), String::new()),
-    }
-}
-
-/// Convert a shared inventory back into the GUI's existing `RuntimeData`
-/// projection. This lets the 3s/30s polling loop render either engine without
-/// rewriting every page that reads `data.boxes` / `data.images` / ...
-pub fn into_runtime_data(inv: &Inventory) -> kbox::RuntimeData {
-    let label = inv.backend.label().to_string();
-    kbox::RuntimeData {
-        installed: true,
-        version: label.clone(),
-        virtualization: label.clone(),
-        platform: std::env::consts::ARCH.to_string(),
-        backend: label,
-        boxes: inv
-            .containers
-            .iter()
-            .map(|c| kbox::BoxRecord {
-                id: c.id.clone(),
-                name: c.name.clone(),
-                image: c.image.clone(),
-                status: c.status.clone(),
-                created: c.created.clone(),
-                ports: c.ports.clone(),
-                command: c.command.clone(),
-            })
-            .collect(),
-        images: inv
-            .images
-            .iter()
-            .map(|i| {
-                let (repository, tag) = split_reference(&i.reference);
-                kbox::ImageRecord {
-                    repository,
-                    tag,
-                    digest: i.digest.clone(),
-                    size: human_bytes(i.size_bytes),
-                    pulled: i.created.clone(),
-                }
-            })
-            .collect(),
-        volumes: inv
-            .volumes
-            .iter()
-            .map(|v| kbox::VolumeRecord {
-                driver: v.driver.clone(),
-                name: v.name.clone(),
-                mount_point: v.mount_point.clone(),
-                in_use_by: if v.in_use { "in use".into() } else { String::new() },
-            })
-            .collect(),
-        networks: inv
-            .networks
-            .iter()
-            .map(|n| kbox::NetworkRecord {
-                name: n.name.clone(),
-                driver: n.driver.clone(),
-                subnet: n.subnet.clone(),
-                gateway: n.gateway.clone(),
-                isolation: n.scope.clone(),
-                endpoints: n.endpoints.clone(),
-            })
-            .collect(),
-        errors: inv.errors.iter().cloned().collect(),
-        core_at: inv.at.clone(),
-        full_at: inv.at.clone(),
-        ..Default::default()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -437,24 +280,23 @@ mod tests {
         assert_eq!(parse_size("49 KB"), 49 * 1024);
         assert_eq!(parse_size("205.1 MB"), (205.1 * 1024.0 * 1024.0) as u64);
         assert_eq!(parse_size("4.64 GB"), (4.64 * 1024.0_f64.powi(3)) as u64);
+        assert_eq!(parse_size("28.6MB"), parse_size("28.6 MB"));
         assert_eq!(parse_size("Zero KB"), 0);
         assert_eq!(parse_size(""), 0);
     }
 
     #[test]
-    fn capability_table_matches_resource_shape() {
-        let kbox_tabs = tabs_for(ResourceKind::Containers, Capabilities::kbox());
-        assert_eq!(kbox_tabs.len(), 5);
-        assert!(kbox_tabs.iter().any(|t| t.key == "terminal" && !t.available));
-        assert!(!kbox_tabs.iter().find(|t| t.key == "terminal").unwrap().reason.is_empty());
-
-        let docker_tabs = tabs_for(ResourceKind::Containers, Capabilities::docker());
-        assert!(docker_tabs.iter().find(|t| t.key == "files").unwrap().available);
-
-        let volumes = tabs_for(ResourceKind::Volumes, Capabilities::docker());
-        assert_eq!(volumes[0].key, "files");
-        assert!(volumes[0].default);
-        assert!(tabs_for(ResourceKind::Networks, Capabilities::kbox()).len() == 1);
+    fn tab_table_matches_the_single_backend() {
+        let tabs = tabs_for(ResourceKind::Containers);
+        assert_eq!(tabs.len(), 3);
+        assert!(tabs.iter().all(|t| !t.key.is_empty()));
+        assert_eq!(tabs[0].key, "overview");
+        assert!(tabs[0].default);
+        assert_eq!(tabs_for(ResourceKind::Images).len(), 2);
+        assert_eq!(tabs_for(ResourceKind::Volumes).len(), 1);
+        assert_eq!(tabs_for(ResourceKind::Networks).len(), 1);
+        assert!(!Capabilities::kbox().kubernetes);
+        assert!(Capabilities::kbox().stats);
     }
 
     #[test]
@@ -479,13 +321,14 @@ mod tests {
             ..Default::default()
         });
         let inv = from_kbox(&data);
-        assert_eq!(inv.backend, BackendKind::Kbox);
+        assert_eq!(inv.backend, BACKEND_LABEL);
         assert_eq!(inv.containers[0].name, "web");
         assert!(inv.containers[0].running);
         assert_eq!(inv.images[0].reference, "alpine:latest");
         assert_eq!(inv.images[0].size_bytes, parse_size("28.6 MB"));
         assert!(inv.volumes[0].in_use);
         let summary = inv.summary();
+        assert_eq!(summary.backend, BACKEND_LABEL);
         assert_eq!(summary.running, 1);
         assert_eq!(summary.image_bytes, parse_size("28.6 MB"));
     }
@@ -494,45 +337,5 @@ mod tests {
     fn human_bytes_uses_binary_units() {
         assert_eq!(human_bytes(512), "512 B");
         assert_eq!(human_bytes(1024), "1.00 KB");
-    }
-
-    #[test]
-    fn docker_inventory_round_trips_into_the_gui_view() {
-        let inv = Inventory {
-            backend: BackendKind::Docker,
-            containers: vec![Container {
-                id: "abc".into(),
-                name: "web".into(),
-                image: "nginx:latest".into(),
-                status: "Up 2 hours".into(),
-                running: true,
-                ..Default::default()
-            }],
-            images: vec![Image {
-                reference: "localhost:5000/alpine:latest".into(),
-                size_bytes: 4 * 1024 * 1024,
-                ..Default::default()
-            }],
-            volumes: vec![Volume {
-                name: "data".into(),
-                ..Default::default()
-            }],
-            networks: vec![Network {
-                name: "bridge".into(),
-                ..Default::default()
-            }],
-            ..Default::default()
-        };
-        let data = into_runtime_data(&inv);
-        assert_eq!(data.boxes.len(), 1);
-        assert_eq!(data.boxes[0].name, "web");
-        assert_eq!(data.images[0].repository, "localhost:5000/alpine");
-        assert_eq!(data.images[0].tag, "latest");
-        assert_eq!(data.volumes[0].name, "data");
-        let back = from_kbox(&data);
-        assert_eq!(back.containers[0].name, "web");
-        assert!(back.containers[0].running);
-        assert_eq!(back.images[0].size_bytes, 4 * 1024 * 1024);
-        assert_eq!(back.networks[0].name, "bridge");
     }
 }

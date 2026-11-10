@@ -1,57 +1,76 @@
-//! Engine-independent runtime layer.
+//! Runtime models shared by the GUI, `kstudio runtime --json` and the MCP tools.
 //!
-//! The GUI, `kstudio runtime --json` and MCP tools all read the same
-//! `Inventory` / `Summary` shapes from a `RuntimeBackend`. Capabilities describe
-//! what the current engine can do, so the UI can show an explained empty state
-//! instead of hiding a feature or pretending it works.
+//! KStudio has exactly one runtime engine: kbox. There is no backend trait,
+//! no engine detection and no backend switch; every reader consumes the same
+//! `Inventory` / `Summary` shapes produced by the kbox adapter.
 
-use std::path::PathBuf;
-
-pub mod backend;
 pub mod history;
 pub mod model;
+
+use crate::ops::kbox;
 
 // This is a binary crate: re-exports are for sibling modules (GUI, CLI, MCP),
 // not an external API, so rustc considers them unused until the UI lands.
 #[allow(unused_imports)]
-pub use backend::{DockerBackend, KboxBackend, RuntimeBackend, backend_for};
-#[allow(unused_imports)]
 pub use history::BuildHistory;
 #[allow(unused_imports)]
 pub use model::{
-    BackendKind, Capabilities, Container, DetailTabSpec, Image, Inventory, Network, ResourceKind,
-    Summary, Volume, human_bytes, parse_size, tabs_for,
+    BACKEND_LABEL, Capabilities, Container, DetailTabSpec, Image, Inventory, Network, ResourceKind,
+    Summary, Volume, from_kbox, human_bytes, parse_size, tabs_for,
 };
 
-/// Prefer kbox when it is installed (that is the runtime the app manages);
-/// otherwise fall back to any Docker-compatible daemon on this machine.
-/// Missing engines are reported by the backend's `errors`, not hidden here.
-pub fn detect() -> BackendKind {
-    // Explicit override for screenshot tests and headless verification; the
-    // GUI has no AX-exposed backend switch on every platform.
-    if let Ok(backend) = std::env::var("KSTUDIO_RUNTIME_BACKEND") {
-        match backend.trim().to_ascii_lowercase().as_str() {
-            "docker" => return BackendKind::Docker,
-            "kbox" => return BackendKind::Kbox,
-            _ => {}
+/// Collect the kbox projection used by the CLI and the MCP tools. The GUI
+/// polls in two tiers (3s core / 30s full); mirror that here so every reader
+/// sees the same shape and the same per-command error list.
+pub async fn collect_inventory() -> Inventory {
+    let mut data = kbox::RuntimeData::default();
+    match kbox::collect_core().await {
+        kbox::RuntimePatch::Core {
+            boxes,
+            pool,
+            stats,
+            at,
+            errors,
+        } => {
+            data.boxes = boxes;
+            data.pool = pool;
+            data.stats = stats;
+            data.core_at = at;
+            for (key, message) in errors {
+                data.errors.insert(key, message);
+            }
         }
+        kbox::RuntimePatch::Full { .. } => {}
     }
-    let kbox_from_env = std::env::var_os("KBOX_BIN")
-        .map(PathBuf::from)
-        .filter(|p| p.exists());
-    let kbox_in_home = dirs::home_dir().map(|h| h.join(".kbox/bin/kbox"));
-    if kbox_from_env.is_some() || kbox_in_home.is_some_and(|p| p.exists()) {
-        return BackendKind::Kbox;
+    match kbox::collect_full().await {
+        kbox::RuntimePatch::Full {
+            version,
+            info,
+            images,
+            snapshots,
+            networks,
+            volumes,
+            compose,
+            df,
+            at,
+            errors,
+        } => {
+            data.version = version;
+            data.info = info;
+            data.images = images;
+            data.snapshots = snapshots;
+            data.networks = networks;
+            data.volumes = volumes;
+            data.compose = compose;
+            data.df = df;
+            data.full_at = at;
+            for (key, message) in errors {
+                data.errors.insert(key, message);
+            }
+        }
+        kbox::RuntimePatch::Core { .. } => {}
     }
-    if std::process::Command::new("docker")
-        .arg("--version")
-        .output()
-        .map(|o| o.status.success())
-        .unwrap_or(false)
-    {
-        return BackendKind::Docker;
-    }
-    BackendKind::None
+    from_kbox(&data)
 }
 
 /// Plain-text form of the CLI output. `--json` prints `Inventory` directly.
@@ -59,7 +78,7 @@ pub fn format_inventory(inv: &Inventory) -> String {
     let summary = inv.summary();
     let mut out = format!(
         "运行时：{}\n容器 {}（{} 运行中）· 镜像 {}（{}）· 卷 {} · 网络 {}\n",
-        inv.backend.label(),
+        BACKEND_LABEL,
         summary.containers,
         summary.running,
         summary.images,
@@ -85,13 +104,13 @@ pub fn format_inventory(inv: &Inventory) -> String {
             out.push_str(&format!("  … 另有 {} 个\n", inv.images.len() - 10));
         }
     }
-    let caps = Capabilities::for_kind(inv.backend);
+    let caps = Capabilities::kbox();
     let yn = |on: bool| if on { "可用" } else { "不可用" };
     out.push_str(&format!(
-        "能力：终端 {} · 文件浏览 {} · 统计 {} · Kubernetes {}\n",
-        yn(caps.terminal),
-        yn(caps.files),
+        "能力：统计 {} · 日志 {} · 构建 {} · Kubernetes {}\n",
         yn(caps.stats),
+        yn(caps.logs),
+        yn(caps.builds),
         yn(caps.kubernetes)
     ));
     if !inv.errors.is_empty() {
@@ -110,13 +129,13 @@ mod tests {
     #[test]
     fn text_output_summarises_the_inventory() {
         let mut inv = Inventory {
-            backend: BackendKind::Docker,
+            backend: BACKEND_LABEL.to_string(),
             ..Default::default()
         };
         inv.containers.push(Container {
             name: "web".into(),
             image: "nginx:latest".into(),
-            status: "Up 2 hours".into(),
+            status: "running".into(),
             running: true,
             ..Default::default()
         });
@@ -125,18 +144,18 @@ mod tests {
             size_bytes: 1024,
             ..Default::default()
         });
-        inv.merge_errors("networks", "daemon unavailable");
+        inv.errors.push(("networks".into(), "network query failed".into()));
         let text = format_inventory(&inv);
+        assert!(text.contains("运行时：kbox"));
         assert!(text.contains("容器 1（1 运行中）"));
         assert!(text.contains("alpine:latest"));
-        assert!(text.contains("daemon unavailable"));
+        assert!(text.contains("network query failed"));
     }
 
     #[test]
-    fn capability_table_is_shared_by_gui_and_cli() {
-        let caps = Capabilities::for_kind(BackendKind::Kbox);
-        assert!(!caps.terminal);
-        assert!(Capabilities::for_kind(BackendKind::Docker).terminal);
-        assert_eq!(tabs_for(ResourceKind::Containers, caps).len(), 5);
+    fn tab_table_is_shared_by_gui_cli_and_mcp() {
+        assert_eq!(tabs_for(ResourceKind::Containers).len(), 3);
+        assert!(Capabilities::kbox().stats);
+        assert!(Capabilities::kbox().logs);
     }
 }

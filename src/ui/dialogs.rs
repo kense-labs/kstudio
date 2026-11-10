@@ -61,7 +61,18 @@ pub(super) fn frame(
     title: impl Into<SharedString>,
     intro: Option<SharedString>,
 ) -> gpui::Div {
-    frame_wide(theme, title, intro, 500.)
+    frame_impl(theme, title, intro, 500., None)
+}
+
+/// Runtime dialogs lead their title with a semantic glyph. Every other
+/// dialog keeps the plain title by going through `frame` / `frame_wide`.
+pub(super) fn frame_with_icon(
+    theme: &Theme,
+    title: impl Into<SharedString>,
+    intro: Option<SharedString>,
+    icon_name: &'static str,
+) -> gpui::Div {
+    frame_impl(theme, title, intro, 500., Some(icon_name))
 }
 
 /// The same shell at a different width, for dialogs that need two panes
@@ -72,6 +83,16 @@ pub(super) fn frame_wide(
     title: impl Into<SharedString>,
     intro: Option<SharedString>,
     width: f32,
+) -> gpui::Div {
+    frame_impl(theme, title, intro, width, None)
+}
+
+fn frame_impl(
+    theme: &Theme,
+    title: impl Into<SharedString>,
+    intro: Option<SharedString>,
+    width: f32,
+    icon_name: Option<&'static str>,
 ) -> gpui::Div {
     div()
         // The shell is the positioning context for the shared close button,
@@ -95,8 +116,12 @@ pub(super) fn frame_wide(
                 // Reserve the right gutter for the shared close icon.
                 .pr(px(28.))
                 .truncate()
+                .flex()
+                .items_center()
+                .gap(px(8.))
                 .text_size(px(16.))
                 .font_weight(FontWeight::SEMIBOLD)
+                .children(icon_name.map(|name| icon(name, 16., theme.text_muted)))
                 .child(title.into()),
         )
         .children(intro.map(|t| {

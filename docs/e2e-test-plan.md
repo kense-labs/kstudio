@@ -5,9 +5,8 @@
 
 ## 1. 目标与范围
 
-验证「对齐 OrbStack 后的运行时容器」在**真实 GUI** 中可呈现、可切换、数据可信，
-且与 CLI / MCP 同源。重点是新增的三栏详情、能力表标签、双后端、构建历史持久化、
-命令速查页与共享表格组件。
+验证「对齐 OrbStack 后的运行时容器」在**真实 GUI** 中可呈现、数据可信，
+且与 CLI / MCP 同源。重点是新增的三栏详情、构建历史持久化、命令速查页与共享表格组件。
 
 **不在范围**：L3 引擎层（本地 Linux VM / K8s / USB 直通）、对真实机器或 GitHub
 的写操作、GPUI 框架级 AX 无障碍树（见 §5）。
@@ -18,7 +17,7 @@
 |---|---|
 | 主机 | macOS，agent-desktop 1.0.2；accessibility / screen recording 已授权 |
 | 被测二进制 | `target/debug/kstudio`（`cargo build --locked -p kstudio --bin kstudio`） |
-| 引擎 | Docker Engine 29.8.2（OrbStack 提供）；`~/.kbox/bin/kbox` 存在但不在 PATH |
+| 引擎 | kbox（`~/.kbox/bin/kbox`）；`KBOX_BIN` 可覆盖 CLI 路径 |
 | 配置隔离 | `KSTUDIO_HOME` 指向临时目录，避免读写用户真实配置；构建历史单独验证 |
 | 只读保证 | 不启动任何创建/删除/启停操作；GUI 仅浏览页面；CLI 仅 `--json` 查询 |
 | 深链 | `--view runtime:<page>`，支持 boxes/images/network/volume/builds/activity/events/system、Compose、快照、预热池 |
@@ -37,7 +36,7 @@
 | 层 | 手段 | 回答的问题 |
 |---|---|---|
 | L0 静态契约 | `cargo test --workspace --locked`、`scripts/check-runtime-parity.py`、`check-brand-icons.py` | 代码与跨层契约没回归 |
-| L1 接口 | `kstudio runtime [--json] [--backend ...]`、`kstudio mcp` 的 4 个工具 | 数据模型与能力表对外一致 |
+| L1 接口 | `kstudio runtime [--json]`、`kstudio mcp` 的 4 个工具 | 数据模型与能力表对外一致 |
 | L2 GUI 视觉 | agent-desktop 逐页深链截图 + AX 快照 + 视觉断言 | 页面真的渲染出来且布局正确 |
 | L3 交叉验证 | GUI 显示的条数/名称 ↔ CLI JSON；重启前后构建历史 | 界面不是假数据、状态能持久化 |
 
@@ -49,8 +48,7 @@
 |---|---|---|---|---|---|
 | E01 | L0 | 编译与契约 | `cargo check`、`parity.py`、`brand-icons.py` | 零警告；契约全绿 | `00-contract.txt` |
 | E02 | L0 | 单元/集成测试 | `cargo test --workspace --locked` | `runtime::`/`mcp::` 全绿；既有 4 个环境失败可复现 | `00-tests.txt` |
-| E03 | L1 | CLI 清单 | `kstudio runtime --backend docker --json` | 含 backend/capabilities/build_history/inventory；镜像数=24、卷=19、网络=10 | `01-cli.json` |
-| E04 | L1 | kbox 后端 | `kstudio runtime --backend kbox` | 输出 kbox 投影且 errors 可读 | `01-cli-kbox.txt` |
+| E03 | L1 | CLI 清单 | `kstudio runtime --json` | 含 backend/capabilities/build_history/inventory 四个顶层字段，且 `backend == "kbox"` | `01-cli.json` |
 | E05 | L1 | MCP 工具 | `tools/list` 与 4 个 `tools/call` | 100 个工具；4 个 runtime 工具返回结构化结果 | `01-mcp.txt` |
 | E06 | L2 | 应用可发现 | 启动 → `list-windows` | 出现 KStudio 窗口，`accessible` 状态如实记录 | `02-window.json` |
 | E07 | L2 | AX 基线 | `snapshot --window-id` | 记录 ref_count 与可见节点；GPUI 限制见 §5 | `02-ax-*.json` |
@@ -65,12 +63,12 @@
 | E16 | L2 | 系统 | `--view runtime:system` | `kbox info` / 磁盘占用 / 引擎名可见 | `18-system.png` |
 | E17 | L2 | 命令速查 | 运维 › 命令 | 3 组命令 + 复制按钮；代码块不折成两段 | `19-commands.png` |
 | E18 | L2 | 三栏详情 | 深链到某一资源详情 | 侧栏 + 资源列表 + 详情三栏并存；列表不消失 | `20-detail.png` |
-| E19 | L2 | 能力表/降级态 | 容器详情 | 5 个标签；不可用的终端/文件带原因；kbox 下不显示假内容 | `21-tabs.png` |
+| E19 | L2 | 容器详情标签 | 容器详情 | 概览/日志/统计 3 个标签；无终端/文件标签、无降级态 | `21-tabs.png` |
 | E20 | L2 | 工具栏 | 任一资源页 | 标题+统计副标题、折叠放大镜、排序/筛选按钮、刷新 | `22-toolbar.png` |
 | E21 | L2 | 右键菜单 | 表格行右键 | 出现复制名称/inspect/日志命令（AX 受限时标记 BLOCKED） | `23-menu.png` |
 | E22 | L2 | splitter | 拖拽详情分隔条 | 左栏宽度变化（AX 受限时标记 BLOCKED） | `24-splitter.png` |
-| E23 | L2 | 卷文件/终端 | 卷详情「浏览文件」、容器终端标签 | 文件列表或明确降级原因（AX 受限时标记 BLOCKED） | `25-files.png` |
-| E24 | L3 | 数据一致性 | 对照 E03 JSON 与 E10/E11/E12 截图 | 名称/条数能对上；差异注明引擎视图不同 | `30-crosscheck.md` |
+| E23 | L2 | 详情标签交互 | 容器详情标签切换 | 概览/日志/统计 三个标签可切换；ref 级点击不可行（AX 受限时标记 BLOCKED） | `21-tabs.png` |
+| E24 | L3 | 数据一致性 | 对照 E03 JSON 与 E10/E11/E12 截图 | 名称/条数能对上 | `30-crosscheck.md` |
 | E25 | L3 | 构建历史持久化 | 构造一条记录 → 重启 → `--view runtime:builds` | 记录仍在；列表只含真实持久化记录 | `31-persistence.png` |
 | E26 | L2 | 主题/品牌 | 任一页截图 | 浅色 GPUI 主题、品牌图标无回归、无重叠/黑屏 | 各页截图 |
 
@@ -86,8 +84,8 @@
 3. `screenshot --screen 0` 在本 host 返回失败，不做全屏裁剪。
 4. 单实例：`kstudio` 运行时再次启动只会把窗口带到前台，因此每个深链用例
    必须先 `quit` 再启动，不能靠重复 launch 切页。
-5. KStudio 默认后端由 `runtime::detect()` 决定（本机优先 kbox）。Docker 数据
-   通过 CLI `--backend docker` 交叉验证；GUI 后端切换若无 AX ref 则标 BLOCKED。
+5. KStudio 只管理 kbox 运行时，没有后端切换；GUI 与 `kstudio runtime --json`
+   同源，无需跨后端交叉验证。
 
 ## 6. 判定标准
 
@@ -112,14 +110,14 @@
 
 按本计划实跑，结果见 `docs/e2e-test-report.md`。要点：
 
-- 逐页深链采集 15 张截图（含概览、10 个运行时页、三栏详情、Docker 后端 3 页、构建历史持久化），每页同时保存 AX 快照与窗口元数据。
+- 逐页深链采集截图（含概览、10 个运行时页、三栏详情、构建历史持久化），每页同时保存 AX 快照与窗口元数据。
 - `agent-desktop` 实测每页 `ref_count=3`，仅 Close / Full Screen / Minimize，验证了 §5 的 AX 限制；全程 `is_focused=false`，未调用 `focus-window`、未发按键。
 - 遇到 `APP_UNRESPONSIVE / CoreGraphics no current display mode` 与窗口缓存帧：用 md5 比对发现 `17-events.png` 与命令页完全相同，改用
   `screencapture -x -l <CGWindowNumber>` 后备重采；`agent-desktop` 的 `w-<num>` 数字即 CGWindowNumber。
-- 测试驱动补了三个可测性入口：`runtime:commands` 深链、`KSTUDIO_RUNTIME_BACKEND` 环境变量、
-  把空历史溢出修复锁进 `check-runtime-parity.py`。
-- 发现并修复 1 个 P0 崩溃（空构建历史 `then_some(len()-1)` 溢出）和 1 个 UI 缺陷（Docker 后端显示「Kbox Docker」）。
-- 用户复核命令页证据后追加 D4：命令速查表必须是纯 kbox / KStudio CLI，不随后端切换、不出现其它引擎的命令；已加否定契约检查并重采两张截图（详见报告 §3 D4）。
+- 测试驱动补了可测性入口：`runtime:commands` 深链、把空历史溢出修复锁进
+  `check-runtime-parity.py`。
+- 发现并修复 1 个 P0 崩溃（空构建历史 `then_some(len()-1)` 溢出）。
+- 用户复核命令页证据后追加约束：命令速查表固定只列 kbox 与 KStudio CLI，不出现其它引擎的命令；已加否定契约检查（详见报告 §3 D4）。
 - 用户复核构建页截图后追加 D5：构建历史不允许有示例数据或「载入示例数据」入口；已删除整条 demo 机制并重采 `15-builds.png`（详见报告 §3 D5）。
 
 ## 8. 命令速查
@@ -186,8 +184,7 @@ swiftc scripts/e2e/probe.swift -o <out>/probe && <out>/probe
 
 - **启动方式**：`scripts/e2e/collect.py` 自动生成临时 `KStudioRunner.app`
   （`Info.plist` 里 `LSUIElement=1`），用 `open -g` 拉起。其 launcher 脚本从
-  `current-view` / `current-backend` 文件读取深链与后端，注入 `KSTUDIO_HOME`
-  与 `/usr/local/bin`（OrbStack docker CLI 所在路径）后 `exec` 真实二进制。
+  `current-view` 文件读取深链，注入 `KSTUDIO_HOME` 后 `exec` 真实二进制。
   同时给所有深链附加 `,display:builtin`（项目自带的 `WindowOptions.focus=false`）。
 - **失败探索（已排除）**：`subprocess.Popen` 直接拉起裸二进制会让 app 偶发成为
   前台；`open -g --args --view ...` 虽然完全不动前台/鼠标，但 LaunchServices
@@ -216,12 +213,12 @@ swiftc scripts/e2e/probe.swift -o <out>/probe && <out>/probe
 | 确认与安全 | — | Rust `feature_action_needs_confirm` / `feature_action_validation_rejects_unsafe` | 危险动作必须确认、非法字符/非白名单被拒 |
 | 页面 | 13 | agent-desktop 截图 | 每页独立深链渲染 |
 | 对话框 | 10 | 7 张截图 + 契约 | Run/镜像/网络/卷/快照/预热池/Compose/设置；Confirm/None 由契约保证枚举存在 |
-| 详情 Tab | 5 | `21-tabs.png` | 概览/日志/统计/终端/文件含不可用态 |
+| 详情 Tab | 3 | `21-tabs.png` | 概览/日志/统计 |
 | 工具栏 | 5 | `19-commands.png` | 搜索/排序/刷新/主操作/命令预览 |
 
 ```bash
 python3 scripts/e2e/gen-features.py      # 从 src/ui/runtime.rs 生成 runtime-features.json
-python3 scripts/e2e/collect.py --all     # 36 视图无焦点截图（默认 settle 6s）
+python3 scripts/e2e/collect.py --all     # 32 视图无焦点截图（默认 settle 6s）
 python3 scripts/e2e/check-coverage.py   # 绑定每项功能与证据，<100% 返回非零
 ```
 
@@ -237,12 +234,11 @@ python3 scripts/e2e/check-coverage.py   # 绑定每项功能与证据，<100% �
 ## 12. 完整视图清单（本轮实跑）
 
 L0：编译、契约、品牌图标、全量测试 · L1：CLI `--json` / kbox CLI / MCP 4 工具 ·
-L2/L3：36 个视图各一张截图 + 窗口元数据 ——
+L2/L3：32 个视图各一张截图 + 窗口元数据 ——
 
 `10-overview` `11-boxes` `12-images` `13-volume` `14-network` `15-builds`
 `16-activity` `17-events` `18-system` `19-commands` `19-commands-search`
-`19-commands-nomatch` `19-docker-commands`
-`20-detail` `21-tabs` `21-docker-images` `22-docker-volume` `23-docker-network`
+`19-commands-nomatch` `20-detail` `21-tabs`
 `24-builds-persisted` `25-run-advanced` `26-run-presets` `27-run` `28-run-restart`
 `29-run-platform` `30-run-conflict` `31-run-filled` `32-page-compose` `33-page-pool`
 `34-page-snapshots` `40-dialog-images` `41-dialog-network` `42-dialog-volume`

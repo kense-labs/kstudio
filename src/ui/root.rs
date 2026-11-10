@@ -387,15 +387,30 @@ impl MainNav {
     }
 }
 
+/// Space between the sidebar header and the first group heading. Both the
+/// 开发 and 运行时 nav lists use it, so switching containers never shifts the
+/// first row. Kept small: the header already owns a 44px title band.
+pub(super) const NAV_LIST_TOP_PAD: f32 = 4.;
+/// Gap above every *subsequent* group heading. The first heading must not add
+/// this, otherwise the list starts with a double gap under the title band.
+pub(super) const NAV_GROUP_GAP: f32 = 8.;
+/// Height of a group heading row; its text is vertically centred inside.
+pub(super) const NAV_GROUP_HEIGHT: f32 = 28.;
+
 /// A section heading in a container's nav list. Both containers share it, so
-/// 开发 and 运行时 group their pages with exactly the same look.
-pub(super) fn nav_group_label(theme: &Theme, title: &'static str) -> impl IntoElement {
+/// 开发 and 运行时 group their pages with exactly the same look. `first` marks
+/// the heading directly under the sidebar header, which gets no top margin.
+pub(super) fn nav_group_label(
+    theme: &Theme,
+    title: &'static str,
+    first: bool,
+) -> impl IntoElement {
     div()
         .flex()
         .items_center()
         .gap(px(6.))
-        .h(px(28.))
-        .mt(px(8.))
+        .h(px(NAV_GROUP_HEIGHT))
+        .when(!first, |d| d.mt(px(NAV_GROUP_GAP)))
         .pl(px(10.))
         .pr(px(2.))
         .text_size(px(11.5))
@@ -666,9 +681,19 @@ impl Root {
             &runtime_filter,
             window,
             |this, _, event: &InputEvent, _window, cx| {
-                if matches!(event, InputEvent::Changed) {
-                    this.runtime.query = this.runtime_filter.read(cx).text().to_string();
-                    cx.notify();
+                match event {
+                    InputEvent::Changed => {
+                        this.runtime.query = this.runtime_filter.read(cx).text().to_string();
+                        cx.notify();
+                    }
+                    InputEvent::Cancel => {
+                        // Escape in the search field clears and collapses it.
+                        this.runtime.query.clear();
+                        this.runtime.search_expanded = false;
+                        this.runtime_filter.update(cx, |f, cx| f.set_text("", cx));
+                        cx.notify();
+                    }
+                    _ => {}
                 }
             },
         ));
@@ -678,6 +703,11 @@ impl Root {
             if *key == "registry" {
                 let configured = runtime_config.registry.clone();
                 input.update(cx, |field, cx| field.set_text(configured, cx));
+            } else if *key == "image" {
+                // Keep the visible TextInput in sync with RuntimeUi::default().
+                input.update(cx, |field, cx| {
+                    field.set_text(super::runtime::DEFAULT_RUN_IMAGE.to_string(), cx)
+                });
             }
             subscriptions.push(cx.subscribe_in(
                 &input,
@@ -3321,6 +3351,13 @@ impl Root {
     }
 
     fn dismiss(&mut self, _: &Dismiss, window: &mut Window, cx: &mut Context<Self>) {
+        if self.runtime.search_expanded && self.active_container == RailContainer::Runtime {
+            self.runtime.search_expanded = false;
+            self.runtime.query.clear();
+            self.runtime_filter.update(cx, |f, cx| f.set_text("", cx));
+            cx.notify();
+            return;
+        }
         if self.runtime.dialog != super::runtime::RuntimeDialog::None {
             self.runtime.dialog = super::runtime::RuntimeDialog::None;
             self.runtime.pending = None;
@@ -3734,7 +3771,8 @@ impl Root {
                 let mut last_group = "";
                 for item in MainNav::ALL {
                     if item.group() != last_group {
-                        items.push(nav_group_label(&theme, item.group()).into_any_element());
+                        let first = items.is_empty();
+                        items.push(nav_group_label(&theme, item.group(), first).into_any_element());
                         last_group = item.group();
                     }
                     let label = item.label();
@@ -3834,7 +3872,7 @@ impl Root {
                     .flex_col()
                     .gap(px(2.))
                     .px(px(10.))
-                    .pt(px(if cfg!(target_os = "macos") { 10. } else { 12. }))
+                    .pt(px(NAV_LIST_TOP_PAD))
                     .children(items)
             })
             .child(

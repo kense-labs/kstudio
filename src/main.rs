@@ -44,9 +44,6 @@ struct RuntimeArgs {
     /// 输出 JSON（供智能体与脚本使用）
     #[arg(long)]
     json: bool,
-    /// 指定运行时后端：kbox 或 docker
-    #[arg(long)]
-    backend: Option<String>,
 }
 
 #[derive(Parser)]
@@ -1679,63 +1676,50 @@ fn main() -> ExitCode {
         None => open(cli.open, &runtime),
         Some(Command::Open(args)) => open(args, &runtime),
         Some(Command::Runtime(a)) => {
-            let backend = crate::runtime::backend_for(a.backend.as_deref());
-            let kind = backend.kind();
-            let caps = backend.capabilities();
-            let result = runtime.block_on(async move { backend.inventory().await });
-            match result {
-                Ok(inventory) => {
-                    let history = crate::runtime::BuildHistory::load();
-                    if a.json {
-                        let payload = serde_json::json!({
-                            "backend": kind,
-                            "capabilities": {
-                                "terminal": caps.terminal,
-                                "files": caps.files,
-                                "stats": caps.stats,
-                                "logs": caps.logs,
-                                "builds": caps.builds,
-                                "kubernetes": caps.kubernetes,
-                                "linux_vm": caps.linux_vm,
-                                "devices": caps.devices,
-                            },
-                            "build_history": history.records().len(),
-                            "inventory": inventory,
-                        });
-                        println!(
-                            "{}",
-                            serde_json::to_string_pretty(&payload).unwrap_or_default()
-                        );
-                    } else {
-                        print!("{}", crate::runtime::format_inventory(&inventory));
-                        for (label, resource) in [
-                            ("容器", crate::runtime::ResourceKind::Containers),
-                            ("镜像", crate::runtime::ResourceKind::Images),
-                            ("卷", crate::runtime::ResourceKind::Volumes),
-                            ("网络", crate::runtime::ResourceKind::Networks),
-                            ("构建", crate::runtime::ResourceKind::Builds),
-                        ] {
-                            let tabs = crate::runtime::tabs_for(resource, caps);
-                            let available = tabs.iter().filter(|t| t.available).count();
-                            println!("  {label}：{available}/{} 个详情标签可用", tabs.len());
-                        }
-                        if history.is_empty() {
-                            println!("构建历史：暂无记录（{}）", history.path().display());
-                        } else {
-                            println!(
-                                "构建历史：{} 条（{}）",
-                                history.records().len(),
-                                history.path().display()
-                            );
-                        }
-                    }
-                    0
+            let inventory = runtime.block_on(crate::runtime::collect_inventory());
+            let caps = crate::runtime::Capabilities::kbox();
+            let history = crate::runtime::BuildHistory::load();
+            if a.json {
+                let payload = serde_json::json!({
+                    "backend": crate::runtime::BACKEND_LABEL,
+                    "capabilities": {
+                        "stats": caps.stats,
+                        "logs": caps.logs,
+                        "builds": caps.builds,
+                        "kubernetes": caps.kubernetes,
+                        "linux_vm": caps.linux_vm,
+                        "devices": caps.devices,
+                    },
+                    "build_history": history.records().len(),
+                    "inventory": inventory,
+                });
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&payload).unwrap_or_default()
+                );
+            } else {
+                print!("{}", crate::runtime::format_inventory(&inventory));
+                for (label, resource) in [
+                    ("容器", crate::runtime::ResourceKind::Containers),
+                    ("镜像", crate::runtime::ResourceKind::Images),
+                    ("卷", crate::runtime::ResourceKind::Volumes),
+                    ("网络", crate::runtime::ResourceKind::Networks),
+                    ("构建", crate::runtime::ResourceKind::Builds),
+                ] {
+                    let tabs = crate::runtime::tabs_for(resource);
+                    println!("  {label}：{} 个详情标签", tabs.len());
                 }
-                Err(e) => {
-                    eprintln!("错误：{e:#}");
-                    1
+                if history.is_empty() {
+                    println!("构建历史：暂无记录（{}）", history.path().display());
+                } else {
+                    println!(
+                        "构建历史：{} 条（{}）",
+                        history.records().len(),
+                        history.path().display()
+                    );
                 }
             }
+            0
         }
         Some(Command::Status(a)) => {
             let req = api::StatusRequest { refresh: a.refresh };

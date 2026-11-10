@@ -244,7 +244,7 @@ KStudio's app icon is a **near-black `(18,24,30)` rounded-square badge with a wh
 
 ## Runtime tools
 
-`runtime_inventory`, `runtime_summary`, `runtime_capabilities` and `runtime_build_history` are read-only MCP tools over the same engine-independent inventory as the GUI and `kstudio runtime --json`. A `backend` argument of `kbox` or `docker` overrides detection. Read `runtime_capabilities` before offering a container terminal or file-browsing action: kbox provides neither, and unavailable detail tabs carry a reason. Build history is persisted in `~/.config/kstudio/build-history.json`; labelled demo records are never included. Switching the engine in runtime settings changes what the polling loop reads; the switch takes effect on the next refresh.
+`runtime_inventory`, `runtime_summary`, `runtime_capabilities` and `runtime_build_history` are read-only MCP tools over the same inventory as the GUI and `kstudio runtime --json`, which covers only the kbox runtime. The tools take no `backend` argument (empty inputSchema); there is no runtime backend switch or engine detection. `runtime_capabilities` returns tabs with `key` / `label` / `default` only, with no `available` or `reason` fields. Build history is persisted in `~/.config/kstudio/build-history.json`; labelled demo records are never included.
 
 ## Don'ts
 

@@ -338,9 +338,8 @@ async fn dispatch(
 ) -> Result<Value, ApiError> {
     match name {
         "runtime_inventory" | "runtime_summary" | "runtime_capabilities" => {
-            let backend = crate::runtime::backend_for(a.get("backend").and_then(Value::as_str));
             if name == "runtime_capabilities" {
-                let caps = backend.capabilities();
+                let caps = crate::runtime::Capabilities::kbox();
                 let resources = [
                     ("containers", crate::runtime::ResourceKind::Containers),
                     ("images", crate::runtime::ResourceKind::Images),
@@ -351,24 +350,20 @@ async fn dispatch(
                 let tabs: Vec<Value> = resources
                     .iter()
                     .map(|(label, kind)| {
-                        let specs = crate::runtime::tabs_for(*kind, caps);
+                        let specs = crate::runtime::tabs_for(*kind);
                         json!({
                             "resource": label,
                             "tabs": specs.iter().map(|s| json!({
                                 "key": s.key,
                                 "label": s.label,
-                                "available": s.available,
-                                "reason": if s.available { "" } else { s.reason },
                                 "default": s.default,
                             })).collect::<Vec<_>>(),
                         })
                     })
                     .collect();
                 return ok(json!({
-                    "backend": backend.kind(),
+                    "backend": crate::runtime::BACKEND_LABEL,
                     "capabilities": {
-                        "terminal": caps.terminal,
-                        "files": caps.files,
                         "stats": caps.stats,
                         "logs": caps.logs,
                         "builds": caps.builds,
@@ -379,16 +374,12 @@ async fn dispatch(
                     "tabs": tabs,
                 }));
             }
-            return match backend.inventory().await {
-                Ok(inventory) => {
-                    if name == "runtime_summary" {
-                        ok(json!({ "summary": inventory.summary() }))
-                    } else {
-                        ok(json!({ "inventory": inventory }))
-                    }
-                }
-                Err(e) => ok(json!({ "error": format!("{e:#}") })),
-            };
+            let inventory = crate::runtime::collect_inventory().await;
+            if name == "runtime_summary" {
+                ok(json!({ "summary": inventory.summary() }))
+            } else {
+                ok(json!({ "inventory": inventory }))
+            }
         }
         "runtime_build_history" => {
             let history = crate::runtime::BuildHistory::load();
@@ -555,26 +546,20 @@ pub fn tools() -> Vec<Value> {
     vec![
         json!({
             "name": "runtime_inventory",
-            "description": "List the local runtime's containers, images, volumes and networks. Uses the same engine-independent inventory as the GUI and `kstudio runtime --json`. Each query fails independently: `errors` names any resource that could not be read. Read-only.",
-            "inputSchema": schema(json!({
-                "backend": { "type": "string", "enum": ["kbox", "docker"], "description": "Runtime backend; omit for auto-detection." }
-            }), &[]),
+            "description": "List the local runtime's containers, images, volumes and networks. Uses the same kbox inventory as the GUI and `kstudio runtime --json`. Each query fails independently: `errors` names any resource that could not be read. Read-only.",
+            "inputSchema": schema(json!({}), &[]),
             "annotations": annotations("Runtime inventory", true, false, true, true),
         }),
         json!({
             "name": "runtime_summary",
             "description": "Counts and total sizes for the local runtime: containers, running containers, images, volumes, networks and bytes used. Cheaper than runtime_inventory when only totals are needed. Read-only.",
-            "inputSchema": schema(json!({
-                "backend": { "type": "string", "enum": ["kbox", "docker"], "description": "Runtime backend; omit for auto-detection." }
-            }), &[]),
+            "inputSchema": schema(json!({}), &[]),
             "annotations": annotations("Runtime summary", true, false, true, true),
         }),
         json!({
             "name": "runtime_capabilities",
-            "description": "Which runtime features the current engine supports (terminal, file browsing, stats, logs, builds) and which detail tabs are available per resource. Call before offering a terminal or file-browsing action; unavailable tabs carry a reason. Read-only.",
-            "inputSchema": schema(json!({
-                "backend": { "type": "string", "enum": ["kbox", "docker"], "description": "Runtime backend; omit for auto-detection." }
-            }), &[]),
+            "description": "Which runtime features kbox supports (stats, logs, builds, Kubernetes, Linux VM, devices) and the detail tabs available per resource. Read-only.",
+            "inputSchema": schema(json!({}), &[]),
             "annotations": annotations("Runtime capabilities", true, false, true, true),
         }),
         json!({

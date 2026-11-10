@@ -298,7 +298,7 @@ impl Root {
                     .map(|(i, label)| {
                         act(
                             &format!("按 {label} 排序"),
-                            "arrow-up-down",
+                            "sliders-horizontal",
                             Action::RuntimeSort(*title, i),
                         )
                     })
@@ -318,11 +318,7 @@ impl Root {
                 items
             }
             MenuTarget::RuntimeResource { kind, name } => {
-                let engine = if self.runtime.backend == crate::runtime::BackendKind::Docker {
-                    "docker"
-                } else {
-                    "kbox"
-                };
+                let engine = crate::runtime::BACKEND_LABEL;
                 let verb = match kind.as_str() {
                     "container" => "logs -f",
                     "image" => "history",

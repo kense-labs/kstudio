@@ -106,6 +106,24 @@ pub fn row_container(
     line
 }
 
+/// Semantic icon for a runtime resource table, shared by the heading and the
+/// empty state so the two never disagree about what the table holds.
+pub fn table_icon(title: &str) -> &'static str {
+    match title {
+        "快照" | "全部快照" => "clock",
+        "网络" => "network",
+        "卷" | "磁盘占用" => "hard-drive",
+        "构建历史" | "构建" => "hammer",
+        "Compose 项目" | "Compose" => "workflow",
+        "预热池" => "zap",
+        "容器" | "全部容器" => "box",
+        "进程" => "cpu",
+        "事件" | "实时事件" => "scroll-text",
+        "操作日志" => "scroll-text",
+        _ => "list",
+    }
+}
+
 /// The shared card/table header row: title with the record count and an
 /// optional action element on the right.
 pub fn title_row(
@@ -119,7 +137,7 @@ pub fn title_row(
         .items_center()
         .gap(px(8.))
         .child(
-            kit::section_title(theme, title, Some(count))
+            kit::section_title_with_icon(theme, title, Some(count), table_icon(title))
                 .flex_1()
                 .min_w(px(0.)),
         )
