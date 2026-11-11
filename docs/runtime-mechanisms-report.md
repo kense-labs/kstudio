@@ -231,6 +231,28 @@ GPUI 0.2.2 自绘窗口没有 AX 树，`agent-desktop` 看不到页面内控件�
 
 但按 N01 红线，**该轮整体判 FAIL**：`60-entity-machine` 与 `62-m-sort-network` 启动时顶替前台 2 次（3 次重试仍复现），与此前 `19-commands-nomatch` / `24-builds-persisted` 属同类 macOS 偶发激活。断言未放宽；单独重采这两个视图 **2/2 PASS**（前台保持 iTerm2、窗口聚焦 0、鼠标变化 0），判为环境抖动而非本轮组件改造引入的回归。原轮次 FAIL 与复验 PASS 分别留档，不用「重跑通过」掩盖红线结果。
 
+### 3.8 批量操作条改为底部悬浮居中（14:42 起）
+
+用户标注「已选 2 个 / 启动 / 停止 / 重启 / 删除 / 取消选择」这条横栏，希望这类上下文操作按钮统一悬浮居中出现在界面底部。原实现是 `render_runtime_page` 的 `sections.push(self.box_batch_bar(...))`，夹在状态筛选条和容器表格之间，跟着页面内容一起滚动，还把表格往下挤。
+
+| 改动 | 实现 |
+|---|---|
+| 挂载层级 | 从内容流移到 `Root::render` 的悬浮层（与 `render_notice` / 菜单 / 命令面板同级），`.child(batch_bar)`；`box_batch_bar` 改为 `pub(super)` |
+| 定位与样式 | `.absolute().bottom(px(20.)).left/right(0).flex().justify_center()` 包一层，内部 `runtime-batch-bar` 卡片用 `theme.elevated` + 边框 + 圆角 10 + 阴影，内容自适应宽度居中 |
+| 显示条件 | 只在 `Route::Runtime(RuntimePage::Boxes)` 且 `checked` 非空时出现（原先靠「只在 Boxes 分支 push」隐式保证） |
+| 内容不遮挡 | 批量条可见时页面容器加 `pb(px(96.))`，滚到底时最后一张卡片可完整露出 |
+| Toast 避让 | `Root::batch_bar_visible()` 为真时 `render_notice` 的 `bottom` 从 18 抬到 88，右下 Toast 堆叠不会与底部操作条重叠 |
+
+**视觉复核**：`66-m-checked` / `69-m-batch-hidden` 显示操作条悬浮在窗口底部居中、表格直接从筛选条下方开始；`71-m-batch-toast`（新增机制，勾选 2 项 + 2 条常驻 Toast）确认 Toast 位于操作条上方且互不遮挡。
+
+**取舍**：浮动工具条本身会盖住视口中最后一张卡片的一部分（这是悬浮语义的固有行为），已用底部留白保证滚动到底后不被压住；没有改成「把内容整体上推」的静态底栏，因为那会在短页面上留一大块空白。
+
+`check-actions.py` 扩到 **89 contracts / 22 forbidden**，新增 3 条正向契约（悬浮条 id、Toast 避让、底部留白）与 1 条禁止项（禁止回退到 `sections.push(self.box_batch_bar(...))`）。
+
+**最终全量回归**：`--group all --settle 6` → **146/146 截图**（7 组，mechanisms 64）；结构审计 146/146、**0 issues、0 黑屏、AX 146/146**；1 组重复帧 `60-m-seed-boxes` / `64-m-width` 为已知的 `width` 在列表页无可见差异；覆盖率 126/126；10 套门禁全绿；全量 Rust **405 passed / 3 个既有环境失败**；编译零警告。
+
+按 N01 红线**整轮判 FAIL**：`60-m-seed-network`、`60-m-seed-commands`、`61-m-search-boxes`、`62-m-sort-volume` 启动时顶替前台 4 次（3 次重试仍复现，该轮桌面上有飞书/邮箱等应用切换）。断言未放宽；单独重采这 4 张 **4/4 PASS**（前台保持终端、窗口聚焦 0），判为 macOS 偶发激活而非悬浮条改造引入的回归。原 FAIL 与复验 PASS 分别留档。
+
 ## 4. 验证矩阵
 
 | 项 | 结果 |
