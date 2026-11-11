@@ -465,9 +465,13 @@ pub enum Modal {
     Power(Entity<PowerDialog>),
 }
 
+#[derive(Clone)]
 pub struct Notice {
     pub text: SharedString,
     pub error: bool,
+    /// Errors stay on screen until dismissed; a failed command's stderr must
+    /// not vanish after six seconds (see ops::action_contract::NoticeSpec).
+    pub sticky: bool,
     pub at: Instant,
 }
 
@@ -505,6 +509,8 @@ pub struct Root {
     pub(super) schedules: super::github::Load<Vec<crate::fleet::schedules::MachineSchedules>>,
     pub(super) schedules_loading: bool,
     pub(super) schedule_open: Option<(String, String)>,
+    /// A pending destructive schedule action: the first click only arms it.
+    pub(super) schedule_confirm: Option<(String, String)>,
     pub(super) schedule_logs:
         HashMap<(String, String), super::github::Load<crate::fleet::schedules::ScheduleLog>>,
     pub(super) activity_filter: ActivityFilter,
@@ -513,7 +519,8 @@ pub struct Root {
     pub(super) activity_seen_len: usize,
     pub(super) modal: Option<Modal>,
     pub(super) settings: Option<Entity<SettingsPage>>,
-    pub(super) notice: Option<Notice>,
+    /// Up to three stacked toasts; errors are sticky, info/success expire.
+    pub(super) notices: Vec<Notice>,
     pub(super) page_scroll: ScrollHandle,
     pub(super) pulse: VecDeque<PulseSample>,
     /// The overview lists every notice, not just the first few.
@@ -636,6 +643,9 @@ pub struct Root {
 
 impl Root {
     pub fn new(engine: Arc<Engine>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // Copy / reset buttons in plain component functions only have an App
+        // handle; this gives them a way to report what they did.
+        super::toast::install(cx);
         let filter = cx.new(|cx| TextInput::new(cx, "搜索"));
         let runtime_filter = cx.new(|cx| TextInput::new(cx, "搜索资源"));
         let runtime_config = crate::ops::kbox::settings();
@@ -808,13 +818,9 @@ impl Root {
             loop {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
                 let alive = this.update(cx, |this, cx| {
-                    if this
-                        .notice
-                        .as_ref()
-                        .is_some_and(|n| n.at.elapsed() > Duration::from_secs(6))
-                    {
-                        this.notice = None;
-                    }
+                    this.notices.retain(|n| {
+                        n.sticky || n.at.elapsed() <= super::limits::NOTICE_TTL
+                    });
                     this.record_pulse();
                     cx.notify()
                 });
@@ -861,7 +867,7 @@ impl Root {
                         input.update(cx, |i, cx| i.set_text("", cx));
                         this.open_port(&machine, port, None, true, cx);
                     }
-                    _ => this.notify_user(format!("“{text}”不是有效的端口号。"), true, cx),
+                    _ => this.notify_hint(format!("“{text}”不是有效的端口号。"), cx),
                 }
             },
         ));
@@ -891,6 +897,7 @@ impl Root {
             schedules: super::github::Load::Loading,
             schedules_loading: false,
             schedule_open: None,
+            schedule_confirm: None,
             schedule_logs: HashMap::new(),
             activity_filter: ActivityFilter::default(),
             activity_selected: None,
@@ -898,7 +905,7 @@ impl Root {
             activity_seen_len: 0,
             modal: None,
             settings: None,
-            notice: None,
+            notices: Vec::new(),
             page_scroll: ScrollHandle::new(),
             pulse: VecDeque::with_capacity(PULSE_SAMPLES),
             heads_up_open: false,
@@ -1147,6 +1154,9 @@ impl Root {
     // Navigation
 
     pub(super) fn navigate(&mut self, route: Route, window: &mut Window, cx: &mut Context<Self>) {
+        // Leaving the schedules page must disarm a pending delete, otherwise
+        // the armed row would still delete on a single click when we return.
+        self.schedule_confirm = None;
         // Settings and About are a floating dialog now, not pages. Keep the
         // old Route values as aliases so every entry point (⌘,, the gear, the
         // palette, links, the menu bar) opens the same popup.
@@ -1306,7 +1316,7 @@ impl Root {
 
     /// Screenshot-only helper: pre-fill one run-form field through the same
     /// TextInput entity the user types into, so the form and preview agree.
-    fn set_run_form_field(
+    pub(super) fn set_run_form_field(
         &mut self,
         key: &'static str,
         value: &str,
@@ -1322,6 +1332,72 @@ impl Root {
     pub fn open_view(&mut self, view: &str, window: &mut Window, cx: &mut Context<Self>) {
         let (kind, arg) = view.split_once(':').unwrap_or((view, ""));
         match kind {
+            // Explicit deep links for the default page and the three visual
+            // states. Like the runtime form presets, these are screenshot-only
+            // and inert outside `--view`.
+            "overview" => self.navigate(Route::Overview, window, cx),
+            "state" => {
+                let (text, error) = match arg {
+                    "error" => ("端到端：模拟错误态（常驻，可关闭）", true),
+                    "loading" => ("端到端：正在读取运行时…", false),
+                    _ => ("端到端：暂无数据，请先添加机器", false),
+                };
+                self.notify_user(text, error, cx);
+            }
+            // Dialogs and detail routes that previously had no direct deep link.
+            // Screenshot-only entries; they never execute the destructive action.
+            "power" | "monitor-password" => {
+                // Screenshot-only dialogs. Use a machine that actually exists
+                // in this inventory instead of assuming the demo's "forge".
+                let machine = if arg.is_empty() {
+                    self.snapshot.machines.first().map(|m| m.id.clone())
+                } else {
+                    Some(arg.to_string())
+                };
+                let Some(machine) = machine else {
+                    self.notify_hint("没有可用机器，无法预览该对话框", cx);
+                    return;
+                };
+                if kind == "power" {
+                    self.show_os_power(machine, crate::ops::OsPower::Shutdown, window, cx);
+                } else {
+                    let engine = self.engine.clone();
+                    let dialog = cx.new(|cx| {
+                        MonitorPasswordDialog::new(
+                            engine,
+                            machine,
+                            "builtin".into(),
+                            Some("端到端：模拟 sudo 密码请求".into()),
+                            window,
+                            cx,
+                        )
+                    });
+                    self.show_modal(Modal::MonitorPassword(dialog.clone()), window, cx);
+                    self._subscriptions
+                        .push(cx.subscribe_in(&dialog, window, Self::on_dialog_event));
+                }
+            }
+            "runtime-image-detail" => {
+                let name = if arg.is_empty() {
+                    self.runtime
+                        .data
+                        .images
+                        .first()
+                        .map(|i| format!("{}:{}", i.repository, i.tag))
+                        .unwrap_or_else(|| "alpine:latest".into())
+                } else {
+                    arg.to_string()
+                };
+                self.show(Route::RuntimeDetail(RuntimeDetail::Image(name)), cx);
+            }
+            "runtime-build-detail" => {
+                let id = if arg.is_empty() {
+                    self.runtime.build_history.records().first().map(|b| b.id.clone()).unwrap_or_default()
+                } else {
+                    arg.to_string()
+                };
+                self.show(Route::RuntimeDetail(RuntimeDetail::Build(id)), cx);
+            }
             "jobs" => self.navigate(Route::Jobs, window, cx),
             "usage" => self.navigate(Route::Usage, window, cx),
             // "schedules", or "schedules:<machine>/<id>" with that one's runs open.
@@ -1381,6 +1457,64 @@ impl Root {
             }
             "workspaces" => self.navigate(Route::Workspaces, window, cx),
             "boxes" => self.navigate(Route::Boxes, window, cx),
+            // Screenshot-only runtime state presets. Every mechanism is a pure
+            // in-memory field assignment; no kbox query, action or child
+            // process is started here (see ui/runtime_probe.rs).
+            "runtime-state" => {
+                let mut parts = arg.split(':');
+                let page_name = parts.next().unwrap_or("");
+                let mechanism = parts.next().unwrap_or("");
+                let value = parts.next().unwrap_or("");
+                let page = match page_name {
+                    "boxes" => RuntimePage::Boxes,
+                    "compose" => RuntimePage::Compose,
+                    "pool" => RuntimePage::Pool,
+                    "images" => RuntimePage::Images,
+                    "snapshots" => RuntimePage::Snapshots,
+                    "network" | "networkvol" => RuntimePage::Network,
+                    "volume" => RuntimePage::Volume,
+                    "builds" => RuntimePage::Builds,
+                    "activity" => RuntimePage::Activity,
+                    "events" => RuntimePage::Events,
+                    "system" => RuntimePage::System,
+                    "commands" => RuntimePage::Commands,
+                    _ => RuntimePage::Overview,
+                };
+                self.navigate(Route::Runtime(page), window, cx);
+                // Preset first: build-detail routes need the injected record
+                // before they resolve the record id.
+                super::runtime_probe::apply(self, mechanism, value, cx);
+                match mechanism {
+                    "detail-logs" | "detail-stats" | "log-follow" | "exec-output"
+                    | "detail-loading" => self.show(
+                        Route::RuntimeDetail(RuntimeDetail::Box("probe-box".into())),
+                        cx,
+                    ),
+                    "image-layers" | "image-config" | "image-raw"
+                    | "image-detail-loading" => self.show(
+                        Route::RuntimeDetail(RuntimeDetail::Image("alpine:latest".into())),
+                        cx,
+                    ),
+                    "build-internal" | "build-raw" | "build-expanded" => {
+                        // Use a record that actually exists in the loaded
+                        // build history; a made-up id renders a "not found"
+                        // empty state and hides the tab mechanisms.
+                        let id = self
+                            .runtime
+                            .build_history
+                            .records()
+                            .first()
+                            .map(|b| b.id.clone())
+                            .unwrap_or_else(|| "probe-build".into());
+                        self.show(Route::RuntimeDetail(RuntimeDetail::Build(id)), cx)
+                    }
+                    "resource-detail-loading" | "resource-detail" => self.show(
+                        Route::RuntimeDetail(RuntimeDetail::Network("bridge".into())),
+                        cx,
+                    ),
+                    _ => {}
+                }
+            }
             // "runtime", "runtime:<page>" or "runtime:<page>:<box>" (screenshot tests).
             "runtime" => {
                 let mut parts = arg.split(':');
@@ -1596,6 +1730,8 @@ impl Root {
                     "cloud" => SettingsTab::Cloud,
                     "prompts" => SettingsTab::Prompts,
                     "keyboard" => SettingsTab::Keyboard,
+                    "ipads" => SettingsTab::Ipads,
+                    "about" => SettingsTab::About,
                     _ => SettingsTab::General,
                 };
                 self.open_settings_tab(tab, window, cx);
@@ -1868,18 +2004,70 @@ impl Root {
         task.detach();
     }
 
+    /// Compatibility entry point for the ~69 existing callers. It delegates
+    /// to the single spec-based path, so even old call sites get the right
+    /// semantics: an error is sticky and dismissible, never a 6s toast.
     pub(super) fn notify_user(
         &mut self,
         text: impl Into<SharedString>,
         error: bool,
         cx: &mut Context<Self>,
     ) {
-        self.notice = Some(Notice {
-            text: text.into(),
+        use crate::ops::action_contract::{NoticeLevel, NoticeSpec};
+        self.notify_spec(
+            NoticeSpec {
+                level: if error {
+                    NoticeLevel::Error
+                } else {
+                    NoticeLevel::Info
+                },
+                text: text.into().to_string(),
+                sticky: error,
+            },
+            cx,
+        );
+    }
+
+    /// The single entry point for action results. `NoticeSpec` decides the
+    /// level, text and whether the notice is sticky, so no page can silently
+    /// turn an error into a six-second toast.
+    pub(super) fn notify_spec(
+        &mut self,
+        spec: crate::ops::action_contract::NoticeSpec,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::ops::action_contract::NoticeLevel;
+        let error = spec.level == NoticeLevel::Error;
+        self.notices.retain(|n| n.text.as_str() != spec.text.as_str() || n.error != error);
+        self.notices.push(Notice {
+            text: spec.text.into(),
             error,
+            sticky: spec.sticky,
             at: Instant::now(),
         });
+        while self.notices.len() > 3 {
+            self.notices.remove(0);
+        }
         cx.notify();
+    }
+
+    /// A one-off validation hint. It keeps the error colour, but unlike a
+    /// failed command's stderr it must not sit on screen until dismissed.
+    /// Action failures keep using `notify_user(..., true, ...)` and stay sticky.
+    pub(super) fn notify_hint(
+        &mut self,
+        text: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::ops::action_contract::{NoticeLevel, NoticeSpec};
+        self.notify_spec(
+            NoticeSpec {
+                level: NoticeLevel::Error,
+                text: text.into().to_string(),
+                sticky: false,
+            },
+            cx,
+        );
     }
 
     /// Runs a `gh auth ...` fix (from a hint) where the login in use lives.
@@ -1889,7 +2077,7 @@ impl Root {
         }
         match self.gh_login_machine() {
             Some(id) => self.gh_cli_run(&id, args, "GitHub 访问权限", window, cx),
-            None => self.notify_user(format!("请在终端中运行 `gh {args}`。"), true, cx),
+            None => self.notify_hint(format!("请在终端中运行 `gh {args}`。"), cx),
         }
     }
 
@@ -2120,7 +2308,7 @@ impl Root {
             })
         });
         let Some(start) = start else {
-            self.notify_user("请先添加机器。", true, cx);
+            self.notify_hint("请先添加机器。", cx);
             return;
         };
         let engine = self.engine.clone();
@@ -3351,6 +3539,13 @@ impl Root {
     }
 
     fn dismiss(&mut self, _: &Dismiss, window: &mut Window, cx: &mut Context<Self>) {
+        // A sticky error notice has a mouse close button; Escape is its
+        // keyboard equivalent, so it never needs a pointer to dismiss.
+        if !self.notices.is_empty() {
+            self.notices.remove(0);
+            cx.notify();
+            return;
+        }
         if self.runtime.search_expanded && self.active_container == RailContainer::Runtime {
             self.runtime.search_expanded = false;
             self.runtime.query.clear();
@@ -4935,51 +5130,77 @@ impl Root {
             .children(super::frame::window_buttons(window, cx))
     }
 
-    fn render_notice(&self, theme: &Theme) -> Option<AnyElement> {
-        let n = self.notice.as_ref()?;
-        let color = if n.error { theme.error } else { theme.success };
+    fn render_notice(
+        &mut self,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if self.notices.is_empty() {
+            return None;
+        }
+        let notices = self.notices.clone();
+        let cards: Vec<AnyElement> = notices
+            .iter()
+            .enumerate()
+            .map(|(index, n)| {
+                let color = if n.error { theme.error } else { theme.success };
+                let id = SharedString::from(format!("notice-dismiss-{index}"));
+                div()
+                    .w(px(400.))
+                    .flex()
+                    .items_start()
+                    .gap(px(10.))
+                    .px(px(14.))
+                    .py(px(11.))
+                    .rounded(crate::ui::kit::corner(10.))
+                    .bg(theme.elevated)
+                    .border_1()
+                    .border_color(theme.border)
+                    .when(!crate::ui::kit::square(), |d| d.shadow_lg())
+                    .text_size(px(12.5))
+                    .text_color(theme.text)
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(3.))
+                            .h(px(16.))
+                            .rounded_full()
+                            .bg(color),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .whitespace_normal()
+                            .child(n.text.clone()),
+                    )
+                    .child(
+                        Button::icon_only(id, "x")
+                            .style(ButtonStyle::Ghost)
+                            .tooltip("关闭")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if index < this.notices.len() {
+                                    this.notices.remove(index);
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .into_any_element()
+            })
+            .collect();
         Some(
             div()
                 .absolute()
                 .bottom(px(18.))
                 .right(px(18.))
-                .child(
-                    div()
-                        .w(px(400.))
-                        .flex()
-                        .items_start()
-                        .gap(px(10.))
-                        .px(px(14.))
-                        .py(px(11.))
-                        .rounded(crate::ui::kit::corner(10.))
-                        .bg(theme.elevated)
-                        .border_1()
-                        .border_color(theme.border)
-                        .when(!crate::ui::kit::square(), |d| d.shadow_lg())
-                        .text_size(px(12.5))
-                        .text_color(theme.text)
-                        .child(
-                            div()
-                                .flex_none()
-                                .w(px(3.))
-                                .h(px(16.))
-                                .rounded_full()
-                                .bg(color),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(px(0.))
-                                .whitespace_normal()
-                                .child(n.text.clone()),
-                        ),
-                )
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .children(cards)
                 .into_any_element(),
         )
     }
 
-    /// A machine's desktop: its toolbar (status, network, resolution, open in
-    /// a window, close), then the screen.
     fn render_desktop(
         &mut self,
         id: &str,
@@ -5637,7 +5858,7 @@ impl Render for Root {
             Modal::Power(d) => d.clone().into_any_element(),
             Modal::Licenses(d) => d.clone().into_any_element(),
         });
-        let notice = self.render_notice(&theme);
+        let notice = self.render_notice(&theme, cx);
         let menu = self.render_menu(&theme, cx);
         let palette = self.render_palette(&theme, cx);
 

@@ -43,6 +43,12 @@ impl BuildHistory {
         &self.records
     }
 
+    /// Screenshot-only state preset: replace the in-memory list without
+    /// touching the user's build-history file. Used by `--view runtime-state`.
+    pub(crate) fn replace_records(&mut self, records: Vec<BuildRecord>) {
+        self.records = records;
+    }
+
     pub fn is_empty(&self) -> bool {
         self.records.is_empty()
     }

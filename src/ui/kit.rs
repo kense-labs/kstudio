@@ -657,6 +657,74 @@ pub fn empty_state(theme: &Theme, icon_name: &str, text: impl Into<SharedString>
         .child(div().flex_1().min_w(px(0.)).child(text.into()))
 }
 
+/// `empty_state` plus a next step: the same icon-and-text layout, with a Ghost
+/// button appended at its right. `empty_state` keeps its own signature, so all
+/// its existing callers are unchanged; this is the variant for pages that can
+/// offer an action. The icon is drawn with `color_icon` (which takes `&str`),
+/// so a caller can pass any icon name without leaking a `'static` string.
+pub fn empty_state_with_cta(
+    theme: &Theme,
+    icon_name: &str,
+    text: impl Into<SharedString>,
+    cta_label: impl Into<SharedString>,
+    cta_icon: &str,
+    on_click: impl Fn(&mut Window, &mut App) + 'static,
+) -> Div {
+    empty_state(theme, icon_name, text).child(
+        div()
+            .flex()
+            .items_center()
+            .gap(px(2.))
+            .child(color_icon(theme, cta_icon, 13., theme.text_muted))
+            .child(
+                Button::new("empty-state-cta", cta_label)
+                    .style(ButtonStyle::Ghost)
+                    .on_click(move |_, window, cx| on_click(window, cx)),
+            ),
+    )
+}
+
+/// An inline confirmation bar described by an action contract's `ConfirmSpec`:
+/// a detail line (error-coloured when the action is irreversible), the spec's
+/// verb+target confirm button and a cancel button. Mirrors `services`'s
+/// `confirm_row`, but every label and the severity come from the spec.
+/// Shared helper used by the services page's inline confirmation and by the
+/// schedules page's delete confirmation.
+pub fn confirm_inline(
+    theme: &Theme,
+    spec: crate::ops::action_contract::ConfirmSpec,
+    on_yes: impl Fn(&mut Window, &mut App) + 'static,
+    on_no: impl Fn(&mut App) + 'static,
+) -> AnyElement {
+    let detail_color = if spec.irreversible {
+        theme.error
+    } else {
+        theme.text_muted
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(detail_color)
+                .child(spec.detail),
+        )
+        .child(
+            Button::new("confirm-inline-yes", spec.confirm_label)
+                .icon(spec.icon)
+                .style(ButtonStyle::Danger)
+                .on_click(move |_, window, cx| on_yes(window, cx)),
+        )
+        .child(
+            Button::new("confirm-inline-no", "取消")
+                .style(ButtonStyle::Ghost)
+                .on_click(move |_, _, cx| on_no(cx)),
+        )
+        .into_any_element()
+}
+
 /// A two-column key/value line for detail panes.
 pub fn kv(theme: &Theme, key: impl Into<SharedString>, value: impl IntoElement) -> Div {
     div()
@@ -977,8 +1045,28 @@ pub fn checkbox(
         .on_click(move |_, w, cx| on_toggle(&!checked, w, cx))
 }
 
-/// The same checkbox visuals without a baked-in handler, so a view can attach
-/// its own `cx.listener` that needs `&mut Root` rather than just `&mut App`.
+/// The checkbox visuals without a baked-in handler, so a view can attach its
+/// own `cx.listener` that needs `&mut Root` rather than just `&mut App`.
+/// One style for the whole app: a visible outline when off, an accent fill
+/// with a *contrasting* check icon when on. Tables use 20px, form rows 15px.
+/// Hand-rolled checkboxes used the default text colour for the tick, which
+/// disappeared against the accent background.
+pub fn checkbox_box(theme: &Theme, checked: bool, size: f32) -> Div {
+    div()
+        .size(px(size))
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .rounded(corner(4.))
+        .border_1()
+        .border_color(if checked { theme.accent } else { theme.border })
+        .bg(if checked { theme.accent } else { theme.canvas })
+        .when(checked, |d| {
+            d.child(icon("check", size * 0.7, theme.accent_text))
+        })
+}
+
 pub fn checkbox_row(theme: &Theme, checked: bool, text: impl Into<SharedString>) -> Div {
     div()
         .flex()
@@ -987,18 +1075,7 @@ pub fn checkbox_row(theme: &Theme, checked: bool, text: impl Into<SharedString>)
         .cursor_pointer()
         .text_size(px(12.5))
         .text_color(theme.text)
-        .child(
-            div()
-                .size(px(15.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(corner(4.))
-                .border_1()
-                .border_color(if checked { theme.accent } else { theme.border })
-                .bg(if checked { theme.accent } else { theme.canvas })
-                .when(checked, |d| d.child(icon("check", 11., theme.accent_text))),
-        )
+        .child(checkbox_box(theme, checked, 15.))
         .child(div().min_w(px(0.)).truncate().child(text.into()))
 }
 
