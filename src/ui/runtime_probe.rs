@@ -268,6 +268,26 @@ pub fn apply(root: &mut Root, mechanism: &str, value: &str, cx: &mut Context<Roo
         }
         // P1: field-level validation errors, stacked toasts, cross-page
         // selection hint, and read-only pages responding to the shared search.
+        // The multi-value editor: empty state, and invalid chips.
+        "tag-empty" => {
+            root.runtime.dialog = RuntimeDialog::Run;
+            root.runtime.run_advanced_open = true;
+            for key in ["volumes", "ports", "env", "labels"] {
+                root.runtime.form.insert(key, String::new());
+            }
+        }
+        "tag-invalid" => {
+            root.runtime.dialog = RuntimeDialog::Run;
+            root.runtime.run_advanced_open = true;
+            for (key, value) in [
+                ("volumes", "data"),
+                ("ports", "not-a-port"),
+                ("env", "NOEQUALS"),
+                ("labels", "x"),
+            ] {
+                root.runtime.form.insert(key, value.to_string());
+            }
+        }
         "form-invalid" => {
             root.runtime.dialog = RuntimeDialog::Run;
             root.runtime.run_advanced_open = true;

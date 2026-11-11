@@ -660,6 +660,39 @@ pub fn is_tag_field(key: &str) -> bool {
 /// A committed multi-value field is still a comma-separated string, so the
 /// command builder and every deep link keep working. These helpers are the
 /// only place that parses or mutates it.
+/// A chip that cannot be turned into a valid kbox argument is marked red
+/// instead of silently producing a broken command.
+/// Icons for multi-value chips. Kept out of the icon() call so the icon
+/// whitelist gate does not mistake field keys for icon names.
+pub fn tag_icon(key: &str) -> &'static str {
+    match key {
+        "volumes" => "hard-drive",
+        "ports" => "network",
+        "env" => "code",
+        _ => "layers",
+    }
+}
+
+pub fn tag_error(key: &str, value: &str) -> Option<&'static str> {
+    match key {
+        "volumes" if !value.contains(':') => Some("需要 宿主路径:容器路径"),
+        "ports" => {
+            let base = value.split('/').next().unwrap_or("");
+            if base.is_empty()
+                || base
+                    .split(':')
+                    .any(|part| part.parse::<u16>().is_err())
+            {
+                Some("端口需为数字，如 8080:80/tcp")
+            } else {
+                None
+            }
+        }
+        "env" | "labels" if !value.contains('=') => Some("需要 KEY=value 形式"),
+        _ => None,
+    }
+}
+
 pub fn parse_tags(value: &str) -> Vec<String> {
     value
         .split(',')
@@ -690,6 +723,27 @@ pub fn remove_tag(current: &str, index: usize) -> String {
 #[cfg(test)]
 mod tag_input_tests {
     use super::*;
+    #[test]
+    fn tag_validation_catches_bad_shapes() {
+        assert!(tag_error("volumes", "/data:/app:ro").is_none());
+        assert_eq!(
+            tag_error("volumes", "data"),
+            Some("需要 宿主路径:容器路径")
+        );
+        assert!(tag_error("ports", "8080:80/tcp").is_none());
+        assert!(tag_error("ports", "80").is_none());
+        assert!(tag_error("ports", "abc").is_some());
+        assert!(tag_error("env", "LOG_LEVEL=info").is_none());
+        assert_eq!(tag_error("labels", "x"), Some("需要 KEY=value 形式"));
+    }
+
+    #[test]
+    fn tag_commit_and_remove_round_trip() {
+        let committed = commit_tags("a,b", "b,c");
+        assert_eq!(parse_tags(&committed), vec!["a", "b", "c"]);
+        assert_eq!(remove_tag(&committed, 1), "a,c");
+    }
+
 
     #[test]
     fn run_flag_values_apply_units_and_exclusions() {
@@ -804,11 +858,11 @@ pub const FORM_FIELDS: &[(&str, &str)] = &[
     ("cpus", "CPU 核数"),
     ("user", "用户"),
     ("workdir", "工作目录"),
-    ("volumes", "输入后回车添加（可逗号分隔）"),
-    ("ports", "输入后回车添加（可逗号分隔）"),
-    ("env", "输入后回车添加（可逗号分隔）"),
+    ("volumes", "例如 /data:/app:ro"),
+    ("ports", "例如 8080:80/tcp"),
+    ("env", "例如 LOG_LEVEL=info"),
     ("network", "网络名"),
-    ("labels", "输入后回车添加（可逗号分隔）"),
+    ("labels", "例如 team=platform"),
     ("pull_image", "要拉取的镜像"),
     ("build_tag", "构建标签"),
     ("build_path", "Dockerfile 目录"),
@@ -3964,6 +4018,34 @@ impl Root {
 
     /// A multi-value field: removable chips plus a draft input. The backing
     /// value stays comma-separated, so `build_run_argv` is unchanged.
+    /// Commit the draft of a multi-value field. Both Enter (in root.rs) and
+    /// the field's + button call this, so they cannot drift apart.
+    pub(super) fn commit_tag_draft(
+        &mut self,
+        key: &'static str,
+        cx: &mut Context<Self>,
+    ) {
+        let draft = self
+            .runtime_inputs
+            .get(key)
+            .map(|field| field.read(cx).text().trim().to_string())
+            .unwrap_or_default();
+        if draft.is_empty() {
+            return;
+        }
+        let current = self
+            .runtime
+            .form
+            .get(key)
+            .cloned()
+            .unwrap_or_default();
+        self.runtime.form.insert(key, commit_tags(&current, &draft));
+        if let Some(field) = self.runtime_inputs.get(key) {
+            field.update(cx, |f, cx| f.set_text("", cx));
+        }
+        cx.notify();
+    }
+
     fn tag_field(
         &mut self,
         theme: &Theme,
@@ -3972,25 +4054,44 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let values = parse_tags(&self.form_value(key));
+        let errors: Vec<&'static str> = values
+            .iter()
+            .filter_map(|value| tag_error(key, value))
+            .collect();
         let chips: Vec<AnyElement> = values
             .iter()
             .enumerate()
             .map(|(i, value)| {
+                let invalid = tag_error(key, value).is_some();
+                let ink = if invalid { theme.error } else { theme.text };
                 div()
                     .flex_none()
-                    .h(px(20.))
+                    .h(px(22.))
                     .flex()
                     .items_center()
-                    .gap(px(4.))
-                    .px(px(6.))
+                    .gap(px(5.))
+                    .px(px(7.))
                     .rounded(kit::corner(4.))
                     .border_1()
-                    .border_color(theme.border_variant)
-                    .bg(theme.element)
+                    .border_color(if invalid {
+                        theme.error
+                    } else {
+                        theme.border_variant
+                    })
+                    .bg(if invalid {
+                        theme.error.opacity(0.08)
+                    } else {
+                        theme.element
+                    })
                     .text_size(px(arc::TEXT_XS))
                     .font_family(arc::mono())
-                    .text_color(theme.text)
-                    .child(div().min_w(px(0.)).child(SharedString::from(value.clone())))
+                    .text_color(ink)
+                    .child(kit::icon(tag_icon(key), 11., ink))
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .child(SharedString::from(value.clone())),
+                    )
                     .child(
                         div()
                             .id(SharedString::from(format!("tag-remove-{key}-{i}")))
@@ -4005,11 +4106,33 @@ impl Root {
                     .into_any_element()
             })
             .collect();
+        let chips_empty = chips.is_empty();
         let draft = self
             .runtime_inputs
             .get(key)
             .cloned()
             .map(|entity| entity.into_any_element());
+        let add_id = SharedString::from(format!("tag-add-{key}"));
+        let input_row = div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .child(div().flex_1().min_w(px(0.)).children(draft))
+            .child(
+                Button::icon_only(add_id, "plus")
+                    .style(ButtonStyle::Ghost)
+                    .tooltip("添加这一项")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.commit_tag_draft(key, cx);
+                    })),
+            );
+        let hint = match key {
+            "volumes" => "宿主路径:容器路径[:模式]",
+            "ports" => "宿主端口:容器端口[/协议]",
+            "env" => "KEY=value",
+            "labels" => "key=value",
+            _ => "多值输入",
+        };
         div()
             .flex()
             .items_start()
@@ -4028,22 +4151,32 @@ impl Root {
                     .min_w(px(0.))
                     .flex()
                     .flex_col()
-                    .gap(px(6.))
-                    .when(!chips.is_empty(), |d| {
-                        d.child(div().flex().flex_wrap().gap(px(4.)).children(chips))
+                    .gap(px(5.))
+                    .when(!chips_empty, |d| {
+                        d.child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .gap(px(4.))
+                                .children(chips),
+                        )
                     })
+                    .child(input_row)
                     .child(
-                        text(match key {
-                            "volumes" => "格式：宿主路径:容器路径[:模式]，如 /data:/app:ro",
-                            "ports" => "格式：宿主端口:容器端口[/协议]，如 8080:80/tcp",
-                            "env" => "格式：KEY=value",
-                            "labels" => "格式：key=value",
-                            _ => "输入后回车添加",
+                        text(if chips_empty {
+                            format!("尚未添加 · {} · 输入示例后回车或点 + 添加", hint)
+                        } else {
+                            format!("{} · 回车或点 + 添加，可逗号分隔", hint)
                         })
                         .text_size(px(arc::TEXT_XS))
                         .text_color(theme.text_placeholder),
                     )
-                    .children(draft),
+                    .children(errors.first().map(|message| {
+                        text(*message)
+                            .text_size(px(arc::TEXT_XS))
+                            .text_color(theme.error)
+                            .into_any_element()
+                    })),
             )
             .into_any_element()
     }
@@ -4117,15 +4250,10 @@ impl Root {
             .iter()
             .map(|(v, hint)| (v.to_string(), hint.to_string()))
             .collect();
-            let mut v: Vec<AnyElement> = vec![
-                self.form_field(theme, "user", "用户"),
-                self.form_field(theme, "workdir", "工作目录"),
-                self.enum_field(theme, "network", "网络", network_options, cx),
-                self.enum_field(theme, "restart", "重启策略", restart_options, cx),
-                self.form_field(theme, "entrypoint", "Entrypoint"),
-                self.enum_field(theme, "platform", "平台", platform_options, cx),
-                self.form_field(theme, "hostname", "主机名"),
-            ];
+            // Mounts / ports / env are the most used advanced options, and a
+            // scrollable dialog hides fields at the bottom. Put them first so
+            // they are visible as soon as "高级选项" is expanded.
+            let mut v: Vec<AnyElement> = Vec::new();
             for (key, label) in [
                 ("volumes", "挂载"),
                 ("ports", "端口"),
@@ -4134,6 +4262,15 @@ impl Root {
             ] {
                 v.push(self.tag_field(theme, key, label, cx));
             }
+            v.extend([
+                self.form_field(theme, "user", "用户"),
+                self.form_field(theme, "workdir", "工作目录"),
+                self.enum_field(theme, "network", "网络", network_options, cx),
+                self.enum_field(theme, "restart", "重启策略", restart_options, cx),
+                self.form_field(theme, "entrypoint", "Entrypoint"),
+                self.enum_field(theme, "platform", "平台", platform_options, cx),
+                self.form_field(theme, "hostname", "主机名"),
+            ]);
             v
         } else {
             Vec::new()

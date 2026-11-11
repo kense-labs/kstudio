@@ -724,31 +724,11 @@ impl Root {
                 window,
                 move |this, _, event: &InputEvent, _, cx| {
                     if super::runtime::is_tag_field(key) {
-                        // Multi-value fields keep their committed values in
-                        // `form`; the TextInput is only a draft. Enter commits.
-                        if !matches!(event, InputEvent::Submit) {
-                            return;
+                        // Multi-value fields keep committed values in `form`;
+                        // the TextInput is only a draft. Enter commits it.
+                        if matches!(event, InputEvent::Submit) {
+                            this.commit_tag_draft(key, cx);
                         }
-                        let draft = this
-                            .runtime_inputs
-                            .get(key)
-                            .map(|field| field.read(cx).text().trim().to_string())
-                            .unwrap_or_default();
-                        if draft.is_empty() {
-                            return;
-                        }
-                        let current = this
-                            .runtime
-                            .form
-                            .get(key)
-                            .cloned()
-                            .unwrap_or_default();
-                        let committed = super::runtime::commit_tags(&current, &draft);
-                        this.runtime.form.insert(key, committed);
-                        if let Some(field) = this.runtime_inputs.get(key) {
-                            field.update(cx, |f, cx| f.set_text("", cx));
-                        }
-                        cx.notify();
                         return;
                     }
                     if matches!(event, InputEvent::Changed) {

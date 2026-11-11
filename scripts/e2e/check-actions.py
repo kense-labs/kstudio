@@ -130,6 +130,9 @@ CONTRACTS = [
     ("src/ui/runtime.rs", "个当前不可见", "批量跨页勾选提示"),
     ("src/ui/runtime.rs", "matches_query(&query, &[key.as_str(), value.as_str()])",
      "系统页响应共享搜索"),
+    ("src/ui/runtime.rs", "fn commit_tag_draft(", "多值字段提交单一路径"),
+    ("src/ui/runtime.rs", "pub fn tag_error(", "多值字段格式校验"),
+    ("src/ui/runtime.rs", 'format!("tag-add-{key}")', "多值字段显式添加按钮"),
     (".github/workflows/ci.yml", "gen-actions.py --check", "CI 跑清单漂移门禁"),
     (".github/workflows/ci.yml", "check-actions.py", "CI 跑连线门禁"),
 ]
@@ -157,6 +160,8 @@ FORBIDDEN = [
      "不得回退到看不见勾的手写复选框"),
     ("src/ui/runtime.rs", '("运行中", BoxFilter::Running, "play")',
      "状态筛选不得复用启动动作图标"),
+    ("src/ui/runtime.rs", '"输入后回车添加（可逗号分隔）"',
+     "多值字段不得回退到四个相同占位"),
     ("src/ui/runtime.rs", '"{} 个镜像 · {}"', "过滤态不得只显示库存总数"),
     ("src/ui/runtime.rs", 'if !searching {\n                body = body.child(self.empty_cta(theme, "拉取镜像"',
      "搜索无匹配空态不得没有下一步动作"),
