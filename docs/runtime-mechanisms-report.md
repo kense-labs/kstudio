@@ -16,7 +16,7 @@ GPUI 0.2.2 自绘窗口没有 AX 树，`agent-desktop` 看不到页面内控件�
 
 采集仍走 `collect.py`：`open -g` + `LSUIElement` + `display:builtin` + `KSTUDIO_HOME` 隔离 + 只按 launcher PID 结束实例；全程未调用 `focus-window`、未注入按键、未做物理点击。
 
-## 2. 机制清单与逐张分析（56 视图）
+## 2. 机制清单与逐张分析（61 视图）
 
 判定：**PASS** = 机制在截图中清晰可见且无渲染异常；**视口限制** = 机制生效但元素落在滚动区下方，截图看不到；**无可见差异** = 字段已预置但该渲染路径不产生视觉变化。
 
@@ -183,7 +183,7 @@ GPUI 0.2.2 自绘窗口没有 AX 树，`agent-desktop` 看不到页面内控件�
 | 键盘（P0-4） | **规划纠错**：此前只扫 `runtime.rs` 判定「键盘全缺失」是错的；`root.rs::bind_keys` 已有 `escape` 分级关闭、⌘⇧F 聚焦运行时搜索、⌥↑/↓ 翻页、`/` 聚焦过滤。本轮改为在 `check-actions.py` 加 4 条契约锁住键位，不重复实现。真正缺口（Tab 焦点链 / VoiceOver）仍归 P2-1 |
 | 反馈门禁（P0-3） | `check-copy-feedback.py` 覆盖 19 个复制动作并进 CI；通用静默动作检测因需 AST 级解析、误报率高，留待 P1，未上线一个不可靠的门禁 |
 
-**未在本书面内实施**：P1 六项（通知队列需把 `Option<Notice>` 改成 `Vec` 并牵动 ticker/render/dismiss/测试、批量撤销需 undo 状态机、表格持久化需扩展 `PersistedState`）按计划属下一迭代；P2 四项属长期立项。P0-5（提交 40 个文件）因未获明确授权未执行，工作区仍全部未提交。
+**未在本书面内实施**：P1 六项（通知队列需把 `Option<Notice>` 改成 `Vec` 并牵动 ticker/render/dismiss/测试、批量撤销需 undo 状态机、表格持久化需扩展 `PersistedState`）按计划属下一迭代；P2 四项属长期立项。P0-5 已在最终交付时执行：42 个文件按主题分 5 组提交，git status 干净，未 push。
 
 **端到端结果**：`collect.py --group all --settle 6` → **138/138 截图 PASS**，KStudio 前台 0 / 启动顶替 0 / 窗口聚焦 0（7 组：runtime 32、main 10、entity 12、dialog 16、settings 9、states 3、mechanisms 56）；结构审计 138/138、**0 issues、0 黑屏、AX 快照 138/138 可用**；覆盖率 126/126。仅 1 组重复帧 `60-m-seed-boxes` / `64-m-width`，单视图重采后仍相同，确认为 `width` 停在列表页时详情宽度无处可见的**机制无可见差异**（非缓存帧），如实保留。另补采 `68-m-empty-pool` 1/1 PASS，验证「预热池未启动 → 配置预热池」CTA。
 
@@ -201,6 +201,12 @@ GPUI 0.2.2 自绘窗口没有 AX 树，`agent-desktop` 看不到页面内控件�
 | P1-3 表格持久化 | **未实施**：需改 `fleet/engine.rs` 的 `PersistedState` 生命周期，`HashMap<&'static str>` key 无法 serde，属数据结构重构 | 排下一迭代，不用假持久化冒充 |
 
 配套新增 4 个 `runtime-state` 机制与 4 张视图；`check-actions.py` 扩到 **83 contracts / 20 forbidden**，并把通知队列改造后失效的 3 条旧契约按新实现重写（语义未放宽）。全量 Rust 出现 1 次第 4 个失败（`fleet::ssh::commands_run_as_child_processes_would`），单独重跑两次通过、再跑全量回到 **403/3**，判为并行时序偶发。
+
+### 3.6 最终端到端（P1 后）
+
+`collect.py --group all --settle 6` → **143/143 截图 PASS**（runtime 32 / main 10 / entity 12 / dialog 16 / settings 9 / states 3 / mechanisms 61），KStudio 前台 0 / 启动顶替 0 / 窗口聚焦 0；结构审计 **0 issues、0 黑屏、AX 143/143、0 组重复帧**；覆盖率 126/126。全套门禁 10/10（`check-actions` 83 contracts / 20 forbidden / 57 契约 27 wired、`check-empty-cta` 17 处、`check-copy-feedback` 19/19、parity 90、图标、更新连线 23+2、更新 E2E 9/9）；`cargo build` 零警告；全量 Rust **403 passed / 3 个既有环境失败**（1 次出现第 4 个 SSH 子进程失败，单跑两次通过、全量重跑回基线，判为并行时序偶发）。
+
+工作区按 5 个主题提交：`0629826` 动作契约与门禁、`c7e5dfa` 运行时交互与状态预置、`d33d2f4` 跨页面 Toast 接线、`9d26415` E2E 采集脚本、`43d4459` 文档；**仅本地提交，未 push**。
 
 ## 4. 验证矩阵
 
@@ -228,4 +234,4 @@ python3 scripts/e2e/check-coverage.py
 
 ## 6. 工作区
 
-本轮新增 `src/ui/runtime_probe.rs`、`src/ui/toast.rs`、`scripts/check-copy-feedback.py`，修改 `src/ui/root.rs`、`src/ui/runtime.rs`、`src/ui/kit.rs`、`src/ui/mod.rs`、`src/ui/about.rs`、`src/ui/activity.rs`、`src/ui/detail.rs`、`src/ui/logs.rs`、`src/ui/settings.rs`、`src/ui/settings/ipads.rs`、`src/ui/workspaces.rs`、`src/runtime/history.rs`、`scripts/e2e/collect.py`、`scripts/e2e/check-actions.py`、`.github/workflows/ci.yml` 与本报告；连同此前累积的 **40 个文件全部未提交**。
+本轮新增 `src/ui/runtime_probe.rs`、`src/ui/toast.rs`、`scripts/check-copy-feedback.py`，修改 `src/ui/root.rs`、`src/ui/runtime.rs`、`src/ui/kit.rs`、`src/ui/mod.rs`、`src/ui/about.rs`、`src/ui/activity.rs`、`src/ui/detail.rs`、`src/ui/logs.rs`、`src/ui/settings.rs`、`src/ui/settings/ipads.rs`、`src/ui/workspaces.rs`、`src/runtime/history.rs`、`scripts/e2e/collect.py`、`scripts/e2e/check-actions.py`、`.github/workflows/ci.yml` 与本报告；连同此前累积的文件共 42 个，已按 5 个主题提交，工作区干净（仅本地提交，未 push）。
