@@ -304,3 +304,5 @@ python3 scripts/e2e/check-coverage.py
 ## 6. 工作区
 
 本轮新增 `src/ui/runtime_probe.rs`、`src/ui/toast.rs`、`scripts/check-copy-feedback.py`，修改 `src/ui/root.rs`、`src/ui/runtime.rs`、`src/ui/kit.rs`、`src/ui/mod.rs`、`src/ui/about.rs`、`src/ui/activity.rs`、`src/ui/detail.rs`、`src/ui/logs.rs`、`src/ui/settings.rs`、`src/ui/settings/ipads.rs`、`src/ui/workspaces.rs`、`src/runtime/history.rs`、`scripts/e2e/collect.py`、`scripts/e2e/check-actions.py`、`.github/workflows/ci.yml` 与本报告；连同此前累积的文件共 42 个，已按 5 个主题提交，工作区干净（仅本地提交，未 push）。
+
+**收尾状态**：见 `docs/runtime-interaction-plan.md` §10（10 套门禁 / 405/3 / 146/146 PASS / 工作区干净 / 13 个本地提交未 push）。

@@ -170,3 +170,20 @@ P0-5（已完成） → P0-1 / P0-2（同一批动作与空态，可共用截图
 | 计划外追加 | 多值表单组件（chip + 校验 + 显式添加）、批量条底部悬浮居中、文件夹选择器按目录选择器模式重做 |
 | 验证 | `--group all` 146/146 PASS、结构审计 0 issues / 0 黑屏 / AX 146/146、覆盖率 126/126、10 套门禁全绿（`check-actions` 94 contracts / 23 forbidden）、全量 Rust 405/3、编译零警告 |
 | 剩余真缺口 | A 列（30 个契约未接入、无真 undo）、K 列（Tab 焦点链 / VoiceOver）、T 列状态持久化、文件夹区块在弹窗中位置偏后 |
+
+## 10. 收尾（16:07）
+
+**一致性复核**：10 套门禁全绿（`gen-actions --check`、`check-actions` 94 contracts / 23 forbidden、`check-empty-cta` 17/17、`check-copy-feedback` 19/19、`gen-features --check` 126 features、parity 90、图标、更新连线 23+2、更新 E2E 9/9、覆盖率 126/126）；`cargo build` 零警告；全量 Rust **405 passed / 3 个既有环境失败**；最后一轮 `--group all` **146/146 PASS**（前台顶替 0 / 窗口聚焦 0）；工作区 `git status` 干净。自最后一次采集后只提交了文档，二进制未变，无需重跑 E2E。
+
+**交付分组**：自 `7d997e9` 起共 **13 个本地提交**，按主题归为——
+1. `0629826` 动作契约与 CI 门禁；2. `c7e5dfa` 运行时交互与状态预置；3. `d33d2f4` 跨页面 Toast 接线；4. `9d26415` E2E 采集脚本；5. `43d4459` 计划 / 报告初稿；6. `f47843a` 143 视图结果同步；7. `971cc64` 多值表单组件；8. `11ff47d` 组件文档；9. `ff6c846` 底部悬浮操作条；10. `98c0019` 悬浮条文档；11. `40abf7d` 文件夹选择器；12. `2b69889` 选择器文档；13. `3691e5c` 矩阵同步与当前快照。**全部为本地提交，未 push。**
+
+**清理**：`/tmp/kstudio_*.py` 一次性改造脚本已删除；`/tmp/kstudio-e2e/` 采集证据（146 张截图、meta、probe-log、审计 JSON）保留，供复核。`.workbuddy/` 项目数据未改动。
+
+**明确遗留（不在本轮收尾内）**：
+- P1-3 表格状态持久化：需改 `fleet/engine.rs` 生命周期 + `HashMap<&'static str>` key 序列化，属数据结构重构。
+- P2 四项：AX 树 / VoiceOver、截图缓存帧根治、30 个仅契约动作接入、交互性能基线。
+- 批量删除真 undo（删除不可逆，不做假撤销）、文件夹区块在弹窗中位置偏后。
+- 环境噪声：本机未装 `lefthook`（commit 时打印 "Can't find lefthook in PATH"，hook 自行放行，未用 `--no-verify`）；全量 Rust 的 3 个失败为既有环境用例；N01 前台偶发激活与 agent-desktop 缓存帧已在各轮留档并单独复验。
+
+**唯一待用户决定**：是否把 13 个本地提交 push 到 `origin/main`。推送属于外部动作，未获明确授权前不擅自执行。
