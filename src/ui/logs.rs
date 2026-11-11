@@ -168,13 +168,19 @@ impl LogsView {
         let path = cx.new(|cx| TextInput::new(cx, "输入文件路径后按回车"));
         let find = cx.new(|cx| TextInput::new(cx, "查找日志"));
         let subs = vec![
-            cx.subscribe_in(&filter, window, |_, _, e: &InputEvent, _, cx| {
+            cx.subscribe_in(&filter, window, |_, input, e: &InputEvent, _, cx| {
                 if *e == InputEvent::Changed {
+                    cx.notify();
+                } else if *e == InputEvent::Cancel {
+                    input.update(cx, |f, cx| f.set_text("", cx));
                     cx.notify();
                 }
             }),
-            cx.subscribe_in(&find, window, |_, _, e: &InputEvent, _, cx| {
+            cx.subscribe_in(&find, window, |_, input, e: &InputEvent, _, cx| {
                 if *e == InputEvent::Changed {
+                    cx.notify();
+                } else if *e == InputEvent::Cancel {
+                    input.update(cx, |f, cx| f.set_text("", cx));
                     cx.notify();
                 }
             }),
@@ -460,6 +466,7 @@ impl LogsView {
                 .join("\n"),
         };
         cx.write_to_clipboard(ClipboardItem::new_string(text));
+        crate::ui::toast::toast(cx, "已复制日志");
     }
 
     /// The selection, start before end; None when nothing is selected.

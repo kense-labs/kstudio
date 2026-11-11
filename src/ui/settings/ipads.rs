@@ -469,7 +469,10 @@ impl SettingsPage {
                                 div()
                                     .flex()
                                     .gap(px(8.))
-                                    .child(Button::new("ipad-copy", "复制链接").icon("copy").on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(link.clone()))))
+                                    .child(Button::new("ipad-copy", "复制链接").icon("copy").on_click(move |_, _, cx| {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(link.clone()));
+                                        crate::ui::toast::toast(cx, "已复制配对链接");
+                                    }))
                                     .child(cancel),
                             ),
                     )

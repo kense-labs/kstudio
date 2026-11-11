@@ -279,16 +279,23 @@ impl Root {
             let row: Vec<AnyElement> = iter.by_ref().take(cols).collect();
             rows.push(div().flex().gap(px(GAP)).children(row).into_any_element());
         }
+        let add_machine = cx.entity().downgrade();
         div()
             .flex()
             .flex_col()
             .gap(px(GAP))
             .children(rows)
-            .when(machines.is_empty(), |d| {
-                d.child(card(theme).w_full().child(kit::empty_state(
+            .when(machines.is_empty(), move |d| {
+                d.child(card(theme).w_full().child(kit::empty_state_with_cta(
                     theme,
                     "server",
                     "还没有机器。添加后可运行智能体、查看桌面或托管 Runner。",
+                    "添加机器",
+                    "plus",
+                    move |window, cx| {
+                        let _ = add_machine
+                            .update(cx, |this, cx| this.show_add_machine(window, cx));
+                    },
                 )))
             })
     }

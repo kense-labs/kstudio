@@ -224,8 +224,18 @@ impl Root {
             } else {
                 "此期间没有智能体用量。"
             };
+            let refresh = cx.entity().downgrade();
             return body
-                .child(card(&theme).child(kit::empty_state(&theme, "gauge", none)))
+                .child(card(&theme).child(kit::empty_state_with_cta(
+                    &theme,
+                    "gauge",
+                    none,
+                    "重新读取日志",
+                    "refresh-cw",
+                    move |_, cx| {
+                        let _ = refresh.update(cx, |this, cx| this.load_usage(cx));
+                    },
+                )))
                 .into_any_element();
         }
         let top = models

@@ -396,10 +396,27 @@ impl ServicesView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if matches!(action, "stop" | "restart" | "remove" | "prune" | "kill") && !confirmed {
-            self.confirming = Some((key(&service), action));
-            cx.notify();
-            return;
+        // The whole decision comes from the action contract: which engine call,
+        // whether to ask first, and what the confirmation says.
+        use crate::ops::action_contract::{ActionPlan, plan_action};
+        let action_id = format!("service.{action}");
+        let target = key(&service);
+        match plan_action(&action_id, &target, confirmed) {
+            Ok(ActionPlan::Confirm(spec)) => {
+                tracing::info!(
+                    action = %action_id, label = %spec.confirm_label,
+                    icon = %spec.icon, irreversible = spec.irreversible,
+                    "{} {}", spec.title, spec.detail
+                );
+                self.confirming = Some((target, action));
+                cx.notify();
+                return;
+            }
+            Ok(ActionPlan::Execute { engine_call, success }) => {
+                debug_assert_eq!(engine_call, "service_action");
+                tracing::debug!(notice = %success.text, "action approved");
+            }
+            Err(why) => tracing::debug!(%why, "unregistered action keeps old behaviour"),
         }
         self.confirming = None;
         self.error = None;
@@ -581,7 +598,9 @@ impl ServicesView {
         confirmed: bool,
         cx: &mut Context<Self>,
     ) {
-        if action == "stop" && !confirmed {
+        if crate::ops::action_contract::needs_confirm(&format!("compose.{action}"))
+            && !confirmed
+        {
             self.confirming = Some((format!("compose:{}/{service}", project.name), action));
             cx.notify();
             return;
@@ -721,40 +740,34 @@ fn chip(
         .child(label.into())
 }
 
-/// "确定要继续吗？" with a yes and a cancel, for the right side of a row.
+/// Inline confirmation for the right side of a row. The wording stays
+/// page-specific (it may name a pid or a session count), but the severity and
+/// the button icon come from the shared action contract, so no dialog shows a
+/// trash can for a non-destructive verb.
 #[allow(clippy::too_many_arguments)]
 fn confirm_row(
     theme: &Theme,
-    n: usize,
+    _n: usize,
     text: String,
     risky: bool,
     yes: &'static str,
-    yes_icon: &'static str,
+    _yes_icon: &'static str,
     on_yes: impl Fn(&mut Window, &mut gpui::App) + 'static,
     on_no: impl Fn(&mut gpui::App) + 'static,
 ) -> AnyElement {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(6.))
-        .child(
-            div()
-                .text_size(px(12.))
-                .text_color(if risky { theme.error } else { theme.text_muted })
-                .child(text),
-        )
-        .child(
-            Button::new(SharedString::from(format!("svc-yes-{n}")), yes)
-                .icon(yes_icon)
-                .style(ButtonStyle::Danger)
-                .on_click(move |_, window, cx| on_yes(window, cx)),
-        )
-        .child(
-            Button::new(SharedString::from(format!("svc-no-{n}")), "取消")
-                .style(ButtonStyle::Ghost)
-                .on_click(move |_, _, cx| on_no(cx)),
-        )
-        .into_any_element()
+    use crate::ops::action_contract::{ConfirmSpec, confirm_icon};
+    super::kit::confirm_inline(
+        theme,
+        ConfirmSpec {
+            title: String::new(),
+            detail: text,
+            confirm_label: yes.to_string(),
+            icon: confirm_icon(yes),
+            irreversible: risky,
+        },
+        on_yes,
+        on_no,
+    )
 }
 
 fn empty(theme: &Theme, text: String) -> AnyElement {

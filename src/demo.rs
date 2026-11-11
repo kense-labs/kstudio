@@ -12,6 +12,23 @@ use crate::probe::{ProbeResult, ProbedRunner, Shell};
 
 const ORG: &str = "acme";
 
+/// The demo's clock: with KSTUDIO_DEMO_FROZEN set (to a non-empty value) it
+/// always returns the same instant, so GUI screenshot runs reproduce identical
+/// data; otherwise it tracks the real clock. The frozen instant is parsed once.
+pub(crate) fn demo_now() -> chrono::DateTime<chrono::Utc> {
+    static FROZEN: std::sync::OnceLock<chrono::DateTime<chrono::Utc>> =
+        std::sync::OnceLock::new();
+    if std::env::var_os("KSTUDIO_DEMO_FROZEN").is_some_and(|v| !v.is_empty()) {
+        *FROZEN.get_or_init(|| {
+            chrono::DateTime::parse_from_rfc3339("2026-11-10T12:00:00Z")
+                .unwrap()
+                .with_timezone(&chrono::Utc)
+        })
+    } else {
+        chrono::Utc::now()
+    }
+}
+
 /// The demo's machines: a small studio's Macs, a Linux server and laptop, a
 /// NAS, a MacBook that's usually asleep, and a cloud machine created days ago.
 fn inventory_text(now: DateTime<Utc>) -> String {
@@ -456,7 +473,7 @@ fn hardware(machine_id: &str) -> &'static Hardware {
 
 impl World {
     pub fn new() -> World {
-        let now = Utc::now();
+        let now = demo_now();
         let mac = || labels(&["self-hosted", "macOS", "ARM64"]);
         let mut runners: Vec<SimRunner> = Vec::new();
         let mut add = |name: &str, machine: Option<&str>, l: Vec<String>, version: &'static str| {
@@ -537,7 +554,7 @@ impl World {
     pub fn inventory(&self) -> Inventory {
         let text = self.inventory.lock().unwrap();
         Inventory::parse(&text).unwrap_or_else(|_| {
-            Inventory::parse(&inventory_text(Utc::now())).expect("demo inventory parses")
+            Inventory::parse(&inventory_text(demo_now())).expect("demo inventory parses")
         })
     }
 
@@ -555,7 +572,7 @@ impl World {
         let hw = hardware(&spec.id);
         if !hw.reachable {
             return ProbeResult {
-                checked_at: Utc::now(),
+                checked_at: demo_now(),
                 duration_ms: 8000,
                 ok: false,
                 error: Some(format!(
@@ -565,7 +582,7 @@ impl World {
                 os: Some(hw.os.into()),
                 arch: Some(hw.arch.into()),
                 os_version: Some(hw.os_version.into()),
-                last_seen_at: Some(Utc::now() - chrono::Duration::minutes(47)),
+                last_seen_at: Some(demo_now() - chrono::Duration::minutes(47)),
                 // From when it was on: how to wake it.
                 mac: Some("3c:22:fb:9a:41:07".into()),
                 lan_ip: Some("192.168.1.42".into()),
@@ -575,8 +592,8 @@ impl World {
         }
 
         let mut sim = self.sim.lock().unwrap();
-        sim.tick(Utc::now());
-        let now = Utc::now();
+        sim.tick(demo_now());
+        let now = demo_now();
         let mine: Vec<(String, bool, bool, &'static str, bool)> = sim
             .runners
             .iter()
@@ -706,7 +723,7 @@ impl World {
     }
 
     pub fn github(&self, settings: &Settings) -> GitHubData {
-        let now = Utc::now();
+        let now = demo_now();
         let mut sim = self.sim.lock().unwrap();
         sim.tick(now);
         let watching_acme = settings
@@ -930,7 +947,7 @@ impl World {
 
     /// A plausible tail of a runner's _diag/Runner_*.log.
     pub fn diag_log(&self, name: &str) -> Vec<String> {
-        let now = Utc::now();
+        let now = demo_now();
         let sim = self.sim.lock().unwrap();
         let runner = sim
             .runners
@@ -1232,7 +1249,7 @@ use crate::fleet::sessions::{AgentKind, Control, MachineSessions, SessionInfo};
 impl World {
     /// Seeded sessions: a busy Claude and an idle Codex on the Mac Studio, OpenCode on the NUC.
     pub fn sessions(&self, machine_id: &str) -> MachineSessions {
-        let now = Utc::now();
+        let now = demo_now();
         let session = |name: &str,
                        agent: &str,
                        agent_name: &str,
@@ -1422,7 +1439,7 @@ impl World {
                     ahead: 0,
                     behind: 0,
                     dirty,
-                    last_commit_at: Some(Utc::now() - chrono::Duration::minutes(mins)),
+                    last_commit_at: Some(demo_now() - chrono::Duration::minutes(mins)),
                     last_commit: subject.into(),
                 }
             };
@@ -1619,8 +1636,8 @@ impl World {
             busy: true,
             attention: None,
             clients: 0,
-            created_at: Some(Utc::now()),
-            last_output_at: Some(Utc::now()),
+            created_at: Some(demo_now()),
+            last_output_at: Some(demo_now()),
             attach_command: format!(
                 "ssh -t {} ~/.kstudio/bin/kstudio-agent attach {name}",
                 spec.host
@@ -1657,8 +1674,9 @@ pub fn demo_screen_text(name: &str) -> String {
 // GitHub, simulated: the demo never reads the user's real account.
 
 pub mod github {
-    use chrono::{Duration as Ago, Utc};
+    use chrono::Duration as Ago;
 
+    use super::demo_now;
     use crate::github::hub::{
         Checks, Comment, Detail, Inbox, Item, Label, PullInfo, Repo, RepoItems, Review, Run, Viewer,
     };
@@ -1683,7 +1701,7 @@ pub mod github {
         comments: u32,
         minutes_ago: i64,
     ) -> Item {
-        let updated = Utc::now() - Ago::minutes(minutes_ago);
+        let updated = demo_now() - Ago::minutes(minutes_ago);
         Item {
             repo: repo.into(),
             number,
@@ -1723,7 +1741,7 @@ pub mod github {
             language: Some(language.into()),
             stars,
             open_issues,
-            pushed_at: Some(Utc::now() - Ago::hours(hours_ago)),
+            pushed_at: Some(demo_now() - Ago::hours(hours_ago)),
             html_url: format!("https://github.com/{full_name}"),
             owner_is_org: full_name.starts_with("acme/"),
             favorite: false,
@@ -1946,7 +1964,7 @@ pub mod github {
             branch: "main".into(),
             event: "push".into(),
             title: title.into(),
-            created_at: Utc::now() - Ago::minutes(minutes),
+            created_at: demo_now() - Ago::minutes(minutes),
             html_url: format!("https://github.com/{full_name}/actions"),
         };
         vec![
@@ -1986,7 +2004,7 @@ pub mod github {
             .map(|(k, (author, body))| Comment {
                 author: author.to_string(),
                 body: body.to_string(),
-                created_at: Utc::now() - Ago::hours(20 - 3 * k as i64),
+                created_at: demo_now() - Ago::hours(20 - 3 * k as i64),
             })
             .collect();
         let pull = item.pull_request.then(|| PullInfo {

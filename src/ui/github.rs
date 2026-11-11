@@ -636,8 +636,11 @@ impl Root {
             self._subscriptions.push(cx.subscribe_in(
                 &input,
                 window,
-                |_, _, e: &InputEvent, _, cx| {
+                |_, input, e: &InputEvent, _, cx| {
                     if let InputEvent::Changed = e {
+                        cx.notify()
+                    } else if let InputEvent::Cancel = e {
+                        input.update(cx, |f, cx| f.set_text("", cx));
                         cx.notify()
                     }
                 },

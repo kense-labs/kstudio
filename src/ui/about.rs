@@ -66,7 +66,8 @@ fn update_card(theme: &Theme, updates: &super::updates::Updates) -> Option<AnyEl
                         )
                         .child(Button::new("update-copy", "复制").icon("copy").on_click(
                             move |_, _, cx| {
-                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()))
+                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()));
+                                crate::ui::toast::toast(cx, "已复制更新命令");
                             },
                         ))
                 }))

@@ -63,7 +63,8 @@ impl Entry<'_> {
     }
 }
 
-const MAX_ENTRIES: usize = 300;
+/// 与运行时事件/操作日志上限一致
+const MAX_ENTRIES: usize = super::limits::MAX_LOG_ENTRIES;
 
 /// First-run row metrics (8pt grid). Keeping these in one place is what stops
 /// the hover inset, the content gutter and the divider origin from drifting
@@ -724,7 +725,8 @@ fn detail_frame(
                     Button::icon_only("detail-copy", "copy")
                         .tooltip("复制输出")
                         .on_click(move |_, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()))
+                            cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
+                            crate::ui::toast::toast(cx, "已复制输出");
                         }),
                 ),
         )

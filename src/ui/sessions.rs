@@ -209,7 +209,7 @@ impl Root {
             let result = job.await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update_in(cx, |this, window, cx| match result {
                 Ok(s) => {
-                    this.notice = None;
+                    this.notices.clear();
                     this.navigate(Route::Session(s.id), window, cx);
                     if let Some(t) = then {
                         this.notify_user(t, false, cx);
@@ -354,7 +354,7 @@ impl Root {
             return;
         };
         if !info.persistent || self.engine.is_demo() {
-            self.notify_user("此会话无法分屏。", true, cx);
+            self.notify_hint("此会话无法分屏。", cx);
             return;
         }
         // Exactly the size its pane will have (half of this one), so the shell
@@ -2882,17 +2882,13 @@ pub(super) fn git_line(
                 .bg(color.opacity(0.12))
                 .cursor_pointer()
                 .hover(|st| st.bg(color.opacity(0.22)))
-                .child(icon(
-                    if p.state == "merged" {
-                        "git-merge"
-                    } else if p.state == "draft" {
-                        "git-pull-request-draft"
-                    } else {
-                        "git-pull-request"
-                    },
-                    11.,
-                    color,
-                ))
+                .child(if p.state == "merged" {
+                    icon("git-merge", 11., color)
+                } else if p.state == "draft" {
+                    icon("git-pull-request-draft", 11., color)
+                } else {
+                    icon("git-pull-request", 11., color)
+                })
                 .child(
                     div()
                         .text_size(px(11.))

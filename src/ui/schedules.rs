@@ -76,13 +76,29 @@ impl Root {
         cx.notify();
     }
 
-    /// Runs an engine call on a schedule, then shows what changed.
-    fn schedule_do(&mut self, machine: &str, id: &str, what: &'static str, cx: &mut Context<Self>) {
+    /// Runs an engine call on a schedule, then shows what changed. The action
+    /// and its result wording come from the shared action contract, not from
+    /// string literals in the click handler.
+    fn schedule_do(
+        &mut self,
+        machine: &str,
+        id: &str,
+        action_id: &'static str,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::ops::action_contract::{notice_spec, spec};
+        // Any action on the page disarms a pending delete.
+        self.schedule_confirm = None;
+        let Some(action) = spec(action_id) else {
+            self.notify_hint(format!("未登记的动作：{action_id}"), cx);
+            return;
+        };
+        let engine_call = action.engine_call;
         let (engine, m, s) = (self.engine.clone(), machine.to_string(), id.to_string());
         let job = self.engine.runtime().spawn(async move {
-            match what {
-                "run" => engine.schedule_run(&m, &s).await,
-                "delete" => engine.schedule_delete(&m, &s).await,
+            match engine_call {
+                "schedule_run" => engine.schedule_run(&m, &s).await,
+                "schedule_delete" => engine.schedule_delete(&m, &s).await,
                 _ => Err("unknown".into()),
             }
         });
@@ -91,15 +107,22 @@ impl Root {
             let result = job.await.unwrap_or_else(|e| Err(e.to_string()));
             let _ = this.update(cx, |this, cx| {
                 match result {
-                    Ok(()) if what == "run" => {
-                        this.notify_user("已启动，完成后会在此显示输出。".to_string(), false, cx);
-                        this.schedule_open = Some((machine.clone(), id.clone()));
+                    Ok(()) => {
+                        if let Ok(notice) = notice_spec(action_id, true, "") {
+                            this.notify_spec(notice, cx);
+                        }
+                        if action_id == "schedule.run" {
+                            this.schedule_open = Some((machine.clone(), id.clone()));
+                        }
                     }
-                    Ok(()) => this.notify_user("已删除".to_string(), false, cx),
-                    Err(e) => this.notify_user(e, true, cx),
+                    Err(e) => {
+                        if let Ok(notice) = notice_spec(action_id, false, &e) {
+                            this.notify_spec(notice, cx);
+                        }
+                    }
                 }
                 this.load_schedules(cx);
-                if what == "run" {
+                if action_id == "schedule.run" {
                     // Its output, once it's had a moment.
                     let later = cx.spawn(async move |this, cx| {
                         cx.background_executor()
@@ -406,7 +429,7 @@ impl Root {
                     .disabled(s.running)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
-                        this.schedule_do(&m1, &id1, "run", cx)
+                        this.schedule_do(&m1, &id1, "schedule.run", cx)
                     })),
             )
             .child(
@@ -420,16 +443,41 @@ impl Root {
                     this.schedule_toggle(&m2, &s_toggle, cx)
                 })),
             )
-            .child(
-                Button::icon_only(SharedString::from(format!("sch-del-{}", s.id)), "trash-2")
-                    .style(ButtonStyle::Ghost)
-                    .tooltip("删除任务及其运行记录")
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.schedule_do(&m3, &id2, "delete", cx)
-                    })),
-            )
+            .child({
+                // A destructive action is armed, not executed, on the first
+                // click. The wording comes from the action contract, so the
+                // target name and the irreversibility warning cannot be lost.
+                let confirming = self
+                    .schedule_confirm
+                    .as_ref()
+                    .is_some_and(|(m, i)| m == machine && i == &s.id);
+                let hint = crate::ops::action_contract::confirm_spec("schedule.delete", &s.name)
+                    .map(|spec| spec.detail)
+                    .unwrap_or_else(|_| "再次点击确认删除".to_string());
+                Button::icon_only(
+                    SharedString::from(format!("sch-del-{}", s.id)),
+                    if confirming { "circle-check" } else { "trash-2" },
+                )
+                .style(ButtonStyle::Ghost)
+                .tooltip(if confirming {
+                    SharedString::from(hint)
+                } else {
+                    SharedString::from("删除任务及其运行记录")
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    let key = (m3.clone(), id2.clone());
+                    if this.schedule_confirm.as_ref() == Some(&key) {
+                        this.schedule_confirm = None;
+                        this.schedule_do(&m3, &id2, "schedule.delete", cx);
+                    } else {
+                        this.schedule_confirm = Some(key);
+                        cx.notify();
+                    }
+                }))
+            })
             .on_click(cx.listener(move |this, _, _, cx| {
+                this.schedule_confirm = None;
                 if this.schedule_open.as_ref() == Some(&key_click) {
                     this.schedule_open = None;
                 } else {

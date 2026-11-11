@@ -57,7 +57,7 @@ impl Root {
         }
         let targets = self.run_targets();
         if targets.is_empty() {
-            self.notify_user("请选择要运行命令的机器。".to_string(), true, cx);
+            self.notify_hint("请选择要运行命令的机器。", cx);
             return;
         }
         let runs =
@@ -350,12 +350,19 @@ impl Root {
                     .child(div().flex().flex_wrap().gap(px(10.)).children(cards)),
             );
         } else if self.runnable().is_empty() {
+            let add_machine = cx.entity().downgrade();
             body = body
                 .child(section_title(&theme, "没有在线机器", None))
-                .child(card(&theme).child(kit::empty_state(
+                .child(card(&theme).child(kit::empty_state_with_cta(
                     &theme,
                     "zap",
                     "命令只能在在线机器上运行。",
+                    "添加机器",
+                    "plus",
+                    move |window, cx| {
+                        let _ = add_machine
+                            .update(cx, |this, cx| this.show_add_machine(window, cx));
+                    },
                 )));
         }
         body.into_any_element()

@@ -1643,7 +1643,7 @@ impl Render for ConfirmDialog {
                     .into_any_element(),
                 Button::new("cf-go", self.confirm_label)
                     .style(ButtonStyle::Outlined)
-                    .icon("trash-2")
+                    .icon(crate::ops::action_contract::confirm_icon(self.confirm_label))
                     .on_click(cx.listener(|this, _, _, cx| this.confirm(cx)))
                     .into_any_element(),
             ]))

@@ -35,6 +35,7 @@ impl Root {
 
         // Wrapped text needs its width known before layout (GPUI 0.2): what the button leaves.
         let intro_width = (self.content_width - 150.).clamp(240., 760.);
+        let new_ws = cx.entity().downgrade();
         page("workspaces-page", &self.page_scroll)
             .child(
                 div()
@@ -67,7 +68,19 @@ impl Root {
                     .child(section_title(&theme, "工作区", Some(s.workspaces.len())))
                     .children(rows)
                     .when(s.workspaces.is_empty(), |d| {
-                        d.child(card(&theme).child(kit::empty_state(&theme, "terminal", "还没有工作区。可让智能体创建，或在此处新建。")))
+                        let new_ws = new_ws.clone();
+                        d.child(card(&theme).child(kit::empty_state_with_cta(
+                            &theme,
+                            "terminal",
+                            "还没有工作区。可让智能体创建，或在此处新建。",
+                            "新建工作区",
+                            "plus",
+                            move |window, cx| {
+                                let _ = new_ws.update(cx, |this, cx| {
+                                    this.show_new_workspace(None, window, cx)
+                                });
+                            },
+                        )))
                     }),
             )
     }
@@ -160,7 +173,8 @@ impl Root {
                         Button::icon_only(SharedString::from(format!("ws-copy-{}", w.id)), "copy")
                             .tooltip("复制 Shell 命令")
                             .on_click(move |_, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(shell.clone()))
+                                cx.write_to_clipboard(ClipboardItem::new_string(shell.clone()));
+                                crate::ui::toast::toast(cx, "已复制 Shell 命令");
                             }),
                     )
                     .child({
@@ -355,7 +369,8 @@ impl Root {
                         Button::new("ws-copy-shell", "复制 Shell 命令")
                             .icon("terminal")
                             .on_click(move |_, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(shell.clone()))
+                                cx.write_to_clipboard(ClipboardItem::new_string(shell.clone()));
+                                crate::ui::toast::toast(cx, "已复制 Shell 命令");
                             }),
                     )
                     .child({
@@ -416,7 +431,8 @@ impl Root {
                         Button::icon_only("ws-copy-path", "copy")
                             .tooltip("复制路径")
                             .on_click(move |_, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(path.clone()))
+                                cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
+                                crate::ui::toast::toast(cx, "已复制路径");
                             }),
                     ),
             ))

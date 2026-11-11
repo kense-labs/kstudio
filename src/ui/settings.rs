@@ -2188,7 +2188,8 @@ fn hint_line(theme: &Theme, i: usize, hint: String) -> impl IntoElement {
             Button::icon_only(("hint-copy", i), "copy")
                 .tooltip("复制")
                 .on_click(move |_, _, cx| {
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()))
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()));
+                    crate::ui::toast::toast(cx, "已复制");
                 }),
         )
         .when(grant, |d| {

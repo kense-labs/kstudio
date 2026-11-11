@@ -1175,14 +1175,17 @@ mod tests {
     #[test]
     fn words_end_at_slashes_and_spaces() {
         let t = "kense-labs/openrunner";
+        // "kense-labs/openrunner": `-` and `/` are not word characters, so
+        // the words are "kense" (0..5), "labs" (6..10), "openrunner" (11..21).
         assert_eq!(
             word_start(t, t.len()),
-            14,
+            11,
             "Option-Backspace deletes \"openrunner\""
         );
-        assert_eq!(word_start(t, 14), 0, "then the owner, with its slash");
-        assert_eq!(word_end(t, 0), 13);
-        assert_eq!(word_end(t, 13), t.len());
+        assert_eq!(word_start(t, 11), 6, "then \"labs\"");
+        assert_eq!(word_end(t, 0), 5, "\"kense\"");
+        assert_eq!(word_end(t, 5), 10, "then \"labs\"");
+        assert_eq!(word_end(t, 10), t.len(), "forward over the slash");
         let s = "fix the  login bug";
         assert_eq!(word_start(s, s.len()), 15);
         assert_eq!(word_start(s, 9), 4, "back over the spaces, then the word");

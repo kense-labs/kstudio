@@ -106,7 +106,7 @@ impl Root {
                             cx.write_to_clipboard(gpui::ClipboardItem::new_string(p));
                             this.notify_user("已复制密码".to_string(), false, cx);
                         }
-                        None => this.notify_user("KStudio 没有其密码。".to_string(), true, cx),
+                        None => this.notify_hint("KStudio 没有其密码。", cx),
                     }),
                 )
                 .into_any_element()

@@ -39,6 +39,7 @@ impl Root {
 
         // Wrapped text needs its width known before layout (GPUI 0.2): what the button leaves.
         let intro_width = (self.content_width - 150.).clamp(240., 760.);
+        let new_box = cx.entity().downgrade();
         page("boxes-page", &self.page_scroll)
             .child(
                 div()
@@ -71,7 +72,21 @@ impl Root {
                     .gap(px(10.))
                     .child(section_title(&theme, "任务箱", Some(s.boxes.len())))
                     .children(cards)
-                    .when(s.boxes.is_empty(), |d| d.child(card(&theme).child(kit::empty_state(&theme, "box", "还没有任务箱。请创建一个，或让智能体创建。")))),
+                    .when(s.boxes.is_empty(), |d| {
+                        let new_box = new_box.clone();
+                        d.child(card(&theme).child(kit::empty_state_with_cta(
+                            &theme,
+                            "box",
+                            "还没有任务箱。请创建一个，或让智能体创建。",
+                            "新建任务箱",
+                            "plus",
+                            move |window, cx| {
+                                let _ = new_box.update(cx, |this, cx| {
+                                    this.show_box_dialog(Default::default(), window, cx)
+                                });
+                            },
+                        )))
+                    }),
             )
             .child(self.boxes_page_workspaces(&theme, &s, cx))
     }
