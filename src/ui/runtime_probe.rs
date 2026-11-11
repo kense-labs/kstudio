@@ -269,6 +269,21 @@ pub fn apply(root: &mut Root, mechanism: &str, value: &str, cx: &mut Context<Roo
         // P1: field-level validation errors, stacked toasts, cross-page
         // selection hint, and read-only pages responding to the shared search.
         // The multi-value editor: empty state, and invalid chips.
+        // Floating batch bar + toast stack must not overlap.
+        "batch-toast" => {
+            root.runtime.checked.insert("probe-box-0".into());
+            root.runtime.checked.insert("probe-box-1".into());
+            for text in ["已提交 2 个启动操作", "运行时信息需要重新探测"] {
+                root.notify_spec(
+                    crate::ops::action_contract::NoticeSpec {
+                        level: NoticeLevel::Info,
+                        text: text.into(),
+                        sticky: true,
+                    },
+                    cx,
+                );
+            }
+        }
         "tag-empty" => {
             root.runtime.dialog = RuntimeDialog::Run;
             root.runtime.run_advanced_open = true;

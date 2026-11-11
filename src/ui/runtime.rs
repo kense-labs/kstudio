@@ -2308,7 +2308,6 @@ impl Root {
             }
             RuntimePage::Boxes => {
                 sections.push(self.box_filter_bar(&theme, cx));
-                sections.push(self.box_batch_bar(&theme, cx));
                 sections.push(self.box_table(&theme, cx));
                 // Multi-container projects are a second view of containers,
                 // not a separate top-level destination.
@@ -2581,7 +2580,12 @@ impl Root {
             );
         }
 
+        // The floating batch bar overlays the bottom edge; leave room so the
+        // last card can be scrolled fully into view instead of being covered.
+        let batch_visible = !self.runtime.checked.is_empty()
+            && matches!(self.route, Route::Runtime(RuntimePage::Boxes));
         page("runtime-page", &self.page_scroll)
+            .when(batch_visible, |d| d.pb(px(96.)))
             .children(sections)
             .into_any_element()
     }
@@ -2633,9 +2637,17 @@ impl Root {
             .into_any_element()
     }
 
-    fn box_batch_bar(&mut self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
+    /// A context action bar that floats at the bottom centre of the window,
+    /// independent of the page's scroll position (mounted by Root::render).
+    pub(super) fn box_batch_bar(
+        &mut self,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let count = self.runtime.checked.len();
-        if count == 0 {
+        if count == 0
+            || !matches!(self.route, Route::Runtime(RuntimePage::Boxes))
+        {
             return div().into_any_element();
         }
         let names: Vec<String> = self.runtime.checked.iter().cloned().collect();
@@ -2656,12 +2668,17 @@ impl Root {
             .collect();
         let hidden = names.iter().filter(|n| !visible.contains(*n)).count();
         let mut bar = div()
+            .id("runtime-batch-bar")
             .flex()
             .items_center()
             .gap(px(8.))
-            .p(px(10.))
-            .rounded(kit::corner(8.))
-            .bg(theme.element)
+            .px(px(14.))
+            .py(px(10.))
+            .rounded(kit::corner(10.))
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.elevated)
+            .when(!kit::square(), |d| d.shadow_lg())
             .child(
                 text(SharedString::from(if hidden > 0 {
                     format!("已选 {} 个（{} 个当前不可见）", count, hidden)
@@ -2700,16 +2717,24 @@ impl Root {
                 );
             })));
         }
-        bar.child(div().flex_1())
-            .child(
-                Button::new("batch-clear", "取消选择")
-                    .icon("x")
-                    .style(ButtonStyle::Ghost)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.runtime.checked.clear();
-                        cx.notify();
-                    })),
-            )
+        let bar = bar.child(div().flex_1()).child(
+            Button::new("batch-clear", "取消选择")
+                .icon("x")
+                .style(ButtonStyle::Ghost)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.runtime.checked.clear();
+                    cx.notify();
+                })),
+        );
+        div()
+            .absolute()
+            .bottom(px(20.))
+            .left(px(0.))
+            .right(px(0.))
+            .flex()
+            .justify_center()
+            .px(px(16.))
+            .child(bar)
             .into_any_element()
     }
 

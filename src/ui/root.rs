@@ -5110,6 +5110,12 @@ impl Root {
             .children(super::frame::window_buttons(window, cx))
     }
 
+    /// True when the floating bulk-action bar occupies the bottom edge.
+    fn batch_bar_visible(&self) -> bool {
+        !self.runtime.checked.is_empty()
+            && matches!(self.route, Route::Runtime(super::runtime::RuntimePage::Boxes))
+    }
+
     fn render_notice(
         &mut self,
         theme: &Theme,
@@ -5171,7 +5177,11 @@ impl Root {
         Some(
             div()
                 .absolute()
-                .bottom(px(18.))
+                .bottom(if self.batch_bar_visible() {
+                    px(88.)
+                } else {
+                    px(18.)
+                })
                 .right(px(18.))
                 .flex()
                 .flex_col()
@@ -5839,6 +5849,7 @@ impl Render for Root {
             Modal::Licenses(d) => d.clone().into_any_element(),
         });
         let notice = self.render_notice(&theme, cx);
+        let batch_bar = self.box_batch_bar(&theme, cx);
         let menu = self.render_menu(&theme, cx);
         let palette = self.render_palette(&theme, cx);
 
@@ -5998,6 +6009,7 @@ impl Render for Root {
                 d.child(self.render_settings_popup(window, cx))
             })
             .children(notice)
+            .child(batch_bar)
             .children(menu)
             .children(palette)
             .when_some(modal, |d, modal| {

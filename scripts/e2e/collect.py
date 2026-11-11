@@ -218,6 +218,7 @@ APP_VIEWS = [
     ("69-m-batch-hidden", "runtime-state:boxes:batch-hidden", None, "mechanisms", False),
     ("70-m-tag-empty", "runtime-state:boxes:tag-empty", None, "mechanisms", False),
     ("70-m-tag-invalid", "runtime-state:boxes:tag-invalid", None, "mechanisms", False),
+    ("71-m-batch-toast", "runtime-state:boxes:batch-toast", None, "mechanisms", False),
 ]
 
 VIEW_GROUPS = {
