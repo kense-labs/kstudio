@@ -44,13 +44,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 WHITELIST_FILE = "src/ui/assets.rs"
-SCAN_FILES = (
-    "src/ui/runtime.rs",
-    "src/ui/table.rs",
-    "src/ui/menu.rs",
-    "src/ui/kit.rs",
-    "src/ui/root.rs",
-    "src/ui/dialogs.rs",
+# Every page, not just the runtime container: an icon name that is unregistered
+# anywhere in the UI is equally invisible to the user. CALL_SITES that name a
+# specific file stay scoped to that file; the generic icon()/.icon() rules now
+# cover all of src/ui/*.rs.
+SCAN_FILES = tuple(
+    str(path.relative_to(ROOT))
+    for path in sorted((ROOT / "src" / "ui").glob("*.rs"))
 )
 # (label, call-site regex, 0-based index of the argument carrying the icon name).
 # The trailing `\(` and the negative lookbehind keep color_icon/action_icon/
@@ -66,8 +66,14 @@ CALL_SITES = (
     ("frame_with_icon()", r"(?<![A-Za-z0-9_])frame_with_icon\(", 3),
     ("label_with_icon()", r"(?<![A-Za-z0-9_])label_with_icon\(", 1),
     ("group_label()", r"(?<![A-Za-z0-9_])group_label\(", 2),
-    ("act()", r"(?<![A-Za-z0-9_])act\(", 1),
     ("Glyph::Icon()", r"(?<![A-Za-z0-9_])Glyph::Icon\(", 0),
+)
+
+# `act(label, glyph, ..)` is a menu-item helper in menu.rs, but ServicesView
+# also has a method called `act(service, ACTION, ..)` whose second argument is
+# a verb, not an icon. Scope that rule to the file where it means "glyph".
+CALL_SITES_BY_FILE = (
+    ("act() [menu]", "src/ui/menu.rs", r"(?<![A-Za-z0-9_])act\(", 1),
 )
 
 # (label, file, function-signature regex). These functions are small lookup
@@ -238,7 +244,13 @@ def parse_call(mask: str, open_paren: int) -> tuple[int, list[tuple[int, int]]]:
 def extract_call_sites(rel: str, text: str, mask: str) -> list[tuple[str, int, str, str]]:
     """Extract icon names from the documented call forms, by argument position."""
     refs: list[tuple[str, int, str, str]] = []
-    for label, pattern, arg_index in CALL_SITE_RES:
+    rules = list(CALL_SITE_RES)
+    rules += [
+        (label, re.compile(pat), idx)
+        for label, only_file, pat, idx in CALL_SITES_BY_FILE
+        if only_file == rel
+    ]
+    for label, pattern, arg_index in rules:
         for m in pattern.finditer(mask):
             open_paren = m.end() - 1
             if mask[open_paren] != "(":

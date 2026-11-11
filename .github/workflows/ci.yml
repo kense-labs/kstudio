@@ -33,6 +33,14 @@ jobs:
         run: python3 scripts/check-runtime-icons.py
       - name: Update check wiring contract
         run: python3 scripts/e2e/check-update-wiring.py
+      - name: Action contract manifest is up to date
+        run: python3 scripts/e2e/gen-actions.py --check
+      - name: Action wiring contract
+        run: python3 scripts/e2e/check-actions.py
+      - name: Copy actions must report back
+        run: python3 scripts/check-copy-feedback.py
+      - name: Empty states must offer a next action
+        run: python3 scripts/check-empty-cta.py
 
   # The update check is exercised through the real CLI against a local mock of
   # the kense-labs/kense releases API. A headless debug build needs no GUI libs,
@@ -49,6 +57,8 @@ jobs:
           key: update-e2e
       - name: Build the headless debug CLI
         run: cargo build --locked -p kstudio --bin kstudio --no-default-features
+      - name: Action contract tests (headless, no GUI)
+        run: cargo test --locked -p kstudio --bin kstudio --no-default-features action_contract
       - name: Update check E2E (local mock of kense-labs/kense)
         run: python3 scripts/e2e/update_e2e.py
 
