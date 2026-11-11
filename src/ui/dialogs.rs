@@ -2341,6 +2341,12 @@ impl NewSessionDialog {
         self.cwd.update(cx, |i, cx| i.set_text(path, cx));
     }
 
+    /// Force a fresh listing of the current folder.
+    fn refresh_folders(&mut self, cx: &mut Context<Self>) {
+        self.folders_asked = None;
+        self.list_folders(cx);
+    }
+
     pub fn first_focus(&self, cx: &App) -> FocusHandle {
         self.cwd.focus_handle(cx)
     }
@@ -2628,12 +2634,61 @@ fn folder_path(dir: &str, name: &str) -> String {
 
 impl NewSessionDialog {
     /// The folders where the Folder field points: click one to go into it.
+    /// Every state of the browser keeps the same frame: section title, a
+    /// message, and one unambiguous action. Never collapse into a bare line.
+    fn folder_browser_message(
+        &self,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+        message: AnyElement,
+    ) -> AnyElement {
+        let (dir, _) = folder_query(self.cwd.read(cx).text());
+        let here = if dir == "~" {
+            "~（用户主目录）".to_string()
+        } else {
+            dir.clone()
+        };
+        let use_dir = format!("{}/", dir.trim_end_matches('/'));
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .p(px(10.))
+            .rounded(crate::ui::kit::corner(7.))
+            .border_1()
+            .border_color(theme.border_variant)
+            .child(
+                label(theme, "此目录中的文件夹")
+                    .text_size(px(11.5))
+                    .text_color(theme.text_muted),
+            )
+            .child(message)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        Button::new("ns-use-here", "使用当前文件夹")
+                            .icon("check")
+                            .style(ButtonStyle::Primary)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.go_to_folder(use_dir.clone(), cx)
+                            })),
+                    )
+                    .child(
+                        div()
+                            .min_w(px(0.))
+                            .truncate()
+                            .text_size(px(11.))
+                            .text_color(theme.text_placeholder)
+                            .child(format!("会话将在 {here} 中创建")),
+                    ),
+            )
+            .into_any_element()
+    }
+
     fn folder_browser(&self, theme: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let asked = self.folders_asked.clone()?;
-        let (shown, load) = self.folders.as_ref()?;
-        // Still showing the last folder while the next one loads: not clickable.
-        let stale = *shown != asked;
-        let (dir, typed) = folder_query(self.cwd.read(cx).text());
         let quiet = |text: String| {
             div()
                 .px(px(2.))
@@ -2642,10 +2697,30 @@ impl NewSessionDialog {
                 .child(text)
                 .into_any_element()
         };
+
+        let Some(asked) = self.folders_asked.clone() else {
+            return Some(self.folder_browser_message(
+                theme,
+                cx,
+                quiet("当前机器暂不支持目录浏览。可输入完整路径后点「前往」，或直接使用当前位置。".into()),
+            ));
+        };
+        let Some((shown, load)) = self.folders.as_ref() else {
+            return Some(self.folder_browser_message(
+                theme,
+                cx,
+                quiet("正在准备目录…".into()),
+            ));
+        };
+        // Still showing the last folder while the next one loads: not clickable.
+        let stale = *shown != asked;
+        let (dir, typed) = folder_query(self.cwd.read(cx).text());
         let listing = match load {
             Load::Ready(l) => l,
             Load::Loading => {
-                return Some(
+                return Some(self.folder_browser_message(
+                    theme,
+                    cx,
                     div()
                         .flex()
                         .items_center()
@@ -2653,9 +2728,11 @@ impl NewSessionDialog {
                         .child(kit::spinner("ns-folders", 11., theme.text_placeholder))
                         .child(quiet("正在查找…".into()))
                         .into_any_element(),
-                );
+                ));
             }
-            Load::Failed(e) => return Some(quiet(e.clone())),
+            Load::Failed(e) => {
+                return Some(self.folder_browser_message(theme, cx, quiet(e.clone())))
+            }
         };
         let needle = typed.to_lowercase();
         let mut found: Vec<&str> = listing
@@ -2665,11 +2742,12 @@ impl NewSessionDialog {
             .map(|e| e.name.as_str())
             .filter(|n| n.to_lowercase().contains(&needle))
             .collect();
-        // Names that start with what's typed first.
         found.sort_by_key(|n| !n.to_lowercase().starts_with(&needle));
         const SHOWN: usize = 24;
         let more = found.len().saturating_sub(SHOWN);
-        let chips: Vec<AnyElement> = found
+        // A directory browser is a list of rows, not a cloud of chips: each
+        // row has an icon, a name, hover feedback and an "enter" affordance.
+        let rows: Vec<AnyElement> = found
             .iter()
             .take(SHOWN)
             .enumerate()
@@ -2679,26 +2757,27 @@ impl NewSessionDialog {
                     .id(("ns-dir", i))
                     .flex()
                     .items_center()
-                    .gap(px(5.))
-                    .h(px(24.))
+                    .gap(px(8.))
+                    .h(px(30.))
                     .px(px(8.))
                     .rounded(crate::ui::kit::corner(5.))
-                    .bg(theme.element)
                     .border_1()
                     .border_color(theme.border_variant)
-                    .font_family(mono_font())
-                    .text_size(px(12.))
                     .when(stale, |d| d.opacity(0.5))
                     .when(!stale, |d| {
                         d.cursor_pointer().hover(|st| st.bg(theme.element_hover))
                     })
-                    .child(kit::color_icon(
-                        theme,
-                        "folder",
-                        12.,
-                        theme.text_placeholder,
-                    ))
-                    .child(name.to_string())
+                    .child(kit::color_icon(theme, "folder", 13., theme.text_muted))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .truncate()
+                            .font_family(mono_font())
+                            .text_size(px(12.))
+                            .child(name.to_string()),
+                    )
+                    .child(kit::icon("arrow-right", 11., theme.text_placeholder))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !stale {
                             this.go_to_folder(next.clone(), cx)
@@ -2707,8 +2786,50 @@ impl NewSessionDialog {
                     .into_any_element()
             })
             .collect();
-        // Where it is, and the way up.
+
+        // Clickable breadcrumbs: every segment jumps back to that level.
         let here = super::files::display(listing);
+        let display = super::files::tilde(&listing.path, &listing.home);
+        let names: Vec<String> = display
+            .split('/')
+            .filter(|part| !part.is_empty())
+            .map(String::from)
+            .collect();
+        let mut acc = String::new();
+        let mut crumbs: Vec<AnyElement> = Vec::new();
+        for (i, name) in names.iter().enumerate() {
+            let target = if i == 0 {
+                "~/".to_string()
+            } else {
+                folder_path(acc.trim_end_matches('/'), name)
+            };
+            acc = target.clone();
+            if i > 0 {
+                crumbs.push(
+                    div()
+                        .text_size(px(11.5))
+                        .text_color(theme.text_placeholder)
+                        .child("/")
+                        .into_any_element(),
+                );
+            }
+            crumbs.push(
+                div()
+                    .id(("ns-crumb", i))
+                    .px(px(4.))
+                    .rounded(crate::ui::kit::corner(4.))
+                    .cursor_pointer()
+                    .hover(|st| st.bg(theme.element_hover))
+                    .text_size(px(11.5))
+                    .font_family(mono_font())
+                    .text_color(theme.text)
+                    .child(name.clone())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.go_to_folder(target.clone(), cx)
+                    }))
+                    .into_any_element(),
+            );
+        }
         let parent = match listing.path.trim_end_matches('/').rsplit_once('/') {
             _ if listing.path == "/" => None,
             Some(("", _)) => Some("/".to_string()),
@@ -2719,15 +2840,15 @@ impl NewSessionDialog {
             .flex()
             .items_center()
             .gap(px(6.))
-            .h(px(22.))
+            .h(px(24.))
             .child(
                 div()
                     .flex_1()
                     .min_w(px(0.))
-                    .truncate()
-                    .text_size(px(11.5))
-                    .text_color(theme.text_placeholder)
-                    .child(format!("{here} 中的文件夹")),
+                    .flex()
+                    .items_center()
+                    .gap(px(2.))
+                    .children(crumbs),
             )
             .when(stale, |d| {
                 d.child(kit::spinner("ns-folders", 11., theme.text_placeholder))
@@ -2736,36 +2857,74 @@ impl NewSessionDialog {
                 Button::icon_only("ns-up", "arrow-up")
                     .tooltip("上一级文件夹")
                     .disabled(stale)
-                    .on_click(cx.listener(move |this, _, _, cx| this.go_to_folder(up.clone(), cx)))
-            }));
-        let body = if chips.is_empty() {
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.go_to_folder(up.clone(), cx)
+                    }))
+            }))
+            .child(
+                Button::icon_only("ns-refresh", "refresh-cw")
+                    .tooltip("刷新")
+                    .disabled(stale)
+                    .on_click(cx.listener(|this, _, _, cx| this.refresh_folders(cx))),
+            );
+        let body = if rows.is_empty() {
             quiet(if needle.is_empty() {
-                "此处没有文件夹。".into()
+                "此处没有文件夹，可直接使用当前位置。".into()
             } else {
                 format!("没有匹配“{typed}”的文件夹。")
             })
         } else {
             div()
                 .flex()
-                .flex_wrap()
-                .gap(px(6.))
-                .children(chips)
+                .flex_col()
+                .gap(px(2.))
+                .children(rows)
                 .into_any_element()
         };
+        // One unambiguous final action: commit the folder being browsed,
+        // instead of leaving the typed path as an implicit selection.
+        let use_dir = format!("{}/", dir.trim_end_matches('/'));
+        let use_here = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .pt(px(4.))
+            .child(
+                Button::new("ns-use-here", "使用当前文件夹")
+                    .icon("check")
+                    .style(ButtonStyle::Primary)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.go_to_folder(use_dir.clone(), cx)
+                    })),
+            )
+            .child(
+                div()
+                    .min_w(px(0.))
+                    .truncate()
+                    .text_size(px(11.))
+                    .text_color(theme.text_placeholder)
+                    .child(format!("会话将在 {here} 中创建")),
+            );
         Some(
             div()
                 .flex()
                 .flex_col()
-                .gap(px(6.))
-                .p(px(8.))
+                .gap(px(8.))
+                .p(px(10.))
                 .rounded(crate::ui::kit::corner(7.))
                 .border_1()
                 .border_color(theme.border_variant)
                 .child(header)
+                .child(
+                    label(theme, "此目录中的文件夹")
+                        .text_size(px(11.5))
+                        .text_color(theme.text_muted),
+                )
                 .child(body)
                 .when(more > 0, |d| {
                     d.child(quiet(format!("另有 {more} 项，请输入文字缩小范围。")))
                 })
+                .child(use_here)
                 .into_any_element(),
         )
     }
@@ -3363,25 +3522,33 @@ impl Render for NewSessionDialog {
             Some(((m, _), Load::Ready(l))) if self.machine.as_ref() == Some(m) => l.home.clone(),
             _ => String::new(),
         };
+        let has_recent = !folders.is_empty();
         let folder_chips =
             div()
                 .flex()
-                .flex_wrap()
-                .gap(px(6.))
+                .flex_col()
+                .gap(px(4.))
+                .when(has_recent, |d| {
+                    d.child(
+                        label(&theme, "最近使用")
+                            .text_size(px(11.5))
+                            .text_color(theme.text_muted),
+                    )
+                })
                 .children(folders.into_iter().enumerate().map(|(i, path)| {
                     let path = super::files::tilde(&path, &home);
                     let value = path.clone();
                     div()
                         .id(("ns-folder", i))
-                        .h(px(22.))
+                        .h(px(28.))
                         .px(px(8.))
                         .flex()
                         .items_center()
-                        .gap(px(5.))
+                        .gap(px(8.))
                         .child(kit::color_icon(
                             &theme,
                             "clock",
-                            11.,
+                            12.,
                             theme.text_placeholder,
                         ))
                         .rounded(crate::ui::kit::corner(5.))
@@ -3390,10 +3557,17 @@ impl Render for NewSessionDialog {
                         .bg(theme.element)
                         .cursor_pointer()
                         .hover(|st| st.bg(theme.element_hover))
-                        .font_family(mono_font())
-                        .text_size(px(11.5))
-                        .text_color(theme.text_muted)
-                        .child(path)
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.))
+                                .truncate()
+                                .font_family(mono_font())
+                                .text_size(px(11.5))
+                                .text_color(theme.text_muted)
+                                .child(path),
+                        )
+                        .child(kit::icon("arrow-right", 11., theme.text_placeholder))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.cwd.update(cx, |i, cx| i.set_text(value.clone(), cx))
                         }))
@@ -3493,18 +3667,74 @@ impl Render for NewSessionDialog {
                     cx,
                 )),
                 Place::Folder if self.new_vm.is_some() => d,
-                Place::Folder => d.child(field(
+                Place::Folder => {
+                    let dir_now = folder_query(self.cwd.read(cx).text()).0;
+                    let current = if dir_now == "~" {
+                        "~（用户主目录）".to_string()
+                    } else {
+                        dir_now.clone()
+                    };
+                    let use_now = format!("{}/", dir_now.trim_end_matches('/'));
+                    d.child(field(
                     &theme,
                     "文件夹",
                     div()
                         .flex()
                         .flex_col()
                         .gap(px(8.))
-                        .child(self.cwd.clone())
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .child(div().flex_1().min_w(px(0.)).child(self.cwd.clone()))
+                                .child(
+                                    Button::new("ns-folder-go", "前往")
+                                        .icon("arrow-right")
+                                        .style(ButtonStyle::Ghost)
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            let text = this.cwd.read(cx).text().trim().to_string();
+                                            let (target, _) = folder_query(&text);
+                                            this.go_to_folder(
+                                                format!("{}/", target.trim_end_matches('/')),
+                                                cx,
+                                            );
+                                        })),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(11.))
+                                .text_color(theme.text_placeholder)
+                                .child("输入路径后回车或点「前往」；下方浏览目录并进入子文件夹"),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .child(kit::icon("check", 11., theme.success))
+                                .child(
+                                    div()
+                                        .text_size(px(11.5))
+                                        .text_color(theme.text_muted)
+                                        .child(format!("当前位置：{current}")),
+                                )
+                                .child(div().flex_1())
+                                .child(
+                                    Button::new("ns-use-now", "使用当前位置")
+                                        .icon("check")
+                                        .style(ButtonStyle::Outlined)
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.go_to_folder(use_now.clone(), cx)
+                                        })),
+                                ),
+                        )
                         .child(folder_chips)
                         .children(self.folder_browser(&theme, cx)),
                     None,
-                )),
+                    ))
+                }
             })
             .when(self.agent != "shell", |d| {
                 let prepared = self.prefill.message.clone().map(|m| {
