@@ -1,0 +1,127 @@
+# KStudio project config (Kense KCL) — copy to .kstudio/config.kcl
+# Spec: docs/project-config-kcl.md (P16)
+#
+# 填写指南（给人看）：
+# 1) fleet.machine.<id>     — 给你每台常用机起短名
+# 2) class / label          — 能力类 + 派工人话「机器：」
+# 3) connect { ... }        — 怎么连上（via / host / command / workdir）
+# 4) use { ... }            — 连上后怎么开会话、跑什么、别做什么
+# 5) prefs.role             — 各席位 prefer_machine（仅提示，不静默绑定）
+# 6) 私人 host/workdir/密钥 — 放 config.local.kcl + env("VAR")，勿明文入库
+#
+# Secrets: use env("VAR") only — never commit API keys or passwords.
+# prefer_* are hints for paste/sitrep — NOT silent lineage binding.
+
+schema = "kstudio.project-config.v1"
+
+fleet {
+  machine "mac-dev" {
+    class = "macos-desktop"
+    label = "macOS 本机开发机"
+    notes = "改成你的真实机队标签"
+
+    connect {
+      via = "local"
+      command = "本机终端；打开本仓库根目录"
+      workdir = "."
+    }
+
+    use {
+      summary = "在仓根开 Agent，跑本地实现与 verify"
+      open_session = "Cursor 打开本仓 → 新 Agent 会话；或终端进入 workdir"
+      typical = "python3 .kstudio/workflow/verify-ai-eng.py --level L3"
+      verify = "短报含证据路径；会合机能 checkout 的 sha"
+      dont = "无口令不推 main；远端机路径不要写死在共享 config"
+    }
+  }
+
+  machine "win-dev" {
+    class = "windows-desktop"
+    label = "Windows 开发 / 闸门机"
+    notes = "按 ~/.ssh/config 别名与远端仓路径改 connect"
+
+    connect {
+      via = "ssh"
+      host = "win-dev"
+      user = "you"
+      command = "ssh win-dev"
+      workdir = "C:/code/your-repo"
+    }
+
+    use {
+      summary = "SSH 登录后在 workdir 跑 Windows 侧任务"
+      open_session = "ssh → cd workdir → Cursor Remote-SSH 或远端终端 Agent"
+      typical = "在 workdir 执行项目 Windows 闸门 / accept 脚本"
+      verify = "证据放到会合机可达处，或回传 handoff 路径"
+      dont = "密码勿写入本文件；用 ssh-agent / 系统凭据；能力类勿与 mac 混用"
+    }
+  }
+
+  machine "docs-any" {
+    class = "any-writable"
+    label = "任意可写仓的工作机"
+
+    connect {
+      via = "local"
+      command = "任意已 clone 本仓的工作机终端"
+      workdir = "."
+    }
+
+    use {
+      summary = "只改文档 / .kstudio 编排元数据"
+      open_session = "打开本仓即可"
+      typical = "编辑 docs 或 .kstudio/wiki"
+      verify = "文案与入口一致即可"
+      dont = "不要在此席改业务源码"
+    }
+  }
+}
+
+agents {
+  agent "cursor" {
+    kind = "cursor"
+    label = "Cursor Agent"
+  }
+  agent "codex" {
+    kind = "codex"
+    label = "Codex"
+  }
+}
+
+models {
+  model "default" {
+    id = "default"
+    label = "日常实现模型"
+  }
+  model "investigate" {
+    id = "strong"
+    label = "疑难强模型（I）"
+  }
+}
+
+prefs {
+  role "O" {
+    prefer_agent = "cursor"
+  }
+  role "B" {
+    prefer_machine = "mac-dev"
+    prefer_model = "default"
+  }
+  role "R" {
+    prefer_machine = "win-dev"
+    prefer_model = "default"
+  }
+  role "M" {
+    prefer_machine = "mac-dev"
+  }
+  role "I" {
+    prefer_machine = "mac-dev"
+    prefer_model = "investigate"
+  }
+  role "S" {
+    prefer_machine = "docs-any"
+  }
+  role "D" {
+    prefer_machine = "docs-any"
+  }
+}

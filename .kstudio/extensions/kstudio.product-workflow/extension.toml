@@ -1,0 +1,11 @@
+id = "kstudio.product-workflow"
+version = "1"
+api_version = 1
+description = "Workflow ActivityBar implementation wave helpers"
+
+[[contributes.templates]]
+path = "templates/parallel-lanes.json"
+id = "parallel-lanes-example"
+
+[[contributes.wiki_namespace]]
+path = "wiki"

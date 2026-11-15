@@ -3,3 +3,13 @@
 dist/
 __pycache__/
 *.py[cod]
+
+# .kstudio: commit stable core; ignore local overlays
+.kstudio/local/
+.kstudio/config.local.kcl
+.kstudio/**/*.local.json
+.kstudio/**/*.local.toml
+.kstudio/workflows/instances/*.local.json
+
+# Generated DeepWiki-style site (/k-wiki)
+.kstudio/wiki/site/

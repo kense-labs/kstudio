@@ -1,0 +1,43 @@
+{
+  "scope": "k-wiki menu, content, source citations and artifact access",
+  "date": "2026-11-15",
+  "validation": {
+    "unit_tests": {
+      "passed": 13,
+      "failed": 0
+    },
+    "kstudio": {
+      "html_pages": 40,
+      "local_references": 5441,
+      "reference_errors": 0,
+      "packaged_files_byte_identical": 42,
+      "conformance": "L3"
+    },
+    "inkstone": {
+      "html_pages": 92,
+      "local_references": 12184,
+      "reference_errors": 0,
+      "packaged_files_byte_identical": 91,
+      "conformance": "L3"
+    },
+    "browser": "Safari file:// desktop and 746px narrow viewport",
+    "browser_passed": [
+      "original white KRun styling",
+      "source citation L16-L32",
+      "packaged PNG",
+      "HTML report with stylesheet and logo",
+      "mobile navigation",
+      "mobile page outline",
+      "keyboard disclosure toggle"
+    ],
+    "original_base_css_and_brand_assets_unchanged": true,
+    "factory_local_downstream_helpers_and_wiki_css_identical": true
+  },
+  "limits": [
+    "source views are build-time snapshots",
+    "only explicitly linked files and static HTML/CSS dependencies are packaged",
+    "runtime JavaScript requests and external resources are not bundled",
+    "application build not run"
+  ],
+  "interpretation": "generator verification, not application acceptance"
+}

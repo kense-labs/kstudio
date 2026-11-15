@@ -1,0 +1,21 @@
+# 出厂指挥 Skill → 复制到下游 `.kstudio/skills/`
+
+```bash
+cp -R share/kstudio-skills/k-* <repo>/.kstudio/skills/
+cp share/kstudio-skills/GOALS.template.md <repo>/.kstudio/workflow/GOALS.md
+cp share/kstudio-workflow-tools/* <repo>/.kstudio/workflow/
+python3 <repo>/.kstudio/workflow/sync-k-skills.py
+```
+
+| Skill | Slash | 席位味 |
+| --- | --- | --- |
+| k-status | `/k-status` | 波次/席位态势 |
+| k-progress | `/k-progress` | 整仓完成度 %（GOALS×源码） |
+| k-plan | `/k-plan` | 指挥规划 |
+| k-task | `/k-task` | 派工 |
+| k-goal | `/k-goal` | **S** 总体目标 / 海龟汤（一题一原生表单 · 不扩产品边界） |
+| k-wiki | `/k-wiki` | DeepWiki 文档站 + `file://` |
+| k-clean | `/k-clean` | **M** 清理 / 合流前场地 |
+
+规范：`docs/conductor-skills.md`（P15）。`k-progress` ≠ `k-status`（完成度% ≠ 波次态势）。  
+派工/短报/态势/进度：军事简报（短、实、突出重点）；短报首行 `**席位**·机器·**结果**·约 $… USD tokens`；无值整行省略；重点加粗；规划前读短报（P19）；`tty-fmt.py task|report|bar`。

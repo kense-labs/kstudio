@@ -1,0 +1,146 @@
+{
+  "schema": "kstudio.project-manifest.v1",
+  "schema_version": 1,
+  "project": "kstudio",
+  "migrated_at": "2026-11-15T06:08:16Z",
+  "ddd_ref": "docs/product-design-plan.md + docs/ddd-product-design.md + docs/ai-engineering-conformance.md",
+  "layout_contract": "contracts/kstudio-project-layout.v1.json",
+  "extension_contract": "contracts/kstudio-extension-pack.v1.json",
+  "conductor": {
+    "role_id": "O",
+    "write_policy": "orchestrate_only",
+    "never_writes_code": true,
+    "output_profile": "tty_stc_answer",
+    "elevation": "on_planning_request",
+    "elevation_ref": "docs/conductor-elevation.md",
+    "ref": "docs/product-design-plan.md#p10",
+    "output_ref": "docs/conductor-output-profile.md",
+    "report_ref": "docs/agent-report-copy-format.md",
+    "environment_prompt_ref": "docs/environment-prompt.md",
+    "succession": "on_resume_or_crash"
+  },
+  "core": {
+    "workflow": "workflow",
+    "workflows": "workflows",
+    "evidence": "evidence",
+    "wiki": "wiki",
+    "lanes": "lanes",
+    "migration": "migration",
+    "skills": "skills"
+  },
+  "project_config": {
+    "config": "config.kcl",
+    "config_example": "config.kcl.example",
+    "config_local": "config.local.kcl",
+    "schema": "kstudio.project-config.v1"
+  },
+  "bounded_contexts": [
+    {
+      "id": "fleet",
+      "disk": "contexts/fleet"
+    },
+    {
+      "id": "agents",
+      "disk": "contexts/agents"
+    },
+    {
+      "id": "workflow_orchestration",
+      "disk": "workflows"
+    },
+    {
+      "id": "engineering_waves",
+      "disk": "workflow"
+    },
+    {
+      "id": "evidence_gate",
+      "disk": "evidence"
+    },
+    {
+      "id": "project_knowledge",
+      "disk": "wiki"
+    }
+  ],
+  "extensions": [
+    {
+      "id": "kstudio.product-workflow",
+      "path": "extensions/kstudio.product-workflow",
+      "enabled": true,
+      "api_version": 1,
+      "contributes": [
+        "templates",
+        "wiki_namespace"
+      ]
+    }
+  ],
+  "contexts": [
+    {
+      "name": "fleet",
+      "path": "contexts/fleet"
+    },
+    {
+      "name": "agents",
+      "path": "contexts/agents"
+    }
+  ],
+  "aligned_at": "2026-11-15T16:50:00Z",
+  "ai_engineering": {
+    "conformance": "L3",
+    "conformance_ref": "docs/ai-engineering-conformance.md",
+    "aril_ref": "docs/agent-role-id-law.md",
+    "conductor_output_ref": "docs/conductor-output-profile.md",
+    "billets_path": "workflow/billets.json",
+    "head_wave": "wave1-workflow-activity",
+    "universal_billets": [
+      "O",
+      "B",
+      "R",
+      "M",
+      "I",
+      "S",
+      "D"
+    ],
+    "report_copy_ref": "docs/agent-report-copy-format.md",
+    "verify": "workflow/verify-ai-eng.py",
+    "verified_at": "2026-11-15T16:50:00Z",
+    "token_cost_ref": "docs/token-cost-after-action.md",
+    "principles": [
+      "P11",
+      "P10c",
+      "P10d",
+      "P10e",
+      "P10f",
+      "P12",
+      "P13",
+      "P14",
+      "P15",
+      "P16",
+      "P17",
+      "P18"
+    ],
+    "environment_prompt_ref": "docs/environment-prompt.md",
+    "elevation_ref": "docs/conductor-elevation.md",
+    "local_adrs": [
+      "wiki/decisions/D0002-conductor-never-writes-code.md",
+      "wiki/decisions/D0003-aril-role-ids.md",
+      "wiki/decisions/D0004-conductor-stc-tty-output.md",
+      "wiki/decisions/D0009-conductor-elevation-on-planning.md",
+      "wiki/decisions/D0010-environment-prompt-on-assign.md",
+      "wiki/decisions/D0011-investigator-and-chief-of-staff.md",
+      "wiki/decisions/D0012-conductor-succession-and-first-principles.md",
+      "wiki/decisions/D0013-conductor-skills-sitrep.md",
+      "wiki/decisions/D0014-project-config-kcl.md",
+      "wiki/decisions/D0015-git-branch-discipline.md",
+      "wiki/decisions/D0016-full-seat-utilization.md"
+    ],
+    "assignment_conflict_ref": "docs/assignment-conflict-avoidance.md",
+    "first_principles_ref": "docs/conductor-first-principles.md",
+    "conductor_skills_ref": "docs/conductor-skills.md",
+    "project_config_ref": "docs/project-config-kcl.md",
+    "sitrep": "workflow/sitrep.py",
+    "load_config": "workflow/load-config.py",
+    "config_kcl": "config.kcl",
+    "skills_dir": "skills",
+    "git_branch_discipline_ref": "docs/git-branch-discipline.md",
+    "full_seat_utilization_ref": "docs/full-seat-utilization.md"
+  }
+}

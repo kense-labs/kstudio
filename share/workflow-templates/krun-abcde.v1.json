@@ -1,0 +1,67 @@
+{
+  "schema": "kstudio.workflow-template.v1",
+  "id": "krun-parallel-aril-example",
+  "title": "示例：KRun 并行席位（ARIL · 未绑定）",
+  "description": "历史名 krun-abcde；现行席位按 ARIL O/B/R/M/I/S/D（H→I）。agent_id / environment_ref 必须由用户绑定。法则：docs/agent-role-id-law.md",
+  "evidence_glob": "krun/target/evidence/parallel-*/handoff.json",
+  "roles": [
+    {
+      "id": "O",
+      "title": "Conductor / 指挥",
+      "duty": "orchestrate",
+      "write_policy": "orchestrate_only",
+      "prompt_path": null,
+      "depends_on": []
+    },
+    {
+      "id": "B",
+      "title": "Builder / 主攻",
+      "duty": "implement",
+      "prompt_path": "krun/docs/implementation-prompt-parallel-a-mac-dev.md",
+      "escalates_to": "I",
+      "depends_on": [],
+      "aliases": ["A"]
+    },
+    {
+      "id": "R",
+      "title": "Remote / 侧翼",
+      "duty": "implement_remote",
+      "prompt_path": "krun/docs/implementation-prompt-parallel-b-win-dev.md",
+      "escalates_to": "I",
+      "depends_on": [],
+      "aliases": ["B"]
+    },
+    {
+      "id": "M",
+      "title": "Merge / 会合",
+      "duty": "merge_verify",
+      "prompt_path": "krun/docs/implementation-prompt-parallel-c-merge-e2e.md",
+      "depends_on": ["B", "R"],
+      "aliases": ["C"]
+    },
+    {
+      "id": "I",
+      "title": "Investigator / 研究员",
+      "duty": "hard_case",
+      "prompt_path": "krun/docs/implementation-prompt-parallel-d-hard-cases.md",
+      "depends_on": [],
+      "aliases": ["H"]
+    },
+    {
+      "id": "S",
+      "title": "Chief of Staff / 参谋长",
+      "duty": "after_action_review",
+      "write_policy": "docs_ok",
+      "prompt_path": null,
+      "depends_on": ["B", "R"]
+    },
+    {
+      "id": "D",
+      "title": "Docs / 史政",
+      "duty": "docs_goals",
+      "prompt_path": "krun/docs/implementation-prompt-parallel-e-docs-arch-goals.md",
+      "depends_on": [],
+      "aliases": ["E"]
+    }
+  ]
+}

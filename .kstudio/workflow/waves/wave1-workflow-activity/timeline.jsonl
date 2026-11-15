@@ -1,0 +1,2 @@
+{"at": "2026-11-15T06:08:16Z", "role_id": "O", "stage": "planned", "kind": "wave_opened", "refs": {"wave_id": "wave1-workflow-activity"}, "note": "kstudio AI eng bootstrap; Conductor=O"}
+{"at": "2026-11-15T07:24:05Z", "role_id": "O", "stage": "bound", "kind": "docs_update", "note": "AI eng sync P10f/P14; MANIFEST+O+verify+I paste; dual-repo L3"}
