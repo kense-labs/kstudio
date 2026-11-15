@@ -2,6 +2,14 @@
 
 按任务查看已交付结果、产物与验证；最新完成记录在前。
 
+## T20261115-k-wiki-main-publish — 发布 Wiki 与任务台账到 main
+
+- 完成日期：2026-11-15。
+- 完成结果：按授权提交 Wiki、任务台账及必要 AI 工程基础共 192 个文件，并正常快进推送至 `origin/main`；既有 15 个 main 提交一并发布，其余 46 个已修改路径与 25 个未跟踪路径原样保留。
+- 产物：[功能提交 b71d75e](https://github.com/kense-labs/kstudio/commit/b71d75e848f6c35c139c297df03eceed03de82c1)、[发布回执](../evidence/k-wiki-main-publish/git-receipt.json)。
+- 验证：干净索引导出中，14 项回归测试、L3 与 Wiki 构建通过；90 个 HTML 的 15142 条本地引用无错误，92 份打包原件字节一致。Root 独立查询远端，确认功能提交已位于 `origin/main`。
+- 限制：既有 Git hooks 返回 0，但报告缺少 `lefthook`；已完成手工范围检查。未重复应用构建或运行时测试；Inkstone 不在此次 Git 发布范围，不据此宣称产品 Pass。本回执仅证明功能首推，不包含后续台账归档提交 SHA。
+
 ## T20261115-completed-task-ledger — 交付任务台账与产物追溯
 
 - 完成日期：2026-11-15。
