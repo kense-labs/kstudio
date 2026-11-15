@@ -2,19 +2,19 @@
 
 按任务查看已交付结果、产物与验证；最新完成记录在前。
 
-## T20261116-k-loop — 当前任务有限持久循环（组合验收中）
+## T20261116-k-loop — 当前任务有限持久循环（完成）
 
 - 记录日期：2026-11-16。
-- 当前结果：设计、技能、持久状态控制器及十技能接线已交付；独立反例修复后，同一任务四回执、六次累计动作的拒绝/负例/修复/接受/恢复闭环通过。正在验证干净组合暂存树，尚未发布。
-- 产物：[技能](../skills/k-loop/SKILL.md)、[产品规范](../../docs/task-engineering-loop.md)、[独立闭环](../evidence/T20261116-k-loop/m/post-repair/same-run-journey.json)、[发布准备](../evidence/T20261116-ai-eng-main-publish/prepare-ten-summary.json)。
-- 验证与限制：保留 index 漂移、无时区反馈与已证实改善误判振荡的旧红证据及修复回归；预算、owner、重放和真实拒绝负例必须可核对。未在真实项目启动循环、模型或服务；原生菜单热刷新与应用/硬件验收未认 Pass，美元 token 成本未知。
+- 结果：十技能设计、持久状态控制器及两仓接线已发布；独立实用验收通过。同一任务四回执、六次累计动作完成拒绝→真实负例→修复→接受→恢复，started_at 与预算未重置。
+- 产物：[技能](../skills/k-loop/SKILL.md)、[产品规范](../../docs/task-engineering-loop.md)、[独立闭环](../evidence/T20261116-k-loop/m/post-repair/same-run-journey.json)、[干净组合验证](../evidence/T20261116-ai-eng-main-publish/combined-ten-verification.json)、[发布回执](../evidence/T20261116-ai-eng-main-publish/first-push-receipt.json)。
+- 验证与限制：循环 35 项、review 29 项、init 20 项、activation 13 项专项通过；保留 index 漂移、无时区反馈与已证实改善误判振荡的旧红及修复证据。本机 40 入口与 Codex/OpenCode 原生 10 技能有记录；Cursor/Claude 当前菜单、旧会话刷新未证。未在真实项目启动循环、模型或服务，不称整产品 Pass，美元 token 成本未知。
 
-## T20261116-ai-eng-main-publish — 十技能 AI 工程 main 发布（准备中）
+## T20261116-ai-eng-main-publish — 十技能 AI 工程 main 发布（完成）
 
 - 记录日期：2026-11-16。
-- 当前结果：已获提交、合并及推送 main 授权；旧九技能准备树保留为历史证据，新增 `/k-loop` 后组合十技能暂存并验证。尚未提交或推送，不记远端发布完成。
-- 产物：[十技能发布准备](../evidence/T20261116-ai-eng-main-publish/prepare-ten-summary.json)、[干净组合验证](../evidence/T20261116-ai-eng-main-publish/combined-ten-verification.json)、[此前准备](../evidence/T20261116-ai-eng-main-publish/prepare-summary.json)。
-- 验证与限制：M 单写 Git/index/Tasks；保留业务未提交工作与历史验收，private-baseline 与完整临时项目快照不发布。实际 tree、检查及远端确认另留独立回执；不把发布当整产品 Pass，美元 token 成本未知。
+- 结果：已在现有 main 正常提交并推送 [功能提交 667827d4ab8e](https://github.com/kense-labs/kstudio/commit/667827d4ab8e01928e5591ae569bcf3cae2d47aa)；远端 refs/heads/main 已用 ls-remote 独立确认。
+- 产物：[首推回执](../evidence/T20261116-ai-eng-main-publish/first-push-receipt.json)、[远端确认](../evidence/T20261116-ai-eng-main-publish/feature-push-confirmed.json)、[干净组合验证](../evidence/T20261116-ai-eng-main-publish/combined-ten-verification.json)、[公开范围与本地保留](../evidence/T20261116-ai-eng-main-publish/publication-availability.json)。
+- 验证与限制：干净组合树专项 97 项通过，两仓 sync/L3 通过；Inkstone 既有 peer 身份回归 10 项中 9 失败保留。正常 hook 提示缺 lefthook 后返回 0，未绕过；手工门禁留有日志。业务未提交改动、private-baseline 与完整临时项目快照保留本地；未验 App/Windows/硬件，不称整产品 Pass，美元 token 成本未知。
 
 ## T20261115-agent-skill-activation — 本机四类 Agent 全局技能入口
 
