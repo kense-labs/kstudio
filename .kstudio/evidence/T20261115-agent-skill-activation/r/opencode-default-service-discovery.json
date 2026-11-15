@@ -1,0 +1,14 @@
+{
+  "command": [
+    "opencode",
+    "api",
+    "GET",
+    "/api/skill"
+  ],
+  "exit_code": 0,
+  "location": {
+    "directory": "/Users/roylin"
+  },
+  "count": 0,
+  "skills": []
+}

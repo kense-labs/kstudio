@@ -1,0 +1,17 @@
+{
+  "fixture_root": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-init-m-malformed-gnuj5nsi",
+  "argv": [
+    "python3",
+    "-B",
+    "/Users/roylin/code/kense/kstudio/share/kstudio-workflow-tools/init-kstudio.py",
+    "--factory",
+    "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-init-m-malformed-gnuj5nsi/share",
+    "--root",
+    "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-init-m-malformed-gnuj5nsi/target",
+    "--apply"
+  ],
+  "exit_code": 1,
+  "stdout": "",
+  "stderr": "Traceback (most recent call last):\n  File \"/Users/roylin/code/kense/kstudio/share/kstudio-workflow-tools/init-kstudio.py\", line 309, in <module>\n    raise SystemExit(main())\n  File \"/Users/roylin/code/kense/kstudio/share/kstudio-workflow-tools/init-kstudio.py\", line 279, in main\n    files, managed = bundle(root, factory)\n  File \"/Users/roylin/code/kense/kstudio/share/kstudio-workflow-tools/init-kstudio.py\", line 114, in bundle\n    if [row.get(\"role_id\") for row in lineage.get(\"roles\", [])] != list(SEATS) or any(\nAttributeError: 'list' object has no attribute 'get'\n",
+  "target_exists": false
+}

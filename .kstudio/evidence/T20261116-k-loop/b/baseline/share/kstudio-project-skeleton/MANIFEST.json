@@ -1,0 +1,66 @@
+{
+  "schema": "kstudio.project-manifest.v1",
+  "schema_version": 1,
+  "project": "unconfigured",
+  "core": {
+    "workflow": "workflow",
+    "workflows": "workflows",
+    "evidence": "evidence",
+    "wiki": "wiki",
+    "lanes": "lanes",
+    "migration": "migration",
+    "skills": "skills"
+  },
+  "conductor": {
+    "role_id": "O",
+    "write_policy": "orchestrate_only",
+    "never_writes_code": true,
+    "elevation": "on_planning_request",
+    "elevation_ref": "https://github.com/kense-labs/kstudio/blob/main/docs/conductor-elevation.md",
+    "output_ref": "https://github.com/kense-labs/kstudio/blob/main/docs/conductor-output-profile.md"
+  },
+  "project_config": {
+    "config": "config.kcl",
+    "config_example": "config.kcl.example",
+    "config_local": "config.local.kcl",
+    "schema": "kstudio.project-config.v1"
+  },
+  "ai_engineering": {
+    "conformance": "L3",
+    "initialization": "pending_verification",
+    "conformance_ref": "https://github.com/kense-labs/kstudio/blob/main/docs/ai-engineering-conformance.md",
+    "aril_ref": "https://github.com/kense-labs/kstudio/blob/main/docs/agent-role-id-law.md",
+    "billets_path": "workflow/billets.json",
+    "head_wave": "bootstrap",
+    "principles": [
+      "P10c",
+      "P10d",
+      "P10e",
+      "P10f",
+      "P11",
+      "P12",
+      "P13",
+      "P14",
+      "P15",
+      "P16",
+      "P17",
+      "P18",
+      "P19",
+      "P20"
+    ],
+    "first_principles_ref": "https://github.com/kense-labs/kstudio/blob/main/docs/conductor-first-principles.md",
+    "conductor_skills_ref": "https://github.com/kense-labs/kstudio/blob/main/docs/conductor-skills.md",
+    "project_config_ref": "https://github.com/kense-labs/kstudio/blob/main/docs/project-config-kcl.md",
+    "git_branch_discipline_ref": "https://github.com/kense-labs/kstudio/blob/main/docs/git-branch-discipline.md",
+    "full_seat_utilization_ref": "https://github.com/kense-labs/kstudio/blob/main/docs/full-seat-utilization.md",
+    "environment_prompt_ref": "https://github.com/kense-labs/kstudio/blob/main/docs/environment-prompt.md",
+    "review_ref": "https://github.com/kense-labs/kstudio/blob/main/docs/ai-engineering-review.md",
+    "review_tool": "workflow/review.py",
+    "review_checks": "workflow/review-checks.json",
+    "init_ref": "https://github.com/kense-labs/kstudio/blob/main/docs/project-initialization.md",
+    "init_tool": "workflow/init-kstudio.py",
+    "agent_skill_activation": "workflow/activate-k-skills.py"
+  },
+  "extensions": [],
+  "contexts": []
+}

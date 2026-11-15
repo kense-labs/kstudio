@@ -115,7 +115,8 @@
       "P15",
       "P16",
       "P17",
-      "P18"
+      "P18",
+      "P20"
     ],
     "environment_prompt_ref": "docs/environment-prompt.md",
     "elevation_ref": "docs/conductor-elevation.md",
@@ -141,6 +142,14 @@
     "config_kcl": "config.kcl",
     "skills_dir": "skills",
     "git_branch_discipline_ref": "docs/git-branch-discipline.md",
-    "full_seat_utilization_ref": "docs/full-seat-utilization.md"
+    "full_seat_utilization_ref": "docs/full-seat-utilization.md",
+    "review_ref": "docs/ai-engineering-review.md",
+    "review_tool": "workflow/review.py",
+    "review_checks": "workflow/review-checks.json",
+    "init_ref": "docs/project-initialization.md",
+    "init_tool": "workflow/init-kstudio.py",
+    "agent_skill_activation": "workflow/activate-k-skills.py",
+    "loop_ref": "docs/task-engineering-loop.md",
+    "loop_tool": "workflow/loop-kstudio.py"
   }
 }

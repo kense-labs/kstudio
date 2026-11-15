@@ -18,7 +18,7 @@
 | --- | --- |
 | 目录名与 `name` 匹配 `^k-[a-z0-9-]+$` | 无 `k-` 前缀的指挥 skill |
 | 权威正文 = `.kstudio/skills/<name>/SKILL.md` | 只把正文放在应用仓或 IDE 私货目录 |
-| 斜杠名 = skill 名：`/k-status`、`/k-progress`、`/k-plan`、`/k-task`、`/k-goal`、`/k-wiki`、`/k-clean` | 斜杠名与 skill 名不一致；把 `k-progress` 误做成 `k-status` 别名 |
+| 斜杠名 = skill 名：`/k-init`、`/k-status`、`/k-progress`、`/k-plan`、`/k-task`、`/k-loop`、`/k-goal`、`/k-wiki`、`/k-clean`、`/k-review` | 斜杠名与 skill 名不一致；把 `k-progress` 误做成 `k-status` 别名 |
 | 提供 `workflow/sync-k-skills.py`（或等价）同步到 Agent 可见树 | 依赖人工复制且无闸门 |
 | 问真实进度 / 下一步规划 / 总体目标时自动加载对应 skill（描述可发现；勿默认 `disable-model-invocation: true`） | 把进度 % 写成 Pass；用 skill 授权写业务源码 |
 | `/k-goal` 以 **S** 澄清**既有产品边界内**的总体目标；海龟汤 yes/no；**一题一原生表单**；不扩产品面 | 把聊天 JSON/`json-render` 当表单；对用户说「北辰」；**扩大产品边界**；同回复甩一整串题 |
@@ -28,21 +28,28 @@
 
 ```text
 <repo>/.kstudio/skills/
+  k-init/SKILL.md        # /k-init      从项目事实或空目录补建工程根
   k-status/SKILL.md      # /k-status    波次/席位/证据态势
   k-progress/SKILL.md    # /k-progress  整仓完成度%（GOALS×真实源码）
   k-plan/SKILL.md        # /k-plan      下一步规划
   k-task/SKILL.md    # /k-task  派工便签
+  k-loop/SKILL.md        # /k-loop      当前任务持续执行；有限预算/持久检查点
   k-goal/SKILL.md        # /k-goal      总体目标（S · 海龟汤 · 野心）
   k-wiki/SKILL.md        # /k-wiki      DeepWiki 风格文档站（整理+HTML）
   k-clean/SKILL.md       # /k-clean     整理清理（M · dry-run→apply）
+  k-review/SKILL.md      # /k-review    源码审查 + 可核验证据（P20）
   README.md
 
 <repo>/.kstudio/workflow/
+  init-kstudio.py        # /k-init 预览/只创建缺失文件
+  loop-kstudio.py        # /k-loop 有限预算、进展/回放保护与状态恢复
   GOALS.md               # /k-goal 维护的总体目标与硬目标（跨波次）
   progress-scan.py       # /k-progress 输入扫描（不发明%）
   tty-fmt.py             # 进度条 / 工单字段（P10a TTY）
   wiki-site.py           # /k-wiki 静态站生成 → wiki/site/index.html
   clean-kstudio.py       # /k-clean 助手（默认 dry-run）
+  review.py             # /k-review 快照、检查执行与回执核验
+  review-checks.json     # 项目声明的 argv 检查及适用环境
 
 # 同步目标（Cursor 示例；其它 Agent 对等目录）
 <repo>/.cursor/skills/k-*/SKILL.md     # 与权威同步的全文或等价
@@ -55,13 +62,26 @@
 
 | Skill / 斜杠 | 触发 | 能力 |
 | --- | --- | --- |
+| **k-init** `/k-init` | 初始化项目 AI 工程、建立 `.kstudio`、空项目起步 | 读项目事实；预览→安全补缺；保留自定义目标/绑定/活动波次/历史；不冒充验收 |
 | **k-status** `/k-status` | 波次态势、sitrep、席位、dispatch/hold | 跑 `sitrep.py`；波次%≠Pass |
 | **k-progress** `/k-progress` | 完成度、百分比进度、整体进度、还差多少 | 对照 `GOALS.md` + **真实源码/测试** 估总体%与分项；总体%≠Pass；≠ sitrep |
-| **k-plan** `/k-plan` | 下一步、规划 | P14 → sitrep → **P19 读短报写教训** → P18 → 冲突检查 → 贴发给 X（军事简报） |
-| **k-task** `/k-task` | 派工、发给谁 | 普通人话工单；当面贴块；短 `机器` id；代价提醒 `$` |
+| **k-plan** `/k-plan` | 全项目、下一轮、全角色规划 | P14 → sitrep → **P19 读短报写教训** → P18 全席评估 → 冲突检查 → 贴发给 X（军事简报） |
+| **k-task** `/k-task` | 当前任务、指定角色、局部派工 | 只选任务相关执行席并贴工单；机器、证据、冲突、代价齐全；不列无关席或其持守 |
+| **k-loop** `/k-loop` | 明确要求执行或恢复某项任务的持久循环；讨论/创建技能不启动任务 | `/k-task` 限范围 → 实际实现 → `/k-review` → 累计有限预算/进展保护；不止于计划，不作全局排兵 |
 | **k-goal** `/k-goal` | 总体目标、愿景、硬目标、定目标 | **S** 立场；海龟汤 yes/no · **一题一原生表单**；更新 `workflow/GOALS.md`；不扩产品边界 |
 | **k-wiki** `/k-wiki` | DeepWiki、文档站、整理 wiki、可打开 HTML | 刷新 `.kstudio/wiki` → `wiki-site.py` → 给出 `file://…/site/index.html`；wiki≠Pass |
-| **k-clean** `/k-clean` | 清理、整理、过时文件、合流前场地 | **M** 立场；`clean-kstudio.py` dry-run→apply；再 sync + L3 |
+| **k-clean** `/k-clean` | 清理错误代码、重复实现、死代码、临时补丁、垃圾文件 | **M** 组织 `/k-review` 取证；默认 dry-run；执行席按已审范围修根因；安全垃圾按精确清单删除；重验 |
+| **k-review** `/k-review` | 审查改动、代码评审、AI 工程可信性审查 | 检查实际调用链与版本绑定证据；问题按影响排序；纠错优先沉淀为类型/API/检查/测试；不自动修复 |
+
+`/k-task` 未指定角色时按当前任务自主选席；单席请求只输出该席。
+仅有当前具体工作时才加直接协作者或验收席，不扩大为 P18 全局规划。
+调用 helper 必须显式传所选席，如 `print-paste.sh B` 或 `print-paste.sh B R`；不得裸调用。
+helper 的全量默认保留给全局工作流，不承担局部任务选席。
+
+`/k-init` 的工具定位、全局 bootstrap、已有工程保护及空项目语义见 [项目初始化](project-initialization.md)。
+
+`/k-loop` 的循环、进展证据、停止条件及宿主能力边界见 [任务工程循环](task-engineering-loop.md)。
+它不改变 `/k-task` 仅选相关角色、`/k-plan` 全局评估的边界。
 
 ### 4.3 `/k-wiki` 硬规矩（摘要）
 
@@ -90,15 +110,28 @@
 
 ### 4.2 `/k-clean` 硬规矩（摘要）
 
-1. **席位语义：** 本回合按 **M（会合）** 做场地清理，使 AI 工程与项目树可合流。  
-2. **先 dry-run：** 默认只列清单；用户确认后再 `--apply`。  
-3. **可删：** 废弃 skill 别名、权威外孤儿 `.cursor` 镜像、`__pycache__`、编辑器备份 junk。  
-4. **不可擅自删：** lineage/timeline、仍被引用的证据、`GOALS.md` 总体目标、业务 `src/`。  
-5. **收尾：** `sync-k-skills.py` + `verify-ai-eng.py --level L3`；写短 migration 回执。
+1. **职责：** M 组织取证、清单和复验；业务源码修复交 B/R/I。O 保持 `orchestrate_only`，不因清理而获得源码写权限。  
+2. **范围：** 结合 `/k-review` 检查已证实错误、重复实现、无用代码、临时补丁及可确认垃圾。不能凭「AI 写的」、注释多、文件大或静态搜索无命中删代码；动态加载、反射、生成器与配置引用须核实。  
+3. **先 dry-run：** 按风险列具体路径、原因、引用证据、预计变更和验证。源码问题须修根因并尽量沉淀为类型/API/检查/小负例；只写规则不算修复。证据不足的内容标为候选。  
+4. **执行：** 用户已授权执行清理时，按其范围继续，不重复索要许可。工具垃圾删除使用 `clean-kstudio.py --apply --plan <已审清单.json>`；应用前重核内容、Git 状态和边界，不重扫扩大删除。源码由执行席按同一已审范围改动，helper 不自动推断死代码。  
+5. **保护：** 不擅删历史证据、lineage/timeline、`GOALS.md`、密钥、第三方源码或用户未提交工作；不扩产品边界、不私开分支、不推送。  
+6. **收尾：** 跑受影响行为检查和 `/k-review` 回执核验；涉及工程入口时再 sync + L3。按任务独立保留证据，明确成本及未验项。
+
+### 4.4 `/k-review` 硬规矩（摘要）
+
+1. 默认评审本地未提交改动；用户指定提交/分支/仓库范围时按指定范围，说明本地回执覆盖什么。  
+2. 先读实际源码、调用者与近期失败，再运行适用检查并核验版本、配置、平台、完整退出码和日志。  
+3. 输出真实问题、位置、触发条件、用户影响和证据；指出适合沉淀的最小可执行约束。  
+4. `checks_passed`、L3、语义审查和产品验收分别报告；77/SKIP/缺环境/陈旧证据不通过。  
+5. 评审不自动修复；`/k-clean` 消费其证据执行已授权清理。完整产品契约见 [P20](ai-engineering-review.md)。
 
 应用 skill **kstudio**（控制台）保留，**不**冒充本包。
 
 ## 5. 自动加载与同步（下游 MUST）
+
+项目同步保留现有默认行为。本机全局入口只分发可追溯的出厂技能，用于各 coding agent 发现及空项目 bootstrap；项目已有 `.kstudio/skills` 时以项目正文为准。全局安装与原生 picker 刷新分别报告，不因入口缺失而自动初始化无关项目。
+
+全局激活使用 `activate-k-skills.py`：默认只清点已安装适配目标，`--apply` 创建入口，`--check` 只读核验；细节见 [项目初始化](project-initialization.md#发现与权威)。原生调用形式按宿主，不假定所有 coding agent 都支持同一个 slash picker。
 
 1. **权威 → 可见（立即生效）：** `python3 .kstudio/workflow/sync-k-skills.py`  
    - 将 `.kstudio/skills/k-*` 同步到 `.cursor/skills/k-*`（全文）  
@@ -106,16 +139,19 @@
    - 同步 `share/kstudio-agent-rules/*.mdc` → `.cursor/rules/`（alwaysApply）  
    - 写 `.kstudio/workflow/SYNC-SKILLS.stamp`  
 2. **AGENTS.md / 项目 always-apply 规则** MUST 写明：  
-   - 用户输入 `/k-status`|`/k-progress`|`/k-plan`|`/k-task`|`/k-goal`|`/k-wiki`|`/k-clean` → 立即 Read 并执行对应 `.kstudio/skills/.../SKILL.md`  
-   - 自然语言：完成度·百分比 → `k-progress`；波次态势·sitrep → `k-status`；DeepWiki·文档站·整理 wiki → `k-wiki`；规划 → `k-plan`；愿景 → `k-goal`；清理 junk → `k-clean`  
+   - 用户输入 `/k-init`|`/k-status`|`/k-progress`|`/k-plan`|`/k-task`|`/k-loop`|`/k-goal`|`/k-wiki`|`/k-clean`|`/k-review` → 立即 Read 并执行对应 `.kstudio/skills/.../SKILL.md`；空项目由全局 bootstrap 定位出厂技能  
+   - 自然语言：初始化项目 AI 工程/建立 `.kstudio` → `k-init`；完成度·百分比 → `k-progress`；波次态势·sitrep → `k-status`；DeepWiki·文档站·整理 wiki → `k-wiki`；全项目/下一轮规划 → `k-plan`；当前任务/指定角色派工 → `k-task`；明确要求持续执行当前任务 → `k-loop`；愿景 → `k-goal`；清理错误代码/垃圾 → `k-clean`；代码评审/验证可信性 → `k-review`  
    - 会话开始 SHOULD 跑一次 sync（或 verify 已证明同步）  
-3. **L3 verify** MUST 检查：`k-status`、`k-progress`、`k-plan`、`k-goal`、`k-wiki`、`k-clean` 存在；sync 后 `.cursor/skills` 与权威一致（或命令可生成）。  
+3. **L3 verify** MUST 检查：`k-init`、`k-status`、`k-progress`、`k-plan`、`k-task`、`k-loop`、`k-goal`、`k-wiki`、`k-clean`、`k-review` 存在；sync 后 `.cursor/skills` 与权威一致（或命令可生成）。  
 4. Skill frontmatter：**不要**设 `disable-model-invocation: true`（以便描述触发自动选用）；斜杠仍可用 `/k-status` / `/k-progress` / `/k-wiki` 显式调用。
 
 ## 6. 稳定核脚本
 
 | 路径 | 作用 |
 | --- | --- |
+| `workflow/init-kstudio.py` | `/k-init` 项目事实预览与只补缺初始化；缺出厂包时显式 `--factory` |
+| `workflow/loop-kstudio.py` | `/k-loop` 有限循环检查点/证据保护；控制点判定，不是后台调度器 |
+| `workflow/activate-k-skills.py` | 可选的本机原生发现适配；显式激活，默认不修改全局目录 |
 | `workflow/sitrep.py` | 只读态势（项目无关）；可读 `GOALS.md` 摘要 |
 | `workflow/progress-scan.py` | `/k-progress` 输入（GOALS + progress_refs；不发明%） |
 | `workflow/wiki-site.py` | `/k-wiki` 静态站 → `wiki/site/index.html` + `file://` |
@@ -124,6 +160,8 @@
 | `workflow/tty-fmt.py` | 进度条 / 工单字段 |
 | `workflow/verify-ai-eng.py` | L3 含 P15 / sync 检查 |
 | `workflow/clean-kstudio.py` | `/k-clean` 清理助手（默认 dry-run） |
+| `workflow/review.py` | `/k-review` 本地快照、检查执行与回执核验 |
+| `workflow/review-checks.json` | 项目检查声明；不把下游路径带入 KStudio 核心 |
 
 可选：`MANIFEST.ai_engineering.progress_refs` 列出进度说明文（相对仓库根）。
 

@@ -1,0 +1,87 @@
+{
+  "recorded_at": "2026-11-15T16:52:33.669550+00:00",
+  "tool": "share/kstudio-workflow-tools/loop-kstudio.py",
+  "tool_sha256": "553434f90e6e77985771d0b9f55e77cb00b92ddca59c3e9a6036d9b1217e4c36",
+  "help": [
+    {
+      "argv": [
+        "python3",
+        "/Users/roylin/code/kense/kstudio/share/kstudio-workflow-tools/loop-kstudio.py",
+        "--help"
+      ],
+      "exit_code": 0,
+      "stdout": "usage: loop-kstudio.py [-h] [--root ROOT]\n                       {start,status,advance,feedback,stop} ...\n\nPersistent, bounded /k-task controller. Consumes evidence; never launches\nagents.\n\npositional arguments:\n  {start,status,advance,feedback,stop}\n\noptional arguments:\n  -h, --help            show this help message and exit\n  --root ROOT\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "python3",
+        "/Users/roylin/code/kense/kstudio/share/kstudio-workflow-tools/loop-kstudio.py",
+        "start",
+        "--help"
+      ],
+      "exit_code": 0,
+      "stdout": "usage: loop-kstudio.py start [-h] --spec SPEC --controller CONTROLLER\n\noptional arguments:\n  -h, --help            show this help message and exit\n  --spec SPEC\n  --controller CONTROLLER\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "python3",
+        "/Users/roylin/code/kense/kstudio/share/kstudio-workflow-tools/loop-kstudio.py",
+        "status",
+        "--help"
+      ],
+      "exit_code": 0,
+      "stdout": "usage: loop-kstudio.py status [-h] --run RUN\n\noptional arguments:\n  -h, --help  show this help message and exit\n  --run RUN\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "python3",
+        "/Users/roylin/code/kense/kstudio/share/kstudio-workflow-tools/loop-kstudio.py",
+        "advance",
+        "--help"
+      ],
+      "exit_code": 0,
+      "stdout": "usage: loop-kstudio.py advance [-h] --run RUN --controller CONTROLLER\n                               --receipt RECEIPT\n\noptional arguments:\n  -h, --help            show this help message and exit\n  --run RUN\n  --controller CONTROLLER\n  --receipt RECEIPT\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "python3",
+        "/Users/roylin/code/kense/kstudio/share/kstudio-workflow-tools/loop-kstudio.py",
+        "feedback",
+        "--help"
+      ],
+      "exit_code": 0,
+      "stdout": "usage: loop-kstudio.py feedback [-h] --run RUN --controller CONTROLLER\n                                --feedback FEEDBACK\n\noptional arguments:\n  -h, --help            show this help message and exit\n  --run RUN\n  --controller CONTROLLER\n  --feedback FEEDBACK\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "python3",
+        "/Users/roylin/code/kense/kstudio/share/kstudio-workflow-tools/loop-kstudio.py",
+        "stop",
+        "--help"
+      ],
+      "exit_code": 0,
+      "stdout": "usage: loop-kstudio.py stop [-h] --run RUN --controller CONTROLLER --reason\n                            {cancelled,blocked} --detail DETAIL\n\noptional arguments:\n  -h, --help            show this help message and exit\n  --run RUN\n  --controller CONTROLLER\n  --reason {cancelled,blocked}\n  --detail DETAIL\n",
+      "stderr": ""
+    }
+  ],
+  "implementation_fields_present": true,
+  "manually_checked_interface": {
+    "feedback_schema": "kstudio.loop-feedback.v1",
+    "receipt_state_field": "last_receipt_sha256",
+    "source_state_field": "last_source",
+    "review_path_prefix": ".kstudio/evidence/",
+    "decision_values": [
+      "reject",
+      "accept"
+    ],
+    "accepted_state": "task_accepted",
+    "ready_checkpoint": "ready_for_review"
+  },
+  "scope": "CLI help and read-only source interface only; no project loop started, no helper behavior acceptance claimed.",
+  "all_help_passed": true
+}

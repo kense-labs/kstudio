@@ -1,0 +1,80 @@
+[
+  {
+    "label": "initial-checks",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda/.kstudio/workflow/review.py",
+      "--run",
+      "--out",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda/.kstudio/evidence/a"
+    ],
+    "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda",
+    "exit_code": 0,
+    "stdout": "checks_passed: /private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda/.kstudio/evidence/a/receipt.json\nreview pending; not product Pass\n",
+    "stderr": ""
+  },
+  {
+    "label": "changed-source-refused",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda/.kstudio/workflow/review.py",
+      "--verify",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda/.kstudio/evidence/a/receipt.json"
+    ],
+    "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "stale: source snapshot changed (HEAD, index or dirty files); rerun checks\n"
+  },
+  {
+    "label": "source-restored-integrity",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda/.kstudio/workflow/review.py",
+      "--verify",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda/.kstudio/evidence/a/receipt.json"
+    ],
+    "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda",
+    "exit_code": 0,
+    "stdout": "integrity_verified: checks_passed; review pending; not product Pass\n",
+    "stderr": ""
+  },
+  {
+    "label": "log-tamper-refused",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda/.kstudio/workflow/review.py",
+      "--verify",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda/.kstudio/evidence/a/receipt.json"
+    ],
+    "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "stale: ok: log is missing or changed\n"
+  },
+  {
+    "label": "timeout-worker-parent",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda/.kstudio/workflow/review.py",
+      "--run",
+      "--out",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda/.kstudio/evidence/timeout"
+    ],
+    "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda",
+    "exit_code": 77,
+    "stdout": "blocked: /private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda/.kstudio/evidence/timeout/receipt.json\nreview pending; not product Pass\n",
+    "stderr": ""
+  },
+  {
+    "label": "timeout-worker-observation",
+    "fixture_root": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda",
+    "worker_wrote_after_timeout": false,
+    "file_text": null
+  }
+]

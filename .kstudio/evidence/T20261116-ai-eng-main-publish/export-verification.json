@@ -1,0 +1,158 @@
+{
+  "verified_at": "2026-11-15T16:25:13.304286+00:00",
+  "validation_tree": "4fa9cfda5685935563859132781342c543d5e9bb",
+  "source": "clean checkout-index export; no working-tree business changes copied",
+  "tests_completed": 9,
+  "checks": [
+    {
+      "repo": "kstudio",
+      "label": "activation-12",
+      "argv": [
+        "python3",
+        "-B",
+        "scripts/test_activate_k_skills.py"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-ai-eng-publish-export-960fpowq/kstudio",
+      "tree": "4fa9cfda5685935563859132781342c543d5e9bb",
+      "started_at": "2026-11-15T16:25:01.786316+00:00",
+      "exit_code": 0,
+      "log": ".kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/activation-12.log",
+      "stdout_tail": "",
+      "stderr_tail": "............\n----------------------------------------------------------------------\nRan 12 tests in 0.097s\n\nOK\n"
+    },
+    {
+      "repo": "kstudio",
+      "label": "sync",
+      "argv": [
+        "python3",
+        "-B",
+        ".kstudio/workflow/sync-k-skills.py",
+        "--check"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-ai-eng-publish-export-960fpowq/kstudio",
+      "tree": "4fa9cfda5685935563859132781342c543d5e9bb",
+      "started_at": "2026-11-15T16:25:01.972786+00:00",
+      "exit_code": 0,
+      "log": ".kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/sync.log",
+      "stdout_tail": "OK sync 9 skill(s) + rules\n",
+      "stderr_tail": ""
+    },
+    {
+      "repo": "kstudio",
+      "label": "l3",
+      "argv": [
+        "python3",
+        "-B",
+        ".kstudio/workflow/verify-ai-eng.py",
+        "--level",
+        "L3"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-ai-eng-publish-export-960fpowq/kstudio",
+      "tree": "4fa9cfda5685935563859132781342c543d5e9bb",
+      "started_at": "2026-11-15T16:25:02.009743+00:00",
+      "exit_code": 0,
+      "log": ".kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/l3.log",
+      "stdout_tail": "PASS (L3) kstudio HEAD=wave1-workflow-activity seats=O,B,R,M,I,S,D\n",
+      "stderr_tail": ""
+    },
+    {
+      "repo": "kstudio",
+      "label": "check-config",
+      "argv": [
+        "python3",
+        "-B",
+        ".kstudio/workflow/review.py",
+        "--check-config"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-ai-eng-publish-export-960fpowq/kstudio",
+      "tree": "4fa9cfda5685935563859132781342c543d5e9bb",
+      "started_at": "2026-11-15T16:25:02.158479+00:00",
+      "exit_code": 0,
+      "log": ".kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/check-config.log",
+      "stdout_tail": "OK review configuration: 8 declared check(s)\n",
+      "stderr_tail": ""
+    },
+    {
+      "repo": "kstudio",
+      "label": "wiki-regression",
+      "argv": [
+        "python3",
+        "-B",
+        "scripts/test_wiki_site.py"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-ai-eng-publish-export-960fpowq/kstudio",
+      "tree": "4fa9cfda5685935563859132781342c543d5e9bb",
+      "started_at": "2026-11-15T16:25:02.201979+00:00",
+      "exit_code": 0,
+      "log": ".kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/wiki-regression.log",
+      "stdout_tail": "",
+      "stderr_tail": "..............\n----------------------------------------------------------------------\nRan 14 tests in 0.168s\n\nOK\n"
+    },
+    {
+      "repo": "kstudio",
+      "label": "action-contracts",
+      "argv": [
+        "python3",
+        "-B",
+        "scripts/e2e/check-actions.py"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-ai-eng-publish-export-960fpowq/kstudio",
+      "tree": "4fa9cfda5685935563859132781342c543d5e9bb",
+      "started_at": "2026-11-15T16:25:02.453092+00:00",
+      "exit_code": 0,
+      "log": ".kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/action-contracts.log",
+      "stdout_tail": "OK  94 wiring contracts, 23 forbidden hooks, 57 contracts (27 wired into UI, 30 contract-only), negative self-test passed\n",
+      "stderr_tail": ""
+    },
+    {
+      "repo": "kstudio",
+      "label": "runtime-manifest",
+      "argv": [
+        "python3",
+        "-B",
+        "scripts/e2e/gen-features.py",
+        "--check"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-ai-eng-publish-export-960fpowq/kstudio",
+      "tree": "4fa9cfda5685935563859132781342c543d5e9bb",
+      "started_at": "2026-11-15T16:25:03.054476+00:00",
+      "exit_code": 0,
+      "log": ".kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/runtime-manifest.log",
+      "stdout_tail": "OK: runtime-features.json is up to date (126 features {'pages': 13, 'dialogs': 10, 'actions': 27, 'run_fields': 16, 'tabs': 3, 'toolbar': 5, 'verbs': 52})\n",
+      "stderr_tail": ""
+    },
+    {
+      "repo": "kstudio",
+      "label": "init-20",
+      "argv": [
+        "python3",
+        "-B",
+        "scripts/test_k_init.py"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-ai-eng-publish-export-960fpowq/kstudio",
+      "tree": "4fa9cfda5685935563859132781342c543d5e9bb",
+      "started_at": "2026-11-15T16:25:01.783088+00:00",
+      "exit_code": 0,
+      "log": ".kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/init-20.log",
+      "stdout_tail": "",
+      "stderr_tail": "....................\n----------------------------------------------------------------------\nRan 20 tests in 1.704s\n\nOK\n"
+    },
+    {
+      "repo": "kstudio",
+      "label": "review-29",
+      "argv": [
+        "python3",
+        "-B",
+        "scripts/test_k_review.py"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-ai-eng-publish-export-960fpowq/kstudio",
+      "tree": "4fa9cfda5685935563859132781342c543d5e9bb",
+      "started_at": "2026-11-15T16:25:01.782854+00:00",
+      "exit_code": 0,
+      "log": ".kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/review-29.log",
+      "stdout_tail": "",
+      "stderr_tail": ".............................\n----------------------------------------------------------------------\nRan 29 tests in 11.422s\n\nOK\n"
+    }
+  ],
+  "cost_usd": null
+}

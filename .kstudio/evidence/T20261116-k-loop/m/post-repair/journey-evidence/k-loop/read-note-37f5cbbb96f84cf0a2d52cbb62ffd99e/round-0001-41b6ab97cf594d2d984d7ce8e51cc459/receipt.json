@@ -1,0 +1,42 @@
+{
+  "schema": "kstudio.review-receipt.v1",
+  "started_at": "2026-11-15T17:17:32.926379+00:00",
+  "finished_at": "2026-11-15T17:17:33.002756+00:00",
+  "root": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-journey-1b6l7cu3/repo",
+  "platform": {
+    "system": "darwin",
+    "machine": "arm64"
+  },
+  "snapshot": {
+    "head": "54d34833662eb64d220e5adce928c0f9c0be07d7",
+    "branch": "main",
+    "index_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "dirty_files": {},
+    "excluded_paths": [
+      ".kstudio/evidence/",
+      ".kstudio/wiki/site/"
+    ]
+  },
+  "config_sha256": "9aae661492738f965246b2494aaad4e42f1460977b5f4705d77cd8d3743f17ff",
+  "config_errors": [],
+  "status": "checks_passed",
+  "review_status": "pending",
+  "checks": [
+    {
+      "id": "notes-tests",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        "-B",
+        "tests/test_notes.py"
+      ],
+      "cwd": ".",
+      "status": "passed",
+      "exit_code": 0,
+      "started_at": "2026-11-15T17:17:32.926552+00:00",
+      "finished_at": "2026-11-15T17:17:32.950178+00:00",
+      "log": "logs/notes-tests.log",
+      "sha256": "fb184ea57734512b1f088f9181209901b9cd46df3eb7eaa2500ea9e48dde20b5"
+    }
+  ]
+}

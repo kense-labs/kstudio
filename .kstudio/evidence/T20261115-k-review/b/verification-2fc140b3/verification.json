@@ -1,0 +1,72 @@
+{
+  "scope": "B review/clean tooling checks only; not product acceptance",
+  "commands": [
+    {
+      "name": "regressions",
+      "argv": [
+        "python3",
+        "scripts/test_k_review.py"
+      ],
+      "exit_code": 0,
+      "log": ".kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/regressions.log"
+    },
+    {
+      "name": "config",
+      "argv": [
+        "python3",
+        ".kstudio/workflow/review.py",
+        "--check-config"
+      ],
+      "exit_code": 0,
+      "log": ".kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/config.log"
+    },
+    {
+      "name": "l3",
+      "argv": [
+        "python3",
+        ".kstudio/workflow/verify-ai-eng.py",
+        "--level",
+        "L3"
+      ],
+      "exit_code": 1,
+      "log": ".kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/l3.log"
+    },
+    {
+      "name": "clean-dry-run",
+      "argv": [
+        "python3",
+        ".kstudio/workflow/clean-kstudio.py"
+      ],
+      "exit_code": 0,
+      "log": ".kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/clean-dry-run.log"
+    },
+    {
+      "name": "review-run",
+      "argv": [
+        "python3",
+        ".kstudio/workflow/review.py",
+        "--run",
+        "--out",
+        ".kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review"
+      ],
+      "exit_code": 1,
+      "log": ".kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review-run.log"
+    },
+    {
+      "name": "review-verify",
+      "argv": [
+        "python3",
+        ".kstudio/workflow/review.py",
+        "--verify",
+        ".kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review/receipt.json"
+      ],
+      "exit_code": 1,
+      "log": ".kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review-verify.log"
+    }
+  ],
+  "limits": [
+    "No cleanup apply on actual repositories",
+    "No full application build or runtime acceptance",
+    "Receipt/log hashes detect drift, not a hostile forgery"
+  ]
+}

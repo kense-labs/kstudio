@@ -1,0 +1,5 @@
+{
+  "file": "share/kstudio-workflow-tools/README.md",
+  "sha256": "754db2982ff6fd27c74bf9b418866f40e0389fd5b209c7326a4b4169a1d79f13",
+  "verification": "copy list includes review.py; documented configuration matches load_config fields; --apply requires --plan; no generated or source files changed by this doc edit"
+}

@@ -10,10 +10,16 @@ description: >-
 
 # k-plan
 
+Project entry: when loaded from a global/factory location, read `<repo>/.kstudio/skills/k-plan/SKILL.md` once if present; when already reading project authority, continue below. If absent, report missing engineering tools/evidence and point to `/k-init`; continue authorized read-only analysis where possible without silently initializing the project.
+
 Slash: **`/k-plan`**  
 Norm: `docs/conductor-skills.md` (P15) · P10e/P10f · P11 · P12 · P13 · P14 · **P18** · **P19** · P17.
 
 军事口吻：简洁、明了、突出重点。不要线框、不要抽象。
+
+Scope: whole-project or next-wave planning, including the P18 evaluation of all roles.
+For one current task or specified roles, use `/k-task` and assign only relevant roles;
+do not route a local task into this full-role workflow by default.
 
 ## Steps (MUST)
 

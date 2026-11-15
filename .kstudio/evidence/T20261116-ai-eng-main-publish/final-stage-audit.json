@@ -1,0 +1,94 @@
+{
+  "scanned_at": "2026-11-15T17:28:35.942502+00:00",
+  "scope": "staged blobs before this audit metadata",
+  "paths": 519,
+  "bytes": 3214565,
+  "findings_paths_only": [],
+  "large_files": [],
+  "actual_json_parse_errors": [],
+  "diff_artifacts_named_json_not_json_documents": [
+    ".kstudio/evidence/T20261116-k-loop/b/final-54756768/task-diffs/.kstudio/workflow/review-checks.json",
+    ".kstudio/evidence/T20261116-k-loop/b/final-54756768/task-diffs/share/kstudio-project-skeleton/MANIFEST.json"
+  ],
+  "historical_receipts": [
+    {
+      "path": ".kstudio/evidence/T20261115-k-init/final-review/receipt.json",
+      "status": "checks_passed",
+      "log_integrity_ok": true,
+      "problems": []
+    },
+    {
+      "path": ".kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review/receipt.json",
+      "status": "failed",
+      "log_integrity_ok": true,
+      "problems": []
+    },
+    {
+      "path": ".kstudio/evidence/T20261115-k-review/final-review/receipt.json",
+      "status": "checks_passed",
+      "log_integrity_ok": true,
+      "problems": []
+    },
+    {
+      "path": ".kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/round-0001-41b6ab97cf594d2d984d7ce8e51cc459/receipt.json",
+      "status": "checks_passed",
+      "log_integrity_ok": true,
+      "problems": []
+    },
+    {
+      "path": ".kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/round-0003-3ce7207a918141ab8c3fbbce0a0dcf15/receipt.json",
+      "status": "checks_passed",
+      "log_integrity_ok": true,
+      "problems": []
+    },
+    {
+      "path": ".kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/round-0004-b4792ec094064e088cc1bdd3cd3f7fda/receipt.json",
+      "status": "failed",
+      "log_integrity_ok": true,
+      "problems": []
+    },
+    {
+      "path": ".kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/round-0005-392275157be84f67b927eb80fed89191/receipt.json",
+      "status": "checks_passed",
+      "log_integrity_ok": true,
+      "problems": []
+    },
+    {
+      "path": ".kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/review-1/receipt.json",
+      "status": "checks_passed",
+      "log_integrity_ok": true,
+      "problems": []
+    },
+    {
+      "path": ".kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/review-2/receipt.json",
+      "status": "checks_passed",
+      "log_integrity_ok": true,
+      "problems": []
+    },
+    {
+      "path": ".kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/review-3/receipt.json",
+      "status": "failed",
+      "log_integrity_ok": true,
+      "problems": []
+    },
+    {
+      "path": ".kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/review-4/receipt.json",
+      "status": "checks_passed",
+      "log_integrity_ok": true,
+      "problems": []
+    }
+  ],
+  "production_paths": [],
+  "private_or_local_paths_staged": 0,
+  "diff_check": {
+    "exit_code": 2,
+    "warning_count": 1484,
+    "interpretation": "Markdown hard breaks and retained historical patch whitespace are recorded; no history normalization or fabricated green result. Raw diagnostics kept locally in private-baseline/diff-check.log."
+  },
+  "effective_hooks": {
+    "directory": "/Users/lyon/.git-hooks",
+    "pre_commit_exists": true,
+    "pre_commit_executable": true
+  },
+  "limits": "Strict known credential shapes only; no guarantee for every secret format. Old receipts checked for log integrity, not fresh source acceptance."
+}

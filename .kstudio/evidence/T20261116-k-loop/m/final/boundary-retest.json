@@ -1,0 +1,169 @@
+{
+  "source_sha256": "5c43bcb0854e15d999943144881133256d1ee0e196871d94ed16566605d1688e",
+  "results": [
+    {
+      "label": "index-drift-start",
+      "argv": [
+        "python3",
+        "-B",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift/.kstudio/workflow/loop-kstudio.py",
+        "--root",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift",
+        "start",
+        "--spec",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift-spec.json",
+        "--controller",
+        "owner"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift",
+      "exit_code": 0,
+      "stdout": "{\n  \"schema\": \"kstudio.loop-state.v1\",\n  \"root\": \"/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift\",\n  \"spec\": {\n    \"schema\": \"kstudio.loop-spec.v1\",\n    \"task_id\": \"task\",\n    \"goal\": \"The concrete invariant is true\",\n    \"roles\": [\n      \"B\"\n    ],\n    \"write_paths\": [\n      \"src\"\n    ],\n    \"acceptance\": {\n      \"description\": \"Value is zero and source is reviewed\",\n      \"check_ids\": [\n        \"one\"\n      ]\n    },\n    \"limits\": {\n      \"max_iterations\": 20,\n      \"max_seconds\": 7200,\n      \"max_stagnant\": 5,\n      \"max_same_failure\": 5\n    }\n  },\n  \"spec_sha256\": \"e82e6dd3c155a47d3368cc01f2eab85b832f99ba4b2036d02355816cc74d2cd6\",\n  \"controller\": \"owner\",\n  \"status\": \"running\",\n  \"stop_reason\": \"\",\n  \"started_at\": 1794762474.6637812,\n  \"last_observed_at\": 1794762474.6637812,\n  \"elapsed_seconds\": 0,\n  \"iterations\": 0,\n  \"stagnant\": 0,\n  \"same_failure\": 0,\n  \"sequence\": 1,\n  \"history\": [\n    {\n      \"sequence\": 1,\n      \"kind\": \"start\",\n      \"at\": 1794762474.673811,\n      \"status\": \"running\",\n      \"stop_reason\": \"\",\n      \"iterations\": 0,\n      \"detail\": \"\"\n    }\n  ],\n  \"initial_source\": {\n    \"src/value.txt\": {\n      \"kind\": \"file\",\n      \"sha256\": \"9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa\"\n    }\n  },\n  \"last_source\": \"4ee87ed6e96376b1cb753cfac2674565eef2e48c522a2e129c49e1a539e970a2\",\n  \"seen_sources\": [\n    \"4ee87ed6e96376b1cb753cfac2674565eef2e48c522a2e129c49e1a539e970a2\"\n  ],\n  \"seen_outcomes\": [],\n  \"seen_receipts\": [],\n  \"seen_feedback\": [],\n  \"seen_findings\": [],\n  \"review_epoch\": 0,\n  \"pending_checks\": [],\n  \"reproduced_checks\": [],\n  \"last_outcome\": null,\n  \"last_failure\": null,\n  \"best_passed\": [],\n  \"last_receipt_finished\": 1794762474.6637812,\n  \"last_receipt_sha256\": null,\n  \"last_summary\": {},\n  \"config_sha256\": \"26fb02aa1659744185be640814e658e93373c7fcaa4991ec468ba3b5d75686b7\",\n  \"evidence_dir\": \".kstudio/evidence/k-loop/task-e919d53c549b46fc9a3b334661e333c4\",\n  \"remaining_seconds\": 7200,\n  \"next_action\": \"implement_then_verify\"\n}\n",
+      "stderr": ""
+    },
+    {
+      "label": "index-drift-review",
+      "argv": [
+        "python3",
+        "-B",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift/.kstudio/workflow/review.py",
+        "--root",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift",
+        "--run",
+        "--out",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift/.kstudio/evidence/check"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift",
+      "exit_code": 0,
+      "stdout": "checks_passed: /private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift/.kstudio/evidence/check/receipt.json\nreview pending; not product Pass\n",
+      "stderr": ""
+    },
+    {
+      "label": "index-drift-ordinary-receipt-verify",
+      "argv": [
+        "python3",
+        "-B",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift/.kstudio/workflow/review.py",
+        "--root",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift",
+        "--verify",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift/.kstudio/evidence/check/receipt.json"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift",
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "stale: source snapshot changed (HEAD, index or dirty files); rerun checks\n"
+    },
+    {
+      "label": "index-drift-loop-advance",
+      "argv": [
+        "python3",
+        "-B",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift/.kstudio/workflow/loop-kstudio.py",
+        "--root",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift",
+        "advance",
+        "--run",
+        "task",
+        "--controller",
+        "owner",
+        "--receipt",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift/.kstudio/evidence/check/receipt.json"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift",
+      "exit_code": 77,
+      "stdout": "{\n  \"schema\": \"kstudio.loop-state.v1\",\n  \"root\": \"/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/index-drift\",\n  \"spec\": {\n    \"schema\": \"kstudio.loop-spec.v1\",\n    \"task_id\": \"task\",\n    \"goal\": \"The concrete invariant is true\",\n    \"roles\": [\n      \"B\"\n    ],\n    \"write_paths\": [\n      \"src\"\n    ],\n    \"acceptance\": {\n      \"description\": \"Value is zero and source is reviewed\",\n      \"check_ids\": [\n        \"one\"\n      ]\n    },\n    \"limits\": {\n      \"max_iterations\": 20,\n      \"max_seconds\": 7200,\n      \"max_stagnant\": 5,\n      \"max_same_failure\": 5\n    }\n  },\n  \"spec_sha256\": \"e82e6dd3c155a47d3368cc01f2eab85b832f99ba4b2036d02355816cc74d2cd6\",\n  \"controller\": \"owner\",\n  \"status\": \"blocked\",\n  \"stop_reason\": \"invalid_evidence\",\n  \"started_at\": 1794762474.6637812,\n  \"last_observed_at\": 1794762474.9650629,\n  \"elapsed_seconds\": 0.3012816905975342,\n  \"iterations\": 1,\n  \"stagnant\": 0,\n  \"same_failure\": 0,\n  \"sequence\": 2,\n  \"history\": [\n    {\n      \"sequence\": 1,\n      \"kind\": \"start\",\n      \"at\": 1794762474.673811,\n      \"status\": \"running\",\n      \"stop_reason\": \"\",\n      \"iterations\": 0,\n      \"detail\": \"\"\n    },\n    {\n      \"sequence\": 2,\n      \"kind\": \"advance\",\n      \"at\": 1794762475.033967,\n      \"status\": \"blocked\",\n      \"stop_reason\": \"invalid_evidence\",\n      \"iterations\": 1,\n      \"detail\": \"\"\n    }\n  ],\n  \"initial_source\": {\n    \"src/value.txt\": {\n      \"kind\": \"file\",\n      \"sha256\": \"9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa\"\n    }\n  },\n  \"last_source\": \"4ee87ed6e96376b1cb753cfac2674565eef2e48c522a2e129c49e1a539e970a2\",\n  \"seen_sources\": [\n    \"4ee87ed6e96376b1cb753cfac2674565eef2e48c522a2e129c49e1a539e970a2\"\n  ],\n  \"seen_outcomes\": [],\n  \"seen_receipts\": [],\n  \"seen_feedback\": [],\n  \"seen_findings\": [],\n  \"review_epoch\": 0,\n  \"pending_checks\": [],\n  \"reproduced_checks\": [],\n  \"last_outcome\": null,\n  \"last_failure\": null,\n  \"best_passed\": [],\n  \"last_receipt_finished\": 1794762474.6637812,\n  \"last_receipt_sha256\": null,\n  \"last_summary\": {\n    \"error\": \"Git index changed after verification; rerun checks\"\n  },\n  \"config_sha256\": \"26fb02aa1659744185be640814e658e93373c7fcaa4991ec468ba3b5d75686b7\",\n  \"evidence_dir\": \".kstudio/evidence/k-loop/task-e919d53c549b46fc9a3b334661e333c4\",\n  \"remaining_seconds\": 7199.6987183094025,\n  \"next_action\": \"halt\"\n}\n",
+      "stderr": ""
+    },
+    {
+      "case": "scoped-index-drift",
+      "ordinary_review_exit": 1,
+      "loop_state": "blocked",
+      "feedback_state": null,
+      "staged_source": "2\n",
+      "working_source": "0\n"
+    },
+    {
+      "label": "naive-time-start",
+      "argv": [
+        "python3",
+        "-B",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time/.kstudio/workflow/loop-kstudio.py",
+        "--root",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time",
+        "start",
+        "--spec",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time-spec.json",
+        "--controller",
+        "owner"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time",
+      "exit_code": 0,
+      "stdout": "{\n  \"schema\": \"kstudio.loop-state.v1\",\n  \"root\": \"/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time\",\n  \"spec\": {\n    \"schema\": \"kstudio.loop-spec.v1\",\n    \"task_id\": \"task\",\n    \"goal\": \"The concrete invariant is true\",\n    \"roles\": [\n      \"B\"\n    ],\n    \"write_paths\": [\n      \"src\"\n    ],\n    \"acceptance\": {\n      \"description\": \"Value is zero and source is reviewed\",\n      \"check_ids\": [\n        \"one\"\n      ]\n    },\n    \"limits\": {\n      \"max_iterations\": 20,\n      \"max_seconds\": 7200,\n      \"max_stagnant\": 5,\n      \"max_same_failure\": 5\n    }\n  },\n  \"spec_sha256\": \"e82e6dd3c155a47d3368cc01f2eab85b832f99ba4b2036d02355816cc74d2cd6\",\n  \"controller\": \"owner\",\n  \"status\": \"running\",\n  \"stop_reason\": \"\",\n  \"started_at\": 1794762475.314511,\n  \"last_observed_at\": 1794762475.314511,\n  \"elapsed_seconds\": 0,\n  \"iterations\": 0,\n  \"stagnant\": 0,\n  \"same_failure\": 0,\n  \"sequence\": 1,\n  \"history\": [\n    {\n      \"sequence\": 1,\n      \"kind\": \"start\",\n      \"at\": 1794762475.32318,\n      \"status\": \"running\",\n      \"stop_reason\": \"\",\n      \"iterations\": 0,\n      \"detail\": \"\"\n    }\n  ],\n  \"initial_source\": {\n    \"src/value.txt\": {\n      \"kind\": \"file\",\n      \"sha256\": \"9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa\"\n    }\n  },\n  \"last_source\": \"4ee87ed6e96376b1cb753cfac2674565eef2e48c522a2e129c49e1a539e970a2\",\n  \"seen_sources\": [\n    \"4ee87ed6e96376b1cb753cfac2674565eef2e48c522a2e129c49e1a539e970a2\"\n  ],\n  \"seen_outcomes\": [],\n  \"seen_receipts\": [],\n  \"seen_feedback\": [],\n  \"seen_findings\": [],\n  \"review_epoch\": 0,\n  \"pending_checks\": [],\n  \"reproduced_checks\": [],\n  \"last_outcome\": null,\n  \"last_failure\": null,\n  \"best_passed\": [],\n  \"last_receipt_finished\": 1794762475.314511,\n  \"last_receipt_sha256\": null,\n  \"last_summary\": {},\n  \"config_sha256\": \"26fb02aa1659744185be640814e658e93373c7fcaa4991ec468ba3b5d75686b7\",\n  \"evidence_dir\": \".kstudio/evidence/k-loop/task-a12fe0a264b94946b7acbdc69a683f18\",\n  \"remaining_seconds\": 7200,\n  \"next_action\": \"implement_then_verify\"\n}\n",
+      "stderr": ""
+    },
+    {
+      "label": "naive-time-review",
+      "argv": [
+        "python3",
+        "-B",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time/.kstudio/workflow/review.py",
+        "--root",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time",
+        "--run",
+        "--out",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time/.kstudio/evidence/check"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time",
+      "exit_code": 0,
+      "stdout": "checks_passed: /private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time/.kstudio/evidence/check/receipt.json\nreview pending; not product Pass\n",
+      "stderr": ""
+    },
+    {
+      "label": "naive-time-advance",
+      "argv": [
+        "python3",
+        "-B",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time/.kstudio/workflow/loop-kstudio.py",
+        "--root",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time",
+        "advance",
+        "--run",
+        "task",
+        "--controller",
+        "owner",
+        "--receipt",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time/.kstudio/evidence/check/receipt.json"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time",
+      "exit_code": 0,
+      "stdout": "{\n  \"schema\": \"kstudio.loop-state.v1\",\n  \"root\": \"/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time\",\n  \"spec\": {\n    \"schema\": \"kstudio.loop-spec.v1\",\n    \"task_id\": \"task\",\n    \"goal\": \"The concrete invariant is true\",\n    \"roles\": [\n      \"B\"\n    ],\n    \"write_paths\": [\n      \"src\"\n    ],\n    \"acceptance\": {\n      \"description\": \"Value is zero and source is reviewed\",\n      \"check_ids\": [\n        \"one\"\n      ]\n    },\n    \"limits\": {\n      \"max_iterations\": 20,\n      \"max_seconds\": 7200,\n      \"max_stagnant\": 5,\n      \"max_same_failure\": 5\n    }\n  },\n  \"spec_sha256\": \"e82e6dd3c155a47d3368cc01f2eab85b832f99ba4b2036d02355816cc74d2cd6\",\n  \"controller\": \"owner\",\n  \"status\": \"ready_for_review\",\n  \"stop_reason\": \"checks_passed_semantic_review_required\",\n  \"started_at\": 1794762475.314511,\n  \"last_observed_at\": 1794762475.61797,\n  \"elapsed_seconds\": 0.30345892906188965,\n  \"iterations\": 1,\n  \"stagnant\": 0,\n  \"same_failure\": 1,\n  \"sequence\": 2,\n  \"history\": [\n    {\n      \"sequence\": 1,\n      \"kind\": \"start\",\n      \"at\": 1794762475.32318,\n      \"status\": \"running\",\n      \"stop_reason\": \"\",\n      \"iterations\": 0,\n      \"detail\": \"\"\n    },\n    {\n      \"sequence\": 2,\n      \"kind\": \"advance\",\n      \"at\": 1794762475.617975,\n      \"status\": \"ready_for_review\",\n      \"stop_reason\": \"checks_passed_semantic_review_required\",\n      \"iterations\": 1,\n      \"detail\": \"\"\n    }\n  ],\n  \"initial_source\": {\n    \"src/value.txt\": {\n      \"kind\": \"file\",\n      \"sha256\": \"9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa\"\n    }\n  },\n  \"last_source\": \"4ee87ed6e96376b1cb753cfac2674565eef2e48c522a2e129c49e1a539e970a2\",\n  \"seen_sources\": [\n    \"4ee87ed6e96376b1cb753cfac2674565eef2e48c522a2e129c49e1a539e970a2\"\n  ],\n  \"seen_outcomes\": [\n    \"81fc2ddd0378f87fb260d1530509e1c4f391b1f59ff256c1ccfc649b99273463\"\n  ],\n  \"seen_receipts\": [\n    \"356156204813186aa99f2ebb8271c7b7cd67fd39da0b4d26d1bcc6289b9ff902\"\n  ],\n  \"seen_feedback\": [],\n  \"seen_findings\": [],\n  \"review_epoch\": 0,\n  \"pending_checks\": [],\n  \"reproduced_checks\": [],\n  \"last_outcome\": \"81fc2ddd0378f87fb260d1530509e1c4f391b1f59ff256c1ccfc649b99273463\",\n  \"last_failure\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\",\n  \"best_passed\": [\n    \"one\"\n  ],\n  \"last_receipt_finished\": 1794762475.483688,\n  \"last_receipt_sha256\": \"356156204813186aa99f2ebb8271c7b7cd67fd39da0b4d26d1bcc6289b9ff902\",\n  \"last_summary\": {\n    \"passed\": [\n      \"one\"\n    ],\n    \"progressed\": true,\n    \"outcomes\": [\n      [\n        \"one\",\n        \"passed\",\n        0\n      ]\n    ],\n    \"unrelated_changes_are_progress\": false\n  },\n  \"config_sha256\": \"26fb02aa1659744185be640814e658e93373c7fcaa4991ec468ba3b5d75686b7\",\n  \"evidence_dir\": \".kstudio/evidence/k-loop/task-a12fe0a264b94946b7acbdc69a683f18\",\n  \"last_receipt\": \".kstudio/evidence/k-loop/task-a12fe0a264b94946b7acbdc69a683f18/round-0001-8888c792108c4546b569bbb47b72b0ee/receipt.json\",\n  \"remaining_seconds\": 7199.696541070938,\n  \"next_action\": \"semantic_review\"\n}\n",
+      "stderr": ""
+    },
+    {
+      "label": "naive-time-feedback",
+      "argv": [
+        "python3",
+        "-B",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time/.kstudio/workflow/loop-kstudio.py",
+        "--root",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time",
+        "feedback",
+        "--run",
+        "task",
+        "--controller",
+        "owner",
+        "--feedback",
+        "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time-feedback.json"
+      ],
+      "cwd": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time",
+      "exit_code": 77,
+      "stdout": "{\n  \"schema\": \"kstudio.loop-state.v1\",\n  \"root\": \"/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-preflight-9zzc4_wk/naive-time\",\n  \"spec\": {\n    \"schema\": \"kstudio.loop-spec.v1\",\n    \"task_id\": \"task\",\n    \"goal\": \"The concrete invariant is true\",\n    \"roles\": [\n      \"B\"\n    ],\n    \"write_paths\": [\n      \"src\"\n    ],\n    \"acceptance\": {\n      \"description\": \"Value is zero and source is reviewed\",\n      \"check_ids\": [\n        \"one\"\n      ]\n    },\n    \"limits\": {\n      \"max_iterations\": 20,\n      \"max_seconds\": 7200,\n      \"max_stagnant\": 5,\n      \"max_same_failure\": 5\n    }\n  },\n  \"spec_sha256\": \"e82e6dd3c155a47d3368cc01f2eab85b832f99ba4b2036d02355816cc74d2cd6\",\n  \"controller\": \"owner\",\n  \"status\": \"blocked\",\n  \"stop_reason\": \"invalid_review_feedback\",\n  \"started_at\": 1794762475.314511,\n  \"last_observed_at\": 1794762475.6570802,\n  \"elapsed_seconds\": 0.34256911277770996,\n  \"iterations\": 2,\n  \"stagnant\": 0,\n  \"same_failure\": 1,\n  \"sequence\": 3,\n  \"history\": [\n    {\n      \"sequence\": 1,\n      \"kind\": \"start\",\n      \"at\": 1794762475.32318,\n      \"status\": \"running\",\n      \"stop_reason\": \"\",\n      \"iterations\": 0,\n      \"detail\": \"\"\n    },\n    {\n      \"sequence\": 2,\n      \"kind\": \"advance\",\n      \"at\": 1794762475.617975,\n      \"status\": \"ready_for_review\",\n      \"stop_reason\": \"checks_passed_semantic_review_required\",\n      \"iterations\": 1,\n      \"detail\": \"\"\n    },\n    {\n      \"sequence\": 3,\n      \"kind\": \"feedback\",\n      \"at\": 1794762475.754483,\n      \"status\": \"blocked\",\n      \"stop_reason\": \"invalid_review_feedback\",\n      \"iterations\": 2,\n      \"detail\": \"\"\n    }\n  ],\n  \"initial_source\": {\n    \"src/value.txt\": {\n      \"kind\": \"file\",\n      \"sha256\": \"9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa\"\n    }\n  },\n  \"last_source\": \"4ee87ed6e96376b1cb753cfac2674565eef2e48c522a2e129c49e1a539e970a2\",\n  \"seen_sources\": [\n    \"4ee87ed6e96376b1cb753cfac2674565eef2e48c522a2e129c49e1a539e970a2\"\n  ],\n  \"seen_outcomes\": [\n    \"81fc2ddd0378f87fb260d1530509e1c4f391b1f59ff256c1ccfc649b99273463\"\n  ],\n  \"seen_receipts\": [\n    \"356156204813186aa99f2ebb8271c7b7cd67fd39da0b4d26d1bcc6289b9ff902\"\n  ],\n  \"seen_feedback\": [],\n  \"seen_findings\": [],\n  \"review_epoch\": 0,\n  \"pending_checks\": [],\n  \"reproduced_checks\": [],\n  \"last_outcome\": \"81fc2ddd0378f87fb260d1530509e1c4f391b1f59ff256c1ccfc649b99273463\",\n  \"last_failure\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\",\n  \"best_passed\": [\n    \"one\"\n  ],\n  \"last_receipt_finished\": 1794762475.483688,\n  \"last_receipt_sha256\": \"356156204813186aa99f2ebb8271c7b7cd67fd39da0b4d26d1bcc6289b9ff902\",\n  \"last_summary\": {\n    \"error\": \"timestamps require an explicit timezone\"\n  },\n  \"config_sha256\": \"26fb02aa1659744185be640814e658e93373c7fcaa4991ec468ba3b5d75686b7\",\n  \"evidence_dir\": \".kstudio/evidence/k-loop/task-a12fe0a264b94946b7acbdc69a683f18\",\n  \"last_receipt\": \".kstudio/evidence/k-loop/task-a12fe0a264b94946b7acbdc69a683f18/round-0001-8888c792108c4546b569bbb47b72b0ee/receipt.json\",\n  \"remaining_seconds\": 7199.657430887222,\n  \"next_action\": \"halt\"\n}\n",
+      "stderr": ""
+    },
+    {
+      "case": "feedback-without-timezone",
+      "loop_state": "blocked",
+      "exit_code": 77
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "official_sources": [
+    {
+      "agent": "Codex",
+      "url": "https://developers.openai.com/codex/skills/",
+      "supports": "user .agents/skills, symlinked folders, /skills and $skill-name; native list directly verified"
+    },
+    {
+      "agent": "Cursor",
+      "url": "https://cursor.com/docs/skills",
+      "supports": "user .cursor/skills and slash skill invocation; current local loader follows user symlink entries"
+    },
+    {
+      "agent": "Claude Code",
+      "url": "https://code.claude.com/docs/en/skills",
+      "supports": "personal .claude/skills, symlink folders and /skill-name"
+    },
+    {
+      "agent": "Claude Code",
+      "url": "https://code.claude.com/docs/en/settings",
+      "supports": "CLAUDE_CONFIG_DIR changes the user configuration root"
+    },
+    {
+      "agent": "OpenCode",
+      "url": "https://opencode.ai/docs/skills/",
+      "supports": "global .config/opencode/skills and native skill tool; nine skill ids directly listed after catalog activation"
+    },
+    {
+      "agent": "OpenCode",
+      "url": "https://github.com/anomalyco/opencode/issues/57524",
+      "supports": "upstream cold-start/standalone catalog timing issue, corroborated by native binary and own-server observation"
+    }
+  ],
+  "local_cursor_loader": [
+    {
+      "path": "/Users/roylin/.local/share/cursor-agent/versions/2026.11.13-eacade1/7777.index.js",
+      "sha256": "ac735ab8d3adac458e464ef74cf49520ce09a65dfcc3ae03fe81f2d7a3563adc",
+      "observation": "User skill loader resolves native user roots and follows symlinked skill directory entries; slash references resolve registered skill ids."
+    },
+    {
+      "path": "/Users/roylin/.local/share/cursor-agent/versions/2026.11.13-eacade1/2986.index.js",
+      "sha256": "deb07a87c5c16c31c0429d41320fa1ea2f6fd29bc14250f461969940b0fb365b",
+      "observation": "User skill loader resolves native user roots and follows symlinked skill directory entries; slash references resolve registered skill ids."
+    }
+  ],
+  "credential_files_read_or_printed": false,
+  "source_body_copied": false
+}

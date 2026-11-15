@@ -1,0 +1,820 @@
+{
+  "schema": "kstudio.review-receipt.v1",
+  "started_at": "2026-11-15T16:01:00.550392+00:00",
+  "finished_at": "2026-11-15T16:01:13.185210+00:00",
+  "root": "/Users/roylin/code/kense/kstudio",
+  "platform": {
+    "system": "darwin",
+    "machine": "arm64"
+  },
+  "snapshot": {
+    "head": "ed4ef3a1244f47dbe4489a89e01e2b04462ec394",
+    "branch": "main",
+    "index_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "diff_sha256": "ec22ea4e0278b50a059a522137e8fd44c28564195ed6860dfb8c43400945bdb7",
+    "dirty_files": {
+      ".cursor/commands/k-init.md": {
+        "kind": "file",
+        "sha256": "39653b232ba51b48ba8f50bd6b08c39797ed16fc71f6b33719f019c00756594d"
+      },
+      ".cursor/commands/k-review.md": {
+        "kind": "file",
+        "sha256": "d42d99c7c07bd56396bcefd7f2b42c930c7b57a2f3bb033ddcf79145e412f1a3"
+      },
+      ".cursor/rules/k-skills.mdc": {
+        "kind": "file",
+        "sha256": "2c3eec5685d751bf74582f237cf1f7bae16f7b3ce0ce0c942246b6bafda6e73d"
+      },
+      ".cursor/skills/k-clean/SKILL.md": {
+        "kind": "file",
+        "sha256": "cac5ead7203c04c6d72f684c28ba0defd1d8cf22dc9e67db01f78b4ebf8ddbbf"
+      },
+      ".cursor/skills/k-goal/SKILL.md": {
+        "kind": "file",
+        "sha256": "c64dfc1ab76beecc5378e89752af8863aedf50b64a644e18f3af64d24baa6bb4"
+      },
+      ".cursor/skills/k-init/SKILL.md": {
+        "kind": "file",
+        "sha256": "1d0599bff36adcfca788777ce3c7d1e0f241524ff54def2ae5ef9e60781e15cc"
+      },
+      ".cursor/skills/k-plan/SKILL.md": {
+        "kind": "file",
+        "sha256": "1dd06ed87e864736f2619b65fecbde92add4d52a5bfa34b2037aeeca1f3107ed"
+      },
+      ".cursor/skills/k-progress/SKILL.md": {
+        "kind": "file",
+        "sha256": "ad9c4bab50bbb4ec9015b83e6159dea73af70fe78b0aa0c9f21c8d79dab9ee30"
+      },
+      ".cursor/skills/k-review/SKILL.md": {
+        "kind": "file",
+        "sha256": "86ceeedccc10181a21dea96b0dd5e0e85c57e294034e7171b164e1de39da05b4"
+      },
+      ".cursor/skills/k-status/SKILL.md": {
+        "kind": "file",
+        "sha256": "7607413c692db318d0c020aa9a82ee51e03bfcc47ff605ac11974fb3b66ed1af"
+      },
+      ".cursor/skills/k-task/SKILL.md": {
+        "kind": "file",
+        "sha256": "af0c62c8865b42798fe0d116c5af8ecf5fc8970a905ee0a143172791519dbe06"
+      },
+      ".cursor/skills/k-wiki/SKILL.md": {
+        "kind": "file",
+        "sha256": "b31a7c867095772c9b61202fd5a6e515ee49f3b7b1404e4d181872a4debd0265"
+      },
+      ".github/workflows/ci.yml": {
+        "kind": "file",
+        "sha256": "45760d6bfc09ac1eab6bc77bd9be9d28142d3cb53b04ac7ed412ad872600c5a2"
+      },
+      ".github/workflows/release.yml": {
+        "kind": "file",
+        "sha256": "733dd314df2700ecddfd80bc25ac1b67b3195b7adbc2ef89ac8fde120ac2da21"
+      },
+      ".kstudio/ENGINEERING.md": {
+        "kind": "file",
+        "sha256": "791cfc9c5442351b15eebb611fc23eb6ca3ad978cb118f9653385cbe3763be6c"
+      },
+      ".kstudio/MANIFEST.json": {
+        "kind": "file",
+        "sha256": "0a273bd882cf8f6f4a1e987b96e5114d85a51fea076a37c94c624bf54ca8cc3f"
+      },
+      ".kstudio/README.md": {
+        "kind": "file",
+        "sha256": "57fe904f2edf63dbb2d364c8499ab93d13b4115e0235254c906a6bcce9f9ed62"
+      },
+      ".kstudio/agent-rules/k-skills.mdc": {
+        "kind": "file",
+        "sha256": "2c3eec5685d751bf74582f237cf1f7bae16f7b3ce0ce0c942246b6bafda6e73d"
+      },
+      ".kstudio/skills/README.md": {
+        "kind": "file",
+        "sha256": "3d4beafd8ffccb06a3b25ca1bab78dd8f36eabebd459356b6300db21db3c339c"
+      },
+      ".kstudio/skills/k-clean/SKILL.md": {
+        "kind": "file",
+        "sha256": "cac5ead7203c04c6d72f684c28ba0defd1d8cf22dc9e67db01f78b4ebf8ddbbf"
+      },
+      ".kstudio/skills/k-goal/SKILL.md": {
+        "kind": "file",
+        "sha256": "c64dfc1ab76beecc5378e89752af8863aedf50b64a644e18f3af64d24baa6bb4"
+      },
+      ".kstudio/skills/k-init/SKILL.md": {
+        "kind": "file",
+        "sha256": "1d0599bff36adcfca788777ce3c7d1e0f241524ff54def2ae5ef9e60781e15cc"
+      },
+      ".kstudio/skills/k-plan/SKILL.md": {
+        "kind": "file",
+        "sha256": "1dd06ed87e864736f2619b65fecbde92add4d52a5bfa34b2037aeeca1f3107ed"
+      },
+      ".kstudio/skills/k-progress/SKILL.md": {
+        "kind": "file",
+        "sha256": "ad9c4bab50bbb4ec9015b83e6159dea73af70fe78b0aa0c9f21c8d79dab9ee30"
+      },
+      ".kstudio/skills/k-review/SKILL.md": {
+        "kind": "file",
+        "sha256": "86ceeedccc10181a21dea96b0dd5e0e85c57e294034e7171b164e1de39da05b4"
+      },
+      ".kstudio/skills/k-status/SKILL.md": {
+        "kind": "file",
+        "sha256": "7607413c692db318d0c020aa9a82ee51e03bfcc47ff605ac11974fb3b66ed1af"
+      },
+      ".kstudio/skills/k-task/SKILL.md": {
+        "kind": "file",
+        "sha256": "af0c62c8865b42798fe0d116c5af8ecf5fc8970a905ee0a143172791519dbe06"
+      },
+      ".kstudio/skills/k-wiki/SKILL.md": {
+        "kind": "file",
+        "sha256": "b31a7c867095772c9b61202fd5a6e515ee49f3b7b1404e4d181872a4debd0265"
+      },
+      ".kstudio/wiki/Tasks.md": {
+        "kind": "file",
+        "sha256": "7d8547e69b3f95759a0a5c1c058d2142a4ee4ff09a74f8f7176824307310ea21"
+      },
+      ".kstudio/workflow/SYNC-SKILLS.stamp": {
+        "kind": "file",
+        "sha256": "d416c07b02807c5fbc1374fbeeda56bbe1d3c591e462759cf0c6fc71bb2b3119"
+      },
+      ".kstudio/workflow/activate-k-skills.py": {
+        "kind": "file",
+        "sha256": "0b3e234c3d3802e12b8084a9252e9d8493a06d4c49f67d01fd36a6d6a3f63703"
+      },
+      ".kstudio/workflow/clean-kstudio.py": {
+        "kind": "file",
+        "sha256": "a8f130e2706075f0845e622af0598d96e5163208cc0c13d11698a803f01516c7"
+      },
+      ".kstudio/workflow/init-kstudio.py": {
+        "kind": "file",
+        "sha256": "86523badd0d19867e56bb4c62ecce46c69ec1db448c622cc165d184cb07e45de"
+      },
+      ".kstudio/workflow/review-checks.json": {
+        "kind": "file",
+        "sha256": "0d7975aacbd3ae5a8106f53d2c80c3e41318dae78cf00780ce80db923434898e"
+      },
+      ".kstudio/workflow/review.py": {
+        "kind": "file",
+        "sha256": "bd40f9f6f4c4794509015ea25f80190c12c195e76370bf4defac3542e01be6ba"
+      },
+      ".kstudio/workflow/verify-ai-eng.py": {
+        "kind": "file",
+        "sha256": "cae0680a8a29ca4e6e0bd5ec1a6e269d3cb0cbb3b520faa9dafbdc78e0f926ef"
+      },
+      ".kstudio/workflow/waves/wave-k-review-trust/STATUS.md": {
+        "kind": "file",
+        "sha256": "91c872f24605e12eaa0282e2a40ea56e5940a7b1f514e30974d4ab5ebb65b006"
+      },
+      ".kstudio/workflow/waves/wave-k-review-trust/lineage.json": {
+        "kind": "file",
+        "sha256": "f42aa1a2f06a8da4fd649f50d76f7a8fd883e1e8038443ccce9dc377b9a1489f"
+      },
+      ".kstudio/workflow/waves/wave-k-review-trust/timeline.jsonl": {
+        "kind": "file",
+        "sha256": "cd40f11c3b16f9b0e8cd3ec96dc6270c8254874700420e7a0a78b5b1218ec91a"
+      },
+      ".kstudio/workflow/waves/wave-k-review-trust/work-plan.md": {
+        "kind": "file",
+        "sha256": "ed77431fbe257a2539f52e6c06319c8a1cbdf65383d0a4f82265bd18d7dcc528"
+      },
+      "AGENTS.md": {
+        "kind": "file",
+        "sha256": "802d9dc4fc78c384580a2b0aca32445405add4519243a34fbd4d5f29aab2e3aa"
+      },
+      "Cargo.lock": {
+        "kind": "file",
+        "sha256": "c6dd6f5154f1091d8c630bea789c10dd1a8257889dca9c4ad47cba053d707be6"
+      },
+      "Cargo.toml": {
+        "kind": "file",
+        "sha256": "536595f25fd3ad7e79f8caa59daaf01a7dd7f2ee84f2aed5d040f42930547135"
+      },
+      "README.md": {
+        "kind": "file",
+        "sha256": "bd0d447729bfeda3eccc3612b118e6e8446fed1c24988f998bdc88abbc100ec4"
+      },
+      "RELEASING.md": {
+        "kind": "file",
+        "sha256": "51871f3575c034da6762a9ff445771589ea6dc446d46fe8821fb60324a5d4a83"
+      },
+      "assets/icons/brush-cleaning.svg": {
+        "kind": "file",
+        "sha256": "a7a0d9dde6dd1dae80142c876a60a290e2d631b3228ad786f5177ab691098b22"
+      },
+      "assets/icons/eraser.svg": {
+        "kind": "file",
+        "sha256": "907a9b4af32a57688bbc47dd004193a46dca6604de7cfd5a18c8373b1583f578"
+      },
+      "assets/icons/package-x.svg": {
+        "kind": "file",
+        "sha256": "ae229725c4faea60090e6c1c0095885342e12fc11f60e6a6d9f21b9e1d6b16f6"
+      },
+      "assets/icons/shredder.svg": {
+        "kind": "file",
+        "sha256": "b5bdc927efa1dd5a368a13b5f2618e2366637eb91a6c6cf490e36731287c4b7b"
+      },
+      "assets/icons/step-forward.svg": {
+        "kind": "file",
+        "sha256": "d6e511e4907260d0cb5a7a45a1e7f372332818180e6e22bd21bba491e5e1c34e"
+      },
+      "assets/icons/tag.svg": {
+        "kind": "file",
+        "sha256": "3e7baf129284dcd8ea0c4a2625530156a86ac94b3019dbed196085677833b439"
+      },
+      "assets/icons/undo-2.svg": {
+        "kind": "file",
+        "sha256": "48daa4def7fb4c84df06171ad9d8c0bad4eca689984f9d68e673612b5c51bc43"
+      },
+      "assets/icons/workflow-board.svg": {
+        "kind": "file",
+        "sha256": "c54bc39b9db5380afd816e8b9bc507ece82e802e7f24d11dfe901edc18682f4f"
+      },
+      "docs/ai-engineering-conformance.md": {
+        "kind": "file",
+        "sha256": "0670eb23e55988d44d48e939f26eb13296837f7e6180f96cb7e4b8da1164bc59"
+      },
+      "docs/ai-engineering-review.md": {
+        "kind": "file",
+        "sha256": "d79131667ab3ba27eef6dc681dc1be5f1f3850da2b4a5f04109a9ec054413078"
+      },
+      "docs/build-optimization.md": {
+        "kind": "file",
+        "sha256": "e47ccbad294c0cabbb2ffa53fedf301bc712bf9f4c6275d3c6660f69c2081a61"
+      },
+      "docs/conductor-first-principles.md": {
+        "kind": "file",
+        "sha256": "936e542549f614245e28dcb8904e1a5638f4e798011ff3b9231e5227bacb03de"
+      },
+      "docs/conductor-skills.md": {
+        "kind": "file",
+        "sha256": "eb45e1169542c59904bae5094eb2ce574c718535f2c1c28c381ec26b5108362b"
+      },
+      "docs/ddd-product-design.md": {
+        "kind": "file",
+        "sha256": "c681077bc4f54fcb009684cae9af9a27280072bbb850f51591df727a76f9ae00"
+      },
+      "docs/full-function-ux-audit.md": {
+        "kind": "file",
+        "sha256": "e5fa0785d9a36a604a559a58ceb015849f519f4d6c2a61fa63f6ca0a5d997edc"
+      },
+      "docs/full-seat-utilization.md": {
+        "kind": "file",
+        "sha256": "bb887ce54159cf99a82a19fc0ab1ae56b35e7106e5d8b7fb93e261725909c2f3"
+      },
+      "docs/icon-distinctness.md": {
+        "kind": "file",
+        "sha256": "14646b1698e670dddcd09b4a006fb9b689be495e23ca6de03dcc8683861dde68"
+      },
+      "docs/product-design-plan.md": {
+        "kind": "file",
+        "sha256": "0cbd764af2f7b10cfda805fbdfcd4c45ddeceb26f9d9484fe3641ea357700a54"
+      },
+      "docs/project-initialization.md": {
+        "kind": "file",
+        "sha256": "7ffc74b80906c721ac458bad453620c6cf7fa5977360b77cb13035d2bc696d28"
+      },
+      "docs/runtime-interaction-plan.md": {
+        "kind": "file",
+        "sha256": "5bef2aa4d320015f180789dc1fd16e7e2f2e8aebefaf02bb0e5f05f4e3395cab"
+      },
+      "scripts/bundle-macos.sh": {
+        "kind": "file",
+        "sha256": "43991b7706cced5fed0bced0b27af5a0955bac16466989fe4d2ac61ee546494f"
+      },
+      "scripts/check-icon-distinctness.py": {
+        "kind": "file",
+        "sha256": "b395bf0a75aeccb60c9d9e584db0d395b1f41455a7c57392bd62adad859fca94"
+      },
+      "scripts/check-runtime-parity.py": {
+        "kind": "file",
+        "sha256": "4243babab3bc49ad06e2816614da16ede4fcbb6eaac62b7b90b7c16b3752659b"
+      },
+      "scripts/e2e/check-actions.py": {
+        "kind": "file",
+        "sha256": "e4d45d56105cedb4d92b2ed0cdeef126329030411b912d1dc72092298a23404b"
+      },
+      "scripts/e2e/check-coverage.py": {
+        "kind": "file",
+        "sha256": "2d984befab3b8206f9525981a6fa7fffcec26e3ae8f0b26f5104b33045023504"
+      },
+      "scripts/e2e/check-update-wiring.py": {
+        "kind": "file",
+        "sha256": "8be85cc55c2d354be1aac1660814a78e82b5bd14cc32442312ae486bef87655f"
+      },
+      "scripts/e2e/collect.py": {
+        "kind": "file",
+        "sha256": "645fe8b9f59b374d9a4032f6f19e09216e38f0c84ac7d92af6ad791341f29e43"
+      },
+      "scripts/e2e/gen-features.py": {
+        "kind": "file",
+        "sha256": "cface530301454c84df9e2a2d3c438e3b50ea56de45a71216baa6ee30f5eac72"
+      },
+      "scripts/e2e/probe.swift": {
+        "kind": "file",
+        "sha256": "e7aae8c55480b379ba170dbbd4293b4d9708b7a4928f251f9feb7d9832346cdb"
+      },
+      "scripts/e2e/runtime-features.json": {
+        "kind": "file",
+        "sha256": "f711d3d70a1ba79af43dddd85d7600c679a433adf70da13c27c73cece045a213"
+      },
+      "scripts/e2e/test_collect.py": {
+        "kind": "file",
+        "sha256": "316ade388c395dd51cbd989055e4552a8b7c24a20fbcfc3eb3a781260723d0a8"
+      },
+      "scripts/e2e/update_e2e.py": {
+        "kind": "file",
+        "sha256": "533b7658a371b69bc8d55913c8a682c698070c8357e3c936e23a048201e0c8c7"
+      },
+      "scripts/e2e/ux_audit.py": {
+        "kind": "file",
+        "sha256": "3aa79448b5b5cdf84f715a255e7368d65402977e8cc4d96ea19575bb919f837f"
+      },
+      "scripts/e2e/ux_pixels.swift": {
+        "kind": "file",
+        "sha256": "05c2ef0026bbf50f942ae509f905fb37d022b3e92eb3dae0bdc4a0b74462b672"
+      },
+      "scripts/e2e/window_id.swift": {
+        "kind": "file",
+        "sha256": "63c31058ff9381885461d66cb4c711a82f02268dc610218a2ced8dd7e6a57fc5"
+      },
+      "scripts/fast-build.py": {
+        "kind": "file",
+        "sha256": "d93e7d1793b95ea44a81be7b54f3767f85d4de75671067cfb1c98a3b0333e943"
+      },
+      "scripts/notarize-macos.sh": {
+        "kind": "file",
+        "sha256": "d598f85c3fe0f1430b7bd81b079e8f627c374b118c748488156548ecb5d9cf96"
+      },
+      "scripts/notary-result.py": {
+        "kind": "file",
+        "sha256": "d71b0c8428d86e31938338416d143be0b5077679784d9c838e9990995371169f"
+      },
+      "scripts/prepare-main-release.py": {
+        "kind": "file",
+        "sha256": "6b5a8a6a6a251842ba956d484f8b04be680f072c999b4f54c94a424bb98aca95"
+      },
+      "scripts/test_activate_k_skills.py": {
+        "kind": "file",
+        "sha256": "d7e8db75720cd51710fcf611ceecaea9edc4d33989dc7904e1a47b2596711b3c"
+      },
+      "scripts/test_k_init.py": {
+        "kind": "file",
+        "sha256": "1bb20c6f6400e5af9fd3743243f533f64a6969dccfab5a48c15accd6004cee59"
+      },
+      "scripts/test_k_review.py": {
+        "kind": "file",
+        "sha256": "e455d12d83713b9ea75f8d7f276e2888843979b56ac5f850448f76ec23c66bbc"
+      },
+      "share/kstudio-agent-rules/k-skills.mdc": {
+        "kind": "file",
+        "sha256": "2c3eec5685d751bf74582f237cf1f7bae16f7b3ce0ce0c942246b6bafda6e73d"
+      },
+      "share/kstudio-project-skeleton/.gitignore": {
+        "kind": "file",
+        "sha256": "13a0d9c5322aba9a6acc99ebf6e83f690f3ef871418ed44908f3402b5f16df06"
+      },
+      "share/kstudio-project-skeleton/ENGINEERING.md": {
+        "kind": "file",
+        "sha256": "53f56f90a1bb307562603639477c75973c9351d00fe83c9ed72301899cad389c"
+      },
+      "share/kstudio-project-skeleton/MANIFEST.json": {
+        "kind": "file",
+        "sha256": "d74bed1cda3b0db8c935b26cbf5ae4ce880240b4befd92346e6e5652d93b4979"
+      },
+      "share/kstudio-project-skeleton/README.md": {
+        "kind": "file",
+        "sha256": "cc6b366c70468ae614d2721c926028c20334c08f7678348e898a5f0f13704a8a"
+      },
+      "share/kstudio-project-skeleton/config.kcl": {
+        "kind": "file",
+        "sha256": "85c89b157d4192c5347a87253846eb1ad33c2dfaf778547997608d8e05e4cdb9"
+      },
+      "share/kstudio-project-skeleton/config.kcl.example": {
+        "kind": "file",
+        "sha256": "85c89b157d4192c5347a87253846eb1ad33c2dfaf778547997608d8e05e4cdb9"
+      },
+      "share/kstudio-project-skeleton/contexts/README.md": {
+        "kind": "file",
+        "sha256": "12eb62107197f48bffc611f9b55e3e0a24fa787bd8e3a757984e04bbdef0f0de"
+      },
+      "share/kstudio-project-skeleton/evidence/README.md": {
+        "kind": "file",
+        "sha256": "7982662b92fdc1abf35c3c1c7741f9db3377d683259ccbb85b14acdddc69e4a4"
+      },
+      "share/kstudio-project-skeleton/evidence/index.json": {
+        "kind": "file",
+        "sha256": "e7e8682ab1c1b73becc3385b6bc6bfdfe8300d4b9f1a938e2a1d12575c1357be"
+      },
+      "share/kstudio-project-skeleton/extensions/README.md": {
+        "kind": "file",
+        "sha256": "9b77b3d0d566b071acb7ed66446a00fc8f53b1b35fc157c7e0741eb8250a54ef"
+      },
+      "share/kstudio-project-skeleton/lanes/README.md": {
+        "kind": "file",
+        "sha256": "1b6ed5bfc627ae611dcedb7ea113301bfcbb8dad2425b04b51c83a1ea7ec6d1e"
+      },
+      "share/kstudio-project-skeleton/migration/README.md": {
+        "kind": "file",
+        "sha256": "4a56786a4bda69389e3d61abdfb0459e5edac8dd26c2557129e0382a334a65f3"
+      },
+      "share/kstudio-project-skeleton/wiki/Chronicle.md": {
+        "kind": "file",
+        "sha256": "c03628e6d28e87a06ee85444048ae487995fd369cf0c2b00a8a1aa4e4e71188f"
+      },
+      "share/kstudio-project-skeleton/wiki/Decisions.md": {
+        "kind": "file",
+        "sha256": "ce060f87b4727ea7a28fd1f8e279388bf7a7cebb6ce549954d0dacf28a615954"
+      },
+      "share/kstudio-project-skeleton/wiki/Home.md": {
+        "kind": "file",
+        "sha256": "bdd78b64d59faf558c84db1b814a2d90f4f737d72b287a3e28532504dbce52da"
+      },
+      "share/kstudio-project-skeleton/workflow/GOALS.md": {
+        "kind": "file",
+        "sha256": "62d099422dae1ad71e4a9253ee5715b0a060b97fc46e0d01e28c9a286fba84ea"
+      },
+      "share/kstudio-project-skeleton/workflow/HEAD": {
+        "kind": "file",
+        "sha256": "b64903118ddf9b77d831cb62cbd0a1f71267ceaa32b8ac94cb2bdeaa56526358"
+      },
+      "share/kstudio-project-skeleton/workflow/billets.json": {
+        "kind": "file",
+        "sha256": "5f5ac7a47b944e9ade14ee9bcd76b6c8e0a6528a603522f5533245cc968c60c9"
+      },
+      "share/kstudio-project-skeleton/workflow/review-checks.json": {
+        "kind": "file",
+        "sha256": "6bd1b832be055886c129d5dc925daceb51c14637d3853ae44b82ef12598ee14d"
+      },
+      "share/kstudio-project-skeleton/workflow/waves/bootstrap/STATUS.md": {
+        "kind": "file",
+        "sha256": "5b74f1a553ce11c23a1b98fd4e2dc2d8069767669f6af9b57bfa7c5b563ee886"
+      },
+      "share/kstudio-project-skeleton/workflow/waves/bootstrap/lineage.json": {
+        "kind": "file",
+        "sha256": "a4711aad927f90d9e4a72c9da9ddf46b9284008694780a7ec3641fbae0d44db7"
+      },
+      "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/B.md": {
+        "kind": "file",
+        "sha256": "7467f14b2cacfe2a1711593e1401743227ebb74aaddd92de3970a65f59b33913"
+      },
+      "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/D.md": {
+        "kind": "file",
+        "sha256": "bc458e8b8019ce903f479eec7e1737e4174045b076fea97499f6691ba48b06a3"
+      },
+      "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/I.md": {
+        "kind": "file",
+        "sha256": "0292be02735c319a7d70f36917335647d4e7392f46fae774998651dc506ddbf2"
+      },
+      "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/M.md": {
+        "kind": "file",
+        "sha256": "70520fd04027a0dbdf11608e88691afa336d7dab745089ef328af7c67fa9dacb"
+      },
+      "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/O.md": {
+        "kind": "file",
+        "sha256": "93357388fdf45f33f3d12336464576642db4444394a6a2867e42f543cf1131bd"
+      },
+      "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/R.md": {
+        "kind": "file",
+        "sha256": "724b47c4bfe45e3a10a5c54222e6107a7be614baea58b85fb98b7cc1a96e0927"
+      },
+      "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/S.md": {
+        "kind": "file",
+        "sha256": "5cab5eb7e385a16bea896a585eed7727d774325b205c664f4f2f3cf172028a75"
+      },
+      "share/kstudio-project-skeleton/workflow/waves/bootstrap/timeline.jsonl": {
+        "kind": "file",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "share/kstudio-project-skeleton/workflow/waves/bootstrap/work-plan.md": {
+        "kind": "file",
+        "sha256": "42a033ef3ad1e63d7abdb24f630980d0856b54338c349755520af50d8192bdca"
+      },
+      "share/kstudio-skills/README.md": {
+        "kind": "file",
+        "sha256": "5457169b7487d66c5e11a00856a1c52dc7cb32df54f599da194fa9b1f22e827a"
+      },
+      "share/kstudio-skills/k-clean/SKILL.md": {
+        "kind": "file",
+        "sha256": "cac5ead7203c04c6d72f684c28ba0defd1d8cf22dc9e67db01f78b4ebf8ddbbf"
+      },
+      "share/kstudio-skills/k-goal/SKILL.md": {
+        "kind": "file",
+        "sha256": "c64dfc1ab76beecc5378e89752af8863aedf50b64a644e18f3af64d24baa6bb4"
+      },
+      "share/kstudio-skills/k-init/SKILL.md": {
+        "kind": "file",
+        "sha256": "1d0599bff36adcfca788777ce3c7d1e0f241524ff54def2ae5ef9e60781e15cc"
+      },
+      "share/kstudio-skills/k-plan/SKILL.md": {
+        "kind": "file",
+        "sha256": "1dd06ed87e864736f2619b65fecbde92add4d52a5bfa34b2037aeeca1f3107ed"
+      },
+      "share/kstudio-skills/k-progress/SKILL.md": {
+        "kind": "file",
+        "sha256": "ad9c4bab50bbb4ec9015b83e6159dea73af70fe78b0aa0c9f21c8d79dab9ee30"
+      },
+      "share/kstudio-skills/k-review/SKILL.md": {
+        "kind": "file",
+        "sha256": "86ceeedccc10181a21dea96b0dd5e0e85c57e294034e7171b164e1de39da05b4"
+      },
+      "share/kstudio-skills/k-status/SKILL.md": {
+        "kind": "file",
+        "sha256": "7607413c692db318d0c020aa9a82ee51e03bfcc47ff605ac11974fb3b66ed1af"
+      },
+      "share/kstudio-skills/k-task/SKILL.md": {
+        "kind": "file",
+        "sha256": "af0c62c8865b42798fe0d116c5af8ecf5fc8970a905ee0a143172791519dbe06"
+      },
+      "share/kstudio-skills/k-wiki/SKILL.md": {
+        "kind": "file",
+        "sha256": "b31a7c867095772c9b61202fd5a6e515ee49f3b7b1404e4d181872a4debd0265"
+      },
+      "share/kstudio-workflow-tools/README.md": {
+        "kind": "file",
+        "sha256": "a9390e1d58a414167b6f485e3a6c7e7b8ff3cefdb21d6d51b4a697078a8d9f92"
+      },
+      "share/kstudio-workflow-tools/activate-k-skills.py": {
+        "kind": "file",
+        "sha256": "0b3e234c3d3802e12b8084a9252e9d8493a06d4c49f67d01fd36a6d6a3f63703"
+      },
+      "share/kstudio-workflow-tools/clean-kstudio.py": {
+        "kind": "file",
+        "sha256": "a8f130e2706075f0845e622af0598d96e5163208cc0c13d11698a803f01516c7"
+      },
+      "share/kstudio-workflow-tools/init-kstudio.py": {
+        "kind": "file",
+        "sha256": "86523badd0d19867e56bb4c62ecce46c69ec1db448c622cc165d184cb07e45de"
+      },
+      "share/kstudio-workflow-tools/review.py": {
+        "kind": "file",
+        "sha256": "bd40f9f6f4c4794509015ea25f80190c12c195e76370bf4defac3542e01be6ba"
+      },
+      "share/kstudio-workflow-tools/verify-ai-eng.py": {
+        "kind": "file",
+        "sha256": "cae0680a8a29ca4e6e0bd5ec1a6e269d3cb0cbb3b520faa9dafbdc78e0f926ef"
+      },
+      "src/api.rs": {
+        "kind": "file",
+        "sha256": "5eee11201f268eb482010e7694a7c163fb6e6e2c394a1c854a15dff05ebf0223"
+      },
+      "src/fleet/mod.rs": {
+        "kind": "file",
+        "sha256": "3527d6c6b138e48b8cc34401c403ffae40a973249cbd895034a4069a065c1bcf"
+      },
+      "src/fleet/ssh/tests.rs": {
+        "kind": "file",
+        "sha256": "157a02c892839b18820e1123c006335878c5d184597f8bb3aa6df7951ac556a3"
+      },
+      "src/fleet/workflow.rs": {
+        "kind": "file",
+        "sha256": "ae5691fe201865bcfe124dbc634b8ed080ea41c13a383d78c46f8be2d978eb5b"
+      },
+      "src/instance.rs": {
+        "kind": "file",
+        "sha256": "c7ac456022810e23f238008b517e610f7a913f1f155e196cfd0445c33304fab5"
+      },
+      "src/main.rs": {
+        "kind": "file",
+        "sha256": "fb298a9f39ca5a1415a0e09482e887e0b3d9d8822e4b33f5bcdecd4367adda05"
+      },
+      "src/mcp.rs": {
+        "kind": "file",
+        "sha256": "6c774e4a5253201484a62f09b39ea6db31a2a03498d21e59b8c3b973ec0419f9"
+      },
+      "src/ops/kbox.rs": {
+        "kind": "file",
+        "sha256": "86b6fe2d06c8435ffd016f3267760171ec6069239208ae12d5c9c704c388cc5f"
+      },
+      "src/ops/mod.rs": {
+        "kind": "file",
+        "sha256": "e5306207173baa5efdf9e956837f2db8ffccf161a80d2b397f8133a4564e559b"
+      },
+      "src/runtime/mod.rs": {
+        "kind": "file",
+        "sha256": "e464b083f8fb90c7aa5a9498dbf6983cd11c7d41406ce342d370a628bdb0d807"
+      },
+      "src/runtime/preferences.rs": {
+        "kind": "file",
+        "sha256": "4f55a27766a40e89c70ae65ee0c427e01185995b7077002735d89ce3aa4fa62c"
+      },
+      "src/ui/about.rs": {
+        "kind": "file",
+        "sha256": "2edf9e0eb14fdaa13797e9106e411a838d3835d6462c6ea110512d946738600c"
+      },
+      "src/ui/activity_bar.rs": {
+        "kind": "file",
+        "sha256": "5b92f2e550d46de7cdea0aa2285bc5ac9a7f9c5e2ac71fc68417c368a3f5a1b5"
+      },
+      "src/ui/assets.rs": {
+        "kind": "file",
+        "sha256": "4cc1733b26cb52caf4b8f563693f5ffff1875665e87723f2e6be0e64cd3c4676"
+      },
+      "src/ui/desktop.rs": {
+        "kind": "file",
+        "sha256": "53bfee35fb13cbba9043e62556b32054e28c48a410cf295e6607582dd88d8bda"
+      },
+      "src/ui/input.rs": {
+        "kind": "file",
+        "sha256": "ccb9cf2a220c1846a1e7b874d5fc4ea5afad8cb8b1364d7480c41f5188be8240"
+      },
+      "src/ui/kit.rs": {
+        "kind": "file",
+        "sha256": "c0cb1e1e2cd9877d5e6b81ba4ed1485338d7d83fb2738f94917a38958adaa920"
+      },
+      "src/ui/menu.rs": {
+        "kind": "file",
+        "sha256": "0a4be92a1d2b5734fbd5dd9c549a77c4c73c5fb61889355b3d488a0dfb9f66af"
+      },
+      "src/ui/mod.rs": {
+        "kind": "file",
+        "sha256": "3120193508ab26a25510bd5606b41dbbeb6d2e67ba6b66c17970b1a2a9eb6e09"
+      },
+      "src/ui/root.rs": {
+        "kind": "file",
+        "sha256": "be642bdc9b28da183e47d0139eaa9814c9c676ee00c1b1cec79bb3dfa05385d2"
+      },
+      "src/ui/runtime.rs": {
+        "kind": "file",
+        "sha256": "9408ea61078c59dfbb770f746340ccc61853e49f227fb9a42936d2744f4e37ed"
+      },
+      "src/ui/runtime_probe.rs": {
+        "kind": "file",
+        "sha256": "c7a74a80a1f4a0588a7644f1f6dad9d9ed08059365d264b0f91aefc1b16facf7"
+      },
+      "src/ui/services.rs": {
+        "kind": "file",
+        "sha256": "f55389b81aaf905e09ba031985da93579861abeb4bc1cb508d97446bf82107ff"
+      },
+      "src/ui/settings.rs": {
+        "kind": "file",
+        "sha256": "a344a7d6935476f8ffc0e91e6e8ef425459570fda6b8933042bb9bbcee6508e3"
+      },
+      "src/ui/settings/ipads.rs": {
+        "kind": "file",
+        "sha256": "83bb0d88500762dac7d7c053a78fd31527652f2b1f13698d6b96a572030a5115"
+      },
+      "src/ui/table.rs": {
+        "kind": "file",
+        "sha256": "4a9d85691066e39ba942e4dcf443de3b6834ba32bfc7ebcb1ca404da1f542164"
+      },
+      "src/ui/toast.rs": {
+        "kind": "file",
+        "sha256": "16b573c2f20d31f19682d8e8d386c418e40593ea180507b4e53805bed2fe4435"
+      },
+      "src/ui/update_install.rs": {
+        "kind": "file",
+        "sha256": "73ee144e9d9cc37473dff200a39d2b18c7dae209ed843f32df6bed7c167153c5"
+      },
+      "src/ui/updates.rs": {
+        "kind": "file",
+        "sha256": "f5ab65851f8c866c93434dfefd80b7c6f1f6d4032d8412d33f7db64e064ccd18"
+      },
+      "src/ui/usage.rs": {
+        "kind": "file",
+        "sha256": "a66c5befaff52eb01f26be881560eef4dfe29354d961e82a9de91d22b27fb4f2"
+      },
+      "src/ui/workflow.rs": {
+        "kind": "file",
+        "sha256": "ffd309f0787e5d1a5406f856e5e0a9fcb4b5b17cdd0c9cc81a5559431476e015"
+      },
+      "src/update.rs": {
+        "kind": "file",
+        "sha256": "d6c83c283104f7e93a945acd083ad1f876c0ee34a2e3df9cc18af798de035453"
+      },
+      "src/update/download.rs": {
+        "kind": "file",
+        "sha256": "b116b6fbaf2989b6dcc16e3ce0c005d5ff96dfd58097dd432b26d2fe9110be13"
+      },
+      "src/update/install.rs": {
+        "kind": "file",
+        "sha256": "4a493b115d8fbc812c8b156badc3268dcea8d3770418abb6c1dcdcde65a8ae49"
+      },
+      "src/update/macos.rs": {
+        "kind": "file",
+        "sha256": "1e5192b89bec9918da432c93dc1c834665428fc967c8d527b4aee61f921164cc"
+      }
+    },
+    "excluded_paths": [
+      ".kstudio/evidence/",
+      ".kstudio/wiki/site/"
+    ]
+  },
+  "config_sha256": "0d7975aacbd3ae5a8106f53d2c80c3e41318dae78cf00780ce80db923434898e",
+  "config_errors": [],
+  "status": "checks_passed",
+  "review_status": "pending",
+  "checks": [
+    {
+      "id": "skill-sync",
+      "argv": [
+        "python3",
+        ".kstudio/workflow/sync-k-skills.py",
+        "--check"
+      ],
+      "cwd": ".",
+      "status": "passed",
+      "exit_code": 0,
+      "started_at": "2026-11-15T16:01:00.550629+00:00",
+      "finished_at": "2026-11-15T16:01:00.591615+00:00",
+      "log": "logs/skill-sync.log",
+      "sha256": "35dd5e1ab46391b437f0c04823e4cc742ecaf3c97b970b1fe377637df083d175"
+    },
+    {
+      "id": "ai-engineering",
+      "argv": [
+        "python3",
+        ".kstudio/workflow/verify-ai-eng.py",
+        "--level",
+        "L3"
+      ],
+      "cwd": ".",
+      "status": "passed",
+      "exit_code": 0,
+      "started_at": "2026-11-15T16:01:00.591776+00:00",
+      "finished_at": "2026-11-15T16:01:00.723600+00:00",
+      "log": "logs/ai-engineering.log",
+      "sha256": "e5fbcadb7a845a836896376496ddaa0e49a70f3cf87acde883a0f0992e78f5c8"
+    },
+    {
+      "id": "review-invariants",
+      "argv": [
+        "python3",
+        "scripts/test_k_review.py"
+      ],
+      "cwd": ".",
+      "status": "passed",
+      "exit_code": 0,
+      "started_at": "2026-11-15T16:01:00.723756+00:00",
+      "finished_at": "2026-11-15T16:01:10.738614+00:00",
+      "log": "logs/review-invariants.log",
+      "sha256": "3cef77c3d3cbbece154d099a5810d2bdb3b22b4fabb0a23c37085ef245f0b367"
+    },
+    {
+      "id": "action-contracts",
+      "argv": [
+        "python3",
+        "scripts/e2e/check-actions.py"
+      ],
+      "cwd": ".",
+      "status": "passed",
+      "exit_code": 0,
+      "started_at": "2026-11-15T16:01:10.738835+00:00",
+      "finished_at": "2026-11-15T16:01:11.358702+00:00",
+      "log": "logs/action-contracts.log",
+      "sha256": "a829d5c87e745eb856b8905de99d11ff379785b90f8ce63f3e947d49da357d20"
+    },
+    {
+      "id": "runtime-manifest",
+      "argv": [
+        "python3",
+        "scripts/e2e/gen-features.py",
+        "--check"
+      ],
+      "cwd": ".",
+      "status": "passed",
+      "exit_code": 0,
+      "started_at": "2026-11-15T16:01:11.358965+00:00",
+      "finished_at": "2026-11-15T16:01:11.398145+00:00",
+      "log": "logs/runtime-manifest.log",
+      "sha256": "f713f76f228f30de9cdc92b035b43ad0e5f742e5e1c3965bf6725c3c422622b8"
+    },
+    {
+      "id": "wiki-regression",
+      "argv": [
+        "python3",
+        "scripts/test_wiki_site.py"
+      ],
+      "cwd": ".",
+      "status": "passed",
+      "exit_code": 0,
+      "started_at": "2026-11-15T16:01:11.398355+00:00",
+      "finished_at": "2026-11-15T16:01:11.583197+00:00",
+      "log": "logs/wiki-regression.log",
+      "sha256": "487ac2994d6793e4f22e25e9e10782029e499578d5aa345f163b58090be1dfb0"
+    },
+    {
+      "id": "initialization-invariants",
+      "argv": [
+        "python3",
+        "scripts/test_k_init.py"
+      ],
+      "cwd": ".",
+      "status": "passed",
+      "exit_code": 0,
+      "started_at": "2026-11-15T16:01:11.583411+00:00",
+      "finished_at": "2026-11-15T16:01:12.962298+00:00",
+      "log": "logs/initialization-invariants.log",
+      "sha256": "cb9a35d91ed13663decf2e3f9f7287654e67006b02d4dcdc705d59f440433cb6"
+    },
+    {
+      "id": "skill-activation-invariants",
+      "argv": [
+        "python3",
+        "scripts/test_activate_k_skills.py"
+      ],
+      "cwd": ".",
+      "status": "passed",
+      "exit_code": 0,
+      "started_at": "2026-11-15T16:01:12.962541+00:00",
+      "finished_at": "2026-11-15T16:01:13.092479+00:00",
+      "log": "logs/skill-activation-invariants.log",
+      "sha256": "7c0db65bd775385a687d0f5b80b957bf265ec0f017e797d67a512ee697fc43d6"
+    }
+  ]
+}

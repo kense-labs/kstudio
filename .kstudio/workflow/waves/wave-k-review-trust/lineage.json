@@ -1,0 +1,190 @@
+{
+  "schema": "krun.parallel-workflow-lineage.v1",
+  "wave_id": "wave-k-review-trust",
+  "parent_wave_id": "wave1-workflow-activity",
+  "head": false,
+  "created_at": "2026-11-15T14:50:08.800460+00:00",
+  "updated_at": "2026-11-15T15:13:37.600678+00:00",
+  "roles": [
+    {
+      "role_id": "O",
+      "duty": "orchestrate",
+      "stage": "documented",
+      "depends_on": [],
+      "binding": {
+        "agent_id": "/root",
+        "model": null,
+        "environment_ref": "mac-dev",
+        "bound_at": "2026-11-15T14:50:08.800460+00:00",
+        "transport": "current_session"
+      },
+      "code": {
+        "branch": "main",
+        "head_sha": null,
+        "commits": []
+      },
+      "evidence": {
+        "dir": ".kstudio/evidence/T20261115-k-review/root/",
+        "handoff": ".kstudio/evidence/T20261115-k-review/root/acceptance.md",
+        "ready": true,
+        "scope": "requested engineering delivery only; not application or merge acceptance"
+      }
+    },
+    {
+      "role_id": "B",
+      "duty": "implement",
+      "stage": "evidenced",
+      "depends_on": [],
+      "binding": {
+        "agent_id": "/root/b_review_tooling",
+        "model": null,
+        "environment_ref": "mac-dev",
+        "bound_at": "2026-11-15T14:50:08.800460+00:00",
+        "transport": "native_subagent"
+      },
+      "code": {
+        "branch": "main",
+        "head_sha": null,
+        "commits": []
+      },
+      "evidence": {
+        "dir": ".kstudio/evidence/T20261115-k-review/b/",
+        "handoff": ".kstudio/evidence/T20261115-k-review/b/final-bea7ff94/handoff.json",
+        "ready": true,
+        "scope": "requested engineering delivery only; not application or merge acceptance"
+      }
+    },
+    {
+      "role_id": "R",
+      "duty": "implement_remote",
+      "stage": "evidenced",
+      "depends_on": [],
+      "binding": {
+        "agent_id": "/root/r_inkstone_adoption",
+        "model": null,
+        "environment_ref": "mac-dev",
+        "bound_at": "2026-11-15T14:50:08.800460+00:00",
+        "transport": "native_subagent"
+      },
+      "code": {
+        "branch": "main",
+        "head_sha": null,
+        "commits": []
+      },
+      "evidence": {
+        "repository_root": "/Users/roylin/code/inkstone",
+        "dir": ".kstudio/evidence/T20261115-k-review/r/",
+        "handoff": ".kstudio/evidence/T20261115-k-review/r/verification.json",
+        "ready": true,
+        "scope": "requested engineering delivery only; not application or merge acceptance"
+      }
+    },
+    {
+      "role_id": "M",
+      "duty": "merge_verify",
+      "stage": "evidenced",
+      "depends_on": [
+        "B",
+        "R",
+        "D"
+      ],
+      "binding": {
+        "agent_id": "/root/m_review_acceptance",
+        "model": null,
+        "environment_ref": "mac-dev",
+        "bound_at": "2026-11-15T14:56:49.256427+00:00",
+        "transport": "native_subagent"
+      },
+      "code": {
+        "branch": "main",
+        "head_sha": null,
+        "commits": []
+      },
+      "evidence": {
+        "dir": ".kstudio/evidence/T20261115-k-review/m/",
+        "handoff": ".kstudio/evidence/T20261115-k-review/m/acceptance.json",
+        "ready": true,
+        "scope": "requested engineering delivery only; not application or merge acceptance"
+      }
+    },
+    {
+      "role_id": "I",
+      "duty": "hard_case",
+      "stage": "planned",
+      "depends_on": [],
+      "binding": {
+        "agent_id": null,
+        "model": null,
+        "environment_ref": null,
+        "bound_at": null,
+        "transport": null
+      },
+      "code": {
+        "branch": "main",
+        "head_sha": null,
+        "commits": []
+      },
+      "evidence": {
+        "dir": null,
+        "ready": false
+      },
+      "hold_reason": "No separate unresolved research task; implementation defects reproduced and fixed by B with independent M verification."
+    },
+    {
+      "role_id": "S",
+      "duty": "after_action_review",
+      "stage": "documented",
+      "depends_on": [
+        "B",
+        "R",
+        "D"
+      ],
+      "binding": {
+        "agent_id": "/root/d_review_design",
+        "model": null,
+        "environment_ref": "mac-dev",
+        "bound_at": "2026-11-15T15:13:37.600678+00:00",
+        "transport": "native_subagent",
+        "note": "D agent reused for S after implementation freeze"
+      },
+      "code": {
+        "branch": "main",
+        "head_sha": null,
+        "commits": []
+      },
+      "evidence": {
+        "dir": ".kstudio/evidence/T20261115-k-review/s/",
+        "handoff": ".kstudio/evidence/T20261115-k-review/s/retrospective.md",
+        "ready": true,
+        "scope": "requested engineering delivery only; not application or merge acceptance"
+      }
+    },
+    {
+      "role_id": "D",
+      "duty": "docs_goals",
+      "stage": "documented",
+      "depends_on": [],
+      "binding": {
+        "agent_id": "/root/d_review_design",
+        "model": null,
+        "environment_ref": "mac-dev",
+        "bound_at": "2026-11-15T14:50:08.800460+00:00",
+        "transport": "native_subagent"
+      },
+      "code": {
+        "branch": "main",
+        "head_sha": null,
+        "commits": []
+      },
+      "evidence": {
+        "dir": ".kstudio/evidence/T20261115-k-review/d/",
+        "handoff": ".kstudio/evidence/T20261115-k-review/d/verification-final.json",
+        "ready": true,
+        "scope": "requested engineering delivery only; not application or merge acceptance"
+      }
+    }
+  ],
+  "edges": [],
+  "note": "Independent user-requested AI engineering skill delivery. Keep current HEADs and active business lineage. R artifacts live in Inkstone.",
+  "delivery_result": "accepted for requested scope; no commit, merge or whole-product Pass"
+}

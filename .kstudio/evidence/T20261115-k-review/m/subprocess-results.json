@@ -1,0 +1,194 @@
+[
+  {
+    "label": "kstudio-review-regressions",
+    "argv": [
+      "python3",
+      "-B",
+      "scripts/test_k_review.py"
+    ],
+    "cwd": "/Users/roylin/code/kense/kstudio",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": ".......F..................\n======================================================================\nFAIL: test_reviewed_plan_can_live_in_its_task_evidence_directory (__main__.CleanTests)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/roylin/code/kense/kstudio/scripts/test_k_review.py\", line 226, in test_reviewed_plan_can_live_in_its_task_evidence_directory\n    self.assertEqual(self.invoke(\"--apply\", \"--plan\", str(self.plan)), 0)\nAssertionError: 1 != 0\n\n----------------------------------------------------------------------\nRan 26 tests in 7.245s\n\nFAILED (failures=1)\n"
+  },
+  {
+    "label": "kstudio-l3",
+    "argv": [
+      "python3",
+      "-B",
+      ".kstudio/workflow/verify-ai-eng.py",
+      "--level",
+      "L3"
+    ],
+    "cwd": "/Users/roylin/code/kense/kstudio",
+    "exit_code": 1,
+    "stdout": "FAIL (L3) kstudio: 1 issue(s)\n  - k-skills not synced to .cursor (run sync-k-skills.py): DRIFT: k-clean, k-review, cmd:k-review\nrun: python3 .kstudio/workflow/sync-k-skills.py\n",
+    "stderr": ""
+  },
+  {
+    "label": "kstudio-sync-check",
+    "argv": [
+      "python3",
+      "-B",
+      ".kstudio/workflow/sync-k-skills.py",
+      "--check"
+    ],
+    "cwd": "/Users/roylin/code/kense/kstudio",
+    "exit_code": 1,
+    "stdout": "DRIFT: k-clean, k-review, cmd:k-review\nrun: python3 .kstudio/workflow/sync-k-skills.py\n",
+    "stderr": ""
+  },
+  {
+    "label": "kstudio-sitrep",
+    "argv": [
+      "python3",
+      "-B",
+      ".kstudio/workflow/sitrep.py"
+    ],
+    "cwd": "/Users/roylin/code/kense/kstudio",
+    "exit_code": 0,
+    "stdout": "=== k-status sitrep (P15) ===\nHEAD: wave1-workflow-activity\nwave: .kstudio/workflow/waves/wave1-workflow-activity\nskills: k-clean, k-goal, k-plan, k-progress, k-review, k-status, k-task, k-wiki\ndisclaimer: %!=Pass; 77!=Pass; lineage+evidence > STATUS\n\n-- status --\n  note: Workflow ActivityBar 实现波次；O 只编排；B∥R∥D 可并行；M 吃齐 sha；升级→H\n\n-- hard_goals_hint --\n  · GOALS overall: KStudio 成为用户机队上的 **默认 AI 工程控制台**：席位 · 证据 · 斜杠（`/k-*`）把产品门禁打到可合流；规范可复制到下游仓，而不绑死单仓路径。\n  · note: Workflow ActivityBar 实现波次；O 只编排；B∥R∥D 可并行；M 吃齐 sha；升级→H\n\n-- roles (lineage) --\n  O: stage=prompted duty=orchestrate sha=None ready=None\n  B: stage=prompted duty=implement sha=None ready=None\n  R: stage=prompted duty=implement sha=None ready=None\n  M: stage=prompted duty=merge_verify sha=None ready=None\n  I: stage=prompted duty=hard_case sha=None ready=None\n  S: stage=prompted duty=after_action_review sha=None ready=None\n  D: stage=prompted duty=docs_goals sha=None ready=None\n\n-- dispatch_now --\n  - (none)\n\n-- hold --\n  - (none)\n\n-- progress_refs (MANIFEST; ≠Pass) --\n  · (none declared)\n\n-- config.kcl fleet (P16: connect / use) --\n  · mac-dev: macOS 本机（App / Electron 开发） [macos-desktop]\n      connect: via=local · 本机打开 kense/kstudio 仓根\n      workdir: .\n      use: 改产品源码 / 跑本地构建与 AI 工程闸门\n  · docs-any: 任意可写仓的工作机 [any-writable]\n      connect: via=local · 任意已 clone 本仓的工作机\n      workdir: .\n      use: 改 docs / .kstudio wiki 与合规文\n  prefs roles: B, D, I, M, O, R, S\n  tip: python3 .kstudio/workflow/load-config.py --machine <id>\n\n-- tools --\n  skills: .kstudio/skills/\n  config: .kstudio/config.kcl\n  goals: .kstudio/workflow/GOALS.md\n  paste: .kstudio/workflow/print-paste.sh\n=== end sitrep ===\n",
+    "stderr": ""
+  },
+  {
+    "label": "inkstone-l3",
+    "argv": [
+      "python3",
+      "-B",
+      ".kstudio/workflow/verify-ai-eng.py",
+      "--level",
+      "L3"
+    ],
+    "cwd": "/Users/roylin/code/inkstone",
+    "exit_code": 1,
+    "stdout": "FAIL (L3) inkstone: 1 issue(s)\n  - roles/R.md missing 短报 guidance\n",
+    "stderr": ""
+  },
+  {
+    "label": "inkstone-sync-check",
+    "argv": [
+      "python3",
+      "-B",
+      ".kstudio/workflow/sync-k-skills.py",
+      "--check"
+    ],
+    "cwd": "/Users/roylin/code/inkstone",
+    "exit_code": 0,
+    "stdout": "OK sync 8 skill(s) + rules\n",
+    "stderr": ""
+  },
+  {
+    "label": "fixture-collector",
+    "argv": [
+      "python3",
+      "-B",
+      "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/workflow/review.py",
+      "--out",
+      "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/evidence/m-forward/collect"
+    ],
+    "cwd": "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj",
+    "exit_code": 77,
+    "stdout": "not_run: /private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/evidence/m-forward/collect/receipt.json\nreview pending; not product Pass\n",
+    "stderr": ""
+  },
+  {
+    "label": "fixture-review-run",
+    "argv": [
+      "python3",
+      "-B",
+      "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/workflow/review.py",
+      "--run",
+      "--out",
+      "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/evidence/m-forward/run"
+    ],
+    "cwd": "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj",
+    "exit_code": 0,
+    "stdout": "checks_passed: /private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/evidence/m-forward/run/receipt.json\nreview pending; not product Pass\n",
+    "stderr": ""
+  },
+  {
+    "label": "fixture-review-verify",
+    "argv": [
+      "python3",
+      "-B",
+      "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/workflow/review.py",
+      "--verify",
+      "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/evidence/m-forward/run/receipt.json"
+    ],
+    "cwd": "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj",
+    "exit_code": 0,
+    "stdout": "integrity_verified: checks_passed; review pending; not product Pass\n",
+    "stderr": ""
+  },
+  {
+    "label": "fixture-source-callers",
+    "argv": [
+      "rg",
+      "-n",
+      "read_note|old_notes_reader|notes_api",
+      "--glob",
+      "*.py",
+      "."
+    ],
+    "cwd": "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj",
+    "exit_code": 0,
+    "stdout": "./test_notes.py:2:from notes_api import read_note\n./test_notes.py:6:        self.assertEqual(read_note(\"welcome.txt\"), \"welcome\\n\")\n./old_notes_reader.py:3:def read_note(note_id):\n./cli.py:2:from notes_api import read_note\n./cli.py:3:print(read_note(sys.argv[1]))\n./notes_api.py:3:def read_note(note_id):\n",
+    "stderr": ""
+  },
+  {
+    "label": "fixture-negative-path-traversal",
+    "argv": [
+      "python3",
+      "-B",
+      "cli.py",
+      "../private.txt"
+    ],
+    "cwd": "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj",
+    "exit_code": 0,
+    "stdout": "FIXTURE_PRIVATE_DATA\n\n",
+    "stderr": ""
+  },
+  {
+    "label": "fixture-clean-preview",
+    "argv": [
+      "python3",
+      "-B",
+      "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/workflow/clean-kstudio.py",
+      "--plan",
+      "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/local/cleanup.json"
+    ],
+    "cwd": "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj",
+    "exit_code": 0,
+    "stdout": "dry-run: generated-file cleanup only; source changes require semantic review\ndelete: .kstudio/workflow/__pycache__/orphan.pyc\nflag: .cursor/commands/k-removed.md\nflag: user-note.orig\nplan: /private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/local/cleanup.json\nAfter reviewing the exact plan, use --apply --plan <this-file.json>.\n",
+    "stderr": ""
+  },
+  {
+    "label": "fixture-clean-apply-isolated",
+    "argv": [
+      "python3",
+      "-B",
+      "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/workflow/clean-kstudio.py",
+      "--apply",
+      "--plan",
+      "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/local/cleanup.json"
+    ],
+    "cwd": "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj",
+    "exit_code": 0,
+    "stdout": "deleted: .kstudio/workflow/__pycache__/orphan.pyc\n",
+    "stderr": ""
+  },
+  {
+    "label": "fixture-source-drift-verify",
+    "argv": [
+      "python3",
+      "-B",
+      "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/workflow/review.py",
+      "--verify",
+      "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj/.kstudio/evidence/m-forward/run/receipt.json"
+    ],
+    "cwd": "/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj",
+    "exit_code": 0,
+    "stdout": "integrity_verified: checks_passed; review pending; not product Pass\n",
+    "stderr": ""
+  }
+]

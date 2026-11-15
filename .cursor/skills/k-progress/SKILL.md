@@ -10,6 +10,8 @@ description: >-
 
 # k-progress
 
+Project entry: when loaded from a global/factory location, read `<repo>/.kstudio/skills/k-progress/SKILL.md` once if present; when already reading project authority, continue below. If absent, report missing engineering tools/evidence and point to `/k-init`; continue authorized read-only analysis where possible without silently initializing the project.
+
 Slash: **`/k-progress`**  
 Norm: product `docs/conductor-skills.md` (P15).
 

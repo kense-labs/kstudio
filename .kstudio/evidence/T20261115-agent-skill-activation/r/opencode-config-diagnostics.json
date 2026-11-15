@@ -1,0 +1,57 @@
+[
+  {
+    "command": [
+      "opencode",
+      "debug",
+      "config"
+    ],
+    "exit_code": 0,
+    "shape": "list",
+    "rows": 1,
+    "row_keys": [
+      [
+        "type",
+        "path"
+      ]
+    ]
+  },
+  {
+    "command": [
+      "opencode",
+      "debug",
+      "agents"
+    ],
+    "exit_code": 0,
+    "shape": "list",
+    "rows": 7,
+    "row_keys": [
+      [
+        "id",
+        "name",
+        "request",
+        "description",
+        "mode",
+        "hidden",
+        "permissions"
+      ],
+      [
+        "id",
+        "name",
+        "request",
+        "mode",
+        "hidden",
+        "permissions"
+      ],
+      [
+        "id",
+        "name",
+        "request",
+        "system",
+        "description",
+        "mode",
+        "hidden",
+        "permissions"
+      ]
+    ]
+  }
+]

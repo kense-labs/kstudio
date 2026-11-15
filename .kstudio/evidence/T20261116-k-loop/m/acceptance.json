@@ -1,0 +1,64 @@
+{
+  "task_id": "T20261116-k-loop",
+  "seat": "M",
+  "verified_at": "2026-11-15T17:25:39.690127+00:00",
+  "decision": "acceptable_for_scoped_bounded_controller_and_ten_skill_bundle",
+  "whole_product_acceptance": false,
+  "source_sha256": "e78d5e15c0ec534bab9eaeb46bd2cc49875ac925c92b7841deb4501e32b0045e",
+  "independent_journey": "post-repair/same-run-journey.json",
+  "before_findings": [
+    "preflight-boundaries-before.json",
+    "semantic-retry-failure.json"
+  ],
+  "fixed_boundaries": "final/boundary-retest.json",
+  "clock_observation": "final/clock-observation.json",
+  "native_evidence": "native-evidence-review.json",
+  "combined_export_verification": "../../T20261116-ai-eng-main-publish/combined-ten-verification.json",
+  "new_implementation_blockers_remaining": [],
+  "tested_combination": {
+    "specialized_tests": 97,
+    "loop": 35,
+    "review": 29,
+    "init": 20,
+    "activation": 13,
+    "both_project_sync": 0,
+    "both_project_l3": 0,
+    "existing_inkstone_peer_regression": "failed, retained without implementation change"
+  },
+  "source_review_scope": [
+    "spec/state validation and finite cumulative limits",
+    "receipt HEAD/config/index/scoped source/log/time checks shared by advance and feedback",
+    "reject-to-associated failed-case-to-fix/green/accept in the same run without resetting evidence or budget",
+    "replay, ABA/stagnation and controller ownership/kernel lock tests",
+    "no actual worker launcher, host goal, scheduler or unattended execution promise"
+  ],
+  "fixed_findings": [
+    {
+      "path": "share/kstudio-workflow-tools/loop-kstudio.py",
+      "trigger": "scope index changed after green check, working bytes restored",
+      "impact": "stale staged version had been accepted; fixed by retaining full index binding"
+    },
+    {
+      "path": "share/kstudio-workflow-tools/loop-kstudio.py",
+      "trigger": "feedback ISO time omitted timezone",
+      "impact": "host-local interpretation ambiguity; now rejected"
+    },
+    {
+      "path": "share/kstudio-workflow-tools/loop-kstudio.py",
+      "trigger": "reject, premature green, genuine regression red, real root-cause fix green",
+      "impact": "verified improvement incorrectly stopped as outcome_cycle; final same-run 6-action journey accepted, true source ABA remains guarded"
+    }
+  ],
+  "limits": [
+    "macOS real subprocess fixtures and clean exports only; Windows locking/cancellation not natively tested",
+    "time limits enforced at controller checkpoints; external workers must support bounded execution",
+    "no real project task loop, model task or user service started by M",
+    "hashes are integrity checks, not signatures or hostile-runner isolation",
+    "native Codex/OpenCode ten discovered; Cursor/Claude menus and existing-session hot refresh unobserved"
+  ],
+  "cost": {
+    "usd": null,
+    "reason": "no per-session usage or verified unit prices"
+  },
+  "ledger_writer": "M"
+}

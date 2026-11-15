@@ -1,0 +1,9 @@
+{
+  "sequence": 6,
+  "kind": "advance",
+  "at": 1794763054.200949,
+  "status": "ready_for_review",
+  "stop_reason": "checks_passed_semantic_review_required",
+  "iterations": 5,
+  "detail": ""
+}

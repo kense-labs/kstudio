@@ -1,0 +1,44 @@
+[
+  {
+    "command": [
+      "opencode",
+      "--standalone",
+      "api",
+      "skill.list"
+    ],
+    "exit_code": 0,
+    "location": {
+      "directory": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-opencode-operation-66x9nnhl"
+    },
+    "count": 0,
+    "skills": []
+  },
+  {
+    "command": [
+      "opencode",
+      "api",
+      "skill.list",
+      "--standalone"
+    ],
+    "exit_code": 0,
+    "location": {
+      "directory": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-opencode-operation-66x9nnhl"
+    },
+    "count": 0,
+    "skills": []
+  },
+  {
+    "command": [
+      "opencode",
+      "--standalone",
+      "api",
+      "command.list"
+    ],
+    "exit_code": 0,
+    "location": {
+      "directory": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-opencode-operation-66x9nnhl"
+    },
+    "count": 0,
+    "skills": []
+  }
+]

@@ -9,6 +9,8 @@ description: >-
 
 # k-wiki
 
+Project entry: when loaded from a global/factory location, read `<repo>/.kstudio/skills/k-wiki/SKILL.md` once if present; when already reading project authority, continue below. If absent, report missing engineering tools/evidence and point to `/k-init`; continue authorized read-only analysis where possible without silently initializing the project.
+
 Slash: **`/k-wiki`**  
 Norm: product `docs/conductor-skills.md` (P15) · seat flavor **D**（项目知识）· wiki ≠ Pass.  
 Helper: `python3 .kstudio/workflow/wiki-site.py`

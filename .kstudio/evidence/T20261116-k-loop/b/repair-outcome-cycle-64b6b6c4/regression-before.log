@@ -1,0 +1,20 @@
+F
+======================================================================
+FAIL: test_rejection_then_premature_green_red_fixed_green_and_accept_keeps_same_budget (__main__.LoopTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/roylin/code/kense/kstudio/scripts/test_k_loop.py", line 149, in test_rejection_then_premature_green_red_fixed_green_and_accept_keeps_same_budget
+    self.assertEqual((fixed["status"], fixed["iterations"]), ("ready_for_review", 5))
+AssertionError: Tuples differ: ('stopped', 5) != ('ready_for_review', 5)
+
+First differing element 0:
+'stopped'
+'ready_for_review'
+
+- ('stopped', 5)
++ ('ready_for_review', 5)
+
+----------------------------------------------------------------------
+Ran 1 test in 2.343s
+
+FAILED (failures=1)

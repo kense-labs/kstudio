@@ -1,0 +1,34 @@
+---
+description: Auto-load .kstudio k-* skills (/k-status /k-progress /k-plan /k-task /k-goal /k-wiki /k-clean /k-review)
+alwaysApply: true
+---
+
+# KStudio `k-*` skills (P15)
+
+Any agent in this repo MUST treat these as first-class:
+
+| Slash | Authoritative skill |
+| --- | --- |
+| `/k-status` | `.kstudio/skills/k-status/SKILL.md` |
+| `/k-progress` | `.kstudio/skills/k-progress/SKILL.md` |
+| `/k-plan` | `.kstudio/skills/k-plan/SKILL.md` |
+| `/k-task` | `.kstudio/skills/k-task/SKILL.md` |
+| `/k-goal` | `.kstudio/skills/k-goal/SKILL.md` |
+| `/k-wiki` | `.kstudio/skills/k-wiki/SKILL.md` |
+| `/k-clean` | `.kstudio/skills/k-clean/SKILL.md` |
+| `/k-review` | `.kstudio/skills/k-review/SKILL.md` |
+
+## Auto behavior
+
+1. On session start (or before first `/k-*`): run `python3 .kstudio/workflow/sync-k-skills.py` if `.cursor/skills` may be stale.
+2. User types any slash above → **immediately Read** `.kstudio/skills/<name>/SKILL.md` and execute.
+3. Natural language routing:
+   - 完成度 / 百分比进度 / 整体进度 / 还差多少 → **k-progress**
+   - 波次态势 / sitrep / 席位 / dispatch·hold → **k-status**
+   - DeepWiki / 文档站 / 整理 wiki / 可打开 HTML → **k-wiki**
+   - 规划 → k-plan；目标/愿景 → k-goal；清理错误代码/垃圾 → k-clean；派工 / 发给 / 开执行席 → **k-task**
+   - 代码评审 / 审查改动 / AI 工程可信性审查 → **k-review**
+4. `/k-plan` MUST apply **P18**（全席真活或持守）+ **P19**（先读短报写「教训」）+ **P11**（代价约 `$… USD tokens`）。军事简报：短、实、突出重点；不要线框、不要抽象。
+5. P17: never privately create git branches/worktrees.
+6. **总体%≠Pass**（k-progress）；**波次%≠Pass**（k-status）；**wiki≠Pass**（k-wiki）。Orchestration-only `.kstudio` edits when the skill allows.
+7. `/k-review` separates checks_passed, source review and product acceptance. `/k-clean` uses reviewed evidence, defaults to dry-run, and consumes an exact plan for authorized deletions. Existing execution authorization persists; O still delegates product-source changes.

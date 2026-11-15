@@ -21,6 +21,8 @@
 | [conductor-elevation.md](conductor-elevation.md) | **P10e：向谁要规划，谁升为指挥** · **P10f：指挥接替** |
 | [conductor-first-principles.md](conductor-first-principles.md) | **P14 + P19：** 第一性原理；真相=lineage+证据；规划前读短报吸取教训 |
 | [conductor-skills.md](conductor-skills.md) | **P15：** `/k-status` `/k-plan` + sync |
+| [project-initialization.md](project-initialization.md) | **`/k-init`：** 从项目事实或空目录补建工程根；保留既有状态 |
+| [task-engineering-loop.md](task-engineering-loop.md) | **`/k-loop`：** 当前任务的有限、持久执行与验证循环 |
 | [project-config-kcl.md](project-config-kcl.md) | **P16：** `.kstudio/config.kcl` 机队/模型/偏好 |
 | [git-branch-discipline.md](git-branch-discipline.md) | **P17：** 禁私自 git branch / worktree |
 | [full-seat-utilization.md](full-seat-utilization.md) | **P18：** 规划尽量全席有活 |
@@ -29,6 +31,7 @@
 | [environment-prompt.md](environment-prompt.md) | **P12：需机器环境执行时必须提示用户** |
 | [assignment-conflict-avoidance.md](assignment-conflict-avoidance.md) | **P13：指挥派工尽量避冲突** |
 | [ai-engineering-conformance.md](ai-engineering-conformance.md) | **AI 工程合规** L0–L3（本仓 + 下游同一套） |
+| [ai-engineering-review.md](ai-engineering-review.md) | **P20：** 验证优先、可执行纠错；`/k-review` 与证据绑定 |
 | [workflow-activity-bar-work-plan.md](workflow-activity-bar-work-plan.md) | 「工作流」ActivityBar 功能与 W0–W4 |
 | [implementation-prompt-workflow-activity.md](implementation-prompt-workflow-activity.md) | 实现总提示词（→ W1/W2/W3） |
 | [../contracts/kstudio-project-layout.v1.json](../contracts/kstudio-project-layout.v1.json) | `<repo>/.kstudio` 布局 / MANIFEST 合同 |
@@ -111,6 +114,7 @@ python3 .kstudio/workflow/verify-ai-eng.py --level L3
 | P16 | **项目 `config.kcl`** | `.kstudio/config.kcl`（Kense KCL）配置机队/模型/席位偏好；密钥用 `env()`；晚绑定不静默。见 [project-config-kcl.md](project-config-kcl.md) |
 | P17 | **禁私自 git 分支 / worktree** | O 与全体执行席 MUST NOT 私开 branch/worktree；只用用户/指挥指定或 lineage 已绑分支。见 [git-branch-discipline.md](git-branch-discipline.md) |
 | P18 | **规划尽量全席有活** | `/k-plan` 时尽量让 B/R/M/I/S/D 都有真贡献或写明持守；禁假活与冲突填席。见 [full-seat-utilization.md](full-seat-utilization.md) |
+| P20 | **验证优先与可执行纠错** | 先提高内循环质量再扩并行；纠错优先沉淀为 API/类型/检查/测试；`/k-review` 核证据，`/k-clean` 修根因，`/k-loop` 在有限预算和持久检查点内持续执行；L3、检查通过、产品验收分别报告。见 [ai-engineering-review.md](ai-engineering-review.md) |
 
 ### 2.1 通用保留席（口诀）
 
@@ -137,7 +141,7 @@ python3 .kstudio/workflow/verify-ai-eng.py --level L3
 **P15：** `.kstudio/skills/k-*`；斜杠 `/k-status` `/k-plan`；任意智能体自动同步加载。细则见 [conductor-skills.md](conductor-skills.md)。  
 **P16：** 用户用 `config.kcl` 声明机队与模型偏好；细则见 [project-config-kcl.md](project-config-kcl.md)。  
 **P17：** 全体席位禁止私自开 git 分支 / worktree；细则见 [git-branch-discipline.md](git-branch-discipline.md)。  
-**P18：** 规划时尽量全席有活；细则见 [full-seat-utilization.md](full-seat-utilization.md)。
+**P18：** `/k-plan` 全项目/下一轮规划评估全席；`/k-task` 只规划当前任务相关席，不为无关席派工或写持守。细则见 [full-seat-utilization.md](full-seat-utilization.md)。
 
 | 可以 | 禁止 |
 | --- | --- |
@@ -157,7 +161,7 @@ python3 .kstudio/workflow/verify-ai-eng.py --level L3
 | 先钉硬目标与因果链缺口再派工 | 按过期 STATUS/% 涂绿或空转全席（P14） |
 | 疑难升级给 **I**；收口复盘给 **S** | 把 I/S 职责塞回 B 或让 O 自己写复盘长文 |
 | 只在指定/已绑分支上干活；要新支先问用户 | 私自 `switch -c` / `worktree add` 导致合流回退（P17） |
-| 规划铺满可并行真活；持守写原因 | 无必要空闲整席，或为填席造假活（P18） |
+| `/k-plan` 全局评估真活或持守；`/k-task` 仅选任务相关席 | 局部任务扩成全角色规划，或为填席造假活（P18） |
 
 产品实现：Conductor 默认 `write_policy=orchestrate_only`；工具面写前硬拒（可测，待落地）。用户不能关掉本约束（可另开执行席）。规划意图检测后会话徽章升为「指挥」。派工 UI 在复制前若缺环境，弹提示选机（阶段 B）。派工前跑写域冲突提示（阶段 B）。
 
@@ -214,9 +218,11 @@ Adapters: UI · CLI · MCP
 | 路径 | BC 投影 | 职责 |
 | --- | --- | --- |
 | `MANIFEST.json` | Project Control | `schema_version`、`conductor`、`ai_engineering`、extensions |
-| `skills/` | Conductor Skills | `k-*`；至少 `k-status` / `k-progress` / `k-plan` / `k-goal` / `k-wiki` / `k-clean`（P15） |
+| `skills/` | Conductor Skills | `k-init` / `k-status` / `k-progress` / `k-plan` / `k-task` / `k-loop` / `k-goal` / `k-wiki` / `k-review` / `k-clean`（P15） |
 | `workflow/GOALS.md` | Goals | `/k-goal` 总体目标与硬目标（S · 海龟汤 · 一题一原生表单 · 不扩产品边界） |
 | `workflow/clean-kstudio.py` | Clean | `/k-clean` dry-run→apply（M） |
+| `workflow/init-kstudio.py` | Project Control | `/k-init` 预览/安全补缺；不覆盖既有文件 |
+| `workflow/loop-kstudio.py` | Task Loop | 有限循环状态/证据保护；不启动模型或守护进程 |
 | `config.kcl(.example)` | Project Config | 机队/模型/席位偏好（P16；Kense KCL） |
 | `workflows/` | Workflow | 多实例 + prefs + 用户模板 |
 | `workflow/` | 工程波次 | HEAD、`billets.json`、waves、lineage、`print-paste` / `sitrep` / `sync-k-skills` / `load-config` / `verify` |
@@ -248,6 +254,10 @@ Adapters: UI · CLI · MCP
 
 KStudio **既是产品，也是示范项目**。本仓与下游 MUST 按同一合规清单运行。
 
+`/k-init` 根据现有 README、清单和 CI 等事实，或从空目录初始化工程根。
+默认预览，获授权后只创建缺失文件；保留总体目标、绑定、活动波次和证据。
+空项目目标待澄清，初始化不代表 L3 或产品通过。完整契约见 [项目初始化](project-initialization.md)。
+
 **L2 起最低交付物：**
 
 1. `MANIFEST.json` 含 `conductor` + `ai_engineering`  
@@ -261,7 +271,7 @@ KStudio **既是产品，也是示范项目**。本仓与下游 MUST 按同一�
 
 **L3 另须（P15 / P16）：**
 
-9. `.kstudio/skills/k-status` · `k-progress` · `k-plan` · `k-goal` · `k-wiki` · `k-clean`（斜杠同名）+ `sync-k-skills.py` + `progress-scan.py` + `wiki-site.py` + `clean-kstudio.py`  
+9. `.kstudio/skills/k-init` · `k-status` · `k-progress` · `k-plan` · `k-task` · `k-loop` · `k-goal` · `k-wiki` · `k-review` · `k-clean`（斜杠同名）；初始化、同步和检查工具见合规清单  
 10. `config.kcl.example` + 可解析的 `config.kcl`（或仅 example）+ `load-config.py`  
 11. `sitrep.py` 可读 HEAD / lineage / HOLD / config fleet  
 
@@ -319,6 +329,13 @@ ActivityBar
 - [ ] 合并 `extensions/*/templates` 进模板列表  
 - [ ] Evidence 面板读 `.kstudio/evidence`  
 - [ ] Wiki 面板只读 `.kstudio/wiki`
+- [ ] Evidence 面板展示评审范围、版本/环境及检查状态；不把 `checks_passed` 当产品 Pass（P20）
+
+仓内入口 `/k-review` 与 `/k-clean` 先复用现有 skill/sync、项目检查和证据目录。
+各仓只适配自身检查，产品设计正文留在本仓。详见 [P20](ai-engineering-review.md)。
+
+当前任务要持续执行时使用 [`/k-loop`](task-engineering-loop.md)：沿用 `/k-task` 选席，
+以真实验证决定继续或停止；预算累计不重置，不承诺宿主退出后无人值守。
 
 ### 阶段 D — 可选增强（不阻塞 B）
 
@@ -352,7 +369,7 @@ ActivityBar
 - 不分析硬目标/因果链就空转全席或按过期便签涂绿（P14）  
 - 用 H 当现行疑难主码而不写 I 别名（编制漂移）  
 - 指挥或执行席私自新建 git 分支 / worktree（P17）  
-- 规划无必要空闲多席，或为填席制造冲突/假活（P18）
+- `/k-plan` 全局规划无必要空闲多席，或为填席制造冲突/假活（P18）
 
 ---
 
@@ -382,6 +399,7 @@ ActivityBar
 - [x] P15 扩展：`/k-goal` `/k-clean` + sync 立即生效  
 - [x] P17：禁私自 git branch/worktree（本仓 + inkstone 落地）  
 - [x] P18：规划尽量全席有活（`/k-plan` + 专文）  
+- [x] P20：验证优先与可执行纠错成文；运行验收以独立任务回执为准  
 
 ---
 

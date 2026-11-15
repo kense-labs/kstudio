@@ -1,0 +1,156 @@
+[
+  {
+    "project": "/Users/roylin/code/kense/kstudio",
+    "files": [
+      {
+        "name": "activate-k-skills.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "0b3e234c3d3802e12b8084a9252e9d8493a06d4c49f67d01fd36a6d6a3f63703"
+      },
+      {
+        "name": "clean-kstudio.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "a8f130e2706075f0845e622af0598d96e5163208cc0c13d11698a803f01516c7"
+      },
+      {
+        "name": "init-kstudio.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "86523badd0d19867e56bb4c62ecce46c69ec1db448c622cc165d184cb07e45de"
+      },
+      {
+        "name": "load-config.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "79c1b7b77abdd20adfaaae076b82a44b75fbbc3678d5caeaa570f8e329f77acb"
+      },
+      {
+        "name": "print-paste.sh",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "a2e943c9f2e742c8e1919b023d82402b2c4b77ebb6304a08ce1a455a06361273"
+      },
+      {
+        "name": "progress-scan.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "4c92171287f5ea4e646d12d834449d1e2344c9fcb3842901f8ed7f60b2065169"
+      },
+      {
+        "name": "review.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "bd40f9f6f4c4794509015ea25f80190c12c195e76370bf4defac3542e01be6ba"
+      },
+      {
+        "name": "sitrep.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "925f72781946afe91236b2d3067c64c5707dde177c9297feed233edebaa6e95a"
+      },
+      {
+        "name": "sync-k-skills.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "d5cc3ada8d61b21d76b6f2df0175459a9a856a3e09704467e72bece610756a7e"
+      },
+      {
+        "name": "tty-fmt.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "f9a3aeacd45a922f62f70c8ee99fdca0b29e7902336baef1d624d72ccaadb6e4"
+      },
+      {
+        "name": "verify-ai-eng.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "cae0680a8a29ca4e6e0bd5ec1a6e269d3cb0cbb3b520faa9dafbdc78e0f926ef"
+      },
+      {
+        "name": "wiki-site.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "84c390f0991df45c009b21a9047b95ee014b40b52918fd1240da1430b2c4aee1"
+      }
+    ]
+  },
+  {
+    "project": "/Users/roylin/code/inkstone",
+    "files": [
+      {
+        "name": "activate-k-skills.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "0b3e234c3d3802e12b8084a9252e9d8493a06d4c49f67d01fd36a6d6a3f63703"
+      },
+      {
+        "name": "clean-kstudio.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "a8f130e2706075f0845e622af0598d96e5163208cc0c13d11698a803f01516c7"
+      },
+      {
+        "name": "init-kstudio.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "86523badd0d19867e56bb4c62ecce46c69ec1db448c622cc165d184cb07e45de"
+      },
+      {
+        "name": "load-config.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "79c1b7b77abdd20adfaaae076b82a44b75fbbc3678d5caeaa570f8e329f77acb"
+      },
+      {
+        "name": "print-paste.sh",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "a2e943c9f2e742c8e1919b023d82402b2c4b77ebb6304a08ce1a455a06361273"
+      },
+      {
+        "name": "progress-scan.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "4c92171287f5ea4e646d12d834449d1e2344c9fcb3842901f8ed7f60b2065169"
+      },
+      {
+        "name": "review.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "bd40f9f6f4c4794509015ea25f80190c12c195e76370bf4defac3542e01be6ba"
+      },
+      {
+        "name": "sitrep.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "925f72781946afe91236b2d3067c64c5707dde177c9297feed233edebaa6e95a"
+      },
+      {
+        "name": "sync-k-skills.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "d5cc3ada8d61b21d76b6f2df0175459a9a856a3e09704467e72bece610756a7e"
+      },
+      {
+        "name": "tty-fmt.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "f9a3aeacd45a922f62f70c8ee99fdca0b29e7902336baef1d624d72ccaadb6e4"
+      },
+      {
+        "name": "verify-ai-eng.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "cae0680a8a29ca4e6e0bd5ec1a6e269d3cb0cbb3b520faa9dafbdc78e0f926ef"
+      },
+      {
+        "name": "wiki-site.py",
+        "exists": true,
+        "same_bytes": true,
+        "sha256": "84c390f0991df45c009b21a9047b95ee014b40b52918fd1240da1430b2c4aee1"
+      }
+    ]
+  }
+]

@@ -1,0 +1,65 @@
+{
+  "schema": "kstudio.review-checks.v1",
+  "checks": [
+    {
+      "id": "skill-sync",
+      "argv": [
+        "python3",
+        ".kstudio/workflow/sync-k-skills.py",
+        "--check"
+      ]
+    },
+    {
+      "id": "ai-engineering",
+      "argv": [
+        "python3",
+        ".kstudio/workflow/verify-ai-eng.py",
+        "--level",
+        "L3"
+      ]
+    },
+    {
+      "id": "review-invariants",
+      "argv": [
+        "python3",
+        "scripts/test_k_review.py"
+      ]
+    },
+    {
+      "id": "action-contracts",
+      "argv": [
+        "python3",
+        "scripts/e2e/check-actions.py"
+      ]
+    },
+    {
+      "id": "runtime-manifest",
+      "argv": [
+        "python3",
+        "scripts/e2e/gen-features.py",
+        "--check"
+      ]
+    },
+    {
+      "id": "wiki-regression",
+      "argv": [
+        "python3",
+        "scripts/test_wiki_site.py"
+      ]
+    },
+    {
+      "id": "initialization-invariants",
+      "argv": [
+        "python3",
+        "scripts/test_k_init.py"
+      ]
+    },
+    {
+      "id": "skill-activation-invariants",
+      "argv": [
+        "python3",
+        "scripts/test_activate_k_skills.py"
+      ]
+    }
+  ]
+}

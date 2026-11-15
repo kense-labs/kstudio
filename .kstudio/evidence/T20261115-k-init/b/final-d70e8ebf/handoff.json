@@ -1,0 +1,81 @@
+{
+  "role": "B",
+  "source_frozen": true,
+  "result": "initializer implemented; 20 targeted regressions passed",
+  "checks": [
+    {
+      "argv": [
+        "python3",
+        "scripts/test_k_init.py"
+      ],
+      "exit_code": 0,
+      "passed_tests": 20,
+      "log": "initializer-tests.log"
+    }
+  ],
+  "three_way_mirrors": {
+    "init-kstudio.py": true,
+    "verify-ai-eng.py": true
+  },
+  "source_sha256": {
+    "share/kstudio-workflow-tools/init-kstudio.py": "86523badd0d19867e56bb4c62ecce46c69ec1db448c622cc165d184cb07e45de",
+    ".kstudio/workflow/init-kstudio.py": "86523badd0d19867e56bb4c62ecce46c69ec1db448c622cc165d184cb07e45de",
+    "share/kstudio-workflow-tools/verify-ai-eng.py": "cae0680a8a29ca4e6e0bd5ec1a6e269d3cb0cbb3b520faa9dafbdc78e0f926ef",
+    ".kstudio/workflow/verify-ai-eng.py": "cae0680a8a29ca4e6e0bd5ec1a6e269d3cb0cbb3b520faa9dafbdc78e0f926ef",
+    "share/kstudio-workflow-tools/README.md": "a9390e1d58a414167b6f485e3a6c7e7b8ff3cefdb21d6d51b4a697078a8d9f92",
+    "scripts/test_k_init.py": "1bb20c6f6400e5af9fd3743243f533f64a6969dccfab5a48c15accd6004cee59",
+    ".github/workflows/ci.yml": "45760d6bfc09ac1eab6bc77bd9be9d28142d3cb53b04ac7ed412ad872600c5a2",
+    ".kstudio/workflow/review-checks.json": "0d7975aacbd3ae5a8106f53d2c80c3e41318dae78cf00780ce80db923434898e",
+    "share/kstudio-project-skeleton/.gitignore": "13a0d9c5322aba9a6acc99ebf6e83f690f3ef871418ed44908f3402b5f16df06",
+    "share/kstudio-project-skeleton/ENGINEERING.md": "53f56f90a1bb307562603639477c75973c9351d00fe83c9ed72301899cad389c",
+    "share/kstudio-project-skeleton/MANIFEST.json": "d74bed1cda3b0db8c935b26cbf5ae4ce880240b4befd92346e6e5652d93b4979",
+    "share/kstudio-project-skeleton/README.md": "cc6b366c70468ae614d2721c926028c20334c08f7678348e898a5f0f13704a8a",
+    "share/kstudio-project-skeleton/config.kcl": "85c89b157d4192c5347a87253846eb1ad33c2dfaf778547997608d8e05e4cdb9",
+    "share/kstudio-project-skeleton/config.kcl.example": "85c89b157d4192c5347a87253846eb1ad33c2dfaf778547997608d8e05e4cdb9",
+    "share/kstudio-project-skeleton/contexts/README.md": "12eb62107197f48bffc611f9b55e3e0a24fa787bd8e3a757984e04bbdef0f0de",
+    "share/kstudio-project-skeleton/evidence/README.md": "7982662b92fdc1abf35c3c1c7741f9db3377d683259ccbb85b14acdddc69e4a4",
+    "share/kstudio-project-skeleton/evidence/index.json": "e7e8682ab1c1b73becc3385b6bc6bfdfe8300d4b9f1a938e2a1d12575c1357be",
+    "share/kstudio-project-skeleton/extensions/README.md": "9b77b3d0d566b071acb7ed66446a00fc8f53b1b35fc157c7e0741eb8250a54ef",
+    "share/kstudio-project-skeleton/lanes/README.md": "1b6ed5bfc627ae611dcedb7ea113301bfcbb8dad2425b04b51c83a1ea7ec6d1e",
+    "share/kstudio-project-skeleton/migration/README.md": "4a56786a4bda69389e3d61abdfb0459e5edac8dd26c2557129e0382a334a65f3",
+    "share/kstudio-project-skeleton/wiki/Chronicle.md": "c03628e6d28e87a06ee85444048ae487995fd369cf0c2b00a8a1aa4e4e71188f",
+    "share/kstudio-project-skeleton/wiki/Decisions.md": "ce060f87b4727ea7a28fd1f8e279388bf7a7cebb6ce549954d0dacf28a615954",
+    "share/kstudio-project-skeleton/wiki/Home.md": "bdd78b64d59faf558c84db1b814a2d90f4f737d72b287a3e28532504dbce52da",
+    "share/kstudio-project-skeleton/wiki/Tasks.md": "d29156a018505333d43785b09358d4384dd144f3aa655332540b9a6fe8871110",
+    "share/kstudio-project-skeleton/workflow/GOALS.md": "62d099422dae1ad71e4a9253ee5715b0a060b97fc46e0d01e28c9a286fba84ea",
+    "share/kstudio-project-skeleton/workflow/HEAD": "b64903118ddf9b77d831cb62cbd0a1f71267ceaa32b8ac94cb2bdeaa56526358",
+    "share/kstudio-project-skeleton/workflow/billets.json": "5f5ac7a47b944e9ade14ee9bcd76b6c8e0a6528a603522f5533245cc968c60c9",
+    "share/kstudio-project-skeleton/workflow/review-checks.json": "6bd1b832be055886c129d5dc925daceb51c14637d3853ae44b82ef12598ee14d",
+    "share/kstudio-project-skeleton/workflow/waves/bootstrap/STATUS.md": "5b74f1a553ce11c23a1b98fd4e2dc2d8069767669f6af9b57bfa7c5b563ee886",
+    "share/kstudio-project-skeleton/workflow/waves/bootstrap/lineage.json": "a4711aad927f90d9e4a72c9da9ddf46b9284008694780a7ec3641fbae0d44db7",
+    "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/B.md": "7467f14b2cacfe2a1711593e1401743227ebb74aaddd92de3970a65f59b33913",
+    "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/D.md": "bc458e8b8019ce903f479eec7e1737e4174045b076fea97499f6691ba48b06a3",
+    "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/I.md": "0292be02735c319a7d70f36917335647d4e7392f46fae774998651dc506ddbf2",
+    "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/M.md": "70520fd04027a0dbdf11608e88691afa336d7dab745089ef328af7c67fa9dacb",
+    "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/O.md": "93357388fdf45f33f3d12336464576642db4444394a6a2867e42f543cf1131bd",
+    "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/R.md": "724b47c4bfe45e3a10a5c54222e6107a7be614baea58b85fb98b7cc1a96e0927",
+    "share/kstudio-project-skeleton/workflow/waves/bootstrap/roles/S.md": "5cab5eb7e385a16bea896a585eed7727d774325b205c664f4f2f3cf172028a75",
+    "share/kstudio-project-skeleton/workflow/waves/bootstrap/timeline.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "share/kstudio-project-skeleton/workflow/waves/bootstrap/work-plan.md": "42a033ef3ad1e63d7abdb24f630980d0856b54338c349755520af50d8192bdca",
+    "share/kstudio-project-skeleton/workflows/prefs.toml": "dfa3066e748969e1229ce90c5a348d187f646e967db74864db88a34e6e45df86"
+  },
+  "independent_findings_addressed": [
+    "M: additional existing project skill/resources get missing native skill and command",
+    "M: malformed factory lineage returns blocked JSON without target writes"
+  ],
+  "scope": [
+    "Factory source is curated share/kstudio-project-skeleton + skills/tools/rules/template; never live project .kstudio",
+    "preview zero writes; apply only missing files; no force",
+    "Existing active wave, goals, evidence, AGENTS, project source and native customizations retained",
+    "Fresh non-Git project really passes sync --check and L3; review cannot fake a versioned receipt without Git HEAD",
+    "Partial missing files repair, symlink escape, incomplete factory, private preselected fleet/history and atomic no-overwrite cases exercised"
+  ],
+  "limits": [
+    "No initialization apply on either real repository",
+    "R owns final project/global synchronization and native installation",
+    "No full app or Windows runtime/filesystem test",
+    "Installed downstream tool needs explicit portable --factory when no adjacent share exists",
+    "Atomic publication requires filesystem hard-link support; a failure returns partial/blocked without overwriting existing files",
+    "USD token cost unavailable: no session usage or configured unit price"
+  ]
+}

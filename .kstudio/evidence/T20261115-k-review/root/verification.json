@@ -1,0 +1,153 @@
+{
+  "task_id": "T20261115-k-review",
+  "recorded_at": "2026-11-15T15:17:57.339952+00:00",
+  "delivery_result": "accepted for requested design/skill/tooling scope by independent M",
+  "semantic_acceptance": ".kstudio/evidence/T20261115-k-review/m/acceptance.json",
+  "regression_tests": {
+    "passed": 29,
+    "log": ".kstudio/evidence/T20261115-k-review/b/final-bea7ff94/regressions.log"
+  },
+  "repositories": {
+    "kstudio": {
+      "repository": "/Users/roylin/code/kense/kstudio",
+      "commands": [
+        {
+          "argv": [
+            "python3",
+            ".kstudio/workflow/review.py",
+            "--run",
+            "--out",
+            "/Users/roylin/code/kense/kstudio/.kstudio/evidence/T20261115-k-review/final-review"
+          ],
+          "exit_code": 0,
+          "stdout": "checks_passed: /Users/roylin/code/kense/kstudio/.kstudio/evidence/T20261115-k-review/final-review/receipt.json\nreview pending; not product Pass\n",
+          "stderr": "",
+          "recorded_at": "2026-11-15T15:14:07.472846+00:00"
+        },
+        {
+          "argv": [
+            "python3",
+            ".kstudio/workflow/review.py",
+            "--verify",
+            "/Users/roylin/code/kense/kstudio/.kstudio/evidence/T20261115-k-review/final-review/receipt.json"
+          ],
+          "exit_code": 0,
+          "stdout": "integrity_verified: checks_passed; review pending; not product Pass\n",
+          "stderr": "",
+          "recorded_at": "2026-11-15T15:14:07.598650+00:00"
+        }
+      ],
+      "status": "checks_passed",
+      "checks": [
+        {
+          "id": "skill-sync",
+          "status": "passed",
+          "exit_code": 0
+        },
+        {
+          "id": "ai-engineering",
+          "status": "passed",
+          "exit_code": 0
+        },
+        {
+          "id": "review-invariants",
+          "status": "passed",
+          "exit_code": 0
+        },
+        {
+          "id": "action-contracts",
+          "status": "passed",
+          "exit_code": 0
+        },
+        {
+          "id": "runtime-manifest",
+          "status": "passed",
+          "exit_code": 0
+        },
+        {
+          "id": "wiki-regression",
+          "status": "passed",
+          "exit_code": 0
+        }
+      ],
+      "receipt": "/Users/roylin/code/kense/kstudio/.kstudio/evidence/T20261115-k-review/final-review/receipt.json",
+      "task_ledger_entry_present": true
+    },
+    "inkstone": {
+      "repository": "/Users/roylin/code/inkstone",
+      "commands": [
+        {
+          "argv": [
+            "python3",
+            ".kstudio/workflow/review.py",
+            "--run",
+            "--out",
+            "/Users/roylin/code/inkstone/.kstudio/evidence/T20261115-k-review/final-review"
+          ],
+          "exit_code": 1,
+          "stdout": "failed: /Users/roylin/code/inkstone/.kstudio/evidence/T20261115-k-review/final-review/receipt.json\nreview pending; not product Pass\n",
+          "stderr": "",
+          "recorded_at": "2026-11-15T15:14:01.592590+00:00"
+        },
+        {
+          "argv": [
+            "python3",
+            ".kstudio/workflow/review.py",
+            "--verify",
+            "/Users/roylin/code/inkstone/.kstudio/evidence/T20261115-k-review/final-review/receipt.json"
+          ],
+          "exit_code": 1,
+          "stdout": "integrity_verified: failed; review pending; not product Pass\n",
+          "stderr": "",
+          "recorded_at": "2026-11-15T15:14:01.848151+00:00"
+        }
+      ],
+      "status": "failed",
+      "checks": [
+        {
+          "id": "skill-sync",
+          "status": "passed",
+          "exit_code": 0
+        },
+        {
+          "id": "ai-eng-structure",
+          "status": "passed",
+          "exit_code": 0
+        },
+        {
+          "id": "boundary-narrow-dock",
+          "status": "passed",
+          "exit_code": 0
+        },
+        {
+          "id": "runtime-contract-mirror",
+          "status": "passed",
+          "exit_code": 0
+        },
+        {
+          "id": "regression-peer-identity",
+          "status": "failed",
+          "exit_code": 1
+        },
+        {
+          "id": "regression-dev-launcher",
+          "status": "passed",
+          "exit_code": 0
+        }
+      ],
+      "receipt": "/Users/roylin/code/inkstone/.kstudio/evidence/T20261115-k-review/final-review/receipt.json",
+      "task_ledger_entry_present": true
+    }
+  },
+  "scope_notes": [
+    "These receipts were captured after both original task ledgers and metadata were frozen.",
+    "Subsequent user-requested k-task scoped-dispatch changes have their own task and fresh receipts; do not treat original snapshots as current after later changes.",
+    "Final original-task captures: both L3 checks passed; Inkstone only test-probe identity regression remained failed. Earlier role-file L3 failures are retained with their original timestamps.",
+    "No real cleanup apply, application build, Windows/Linux runtime, VM or installed-app acceptance.",
+    "Only the live cargo branch was fixed; legacy cached --skip-tests remains outside the trusted evidence boundary."
+  ],
+  "cost": {
+    "usd_tokens": null,
+    "reason": "session usage and verified model prices unavailable"
+  }
+}

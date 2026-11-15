@@ -743,6 +743,10 @@ cargo run -- --demo        # the window, simulated machines
 cargo run -- status --demo --json
 ```
 
+**Product design + AI eng:** [docs/product-design-plan.md](docs/product-design-plan.md) · [`.kstudio/`](.kstudio/README.md) (`print-paste.sh`; Conductor role **O** never writes code).
+
+Use `/k-init` to [initialize project AI engineering](docs/project-initialization.md), `/k-loop` for [bounded task execution](docs/task-engineering-loop.md), `/k-review` for source review and version-bound check evidence, and `/k-clean` for evidence-based code and junk cleanup. See [verification-first engineering](docs/ai-engineering-review.md).
+
 Source layout:
 
 - `agent/`: the agent that runs on each machine (sessions, the live link, direct connections, desktops, files, clipboard).

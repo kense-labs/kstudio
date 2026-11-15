@@ -10,6 +10,8 @@ description: >-
 
 # k-goal
 
+Project entry: when loaded from a global/factory location, read `<repo>/.kstudio/skills/k-goal/SKILL.md` once if present; when already reading project authority, continue below. If absent, report missing engineering tools/evidence and point to `/k-init`; continue authorized read-only analysis where possible without silently initializing the project.
+
 Slash: **`/k-goal`**  
 Norm: `docs/conductor-skills.md` (P15) · seat **S**（参谋长：目标/复盘）· P14.  
 Method: **海龟汤（Turtle Soup）** yes/no probing · **一题一原生表单**.

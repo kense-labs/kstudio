@@ -1,0 +1,478 @@
+--- baseline/kstudio/share/kstudio-skills/k-task/SKILL.md
++++ task/kstudio/share/kstudio-skills/k-task/SKILL.md
+@@ -1,9 +1,10 @@
+ ---
+ name: k-task
+ description: >-
+-  Prints and pastes conductor 发给 X task/dispatch blocks with machine lines and
+-  conflict check. Use when the user runs /k-task, or asks to dispatch, paste 发给,
+-  open executor seats, or assign tasks. Does not write business source; never 发给 O.
++  Plan and dispatch the current task only to its relevant executor roles, with
++  machine lines and conflict checks. Use for /k-task, a scoped task assignment,
++  or dispatch to specified roles. Whole-project or next-wave role planning is
++  /k-plan. Does not write business source; never 发给 O.
+ ---
+ 
+ # k-task
+@@ -17,12 +18,25 @@
+ 
+ 1. If context is cold: `python3 .kstudio/workflow/sitrep.py`  
+ 2. If planning-adjacent（用户要新任务而非只重打某席）：先扫近期短报写一句 **教训**（P19），再派。  
+-3. Run:
++3. Select only the roles needed for the current task or named by the user. A single-role
++   request gets only that role. Without named roles, choose from the task's actual work;
++   add a direct collaborator or verifier only when it has concrete work in this task.
++   Do not enumerate all roles, invent unrelated work, or write hold reasons for unrelated
++   roles. Whole-project/next-wave role evaluation and P18 belong to `/k-plan`; do not
++   silently expand a local task into global planning. If broader planning is needed,
++   explain the dependency instead of expanding this task's scope.
++4. Pass the selected roles explicitly to the helper, then inspect its output. For example:
+ 
+ ```bash
+-.kstudio/workflow/print-paste.sh
++.kstudio/workflow/print-paste.sh B
++# Only when this task needs both roles:
++.kstudio/workflow/print-paste.sh B R
+ ```
+ 
+-4. Paste short plain `### 发给 X`（机器 / 做 / 不要）。可用 `tty-fmt.py task`。提醒收工短报首行：`**席位** · 机器 · **结果** · 约 $… USD tokens`（无值省略；`tty-fmt.py report`）。  
+-5. Conflict check. No 发给 O. No business source.  
+-6. No private git branch/worktree (P17).
++   Never call `print-paste.sh` without role arguments in `/k-task`; its full-role default
++   is not task selection. These examples are alternatives, not roles to always assign.
++5. Paste only selected short plain `### 发给 X` blocks（机器 / 做 / 不要）, with the
++   task's evidence/acceptance requirement. 可用 `tty-fmt.py task`。提醒收工短报首行：
++   `**席位** · 机器 · **结果** · 约 $… USD tokens`（无值省略；`tty-fmt.py report`）。  
++6. Check conflicts for these assignments. No 发给 O. No business source.  
++7. No private git branch/worktree (P17).
+--- baseline/kstudio/share/kstudio-skills/k-plan/SKILL.md
++++ task/kstudio/share/kstudio-skills/k-plan/SKILL.md
+@@ -14,6 +14,10 @@
+ Norm: `docs/conductor-skills.md` (P15) · P10e/P10f · P11 · P12 · P13 · P14 · **P18** · **P19** · P17.
+ 
+ 军事口吻：简洁、明了、突出重点。不要线框、不要抽象。
++
++Scope: whole-project or next-wave planning, including the P18 evaluation of all roles.
++For one current task or specified roles, use `/k-task` and assign only relevant roles;
++do not route a local task into this full-role workflow by default.
+ 
+ ## Steps (MUST)
+ 
+--- baseline/kstudio/.kstudio/skills/k-task/SKILL.md
++++ task/kstudio/.kstudio/skills/k-task/SKILL.md
+@@ -1,9 +1,10 @@
+ ---
+ name: k-task
+ description: >-
+-  Prints and pastes conductor 发给 X task/dispatch blocks with machine lines and
+-  conflict check. Use when the user runs /k-task, or asks to dispatch, paste 发给,
+-  open executor seats, or assign tasks. Does not write business source; never 发给 O.
++  Plan and dispatch the current task only to its relevant executor roles, with
++  machine lines and conflict checks. Use for /k-task, a scoped task assignment,
++  or dispatch to specified roles. Whole-project or next-wave role planning is
++  /k-plan. Does not write business source; never 发给 O.
+ ---
+ 
+ # k-task
+@@ -17,12 +18,25 @@
+ 
+ 1. If context is cold: `python3 .kstudio/workflow/sitrep.py`  
+ 2. If planning-adjacent（用户要新任务而非只重打某席）：先扫近期短报写一句 **教训**（P19），再派。  
+-3. Run:
++3. Select only the roles needed for the current task or named by the user. A single-role
++   request gets only that role. Without named roles, choose from the task's actual work;
++   add a direct collaborator or verifier only when it has concrete work in this task.
++   Do not enumerate all roles, invent unrelated work, or write hold reasons for unrelated
++   roles. Whole-project/next-wave role evaluation and P18 belong to `/k-plan`; do not
++   silently expand a local task into global planning. If broader planning is needed,
++   explain the dependency instead of expanding this task's scope.
++4. Pass the selected roles explicitly to the helper, then inspect its output. For example:
+ 
+ ```bash
+-.kstudio/workflow/print-paste.sh
++.kstudio/workflow/print-paste.sh B
++# Only when this task needs both roles:
++.kstudio/workflow/print-paste.sh B R
+ ```
+ 
+-4. Paste short plain `### 发给 X`（机器 / 做 / 不要）。可用 `tty-fmt.py task`。提醒收工短报首行：`**席位** · 机器 · **结果** · 约 $… USD tokens`（无值省略；`tty-fmt.py report`）。  
+-5. Conflict check. No 发给 O. No business source.  
+-6. No private git branch/worktree (P17).
++   Never call `print-paste.sh` without role arguments in `/k-task`; its full-role default
++   is not task selection. These examples are alternatives, not roles to always assign.
++5. Paste only selected short plain `### 发给 X` blocks（机器 / 做 / 不要）, with the
++   task's evidence/acceptance requirement. 可用 `tty-fmt.py task`。提醒收工短报首行：
++   `**席位** · 机器 · **结果** · 约 $… USD tokens`（无值省略；`tty-fmt.py report`）。  
++6. Check conflicts for these assignments. No 发给 O. No business source.  
++7. No private git branch/worktree (P17).
+--- baseline/kstudio/.kstudio/skills/k-plan/SKILL.md
++++ task/kstudio/.kstudio/skills/k-plan/SKILL.md
+@@ -14,6 +14,10 @@
+ Norm: `docs/conductor-skills.md` (P15) · P10e/P10f · P11 · P12 · P13 · P14 · **P18** · **P19** · P17.
+ 
+ 军事口吻：简洁、明了、突出重点。不要线框、不要抽象。
++
++Scope: whole-project or next-wave planning, including the P18 evaluation of all roles.
++For one current task or specified roles, use `/k-task` and assign only relevant roles;
++do not route a local task into this full-role workflow by default.
+ 
+ ## Steps (MUST)
+ 
+--- baseline/kstudio/share/kstudio-agent-rules/k-skills.mdc
++++ task/kstudio/share/kstudio-agent-rules/k-skills.mdc
+@@ -26,9 +26,11 @@
+    - 完成度 / 百分比进度 / 整体进度 / 还差多少 → **k-progress**
+    - 波次态势 / sitrep / 席位 / dispatch·hold → **k-status**
+    - DeepWiki / 文档站 / 整理 wiki / 可打开 HTML → **k-wiki**
+-   - 规划 → k-plan；目标/愿景 → k-goal；清理错误代码/垃圾 → k-clean；派工 / 发给 / 开执行席 → **k-task**
++   - 全项目 / 下一轮 / 全角色规划 → **k-plan**；当前任务 / 指定角色派工 / 发给 / 开执行席 → **k-task**
++   - 目标/愿景 → k-goal；清理错误代码/垃圾 → k-clean
+    - 代码评审 / 审查改动 / AI 工程可信性审查 → **k-review**
+ 4. `/k-plan` MUST apply **P18**（全席真活或持守）+ **P19**（先读短报写「教训」）+ **P11**（代价约 `$… USD tokens`）。军事简报：短、实、突出重点；不要线框、不要抽象。
++   `/k-task` only selects relevant roles for the current task; no unrelated assignments or hold list. Pass selected roles explicitly to `print-paste.sh`; never invoke its full-role default for a local task.
+ 5. P17: never privately create git branches/worktrees.
+ 6. **总体%≠Pass**（k-progress）；**波次%≠Pass**（k-status）；**wiki≠Pass**（k-wiki）。Orchestration-only `.kstudio` edits when the skill allows.
+ 7. `/k-review` separates checks_passed, source review and product acceptance. `/k-clean` uses reviewed evidence, defaults to dry-run, and consumes an exact plan for authorized deletions. Existing execution authorization persists; O still delegates product-source changes.
+--- baseline/kstudio/.kstudio/agent-rules/k-skills.mdc
++++ task/kstudio/.kstudio/agent-rules/k-skills.mdc
+@@ -26,9 +26,11 @@
+    - 完成度 / 百分比进度 / 整体进度 / 还差多少 → **k-progress**
+    - 波次态势 / sitrep / 席位 / dispatch·hold → **k-status**
+    - DeepWiki / 文档站 / 整理 wiki / 可打开 HTML → **k-wiki**
+-   - 规划 → k-plan；目标/愿景 → k-goal；清理错误代码/垃圾 → k-clean；派工 / 发给 / 开执行席 → **k-task**
++   - 全项目 / 下一轮 / 全角色规划 → **k-plan**；当前任务 / 指定角色派工 / 发给 / 开执行席 → **k-task**
++   - 目标/愿景 → k-goal；清理错误代码/垃圾 → k-clean
+    - 代码评审 / 审查改动 / AI 工程可信性审查 → **k-review**
+ 4. `/k-plan` MUST apply **P18**（全席真活或持守）+ **P19**（先读短报写「教训」）+ **P11**（代价约 `$… USD tokens`）。军事简报：短、实、突出重点；不要线框、不要抽象。
++   `/k-task` only selects relevant roles for the current task; no unrelated assignments or hold list. Pass selected roles explicitly to `print-paste.sh`; never invoke its full-role default for a local task.
+ 5. P17: never privately create git branches/worktrees.
+ 6. **总体%≠Pass**（k-progress）；**波次%≠Pass**（k-status）；**wiki≠Pass**（k-wiki）。Orchestration-only `.kstudio` edits when the skill allows.
+ 7. `/k-review` separates checks_passed, source review and product acceptance. `/k-clean` uses reviewed evidence, defaults to dry-run, and consumes an exact plan for authorized deletions. Existing execution authorization persists; O still delegates product-source changes.
+--- baseline/kstudio/docs/conductor-skills.md
++++ task/kstudio/docs/conductor-skills.md
+@@ -60,12 +60,17 @@
+ | --- | --- | --- |
+ | **k-status** `/k-status` | 波次态势、sitrep、席位、dispatch/hold | 跑 `sitrep.py`；波次%≠Pass |
+ | **k-progress** `/k-progress` | 完成度、百分比进度、整体进度、还差多少 | 对照 `GOALS.md` + **真实源码/测试** 估总体%与分项；总体%≠Pass；≠ sitrep |
+-| **k-plan** `/k-plan` | 下一步、规划 | P14 → sitrep → **P19 读短报写教训** → P18 → 冲突检查 → 贴发给 X（军事简报） |
+-| **k-task** `/k-task` | 派工、发给谁 | 普通人话工单；当面贴块；短 `机器` id；代价提醒 `$` |
++| **k-plan** `/k-plan` | 全项目、下一轮、全角色规划 | P14 → sitrep → **P19 读短报写教训** → P18 全席评估 → 冲突检查 → 贴发给 X（军事简报） |
++| **k-task** `/k-task` | 当前任务、指定角色、局部派工 | 只选任务相关执行席并贴工单；机器、证据、冲突、代价齐全；不列无关席或其持守 |
+ | **k-goal** `/k-goal` | 总体目标、愿景、硬目标、定目标 | **S** 立场；海龟汤 yes/no · **一题一原生表单**；更新 `workflow/GOALS.md`；不扩产品边界 |
+ | **k-wiki** `/k-wiki` | DeepWiki、文档站、整理 wiki、可打开 HTML | 刷新 `.kstudio/wiki` → `wiki-site.py` → 给出 `file://…/site/index.html`；wiki≠Pass |
+ | **k-clean** `/k-clean` | 清理错误代码、重复实现、死代码、临时补丁、垃圾文件 | **M** 组织 `/k-review` 取证；默认 dry-run；执行席按已审范围修根因；安全垃圾按精确清单删除；重验 |
+ | **k-review** `/k-review` | 审查改动、代码评审、AI 工程可信性审查 | 检查实际调用链与版本绑定证据；问题按影响排序；纠错优先沉淀为类型/API/检查/测试；不自动修复 |
++
++`/k-task` 未指定角色时按当前任务自主选席；单席请求只输出该席。
++仅有当前具体工作时才加直接协作者或验收席，不扩大为 P18 全局规划。
++调用 helper 必须显式传所选席，如 `print-paste.sh B` 或 `print-paste.sh B R`；不得裸调用。
++helper 的全量默认保留给全局工作流，不承担局部任务选席。
+ 
+ ### 4.3 `/k-wiki` 硬规矩（摘要）
+ 
+@@ -120,7 +125,7 @@
+    - 写 `.kstudio/workflow/SYNC-SKILLS.stamp`  
+ 2. **AGENTS.md / 项目 always-apply 规则** MUST 写明：  
+    - 用户输入 `/k-status`|`/k-progress`|`/k-plan`|`/k-task`|`/k-goal`|`/k-wiki`|`/k-clean`|`/k-review` → 立即 Read 并执行对应 `.kstudio/skills/.../SKILL.md`  
+-   - 自然语言：完成度·百分比 → `k-progress`；波次态势·sitrep → `k-status`；DeepWiki·文档站·整理 wiki → `k-wiki`；规划 → `k-plan`；愿景 → `k-goal`；清理错误代码/垃圾 → `k-clean`；代码评审/验证可信性 → `k-review`  
++   - 自然语言：完成度·百分比 → `k-progress`；波次态势·sitrep → `k-status`；DeepWiki·文档站·整理 wiki → `k-wiki`；全项目/下一轮规划 → `k-plan`；当前任务/指定角色派工 → `k-task`；愿景 → `k-goal`；清理错误代码/垃圾 → `k-clean`；代码评审/验证可信性 → `k-review`  
+    - 会话开始 SHOULD 跑一次 sync（或 verify 已证明同步）  
+ 3. **L3 verify** MUST 检查：`k-status`、`k-progress`、`k-plan`、`k-goal`、`k-wiki`、`k-clean`、`k-review` 存在；sync 后 `.cursor/skills` 与权威一致（或命令可生成）。  
+ 4. Skill frontmatter：**不要**设 `disable-model-invocation: true`（以便描述触发自动选用）；斜杠仍可用 `/k-status` / `/k-progress` / `/k-wiki` 显式调用。
+--- baseline/kstudio/docs/full-seat-utilization.md
++++ task/kstudio/docs/full-seat-utilization.md
+@@ -8,16 +8,19 @@
+ 
+ ## 1. 问题
+ 
+-指挥规划若只喂一两席、其余长期空闲，会浪费编制、拖长墙钟时间，并让侧翼/史政/参谋失去上下文。  
++全项目/下一轮规划若只喂一两席、其余长期空闲，会浪费编制、拖长墙钟时间，并让侧翼/史政/参谋失去上下文。  
+ 「最小因果链」仍成立，但不等于「只许一席干活」。
+ 
+ ## 2. 原则 P18
+ 
+-**指挥官在规划任务时，SHOULD 尽量让现行编制内每个角色都有推进总体目标/硬目标的活干，避免无必要空闲；MUST NOT 为填席而造假活或制造 P13 冲突。**
++**指挥官在 `/k-plan` 全项目/下一轮规划时，SHOULD 尽量让现行编制内每个角色都有推进总体目标/硬目标的活干，避免无必要空闲；MUST NOT 为填席而造假活或制造 P13 冲突。**
++
++`/k-task` 只规划当前任务及相关角色；不遍历全席，也不为无关席写持守原因。
++用户指定单席时只输出该席；未指定时按任务选择必要执行席。
+ 
+ | MUST / SHOULD | MUST NOT |
+ | --- | --- |
+-| 规划结论含 **席位利用率**：谁开工 / 谁持守及原因 | 无理由让 B/R/I/S/D 整轮空转 |
++| 全局规划结论含 **席位利用率**：谁开工 / 谁持守及原因 | 无理由让 B/R/I/S/D 整轮空转 |
+ | 主链席（常 B∥R→M）有刀的同时，为可并行席找 **真贡献** | 给空闲席派与硬目标无关的刷绿/% 涂色 |
+ | 冲突则 **串行或换写域**，而不是直接闲置整席 | 违反 P13 硬并行抢同一写域/分支/机器 |
+ | 持守须写清门禁（例：等 D5 证据、等用户口令） | 用「先放着」掩盖未规划 |
+@@ -39,7 +42,7 @@
+ ## 4. 与 P14
+ 
+ P14：先钉硬目标与最小因果链。  
+-P18：在因果链与 P13 允许的前提下，**把可并行的真工作铺满编制**。  
++P18：全局规划在因果链与 P13 允许的前提下，**把可并行的真工作铺满编制**。  
+ 主链缺口仍优先；填席不得稀释硬目标。
+ 
+ ## 5. `/k-plan` 输出（SHOULD）
+--- baseline/kstudio/docs/conductor-first-principles.md
++++ task/kstudio/docs/conductor-first-principles.md
+@@ -22,7 +22,7 @@
+ 
+ - 从产品北极星与本波硬目标反推因果链  
+ - 以 `.kstudio` lineage + 证据目录为真相源  
+-- 主链只派能推进硬目标的任务；同时按 **P18** 尽量给其余席安排真贡献（或写明持守原因），禁止无必要空闲与假活  
++- 主链只派能推进硬目标的任务；`/k-plan` 全局规划按 **P18** 评估其余席的真贡献或持守；`/k-task` 仅选择当前任务相关席，不评估无关席  
+ - 短报里的浪费/省法/限制进下一令的「教训」句（P19）  
+ 
+ ## 分析顺序（MUST）
+@@ -33,8 +33,8 @@
+ 4. **上一批短报教了什么？**（P19：读近期短报/代价/浪费/省法/限制；写一句「教训：…」）  
+ 5. **谁在哪类机器上能推进该环？**（P12）  
+ 6. **并行是否冲突？**（P13）  
+-7. **编制是否吃满？**（P18：B/R/M/I/S/D 尽量都有真活或持守原因）  
+-8. **当面贴「发给 X」**（P10c）；无活席只写持守，不贴假派工  
++7. **全局编制是否有真贡献？**（仅 `/k-plan` 按 P18 评估全席；`/k-task` 按任务选必要席）  
++8. **当面贴「发给 X」**（P10c）；只贴所选执行席。全局规划的无活席写持守；局部任务不列无关席  
+ 
+ ```text
+ 产品北极星
+--- baseline/kstudio/docs/product-design-plan.md
++++ task/kstudio/docs/product-design-plan.md
+@@ -139,7 +139,7 @@
+ **P15：** `.kstudio/skills/k-*`；斜杠 `/k-status` `/k-plan`；任意智能体自动同步加载。细则见 [conductor-skills.md](conductor-skills.md)。  
+ **P16：** 用户用 `config.kcl` 声明机队与模型偏好；细则见 [project-config-kcl.md](project-config-kcl.md)。  
+ **P17：** 全体席位禁止私自开 git 分支 / worktree；细则见 [git-branch-discipline.md](git-branch-discipline.md)。  
+-**P18：** 规划时尽量全席有活；细则见 [full-seat-utilization.md](full-seat-utilization.md)。
++**P18：** `/k-plan` 全项目/下一轮规划评估全席；`/k-task` 只规划当前任务相关席，不为无关席派工或写持守。细则见 [full-seat-utilization.md](full-seat-utilization.md)。
+ 
+ | 可以 | 禁止 |
+ | --- | --- |
+@@ -159,7 +159,7 @@
+ | 先钉硬目标与因果链缺口再派工 | 按过期 STATUS/% 涂绿或空转全席（P14） |
+ | 疑难升级给 **I**；收口复盘给 **S** | 把 I/S 职责塞回 B 或让 O 自己写复盘长文 |
+ | 只在指定/已绑分支上干活；要新支先问用户 | 私自 `switch -c` / `worktree add` 导致合流回退（P17） |
+-| 规划铺满可并行真活；持守写原因 | 无必要空闲整席，或为填席造假活（P18） |
++| `/k-plan` 全局评估真活或持守；`/k-task` 仅选任务相关席 | 局部任务扩成全角色规划，或为填席造假活（P18） |
+ 
+ 产品实现：Conductor 默认 `write_policy=orchestrate_only`；工具面写前硬拒（可测，待落地）。用户不能关掉本约束（可另开执行席）。规划意图检测后会话徽章升为「指挥」。派工 UI 在复制前若缺环境，弹提示选机（阶段 B）。派工前跑写域冲突提示（阶段 B）。
+ 
+@@ -358,7 +358,7 @@
+ - 不分析硬目标/因果链就空转全席或按过期便签涂绿（P14）  
+ - 用 H 当现行疑难主码而不写 I 别名（编制漂移）  
+ - 指挥或执行席私自新建 git 分支 / worktree（P17）  
+-- 规划无必要空闲多席，或为填席制造冲突/假活（P18）
++- `/k-plan` 全局规划无必要空闲多席，或为填席制造冲突/假活（P18）
+ 
+ ---
+ 
+--- baseline/kstudio/docs/ddd-product-design.md
++++ task/kstudio/docs/ddd-product-design.md
+@@ -127,6 +127,9 @@
+ - `StartConfiguredRoles`（跳过未绑定，列出缺失）  
+ - `RefreshEvidenceGates`
+ 
++任务派工（`/k-task`）只投影当前任务选中的 RoleSlot，不遍历全编制。
++全项目/下一轮的角色评估由 `/k-plan` 完成；此边界不增加模板或角色字段。
++
+ ---
+ 
+ ## 3. 与现有 KStudio 能力的对齐
+--- baseline/kstudio/docs/ai-engineering-conformance.md
++++ task/kstudio/docs/ai-engineering-conformance.md
+@@ -81,7 +81,7 @@
+ 6. `escalates_to` 指向疑难席时 MUST 为现行 **I**（研究员；战史 MAY 写 H 作 alias）；MUST NOT 指向 Docs 席 **D** 或参谋席 **S**。  
+ 7. Merge 席 **M** 的 `depends_on` SHOULD 为实现对（通常 B、R）。  
+ 8. **P17：** 任一席位（含 O）MUST NOT 私自新建 git 分支或 worktree；MUST 只用用户/指挥指定或 lineage 已绑定的分支。见 [git-branch-discipline.md](git-branch-discipline.md)。  
+-9. **P18：** 指挥规划 SHOULD 尽量让 B/R/M/I/S/D 都有真贡献或写明持守；MUST NOT 假活填席或制造 P13 冲突。见 [full-seat-utilization.md](full-seat-utilization.md)。
++9. **P18：** `/k-plan` 全局规划 SHOULD 尽量让 B/R/M/I/S/D 都有真贡献或写明持守；局部 `/k-task` 只选择当前任务相关席。MUST NOT 假活填席或制造 P13 冲突。见 [full-seat-utilization.md](full-seat-utilization.md)。
+ 
+ ---
+ 
+@@ -97,7 +97,7 @@
+ - 用户向某会话请求任务规划时，该会话 MUST 升为指挥并按本条规矩派工；MUST NOT 再让用户复制「发给 O」（P10e · [conductor-elevation.md](conductor-elevation.md)）。  
+ - 指挥会话崩溃或换会话后，接替会话 MUST 升席、重读 lineage/证据并续派；MUST NOT 因丢聊天而重开已完成切片（P10f）。  
+ - 规划 MUST 先钉硬目标与最小因果链；真相优先级 MUST 为 lineage+证据 > STATUS > 聊天（P14 · [conductor-first-principles.md](conductor-first-principles.md)）。  
+-- 规划 SHOULD 尽量让现行编制全席有真活或写明持守原因；MUST NOT 无必要空闲或多席假活（P18 · [full-seat-utilization.md](full-seat-utilization.md)）。  
++- `/k-plan` 全局规划 SHOULD 评估现行编制全席的真活或持守；`/k-task` MUST 仅针对当前任务相关角色，不遍历全席或给无关席写持守。MUST NOT 为填席造假活（P18 · [full-seat-utilization.md](full-seat-utilization.md)）。  
+ - 用户输入 `/k-status`|`/k-progress`|`/k-plan`|`/k-task`|`/k-goal`|`/k-wiki`|`/k-clean`|`/k-review` 或自然语言问完成度·百分比 / 波次态势 / DeepWiki·文档站 / 下一步 / 总体目标 / 清理错误代码或垃圾 / 代码评审时，任意智能体 MUST 执行对应 `.kstudio/skills/k-*/SKILL.md`（P15）。`/k-progress` MUST 按 `GOALS.md` + **真实源码**估总体完成度%；MUST NOT 与 `/k-status` sitrep 混用。`/k-wiki` MUST 整理 `.kstudio/wiki`、生成本地 HTML 站并给出可打开的 `file://` 地址；wiki≠Pass。`/k-goal` MUST 以 **S** 钉**既有产品边界内**总体目标并用海龟汤（一题一原生表单 / 工具调用；禁聊天贴 JSON；禁对用户说「北辰」）；MUST NOT 扩大产品边界。`/k-clean` MUST 由 **M** 组织有证据的清理，默认 dry-run；源码修复交 B/R/I，工具删除消费已审精确计划，已有授权不重复确认；MUST NOT 擅自删证据/lineage/用户工作。`/k-review` MUST 核源码语义及版本绑定证据，不自动修复，检查通过不等于产品验收。下游 MUST 提供 `sync-k-skills.py` 并将 skill 同步到 Agent 可见树。MUST NOT 把进度%写成 Pass。  
+ - 任一席（含 O）MUST NOT 私自新建 git 分支或 worktree；需要新分支 MUST 经用户或指挥当回合指定并写入 lineage（P17 · [git-branch-discipline.md](git-branch-discipline.md)）。  
+ - 任务需机器环境时 MUST 在结论与「发给 X」中提示用户（`机器：` 能力类）；MUST NOT 让用户猜该贴哪台机（P12 · [environment-prompt.md](environment-prompt.md)）。  
+--- baseline/kstudio/.kstudio/ENGINEERING.md
++++ task/kstudio/.kstudio/ENGINEERING.md
+@@ -29,8 +29,8 @@
+ | 产品原则 | `docs/product-design-plan.md` |
+ | `/k-status` 波次态势 | `skills/k-status` · `workflow/sitrep.py` |
+ | `/k-progress` 整仓完成度% | `skills/k-progress` · `workflow/progress-scan.py` |
+-| `/k-plan` 下一步 | `skills/k-plan` |
+-| `/k-task` 派工 | `skills/k-task` · `print-paste.sh` |
++| `/k-plan` 全项目/下一轮角色规划 | `skills/k-plan` · P18 全席评估 |
++| `/k-task` 当前任务定向派工 | `skills/k-task` · `print-paste.sh <所选席>`；不列无关席 |
+ | `/k-wiki` 文档站 | `skills/k-wiki` · `workflow/wiki-site.py` |
+ | `/k-review` 代码与证据审查 | `skills/k-review` · `workflow/review.py` · `workflow/review-checks.json` |
+ | `/k-clean` 清错误代码和垃圾 | `skills/k-clean` · M 组织取证与复验，B/R/I 修源码；默认 dry-run |
+--- baseline/kstudio/.kstudio/README.md
++++ task/kstudio/.kstudio/README.md
+@@ -23,11 +23,12 @@
+ python3 .kstudio/workflow/sync-k-skills.py   # → /k-status /k-progress /k-plan /k-task /k-goal /k-wiki /k-clean /k-review
+ python3 .kstudio/workflow/load-config.py
+ python3 .kstudio/workflow/sitrep.py
+-.kstudio/workflow/print-paste.sh             # 派工/短报模板
++.kstudio/workflow/print-paste.sh B           # 当前任务示例：只打印所选 B 席
+ python3 .kstudio/workflow/verify-ai-eng.py --level L3
+ ```
+ 
+ 产品规划：`docs/product-design-plan.md`  
++派工范围：`/k-task` 只选当前任务相关席；`/k-plan` 评估全项目/下一轮角色。  
+ P15：`docs/conductor-skills.md` · P16：`docs/project-config-kcl.md`  
+ 合规：`docs/ai-engineering-conformance.md`  
+ 评审与清理：`docs/ai-engineering-review.md`（P20）；`review.py --run` 执行项目声明检查，检查通过≠产品验收；`/k-clean` 默认先给已取证清单。  
+--- baseline/kstudio/share/kstudio-skills/README.md
++++ task/kstudio/share/kstudio-skills/README.md
+@@ -11,8 +11,8 @@
+ | --- | --- | --- |
+ | k-status | `/k-status` | 波次/席位态势 |
+ | k-progress | `/k-progress` | 整仓完成度 %（GOALS×源码） |
+-| k-plan | `/k-plan` | 指挥规划 |
+-| k-task | `/k-task` | 派工 |
++| k-plan | `/k-plan` | 全项目/下一轮角色规划 |
++| k-task | `/k-task` | 仅当前任务相关角色的定向派工 |
+ | k-goal | `/k-goal` | **S** 总体目标 / 海龟汤（一题一原生表单 · 不扩产品边界） |
+ | k-wiki | `/k-wiki` | DeepWiki 文档站 + `file://` |
+ | k-clean | `/k-clean` | **M** 组织有证据的代码/垃圾清理；默认 dry-run |
+--- baseline/kstudio/AGENTS.md
++++ task/kstudio/AGENTS.md
+@@ -2,7 +2,7 @@
+ 
+ KStudio is one app for all of the user's machines (reached over `ssh`, or directly for `host = "local"`): agent sessions, desktops, files, GitHub, workspaces, cloud machines, and the self-hosted GitHub Actions runners installed on them.
+ 
+-**Product design (docs live only in this repo):** master plan [docs/product-design-plan.md](docs/product-design-plan.md) · DDD [docs/ddd-product-design.md](docs/ddd-product-design.md) · **RoleID law (ARIL)** [docs/agent-role-id-law.md](docs/agent-role-id-law.md) · **Conductor output** [docs/conductor-output-profile.md](docs/conductor-output-profile.md) (stc-answer × 军事简报) · **Elevation** [docs/conductor-elevation.md](docs/conductor-elevation.md) (**P10e:** whoever the user asks for planning becomes Conductor; **P10f:** succession after crash) · **First principles** [docs/conductor-first-principles.md](docs/conductor-first-principles.md) (**P14+P19:** plan from essence; read prior short reports; truth=lineage+evidence+lessons) · **Full seats** [docs/full-seat-utilization.md](docs/full-seat-utilization.md) (**P18:** keep roles busy with real work when planning) · **Conductor skills** [docs/conductor-skills.md](docs/conductor-skills.md) (**P15:** `/k-status` `/k-progress` `/k-plan` `/k-task` `/k-goal` `/k-wiki` `/k-clean` `/k-review` — run `sync-k-skills.py` to take effect) · **Project config** [docs/project-config-kcl.md](docs/project-config-kcl.md) (**P16:** `.kstudio/config.kcl` + connect/use) · **Git discipline** [docs/git-branch-discipline.md](docs/git-branch-discipline.md) (**P17**) · **Environment tip** [docs/environment-prompt.md](docs/environment-prompt.md) (**P12:** tip machine class before assign) · **Copy notes** [docs/agent-report-copy-format.md](docs/agent-report-copy-format.md) (军事简报；代价约 `$… USD tokens`；P19 规划前读短报；短报禁自拟下一步) · **AI eng conformance** [docs/ai-engineering-conformance.md](docs/ai-engineering-conformance.md) (target **L3**) · Workflow ActivityBar [docs/workflow-activity-bar-work-plan.md](docs/workflow-activity-bar-work-plan.md) · prompts [docs/implementation-prompt-workflow-activity.md](docs/implementation-prompt-workflow-activity.md). **This repo's AI eng root:** [`.kstudio/`](.kstudio/README.md) (`HEAD`→`wave1-workflow-activity`; billets **O/B/R/M/I/S/D**; skills `k-*`; `config.kcl`; gate `python3 .kstudio/workflow/verify-ai-eng.py --level L3`). Factory: [share/kstudio-skills](share/kstudio-skills/) · [share/kstudio-config](share/kstudio-config/) · [share/kstudio-workflow-tools](share/kstudio-workflow-tools/). Contracts: [kstudio-project-layout.v1.json](contracts/kstudio-project-layout.v1.json), [kstudio-extension-pack.v1.json](contracts/kstudio-extension-pack.v1.json). Late binding; seat ≠ callsign ≠ platform; no silent fallback. **P17:** no private `git switch -c` / `worktree add` — only user/conductor-named or lineage-bound branches ([git-branch-discipline.md](docs/git-branch-discipline.md)). **Conductor never writes implementation code** ([P10](docs/product-design-plan.md)); speak military brief ([P10a](docs/conductor-output-profile.md)); hand off with human copy notes 发给/短报/交给 ([P10b](docs/agent-report-copy-format.md)); paste those blocks **in the same reply** ([P10c](docs/agent-report-copy-format.md)); do not self-assign O when already Conductor ([P10d](docs/agent-report-copy-format.md)); planning request auto-elevates session ([P10e](docs/conductor-elevation.md)); succession resumes from lineage not chat ([P10f](docs/conductor-elevation.md)); every task after-action must review token cost ([P11](docs/token-cost-after-action.md)); tip required machine class on assign ([P12](docs/environment-prompt.md)); assign to avoid write/branch/machine conflicts ([P13](docs/assignment-conflict-avoidance.md)); plan from first principles ([P14](docs/conductor-first-principles.md)); any agent must run `/k-status`|`/k-progress`|`/k-plan`|`/k-task`|`/k-goal`|`/k-wiki`|`/k-clean`|`/k-review` from `.kstudio/skills` ([P15](docs/conductor-skills.md)); `/k-progress` = whole-project completion % from GOALS × real source (≠ sitrep; see D0018); `/k-wiki` = DeepWiki-style local HTML site + `file://` URL (see D0019); `/k-goal` = S + turtle-soup (**one native form per question**; no chat JSON; no product-boundary expansion; no user-facing「北辰」) → `workflow/GOALS.md` (see D0017); `/k-review` = source review + version-bound check evidence; `/k-clean` = M evidence-based code/junk cleanup, default dry-run, B/R/I implement source corrections; **P20:** [verification-first engineering](docs/ai-engineering-review.md); fleet/models in `config.kcl` with `env()` secrets ([P16](docs/project-config-kcl.md)); hard cases → **I** (researcher); after-action → **S** (chief of staff).
++**Product design (docs live only in this repo):** master plan [docs/product-design-plan.md](docs/product-design-plan.md) · DDD [docs/ddd-product-design.md](docs/ddd-product-design.md) · **RoleID law (ARIL)** [docs/agent-role-id-law.md](docs/agent-role-id-law.md) · **Conductor output** [docs/conductor-output-profile.md](docs/conductor-output-profile.md) (stc-answer × 军事简报) · **Elevation** [docs/conductor-elevation.md](docs/conductor-elevation.md) (**P10e:** whoever the user asks for planning becomes Conductor; **P10f:** succession after crash) · **First principles** [docs/conductor-first-principles.md](docs/conductor-first-principles.md) (**P14+P19:** plan from essence; read prior short reports; truth=lineage+evidence+lessons) · **Full seats** [docs/full-seat-utilization.md](docs/full-seat-utilization.md) (**P18:** evaluate all roles during `/k-plan` global planning) · **Conductor skills** [docs/conductor-skills.md](docs/conductor-skills.md) (**P15:** `/k-status` `/k-progress` `/k-plan` `/k-task` `/k-goal` `/k-wiki` `/k-clean` `/k-review` — run `sync-k-skills.py` to take effect) · **Project config** [docs/project-config-kcl.md](docs/project-config-kcl.md) (**P16:** `.kstudio/config.kcl` + connect/use) · **Git discipline** [docs/git-branch-discipline.md](docs/git-branch-discipline.md) (**P17**) · **Environment tip** [docs/environment-prompt.md](docs/environment-prompt.md) (**P12:** tip machine class before assign) · **Copy notes** [docs/agent-report-copy-format.md](docs/agent-report-copy-format.md) (军事简报；代价约 `$… USD tokens`；P19 规划前读短报；短报禁自拟下一步) · **AI eng conformance** [docs/ai-engineering-conformance.md](docs/ai-engineering-conformance.md) (target **L3**) · Workflow ActivityBar [docs/workflow-activity-bar-work-plan.md](docs/workflow-activity-bar-work-plan.md) · prompts [docs/implementation-prompt-workflow-activity.md](docs/implementation-prompt-workflow-activity.md). **This repo's AI eng root:** [`.kstudio/`](.kstudio/README.md) (`HEAD`→`wave1-workflow-activity`; billets **O/B/R/M/I/S/D**; skills `k-*`; `config.kcl`; gate `python3 .kstudio/workflow/verify-ai-eng.py --level L3`). Factory: [share/kstudio-skills](share/kstudio-skills/) · [share/kstudio-config](share/kstudio-config/) · [share/kstudio-workflow-tools](share/kstudio-workflow-tools/). Contracts: [kstudio-project-layout.v1.json](contracts/kstudio-project-layout.v1.json), [kstudio-extension-pack.v1.json](contracts/kstudio-extension-pack.v1.json). Late binding; seat ≠ callsign ≠ platform; no silent fallback. **P17:** no private `git switch -c` / `worktree add` — only user/conductor-named or lineage-bound branches ([git-branch-discipline.md](docs/git-branch-discipline.md)). **Conductor never writes implementation code** ([P10](docs/product-design-plan.md)); speak military brief ([P10a](docs/conductor-output-profile.md)); hand off with human copy notes 发给/短报/交给 ([P10b](docs/agent-report-copy-format.md)); paste those blocks **in the same reply** ([P10c](docs/agent-report-copy-format.md)); do not self-assign O when already Conductor ([P10d](docs/agent-report-copy-format.md)); planning request auto-elevates session ([P10e](docs/conductor-elevation.md)); succession resumes from lineage not chat ([P10f](docs/conductor-elevation.md)); every task after-action must review token cost ([P11](docs/token-cost-after-action.md)); tip required machine class on assign ([P12](docs/environment-prompt.md)); assign to avoid write/branch/machine conflicts ([P13](docs/assignment-conflict-avoidance.md)); plan from first principles ([P14](docs/conductor-first-principles.md)); any agent must run `/k-status`|`/k-progress`|`/k-plan`|`/k-task`|`/k-goal`|`/k-wiki`|`/k-clean`|`/k-review` from `.kstudio/skills` ([P15](docs/conductor-skills.md)); `/k-progress` = whole-project completion % from GOALS × real source (≠ sitrep; see D0018); `/k-wiki` = DeepWiki-style local HTML site + `file://` URL (see D0019); `/k-goal` = S + turtle-soup (**one native form per question**; no chat JSON; no product-boundary expansion; no user-facing「北辰」) → `workflow/GOALS.md` (see D0017); `/k-task` = scoped planning for current-task roles only; `/k-plan` = whole-project/next-wave role evaluation; `/k-review` = source review + version-bound check evidence; `/k-clean` = M evidence-based code/junk cleanup, default dry-run, B/R/I implement source corrections; **P20:** [verification-first engineering](docs/ai-engineering-review.md); fleet/models in `config.kcl` with `env()` secrets ([P16](docs/project-config-kcl.md)); hard cases → **I** (researcher); after-action → **S** (chief of staff).
+ 
+ Use the MCP tools when they're connected: start the server with `kstudio mcp`, and see the README for setup. Otherwise use the CLI with `--json`. Both front the same API and return the same shapes.
+ 
+--- baseline/inkstone/.kstudio/skills/k-task/SKILL.md
++++ task/inkstone/.kstudio/skills/k-task/SKILL.md
+@@ -1,9 +1,10 @@
+ ---
+ name: k-task
+ description: >-
+-  Prints and pastes conductor 发给 X task/dispatch blocks with machine lines and
+-  conflict check. Use when the user runs /k-task, or asks to dispatch, paste 发给,
+-  open executor seats, or assign tasks. Does not write business source; never 发给 O.
++  Plan and dispatch the current task only to its relevant executor roles, with
++  machine lines and conflict checks. Use for /k-task, a scoped task assignment,
++  or dispatch to specified roles. Whole-project or next-wave role planning is
++  /k-plan. Does not write business source; never 发给 O.
+ ---
+ 
+ # k-task
+@@ -17,12 +18,25 @@
+ 
+ 1. If context is cold: `python3 .kstudio/workflow/sitrep.py`  
+ 2. If planning-adjacent（用户要新任务而非只重打某席）：先扫近期短报写一句 **教训**（P19），再派。  
+-3. Run:
++3. Select only the roles needed for the current task or named by the user. A single-role
++   request gets only that role. Without named roles, choose from the task's actual work;
++   add a direct collaborator or verifier only when it has concrete work in this task.
++   Do not enumerate all roles, invent unrelated work, or write hold reasons for unrelated
++   roles. Whole-project/next-wave role evaluation and P18 belong to `/k-plan`; do not
++   silently expand a local task into global planning. If broader planning is needed,
++   explain the dependency instead of expanding this task's scope.
++4. Pass the selected roles explicitly to the helper, then inspect its output. For example:
+ 
+ ```bash
+-.kstudio/workflow/print-paste.sh
++.kstudio/workflow/print-paste.sh B
++# Only when this task needs both roles:
++.kstudio/workflow/print-paste.sh B R
+ ```
+ 
+-4. Paste short plain `### 发给 X`（机器 / 做 / 不要）。可用 `tty-fmt.py task`。提醒收工短报首行：`**席位** · 机器 · **结果** · 约 $… USD tokens`（无值省略；`tty-fmt.py report`）。  
+-5. Conflict check. No 发给 O. No business source.  
+-6. No private git branch/worktree (P17).
++   Never call `print-paste.sh` without role arguments in `/k-task`; its full-role default
++   is not task selection. These examples are alternatives, not roles to always assign.
++5. Paste only selected short plain `### 发给 X` blocks（机器 / 做 / 不要）, with the
++   task's evidence/acceptance requirement. 可用 `tty-fmt.py task`。提醒收工短报首行：
++   `**席位** · 机器 · **结果** · 约 $… USD tokens`（无值省略；`tty-fmt.py report`）。  
++6. Check conflicts for these assignments. No 发给 O. No business source.  
++7. No private git branch/worktree (P17).
+--- baseline/inkstone/.kstudio/skills/k-plan/SKILL.md
++++ task/inkstone/.kstudio/skills/k-plan/SKILL.md
+@@ -14,6 +14,10 @@
+ Norm: `docs/conductor-skills.md` (P15) · P10e/P10f · P11 · P12 · P13 · P14 · **P18** · **P19** · P17.
+ 
+ 军事口吻：简洁、明了、突出重点。不要线框、不要抽象。
++
++Scope: whole-project or next-wave planning, including the P18 evaluation of all roles.
++For one current task or specified roles, use `/k-task` and assign only relevant roles;
++do not route a local task into this full-role workflow by default.
+ 
+ ## Steps (MUST)
+ 
+--- baseline/inkstone/.kstudio/agent-rules/k-skills.mdc
++++ task/inkstone/.kstudio/agent-rules/k-skills.mdc
+@@ -26,9 +26,11 @@
+    - 完成度 / 百分比进度 / 整体进度 / 还差多少 → **k-progress**
+    - 波次态势 / sitrep / 席位 / dispatch·hold → **k-status**
+    - DeepWiki / 文档站 / 整理 wiki / 可打开 HTML → **k-wiki**
+-   - 规划 → k-plan；目标/愿景 → k-goal；清理错误代码/垃圾 → k-clean；派工 / 发给 / 开执行席 → **k-task**
++   - 全项目 / 下一轮 / 全角色规划 → **k-plan**；当前任务 / 指定角色派工 / 发给 / 开执行席 → **k-task**
++   - 目标/愿景 → k-goal；清理错误代码/垃圾 → k-clean
+    - 代码评审 / 审查改动 / AI 工程可信性审查 → **k-review**
+ 4. `/k-plan` MUST apply **P18**（全席真活或持守）+ **P19**（先读短报写「教训」）+ **P11**（代价约 `$… USD tokens`）。军事简报：短、实、突出重点；不要线框、不要抽象。
++   `/k-task` only selects relevant roles for the current task; no unrelated assignments or hold list. Pass selected roles explicitly to `print-paste.sh`; never invoke its full-role default for a local task.
+ 5. P17: never privately create git branches/worktrees.
+ 6. **总体%≠Pass**（k-progress）；**波次%≠Pass**（k-status）；**wiki≠Pass**（k-wiki）。Orchestration-only `.kstudio` edits when the skill allows.
+ 7. `/k-review` separates checks_passed, source review and product acceptance. `/k-clean` uses reviewed evidence, defaults to dry-run, and consumes an exact plan for authorized deletions. Existing execution authorization persists; O still delegates product-source changes.
+--- baseline/inkstone/.kstudio/ENGINEERING.md
++++ task/inkstone/.kstudio/ENGINEERING.md
+@@ -59,7 +59,7 @@
+ **对外输出：** stc-answer + 默认终端友好简报：[D0012](wiki/decisions/D0012-conductor-stc-tty-output.md) · 产品文 `kense/kstudio/docs/conductor-output-profile.md`。  
+ **升席：** 用户向谁要规划，谁升为指挥（[D0017](wiki/decisions/D0017-conductor-elevation-on-planning.md) · P10e）。  
+ **接替：** 崩溃后续干重读 lineage/证据，不重开已完成切片（[D0020](wiki/decisions/D0020-conductor-succession-and-first-principles.md) · P10f）。  
+-**规划：** 先钉硬目标与因果链；真相=lineage+证据（同 D0020 · P14）。  
++**规划：** 先钉硬目标与因果链；真相=lineage+证据（同 D0020 · P14）。`/k-plan` 评估全项目/下一轮角色；`/k-task` 只给当前任务相关席拆任务和贴块，不列无关席持守。  
+ **机器：** 派工须写清 `机器：`（[D0018](wiki/decisions/D0018-environment-prompt-on-assign.md) · P12）；机队/模型偏好在 `config.kcl`（[D0022](wiki/decisions/D0022-project-config-kcl.md) · P16），不静默绑定。
+ 
+ ## 与 git 的关系
+--- baseline/inkstone/.kstudio/README.md
++++ task/inkstone/.kstudio/README.md
+@@ -27,7 +27,7 @@
+ python3 .kstudio/workflow/sync-k-skills.py    # → /k-status /k-progress /k-plan /k-task /k-goal /k-wiki /k-review /k-clean
+ python3 .kstudio/workflow/load-config.py      # 解析 config.kcl（P16）
+ python3 .kstudio/workflow/sitrep.py
+-.kstudio/workflow/print-paste.sh              # 派工/短报模板（短报禁自拟下一步）
++.kstudio/workflow/print-paste.sh B            # 当前任务示例：只打印所选 B 席
+ python3 .kstudio/workflow/verify-ai-eng.py --level L3
+ python3 .kstudio/workflow/review.py          # 采集当前改动，检查状态为 not_run
+ python3 .kstudio/workflow/review.py --run    # 执行 review-checks.json 中的本仓检查
+@@ -52,3 +52,5 @@
+ 
+ 智能体 × 模型 × 环境只写在 lineage **binding**，不写进提示词默认值。  
+ 派工用能力类提示机器（P12），不把具体主机名写进席位模板默认。
++
++派工范围：`/k-task` 只选择当前任务相关席；全项目/下一轮角色评估用 `/k-plan`。产品定义见 `kense/kstudio/docs/conductor-skills.md`。
+--- baseline/inkstone/AGENTS.md
++++ task/inkstone/AGENTS.md
+@@ -7,11 +7,11 @@
+ ```bash
+ python3 .kstudio/workflow/sync-k-skills.py   # 立即生效 → /k-status /k-progress /k-plan /k-task /k-goal /k-wiki /k-review /k-clean + rules
+ python3 .kstudio/workflow/sitrep.py
+-.kstudio/workflow/print-paste.sh
++.kstudio/workflow/print-paste.sh B   # 当前任务示例：只打印所选 B 席
+ python3 .kstudio/workflow/verify-ai-eng.py --level L3
+ ```
+ 
+-**斜杠（任意智能体）：** `/k-status`（波次态势）· `/k-progress`（整仓完成度% · GOALS×源码）· `/k-plan`（下一步规划）· `/k-task`（派工）· `/k-goal`（总体目标 · S · 海龟汤 · **一题一原生表单** · 不扩产品边界）· `/k-wiki`（DeepWiki 文档站 · `file://`）· `/k-review`（代码与验证证据评审）· `/k-clean`（评审后代码清理与工程垃圾 dry-run）  
++**斜杠（任意智能体）：** `/k-status`（波次态势）· `/k-progress`（整仓完成度% · GOALS×源码）· `/k-plan`（下一步规划）· `/k-task`（仅当前任务相关角色的定向派工）· `/k-goal`（总体目标 · S · 海龟汤 · **一题一原生表单** · 不扩产品边界）· `/k-wiki`（DeepWiki 文档站 · `file://`）· `/k-review`（代码与验证证据评审）· `/k-clean`（评审后代码清理与工程垃圾 dry-run）  
+ 权威正文：`.kstudio/skills/<name>/SKILL.md`；会话应自动加载（见 `.cursor/rules/k-skills.mdc`）。目标：`.kstudio/workflow/GOALS.md`。清理：`workflow/clean-kstudio.py`。
+ 
+ **产品规范权威（勿在本仓分叉改义）：** 姊妹仓 `kense/kstudio/docs/`
+@@ -42,6 +42,6 @@
+ **I**=研究员（疑难）；**S**=参谋长（复盘）。  
+ 用户向本会话要规划时，本会话即指挥（P10e）；崩溃后续干即接替（P10f）；先钉硬目标再派工（P14）；**任意智能体**遇 `/k-status`|`/k-progress`|`/k-plan`|`/k-task`|`/k-goal`|`/k-wiki`|`/k-review`|`/k-clean` 或自然语言完成度·百分比/波次态势/DeepWiki·文档站/规划/总体目标/代码与证据评审/清理整理 MUST 执行对应 `.kstudio/skills`（P15）；`/k-goal` 以 S 钉总体目标（海龟汤一题一原生表单；不扩产品边界；禁聊天假表单；见 D0025）；`/k-review` 运行本仓声明检查并核验当前版本证据，检查通过不等于产品 Pass；`/k-clean` 先列代码清理建议和工程垃圾 dry-run，产品源码交执行席；机队/模型写在 `.kstudio/config.kcl`（P16，密钥用 `env()`）；派工须写清机器类（P12）并做冲突检查（P13）。  
+ **P17：** 指挥与全体执行席 **禁止私自** `git switch -c` / `checkout -b` / `worktree add`；只用派工或 lineage 已绑分支（见 `git-branch-discipline.md` · D0023）。  
+-**P18：** `/k-plan` 尽量让 B/R/M/I/S/D 都有真活或写明持守（见 `full-seat-utilization.md` · D0024）；禁假活填席。
++**P18：** `/k-plan` 负责全项目/下一轮的全席真活或持守评估（见 `full-seat-utilization.md` · D0024）；`/k-task` 只选当前任务相关席，不给无关席派工或写持守；禁假活填席。
+ 
+ 子树另有 `core/AGENTS.md` · `krun/AGENTS.md` · `web/AGENTS.md` 等域说明。

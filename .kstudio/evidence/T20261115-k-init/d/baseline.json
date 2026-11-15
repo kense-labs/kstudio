@@ -1,0 +1,34 @@
+{
+  "recorded_at": "2026-11-15T15:26:55.378633+00:00",
+  "files": {
+    "kstudio": {
+      "AGENTS.md": "dc85b38bfca52f79dc69754575ebd68882a2480463abbfad8f73be0046ef6b33",
+      "README.md": "cb19831d5c3fe6010e164e7f200b162fd73a18c391dbbf17d79031b621d50647",
+      "docs/product-design-plan.md": "bfcd9d7158d151acd3d22372f4a99eb30550ef872c83ead96b23607c3053454a",
+      "docs/ddd-product-design.md": "761c04c36308ceeafedf092e3bf9b4eb4c2f0754c9d312d227003b7469f99cb2",
+      "docs/conductor-skills.md": "a820f78ca91c4774c830d952e63ccd9025cec78a739d414539cefc27233dd360",
+      "docs/ai-engineering-conformance.md": "ca15e45f7ed1dd32864b505893e127a7a06943a11feed403d42b34eb17c871a6",
+      ".kstudio/README.md": "9f89178435b9a85f46d98cc2303a3f7f8a6a84c2af35dfffd5c55e92c8a94286",
+      ".kstudio/ENGINEERING.md": "873eb0fa25199da429917b0db5e62a6977cfed3ed287a8d0840d2c86014baf4c",
+      ".kstudio/skills/README.md": "c5fd26f54fae77bd2ad77df11af94c8405d78552dd0a825e600a57e9a3480a69",
+      "share/kstudio-skills/README.md": "cb5075d94fb76c973cc4180656677c61b98d30ac95a7095c246056a33264dc9c",
+      "share/kstudio-agent-rules/k-skills.mdc": "7a461f04a48a44eef04c0a80bff41fac3ff1714a4b707f231b6a796e2aa58f0d",
+      ".kstudio/agent-rules/k-skills.mdc": "7a461f04a48a44eef04c0a80bff41fac3ff1714a4b707f231b6a796e2aa58f0d",
+      "share/kstudio-skills/k-task/SKILL.md": "b915c58de0639a2a90ab72c6bb5c917451e5f1cfe08a9d1a710a145358a226d7",
+      "share/kstudio-skills/k-plan/SKILL.md": "23d3bf459f9d398a1fa485a9168a66f5292d7a2120a67184c0ed1d9ecbc73b15",
+      "share/kstudio-skills/k-review/SKILL.md": "adeeaade1c3aea63bd464177c479cbfcfae2038e9fa46f5ff08e7005a9be7457",
+      "share/kstudio-skills/k-clean/SKILL.md": "c2a724c50eddba22ed1329a07d752ae09e05e2b6de5d989be06a62d57a3c45a6"
+    },
+    "inkstone": {
+      "AGENTS.md": "172655ba279726be7ef2156f041f2de72ec93c6cad0e20db180e4246ce940836",
+      ".kstudio/README.md": "bb88a9cee83c609de3017456b0f929bb812b09de74a576db6690c8c6e595539a",
+      ".kstudio/ENGINEERING.md": "d456991beb061e185a48bf8ad95d35dd2b4571b24f749f4b9ba7762580efacaf",
+      ".kstudio/skills/README.md": "126bd55d3ed03442d855ecd4c5465cc31356693c32c9fa29b09074d9b3f9202d",
+      ".kstudio/agent-rules/k-skills.mdc": "7a461f04a48a44eef04c0a80bff41fac3ff1714a4b707f231b6a796e2aa58f0d",
+      ".kstudio/skills/k-task/SKILL.md": "b915c58de0639a2a90ab72c6bb5c917451e5f1cfe08a9d1a710a145358a226d7",
+      ".kstudio/skills/k-plan/SKILL.md": "23d3bf459f9d398a1fa485a9168a66f5292d7a2120a67184c0ed1d9ecbc73b15",
+      ".kstudio/skills/k-review/SKILL.md": "adeeaade1c3aea63bd464177c479cbfcfae2038e9fa46f5ff08e7005a9be7457",
+      ".kstudio/skills/k-clean/SKILL.md": "c2a724c50eddba22ed1329a07d752ae09e05e2b6de5d989be06a62d57a3c45a6"
+    }
+  }
+}

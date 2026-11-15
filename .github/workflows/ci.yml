@@ -23,6 +23,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Bounded engineering loop invariants
+        run: python3 scripts/test_k_loop.py
+      - name: Review receipt invariants
+        run: python3 scripts/test_k_review.py
+      - name: Project initialization invariants
+        run: python3 scripts/test_k_init.py
+      - name: Native skill activation invariants
+        run: python3 scripts/test_activate_k_skills.py
+      - name: AI engineering control-plane conformance
+        run: python3 .kstudio/workflow/verify-ai-eng.py --level L3
       - name: App-icon contract
         run: python3 scripts/check-brand-icons.py
       - name: Runtime parity contract

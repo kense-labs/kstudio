@@ -23,6 +23,8 @@
 | **工作流模板 Template** | 无绑定的职责蓝图 | 一次具体执行 |
 | **工作流实例 Instance** | 用户的一条可运行工作流 | 全局单例板 |
 | **证据 Evidence** | 可引用的验收/handoff 产物 | 口头「做过了」 |
+| **检查回执 CheckReceipt** | 绑定源码/配置快照、环境、命令、退出码与日志的执行记录 | 产品已验收 |
+| **评审 Review** | 对指定范围的源码语义和验证证据所作判断 | 检查全绿或文件数量统计 |
 | **波次 Wave** | 工程并行控制面中的一版角色树（`.kstudio/workflow`） | git 产品分支的替代品 |
 | **项目知识 Wiki** | 衍进与决策叙事 | Pass 权威 |
 | **主智能体 Conductor** | 编排者：计划、绑定、启动角色、读证据、更新编排元数据 | **实现者**；不写业务/产品源码 |
@@ -75,6 +77,7 @@
 - **Agent Catalog → Workflow：** 只传 `agent_id` + 可选 model 能力提示。  
 - **Workflow → Workspace/Session：** 应用层服务「对已绑定角色启动」；失败不回写假 binding。  
 - **Workflow → Evidence：** 门禁读 index/handoff，不解析下游测试框架内部。  
+- **Review → Evidence：** `/k-review` 记录通用检查回执与语义结论；项目命令留在项目配置，内核不解析下游业务口径。见 [P20](ai-engineering-review.md)。  
 - **Project Control：** 各上下文的 **项目级投影** 写入 `.kstudio`；KStudio 内核可无仓运行，但「跟仓编排」以 `.kstudio` 为共享内核（Shared Kernel 的窄子集）。
 
 ---
@@ -101,6 +104,8 @@
 
 - `depends_on` 角色须 `evidenced`/`ready`  
 - C 类 merge 角色须消费上游 `code.head_sha`
+- 复用的评审回执须匹配来源、配置和环境；陈旧/未运行/77/SKIP 不通过
+- `checks_passed` 仅描述已声明检查；语义审查和用户流程验收分别保留
 
 ### 2.2 领域事件（草）
 
@@ -121,6 +126,16 @@ CLI/MCP/`timeline.jsonl` 均可订阅或投影这些事件，避免 UI 私有状
 - `BindRole` / `SaveAsTemplate` / `SetDefaultTemplate`  
 - `StartConfiguredRoles`（跳过未绑定，列出缺失）  
 - `RefreshEvidenceGates`
+
+任务派工（`/k-task`）只投影当前任务选中的 RoleSlot，不遍历全编制。
+全项目/下一轮的角色评估由 `/k-plan` 完成；此边界不增加模板或角色字段。
+
+`/k-init` 属于 Project Control：从当前项目事实补建工程根，保留已有目标、绑定和历史。
+其创建结果不迁移 Workflow 的运行阶段，也不产生验收结论。见 [项目初始化](project-initialization.md)。
+
+`/k-loop` 在同一任务的选定 RoleSlot 内推进执行、验证与纠错，使用 Project Control
+的持久检查点和 Evidence 回执；不是另一套全局排兵或常驻执行引擎。
+循环 ready_for_review 与 Workflow/产品验收分别判断。见 [任务循环](task-engineering-loop.md)。
 
 ---
 
@@ -236,6 +251,7 @@ KStudio 只识别 **已文档化的贡献点**；未识别键忽略。禁止扩�
 ## 8. 相关
 
 - [product-design-plan.md](product-design-plan.md)（总控）  
+- [ai-engineering-review.md](ai-engineering-review.md)（P20：验证优先、可执行纠错与评审）  
 - [workflow-activity-bar-work-plan.md](workflow-activity-bar-work-plan.md)  
 - [../share/kstudio-project-skeleton/](../share/kstudio-project-skeleton/)（空仓骨架）  
 - 下游示例布局仅作实践参考，**非**产品类型来源  

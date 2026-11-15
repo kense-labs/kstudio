@@ -1,0 +1,25 @@
+{
+  "scope": "pre-existing cached coverage path; not a new regression",
+  "fixture_root": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-legacy-coverage-ax69_pxs",
+  "argv": [
+    "python3",
+    "-B",
+    "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-legacy-coverage-ax69_pxs/scripts/e2e/check-coverage.py",
+    "--skip-tests",
+    "--out",
+    "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-legacy-coverage-ax69_pxs/cached"
+  ],
+  "exit_code": 0,
+  "stdout": "runtime feature coverage: 1/1 (100.00%)\nPASS: every runtime feature has verified evidence\n",
+  "stderr": "",
+  "cached_input": "test module::happy ... ok\ntest module::different_case ... FAILED\nerror: test failed, cargo exited 101\n",
+  "coverage": {
+    "total": 1,
+    "covered": 1,
+    "percent": 100.0,
+    "contract_ok": true,
+    "rust_tests_seen": 1,
+    "uncovered": []
+  },
+  "source_sha256": "2d984befab3b8206f9525981a6fa7fffcec26e3ae8f0b26f5104b33045023504"
+}

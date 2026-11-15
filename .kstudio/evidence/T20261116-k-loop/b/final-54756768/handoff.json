@@ -1,0 +1,48 @@
+{
+  "role": "B",
+  "source_frozen": true,
+  "scope": "bounded metadata controller and versioned evidence; no actual task/agent/model run",
+  "commands": [
+    {
+      "name": "loop-tests",
+      "argv": [
+        "python3",
+        "scripts/test_k_loop.py"
+      ],
+      "exit_code": 0,
+      "log": "loop-tests.log",
+      "stdout": "",
+      "stderr": "..................................\n----------------------------------------------------------------------\nRan 34 tests in 31.364s\n\nOK\n"
+    },
+    {
+      "name": "initializer-tests",
+      "argv": [
+        "python3",
+        "scripts/test_k_init.py"
+      ],
+      "exit_code": 0,
+      "log": "initializer-tests.log",
+      "stdout": "",
+      "stderr": "....................\n----------------------------------------------------------------------\nRan 20 tests in 1.314s\n\nOK\n"
+    }
+  ],
+  "source_sha256": {
+    "share/kstudio-workflow-tools/loop-kstudio.py": "5c43bcb0854e15d999943144881133256d1ee0e196871d94ed16566605d1688e",
+    "scripts/test_k_loop.py": "a19209080d3f2ff87f3d40e3fe96dd5a3bc34713706564738edc4041b77bcfa4",
+    "share/kstudio-workflow-tools/init-kstudio.py": "a925c8eb2f2b5c66f696cb7e56ecb137e9784a56c24006c50ed4ae2f594d0935",
+    "share/kstudio-workflow-tools/verify-ai-eng.py": "32834c683557d17c2f0faadc8fb095cfd73dbd81d6bff96e6ec0083c67faadd0",
+    "share/kstudio-workflow-tools/README.md": "f30ae483eb47bcf6ba517f70927670b138c880ae7a06c0ad69d73a077ebcff2c",
+    ".github/workflows/ci.yml": "b565bb8b9e0fd0f7aa4d609253b3e69ffe7a2323aac7f74aa16320cf112e0211",
+    ".kstudio/workflow/review-checks.json": "a23a674610734090ad45aefc3ceb6119978cc71c6d5bb9fc55f34ee790aa71bc",
+    "share/kstudio-project-skeleton/MANIFEST.json": "ab7ecd7020e8778df1117e8c8d64eb5c86533d390361a37be8a3af51d3fddd1e"
+  },
+  "limitations": [
+    "No actual loop start in either real project",
+    "No Git index/HEAD/Tasks/HOME writes by B",
+    "External host operations must set timeout <= remaining_seconds; helper does not kill unmanaged sessions",
+    "Receipt/report hashes are consistency checks, not hostile-runner authentication",
+    "POSIX kernel locks exercised; no native Windows execution",
+    "R owns final tool mirroring/project sync/10-skill activation",
+    "USD token cost unavailable; no session usage/model-price instrument"
+  ]
+}

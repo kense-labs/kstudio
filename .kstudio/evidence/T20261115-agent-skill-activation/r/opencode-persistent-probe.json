@@ -1,0 +1,25 @@
+{
+  "model_requests": 0,
+  "existing_service_changed": false,
+  "probe": "ordinary SKILL.md under isolated effective OPENCODE_CONFIG_DIR",
+  "results": [
+    {
+      "attempt": 0,
+      "exit_code": 1,
+      "non_json": true,
+      "error": "Error: Server at http://127.0.0.1:57799 requires a password; set OPENCODE_PASSWORD\n    at cli.server-connection.resolve (/$bunfs/root/chunk-77gzafgm.js:2:1066)\n    at cli.server-connection.resolve (de"
+    },
+    {
+      "attempt": 1,
+      "exit_code": 1,
+      "non_json": true,
+      "error": "Error: Server at http://127.0.0.1:57799 requires a password; set OPENCODE_PASSWORD\n    at cli.server-connection.resolve (/$bunfs/root/chunk-77gzafgm.js:2:1066)\n    at cli.server-connection.resolve (de"
+    },
+    {
+      "attempt": 2,
+      "exit_code": 1,
+      "non_json": true,
+      "error": "Error: Server at http://127.0.0.1:57799 requires a password; set OPENCODE_PASSWORD\n    at cli.server-connection.resolve (/$bunfs/root/chunk-77gzafgm.js:2:1066)\n    at cli.server-connection.resolve (de"
+    }
+  ]
+}

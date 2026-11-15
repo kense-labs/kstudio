@@ -1,0 +1,3 @@
+FAIL (L3) kstudio: 1 issue(s)
+  - k-skills not synced to .cursor (run sync-k-skills.py): DRIFT: k-clean, k-review, cmd:k-review
+run: python3 .kstudio/workflow/sync-k-skills.py

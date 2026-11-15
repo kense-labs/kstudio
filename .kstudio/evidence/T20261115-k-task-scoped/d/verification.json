@@ -1,0 +1,294 @@
+{
+  "task_id": "T20261115-k-task-scoped",
+  "seat": "D",
+  "machine": "macos-local",
+  "recorded_at": "2026-11-15T15:20:47.720139+00:00",
+  "scope": "task-scoped dispatch skills, normative routing and project entrypoints; no helper or application-source changes",
+  "commands": [
+    {
+      "id": "kstudio-selected-B",
+      "recorded_at": "2026-11-15T15:20:46.912711+00:00",
+      "argv": [
+        "/Users/roylin/code/kense/kstudio/.kstudio/workflow/print-paste.sh",
+        "B"
+      ],
+      "cwd": "/Users/roylin/code/kense/kstudio",
+      "exit_code": 0,
+      "stdout": "# 波次：wave1-workflow-activity · 复制一块粘到执行会话 · 默认不含 O\n\n### 发给 B（主攻）\n```text\n按 .kstudio/workflow/waves/wave1-workflow-activity/roles/B.md 执行。\n机器：mac-dev\n做：<一句话>\n不要：私开分支；无口令推 main\n做完贴短报（代价：约 $… USD tokens）。\n```\n\n",
+      "stderr": "",
+      "expected_roles": [
+        "B"
+      ],
+      "actual_roles": [
+        "B"
+      ],
+      "exact_selected_roles": true
+    },
+    {
+      "id": "kstudio-selected-B-R",
+      "recorded_at": "2026-11-15T15:20:47.019949+00:00",
+      "argv": [
+        "/Users/roylin/code/kense/kstudio/.kstudio/workflow/print-paste.sh",
+        "B",
+        "R"
+      ],
+      "cwd": "/Users/roylin/code/kense/kstudio",
+      "exit_code": 0,
+      "stdout": "# 波次：wave1-workflow-activity · 复制一块粘到执行会话 · 默认不含 O\n\n### 发给 B（主攻）\n```text\n按 .kstudio/workflow/waves/wave1-workflow-activity/roles/B.md 执行。\n机器：mac-dev\n做：<一句话>\n不要：私开分支；无口令推 main\n做完贴短报（代价：约 $… USD tokens）。\n```\n\n### 发给 R（侧翼）\n```text\n按 .kstudio/workflow/waves/wave1-workflow-activity/roles/R.md 执行。\n机器：mac-dev\n做：<一句话>\n不要：私开分支；无口令推 main\n做完贴短报（代价：约 $… USD tokens）。\n```\n\n",
+      "stderr": "",
+      "expected_roles": [
+        "B",
+        "R"
+      ],
+      "actual_roles": [
+        "B",
+        "R"
+      ],
+      "exact_selected_roles": true
+    },
+    {
+      "id": "inkstone-selected-B",
+      "recorded_at": "2026-11-15T15:20:47.090315+00:00",
+      "argv": [
+        "/Users/roylin/code/inkstone/.kstudio/workflow/print-paste.sh",
+        "B"
+      ],
+      "cwd": "/Users/roylin/code/inkstone",
+      "exit_code": 0,
+      "stdout": "# 波次：wave2-fix-combo · 复制一块粘到执行会话 · 默认不含 O\n\n### 发给 B（主攻）\n```text\n按 .kstudio/workflow/waves/wave2-fix-combo/roles/B.md 执行。\n机器：mac-dev\n做：<一句话>\n不要：私开分支；无口令推 main\n做完贴短报（代价：约 $… USD tokens）。\n```\n\n",
+      "stderr": "",
+      "expected_roles": [
+        "B"
+      ],
+      "actual_roles": [
+        "B"
+      ],
+      "exact_selected_roles": true
+    },
+    {
+      "id": "inkstone-selected-B-R",
+      "recorded_at": "2026-11-15T15:20:47.189126+00:00",
+      "argv": [
+        "/Users/roylin/code/inkstone/.kstudio/workflow/print-paste.sh",
+        "B",
+        "R"
+      ],
+      "cwd": "/Users/roylin/code/inkstone",
+      "exit_code": 0,
+      "stdout": "# 波次：wave2-fix-combo · 复制一块粘到执行会话 · 默认不含 O\n\n### 发给 B（主攻）\n```text\n按 .kstudio/workflow/waves/wave2-fix-combo/roles/B.md 执行。\n机器：mac-dev\n做：<一句话>\n不要：私开分支；无口令推 main\n做完贴短报（代价：约 $… USD tokens）。\n```\n\n### 发给 R（侧翼）\n```text\n按 .kstudio/workflow/waves/wave2-fix-combo/roles/R.md 执行。\n机器：win-gates（ssh win-gates）\n做：<一句话>\n不要：私开分支；无口令推 main\n做完贴短报（代价：约 $… USD tokens）。\n```\n\n",
+      "stderr": "",
+      "expected_roles": [
+        "B",
+        "R"
+      ],
+      "actual_roles": [
+        "B",
+        "R"
+      ],
+      "exact_selected_roles": true
+    },
+    {
+      "id": "validate-share/kstudio-skills/k-task",
+      "recorded_at": "2026-11-15T15:20:47.221019+00:00",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        "/Users/roylin/.codex/skills/.system/skill-creator/scripts/quick_validate.py",
+        "share/kstudio-skills/k-task"
+      ],
+      "cwd": "/Users/roylin/code/kense/kstudio",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": ""
+    },
+    {
+      "id": "validate-share/kstudio-skills/k-plan",
+      "recorded_at": "2026-11-15T15:20:47.247932+00:00",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        "/Users/roylin/.codex/skills/.system/skill-creator/scripts/quick_validate.py",
+        "share/kstudio-skills/k-plan"
+      ],
+      "cwd": "/Users/roylin/code/kense/kstudio",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": ""
+    },
+    {
+      "id": "validate-.kstudio/skills/k-task",
+      "recorded_at": "2026-11-15T15:20:47.273891+00:00",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        "/Users/roylin/.codex/skills/.system/skill-creator/scripts/quick_validate.py",
+        ".kstudio/skills/k-task"
+      ],
+      "cwd": "/Users/roylin/code/kense/kstudio",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": ""
+    },
+    {
+      "id": "validate-.kstudio/skills/k-plan",
+      "recorded_at": "2026-11-15T15:20:47.300341+00:00",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        "/Users/roylin/.codex/skills/.system/skill-creator/scripts/quick_validate.py",
+        ".kstudio/skills/k-plan"
+      ],
+      "cwd": "/Users/roylin/code/kense/kstudio",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": ""
+    },
+    {
+      "id": "validate-inkstone-.kstudio/skills/k-task",
+      "recorded_at": "2026-11-15T15:20:47.327470+00:00",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        "/Users/roylin/.codex/skills/.system/skill-creator/scripts/quick_validate.py",
+        ".kstudio/skills/k-task"
+      ],
+      "cwd": "/Users/roylin/code/inkstone",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": ""
+    },
+    {
+      "id": "validate-inkstone-.kstudio/skills/k-plan",
+      "recorded_at": "2026-11-15T15:20:47.360965+00:00",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        "/Users/roylin/.codex/skills/.system/skill-creator/scripts/quick_validate.py",
+        ".kstudio/skills/k-plan"
+      ],
+      "cwd": "/Users/roylin/code/inkstone",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": ""
+    },
+    {
+      "id": "kstudio-sync",
+      "recorded_at": "2026-11-15T15:20:47.397938+00:00",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        ".kstudio/workflow/sync-k-skills.py"
+      ],
+      "cwd": "/Users/roylin/code/kense/kstudio",
+      "exit_code": 0,
+      "stdout": "synced 8 skill(s) → .cursor/skills + .cursor/commands\n  /k-clean  EFFECTIVE\n  /k-goal  EFFECTIVE\n  /k-plan  EFFECTIVE\n  /k-progress  EFFECTIVE\n  /k-review  EFFECTIVE\n  /k-status  EFFECTIVE\n  /k-task  EFFECTIVE\n  /k-wiki  EFFECTIVE\nsynced rules → .cursor/rules: git-branch-discipline.mdc, k-skills.mdc\nstamp: .kstudio/workflow/SYNC-SKILLS.stamp\n",
+      "stderr": ""
+    },
+    {
+      "id": "kstudio-sync-check",
+      "recorded_at": "2026-11-15T15:20:47.428077+00:00",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        ".kstudio/workflow/sync-k-skills.py",
+        "--check"
+      ],
+      "cwd": "/Users/roylin/code/kense/kstudio",
+      "exit_code": 0,
+      "stdout": "OK sync 8 skill(s) + rules\n",
+      "stderr": ""
+    },
+    {
+      "id": "kstudio-l3",
+      "recorded_at": "2026-11-15T15:20:47.553203+00:00",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        ".kstudio/workflow/verify-ai-eng.py",
+        "--level",
+        "L3"
+      ],
+      "cwd": "/Users/roylin/code/kense/kstudio",
+      "exit_code": 0,
+      "stdout": "PASS (L3) kstudio HEAD=wave1-workflow-activity seats=O,B,R,M,I,S,D\n",
+      "stderr": ""
+    },
+    {
+      "id": "inkstone-sync",
+      "recorded_at": "2026-11-15T15:20:47.579773+00:00",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        ".kstudio/workflow/sync-k-skills.py"
+      ],
+      "cwd": "/Users/roylin/code/inkstone",
+      "exit_code": 0,
+      "stdout": "synced 8 skill(s) → .cursor/skills + .cursor/commands\n  /k-clean  EFFECTIVE\n  /k-goal  EFFECTIVE\n  /k-plan  EFFECTIVE\n  /k-progress  EFFECTIVE\n  /k-review  EFFECTIVE\n  /k-status  EFFECTIVE\n  /k-task  EFFECTIVE\n  /k-wiki  EFFECTIVE\nsynced rules → .cursor/rules: git-branch-discipline.mdc, k-skills.mdc\nstamp: .kstudio/workflow/SYNC-SKILLS.stamp\n",
+      "stderr": ""
+    },
+    {
+      "id": "inkstone-sync-check",
+      "recorded_at": "2026-11-15T15:20:47.602877+00:00",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        ".kstudio/workflow/sync-k-skills.py",
+        "--check"
+      ],
+      "cwd": "/Users/roylin/code/inkstone",
+      "exit_code": 0,
+      "stdout": "OK sync 8 skill(s) + rules\n",
+      "stderr": ""
+    },
+    {
+      "id": "inkstone-l3",
+      "recorded_at": "2026-11-15T15:20:47.719157+00:00",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        ".kstudio/workflow/verify-ai-eng.py",
+        "--level",
+        "L3"
+      ],
+      "cwd": "/Users/roylin/code/inkstone",
+      "exit_code": 0,
+      "stdout": "PASS (L3) inkstone HEAD=wave2-fix-combo seats=O,B,R,M,I,S,D\n",
+      "stderr": ""
+    }
+  ],
+  "same_byte_mirrors": {
+    "k-task": {
+      "sha256": {
+        "factory": "b915c58de0639a2a90ab72c6bb5c917451e5f1cfe08a9d1a710a145358a226d7",
+        "kstudio": "b915c58de0639a2a90ab72c6bb5c917451e5f1cfe08a9d1a710a145358a226d7",
+        "kstudio-cursor": "b915c58de0639a2a90ab72c6bb5c917451e5f1cfe08a9d1a710a145358a226d7",
+        "inkstone": "b915c58de0639a2a90ab72c6bb5c917451e5f1cfe08a9d1a710a145358a226d7",
+        "inkstone-cursor": "b915c58de0639a2a90ab72c6bb5c917451e5f1cfe08a9d1a710a145358a226d7"
+      },
+      "all_equal": true
+    },
+    "k-plan": {
+      "sha256": {
+        "factory": "23d3bf459f9d398a1fa485a9168a66f5292d7a2120a67184c0ed1d9ecbc73b15",
+        "kstudio": "23d3bf459f9d398a1fa485a9168a66f5292d7a2120a67184c0ed1d9ecbc73b15",
+        "kstudio-cursor": "23d3bf459f9d398a1fa485a9168a66f5292d7a2120a67184c0ed1d9ecbc73b15",
+        "inkstone": "23d3bf459f9d398a1fa485a9168a66f5292d7a2120a67184c0ed1d9ecbc73b15",
+        "inkstone-cursor": "23d3bf459f9d398a1fa485a9168a66f5292d7a2120a67184c0ed1d9ecbc73b15"
+      },
+      "all_equal": true
+    },
+    "routing": {
+      "sha256": {
+        "factory": "7a461f04a48a44eef04c0a80bff41fac3ff1714a4b707f231b6a796e2aa58f0d",
+        "kstudio": "7a461f04a48a44eef04c0a80bff41fac3ff1714a4b707f231b6a796e2aa58f0d",
+        "kstudio-cursor": "7a461f04a48a44eef04c0a80bff41fac3ff1714a4b707f231b6a796e2aa58f0d",
+        "inkstone": "7a461f04a48a44eef04c0a80bff41fac3ff1714a4b707f231b6a796e2aa58f0d",
+        "inkstone-cursor": "7a461f04a48a44eef04c0a80bff41fac3ff1714a4b707f231b6a796e2aa58f0d"
+      },
+      "all_equal": true
+    }
+  },
+  "prior_review_clean_and_helper_unchanged": {
+    "kstudio/.kstudio/workflow/print-paste.sh": true,
+    "kstudio/share/kstudio-skills/k-review/SKILL.md": true,
+    "kstudio/share/kstudio-skills/k-clean/SKILL.md": true,
+    "inkstone/.kstudio/workflow/print-paste.sh": true,
+    "inkstone/.kstudio/skills/k-review/SKILL.md": true,
+    "inkstone/.kstudio/skills/k-clean/SKILL.md": true
+  },
+  "limits": [
+    "Helper executions prove exact selected-role output, not an exhaustive model-behavior evaluation.",
+    "No application build, runtime, VM, real cleanup, commit, push or business-wave rewrites.",
+    "L3 statuses describe each recorded snapshot; concurrent Inkstone business files may change after verification.",
+    "USD token cost unknown: no session usage/verified price available."
+  ],
+  "ledger_writer": "root"
+}

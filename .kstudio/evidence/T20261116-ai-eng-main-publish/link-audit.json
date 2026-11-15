@@ -1,0 +1,1668 @@
+{
+  "scope": "inline Markdown links outside fenced code in newly staged .md files; logical companion-repository roots mapped to both staged trees",
+  "reachable_in_companion_published_trees": 480,
+  "http_or_mail_links_not_fetched": 34,
+  "not_available_or_outside_scope": [
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "workflow/billets.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0011-agent-role-id-law-military-c2.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0017-conductor-elevation-on-planning.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0020-conductor-succession-and-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0020-conductor-succession-and-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0018-environment-prompt-on-assign.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0025-k-goal-turtle-soup-one-form.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0022-project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "workflow/review-checks.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0013-agent-report-copy-blocks.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0029-short-report-must-state-what-done.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0030-short-report-no-self-planning.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0031-tty-task-report-board.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "workflow/LINEAGE.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "lanes/safe/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "workflows/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "evidence/index.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/Home.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/Chronicle.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/Decisions.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0009-ddd-and-dot-kstudio-extensibility.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "extensions/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "contexts/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "../../kense/kstudio/docs/ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0010-conductor-never-writes-code.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0011-agent-role-id-law-military-c2.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0012-conductor-stc-tty-output.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0017-conductor-elevation-on-planning.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0020-conductor-succession-and-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0018-environment-prompt-on-assign.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0022-project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "MANIFEST.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "wiki/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "workflow/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "config.kcl",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "config.kcl.example",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "workflows/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "lanes/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "wiki/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "evidence/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "extensions/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "contexts/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "migration/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "local/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "workflow/LINEAGE.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "workflow/review-checks.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "target": "../../kense/kstudio/docs/ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/inkstone/AGENTS.md",
+      "target": ".kstudio/wiki/Tasks.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/.kstudio/ENGINEERING.md",
+      "target": "wiki/Tasks.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/agent-role-id-law.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/conductor-output-profile.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/conductor-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/full-seat-utilization.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/workflow-activity-bar-work-plan.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/implementation-prompt-workflow-activity.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "share/kstudio-config/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "share/kstudio-workflow-tools/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "contracts/kstudio-project-layout.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "contracts/kstudio-extension-pack.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/conductor-output-profile.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/token-cost-after-action.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/conductor-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "target": ".kstudio/wiki/Tasks.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/README.md",
+      "target": "RELEASING.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/README.md",
+      "target": "skills/kstudio/SKILL.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/README.md",
+      "target": "docs/aliyun-ram-policy.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/README.md",
+      "target": "docs/aliyun-ram-readonly-policy.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/README.md",
+      "target": "docs/ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/README.md",
+      "target": "CONTRIBUTING.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/README.md",
+      "target": "SECURITY.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/README.md",
+      "target": "LICENSE",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "agent-role-id-law.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "conductor-output-profile.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "conductor-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "full-seat-utilization.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "token-cost-after-action.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "../contracts/kstudio-project-layout.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "../contracts/kstudio-extension-pack.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "../share/workflow-templates/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "agent-role-id-law.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "full-seat-utilization.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "conductor-output-profile.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "conductor-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "full-seat-utilization.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/conductor-skills.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "workflow-activity-bar-work-plan.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "../contracts/kstudio-project-layout.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "../contracts/kstudio-extension-pack.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "agent-role-id-law.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "workflow-activity-bar-work-plan.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "../share/kstudio-project-skeleton/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "agent-role-id-law.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "role-id-convention.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-output-profile.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "full-seat-utilization.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "token-cost-after-action.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "workflow-activity-bar-work-plan.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "implementation-prompt-workflow-activity.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "../contracts/kstudio-project-layout.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "../contracts/kstudio-extension-pack.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "../share/workflow-templates/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "../share/kstudio-config/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "../share/kstudio-workflow-tools/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "full-seat-utilization.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "token-cost-after-action.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "full-seat-utilization.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "agent-role-id-law.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "full-seat-utilization.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-output-profile.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "token-cost-after-action.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "../contracts/kstudio-project-layout.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "workflow-activity-bar-work-plan.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "workflow/billets.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0011-agent-role-id-law-military-c2.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0017-conductor-elevation-on-planning.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0020-conductor-succession-and-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0020-conductor-succession-and-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0018-environment-prompt-on-assign.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0025-k-goal-turtle-soup-one-form.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0022-project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "workflow/review-checks.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0013-agent-report-copy-blocks.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0029-short-report-must-state-what-done.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0030-short-report-no-self-planning.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0031-tty-task-report-board.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "workflow/LINEAGE.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "lanes/safe/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "workflows/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "evidence/index.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/Home.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/Chronicle.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/Decisions.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0009-ddd-and-dot-kstudio-extensibility.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "extensions/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "contexts/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "../../kense/kstudio/docs/ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0010-conductor-never-writes-code.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0011-agent-role-id-law-military-c2.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0012-conductor-stc-tty-output.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0017-conductor-elevation-on-planning.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0020-conductor-succession-and-first-principles.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0018-environment-prompt-on-assign.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "target": "wiki/decisions/D0022-project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "MANIFEST.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "wiki/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "config.kcl",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "config.kcl.example",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "workflows/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "lanes/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "wiki/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "evidence/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "extensions/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "contexts/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "migration/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "local/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "workflow/LINEAGE.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "workflow/review-checks.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "target": "../../kense/kstudio/docs/ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/AGENTS.md",
+      "target": ".kstudio/wiki/Tasks.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/.kstudio/ENGINEERING.md",
+      "target": "wiki/Tasks.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/agent-role-id-law.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/conductor-output-profile.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/workflow-activity-bar-work-plan.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/implementation-prompt-workflow-activity.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "share/kstudio-config/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "share/kstudio-workflow-tools/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "contracts/kstudio-project-layout.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "contracts/kstudio-extension-pack.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/conductor-output-profile.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/token-cost-after-action.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "docs/project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": ".kstudio/wiki/Tasks.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "target": "README.md#external-plugins",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "agent-role-id-law.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "conductor-output-profile.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "token-cost-after-action.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "../contracts/kstudio-project-layout.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "../contracts/kstudio-extension-pack.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "../share/workflow-templates/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "agent-role-id-law.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "conductor-output-profile.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/conductor-first-principles.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/conductor-first-principles.md",
+      "target": "conductor-output-profile.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/conductor-first-principles.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/conductor-first-principles.md",
+      "target": "token-cost-after-action.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/conductor-first-principles.md",
+      "target": "agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/conductor-first-principles.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/conductor-skills.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "workflow-activity-bar-work-plan.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "../contracts/kstudio-project-layout.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "../contracts/kstudio-extension-pack.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "agent-role-id-law.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "workflow-activity-bar-work-plan.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ddd-product-design.md",
+      "target": "../share/kstudio-project-skeleton/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/full-seat-utilization.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "agent-role-id-law.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "role-id-convention.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-output-profile.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "token-cost-after-action.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "workflow-activity-bar-work-plan.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "implementation-prompt-workflow-activity.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "../contracts/kstudio-project-layout.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "../contracts/kstudio-extension-pack.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "../share/workflow-templates/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "../share/kstudio-config/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "../share/kstudio-workflow-tools/",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "token-cost-after-action.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "agent-role-id-law.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "project-config-kcl.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "git-branch-discipline.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-elevation.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "environment-prompt.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "assignment-conflict-avoidance.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "conductor-output-profile.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "token-cost-after-action.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "agent-report-copy-format.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "../contracts/kstudio-project-layout.v1.json",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "workflow-activity-bar-work-plan.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "target": "ai-engineering-review.md",
+      "classification": "not_in_published_scope"
+    },
+    {
+      "source": ".kstudio/wiki/Tasks.md",
+      "target": "site/index.html",
+      "classification": "not_in_published_scope"
+    }
+  ],
+  "limits": "Existing historical/local/VM evidence and omitted synthetic project snapshots can remain unavailable in a fresh clone. This audit does not rewrite old reports or certify universal link/anchor validity; supplied test fixtures generate their own inputs."
+}

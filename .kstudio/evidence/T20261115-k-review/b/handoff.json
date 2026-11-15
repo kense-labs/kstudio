@@ -1,0 +1,46 @@
+{
+  "role_id": "B",
+  "machine_class": "macos-desktop",
+  "status": "tooling_implemented_and_regression_verified",
+  "checks": [
+    {
+      "argv": [
+        "python3",
+        "scripts/test_k_review.py"
+      ],
+      "exit_code": 0,
+      "passed_tests": 28,
+      "log": "final-regressions.log"
+    }
+  ],
+  "files": {
+    "share/kstudio-workflow-tools/review.py": "fe70a102d1de6a306a09f1b6b1f78451500e85c80605724344e744246e7a91ad",
+    ".kstudio/workflow/review.py": "fe70a102d1de6a306a09f1b6b1f78451500e85c80605724344e744246e7a91ad",
+    "share/kstudio-workflow-tools/clean-kstudio.py": "a8f130e2706075f0845e622af0598d96e5163208cc0c13d11698a803f01516c7",
+    ".kstudio/workflow/clean-kstudio.py": "a8f130e2706075f0845e622af0598d96e5163208cc0c13d11698a803f01516c7",
+    "share/kstudio-workflow-tools/verify-ai-eng.py": "312a7c27abd7c87f8388265730f37b14c842bd3bb866b7607baf002a44f142bd",
+    ".kstudio/workflow/verify-ai-eng.py": "312a7c27abd7c87f8388265730f37b14c842bd3bb866b7607baf002a44f142bd",
+    ".kstudio/workflow/review-checks.json": "5214d79ea980becdaa98f1de2c1d8bd43cd87ee38f425a50a182d3ba7b3aae65",
+    "scripts/test_k_review.py": "987efb7f2338a718d793d5c39ec16ae2f4589f6969f4d0ac0618b281a783c1dd",
+    "scripts/e2e/check-coverage.py": "2d984befab3b8206f9525981a6fa7fffcec26e3ae8f0b26f5104b33045023504",
+    ".github/workflows/ci.yml": "5ae1638f3d1eef9d5e46988c6f81c48ec5645f96c9be60aff0d3c7d188fb6238"
+  },
+  "factory_mirrors": {
+    "review.py": true,
+    "clean-kstudio.py": true,
+    "verify-ai-eng.py": true
+  },
+  "first_live_verification": "verification-2fc140b3/verification.json",
+  "red_then_green": [
+    "clean-evidence-plan-before-fix.log",
+    "final-regressions.log"
+  ],
+  "limitations": [
+    "First live L3 and review failed because skill mirrors were not yet synced; root/M must record final integration gates separately",
+    "No actual-repository cleanup apply",
+    "No full app build or runtime acceptance",
+    "Receipt hashes detect consistency/drift, not a hostile forgery or independent runner identity",
+    "Token usage and model price unavailable; USD token cost unmeasured"
+  ],
+  "source_writes_frozen": true
+}

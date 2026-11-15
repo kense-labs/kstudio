@@ -1,0 +1,188 @@
+{
+  "task_id": "T20261115-agent-skill-activation",
+  "role": "I",
+  "machine": "macos-local",
+  "recorded_at": "2026-11-15T15:56:57.714154+00:00",
+  "scope": "read-only installed binary/CLI and primary-source research; native HTTP observation is R-owned evidence, not a new I server probe",
+  "binary": {
+    "path": "/Users/roylin/.opencode/bin/opencode",
+    "size": 226703008,
+    "sha256": "abe4d88594bffb12b364375b8a6732d2d1f7a977195ed1a35c5c76f8e89c9e0e",
+    "markers": {
+      "skill_list_handler": {
+        "byte_offsets": [
+          154870189
+        ],
+        "marker_sha256": "bdfe22534d05ca67b8a1f60f1c1a3c4c6fb62c00c62a72a3b1725f678b389243"
+      },
+      "registered_map_read": {
+        "byte_offsets": [
+          153956355
+        ],
+        "marker_sha256": "48974d157ba435fad61bc437f920d3d43080084bd78437b5a3e8cf1c3a1c5bc1"
+      },
+      "plugin_activation_wait_alias": {
+        "byte_offsets": [
+          153874897
+        ],
+        "marker_sha256": "8cc01c39121a96d17f536e04332170fbcbf9b51052fbc474312a9341865b2788"
+      },
+      "config_skill_loader": {
+        "byte_offsets": [
+          102911432,
+          154379845
+        ],
+        "marker_sha256": "dec0ec4f03d40efaeb23b1472a466f7b7446edc43688d3ef72268abed8eea7e0"
+      },
+      "config_skill_refresh": {
+        "byte_offsets": [
+          102911464,
+          154380585
+        ],
+        "marker_sha256": "a343c8f877082cae60651c172939ca3bc8f9e74646f6fccd09f5dcdc8c052a77"
+      },
+      "reload_route": {
+        "byte_offsets": [
+          146836443
+        ],
+        "marker_sha256": "3c1fd29d10f5e771f2b548f86a5dee380699ac3cd95329aace34bfe00eb45bf5"
+      },
+      "reload_effect": {
+        "byte_offsets": [
+          100461212,
+          153989735
+        ],
+        "marker_sha256": "6494ab4f2753a2f68b9a251a65f2cc7b2b869154fe6ecf76b53a390e07e8c35d"
+      }
+    }
+  },
+  "commands": [
+    {
+      "argv": [
+        "/Users/roylin/.opencode/bin/opencode",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stdout": "opencode v2.2.5\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/Users/roylin/.opencode/bin/opencode",
+        "api",
+        "--help"
+      ],
+      "exit_code": 0,
+      "stdout": "DESCRIPTION\n  Make a request to the running server\n\nUSAGE\n  opencode api [flags] <operation | method path...>\n\nARGUMENTS\n  operation | method path... string OpenAPI operation ID, or an HTTP method followed by a path\n\nFLAGS\n  --data, -d string      Request body\n  --header, -H string    Request header in name:value form\n  --param key=value      OpenAPI path or query parameter\n\nGLOBAL FLAGS\n  --help, -h                                                          Show help information\n  --version, -v                                                       Show version information\n  --wizard                                                            Start wizard mode for a command\n  --completions <bash|zsh|fish|powershell|sh|pwsh>                    Print shell completion script (choices: bash, zsh, fish, powershell, sh, pwsh)\n  --log-level <all|trace|debug|info|warn|warning|error|fatal|none>    Sets the minimum log level (choices: all, trace, debug, info, warn, warning, error, fatal, none)\n  --print-logs                                                        Print logs to stderr (server logs require --standalone)\n  --standalone                                                        Run with a private server instead of the background service\n  --server string                                                     Connect to a server URL instead of the background service\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/Users/roylin/.opencode/bin/opencode",
+        "reload",
+        "--help"
+      ],
+      "exit_code": 0,
+      "stdout": "DESCRIPTION\n  Reload configuration\n\nUSAGE\n  opencode reload [flags]\n\nGLOBAL FLAGS\n  --help, -h                                                          Show help information\n  --version, -v                                                       Show version information\n  --wizard                                                            Start wizard mode for a command\n  --completions <bash|zsh|fish|powershell|sh|pwsh>                    Print shell completion script (choices: bash, zsh, fish, powershell, sh, pwsh)\n  --log-level <all|trace|debug|info|warn|warning|error|fatal|none>    Sets the minimum log level (choices: all, trace, debug, info, warn, warning, error, fatal, none)\n  --print-logs                                                        Print logs to stderr (server logs require --standalone)\n  --standalone                                                        Run with a private server instead of the background service\n  --server string                                                     Connect to a server URL instead of the background service\n",
+      "stderr": ""
+    }
+  ],
+  "primary_sources": {
+    "official_skills": "https://opencode.ai/docs/skills",
+    "same_version_report": "https://github.com/anomalyco/opencode/issues/61669",
+    "cold_catalog_reproduction": "https://github.com/anomalyco/opencode/issues/57524",
+    "first_wait_fix": "https://github.com/anomalyco/opencode/pull/62569",
+    "nonblocking_catalog_design": "https://github.com/anomalyco/opencode/pull/62796",
+    "managed_policy_wait": "https://github.com/anomalyco/opencode/pull/63040",
+    "current_cli_cold_race": "https://github.com/anomalyco/opencode/issues/63221",
+    "pending_cli_wait_fix": "https://github.com/anomalyco/opencode/pull/63222",
+    "new_directory_watcher": "https://github.com/anomalyco/opencode/issues/52701",
+    "missing_compat_root_watcher": "https://github.com/anomalyco/opencode/issues/61410"
+  },
+  "R_native_evidence": {
+    "path": "../r/opencode-owned-server-discovery.json",
+    "sha256": "041350473e981d9268f8845aadf6db083b3d2b8b464e83ebb1a6eda461e10a94",
+    "observations": [
+      {
+        "endpoint": "/api/skill",
+        "count": 0,
+        "skills": []
+      },
+      {
+        "endpoint": "/api/agent",
+        "count": 7,
+        "skills": []
+      },
+      {
+        "endpoint": "/api/skill",
+        "count": 19,
+        "skills": [
+          {
+            "id": "k-clean",
+            "name": "k-clean",
+            "path": "/Users/roylin/.config/opencode/skills/k-clean/SKILL.md"
+          },
+          {
+            "id": "k-goal",
+            "name": "k-goal",
+            "path": "/Users/roylin/.config/opencode/skills/k-goal/SKILL.md"
+          },
+          {
+            "id": "k-init",
+            "name": "k-init",
+            "path": "/Users/roylin/.config/opencode/skills/k-init/SKILL.md"
+          },
+          {
+            "id": "k-plan",
+            "name": "k-plan",
+            "path": "/Users/roylin/.config/opencode/skills/k-plan/SKILL.md"
+          },
+          {
+            "id": "k-progress",
+            "name": "k-progress",
+            "path": "/Users/roylin/.config/opencode/skills/k-progress/SKILL.md"
+          },
+          {
+            "id": "k-review",
+            "name": "k-review",
+            "path": "/Users/roylin/.config/opencode/skills/k-review/SKILL.md"
+          },
+          {
+            "id": "k-status",
+            "name": "k-status",
+            "path": "/Users/roylin/.config/opencode/skills/k-status/SKILL.md"
+          },
+          {
+            "id": "k-task",
+            "name": "k-task",
+            "path": "/Users/roylin/.config/opencode/skills/k-task/SKILL.md"
+          },
+          {
+            "id": "k-wiki",
+            "name": "k-wiki",
+            "path": "/Users/roylin/.config/opencode/skills/k-wiki/SKILL.md"
+          }
+        ]
+      }
+    ],
+    "model_requests": 0,
+    "sessions_created": 0,
+    "empty_directory_remains_uninitialized": true,
+    "user_service_reloaded_or_restarted": false
+  },
+  "conclusions": [
+    "Installed global skills are natively discoverable: R observed 19 registered skills including all nine k-* after the same owned server/location warmed.",
+    "Initial cold catalog reads are not a reliable negative discovery check; repeated standalone commands start another cold context.",
+    "The local skill-list handler reads the registered Map without awaiting Plugin.awaitActivation; the bundled loader and official documents support global skills.",
+    "Current server-side metadata waits cannot be assumed to be full plugin barriers; agent.list preceding successful skill.list is an observed sequence, not a universal guarantee.",
+    "location.reload is broader than skills-only: it rebuilds loaded locations and cancels pending forms/permissions; it was not needed or executed on the user service.",
+    "A directory watcher/cache issue is separately documented upstream, but not established as the cause in this user service."
+  ],
+  "limits": [
+    "No source/HOME/config/permission edits by I.",
+    "No server started or stopped, no native-server HTTP/API request, no reload or model/session task by I.",
+    "Native R observation does not prove an already-open user TUI/picker hot-refreshed.",
+    "No release-upgrade recommendation is verified; related server fix/reversal and pending CLI fix are reported separately.",
+    "USD token cost unknown: no session-level usage or verified unit price."
+  ]
+}

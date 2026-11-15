@@ -1,0 +1,26 @@
+{
+  "reviewed_at": "2026-11-15T17:17:33.695901+00:00",
+  "scope": "read-only review of R native receipts; no additional native execution",
+  "codex_native_10_enabled": true,
+  "opencode_native_10_skill_ids": true,
+  "opencode_same_named_slash_commands_observed": false,
+  "entries": 40,
+  "only_four_new_links": true,
+  "prior_36_targets_unchanged_as_recorded": true,
+  "all_native_pickers_verified": false,
+  "no_existing_session_hot_refresh_claim": true,
+  "cursor_claude": "installation/loader paths only; existing menus unobserved",
+  "recorded_execution_limits": {
+    "user_service_reloaded_or_restarted": false,
+    "model_requests": 0,
+    "sessions_created": 0,
+    "engineering_loop_started": false,
+    "empty_directory_remains_uninitialized": true
+  },
+  "sources": {
+    "codex-native-ten.json": "6def4afd32b8a123ade876aaa14b7d7db7f1a7ced9264015db529c4a603e0d25",
+    "opencode-native-ten.json": "bd003ce668335b6cea7b8de40c405c7d18c8f64ccadfa49b938dd089813832ff",
+    "activation-summary.json": "08e45d8e2db64e3239fa6cbe8b223d17b02aef0941953f1cdcf85b65f91b0344"
+  },
+  "interpretation": "Observed OpenCode startup metadata sequence does not prove a deterministic activation barrier."
+}

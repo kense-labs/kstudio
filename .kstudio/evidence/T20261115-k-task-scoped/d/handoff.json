@@ -1,0 +1,141 @@
+{
+  "task_id": "T20261115-k-task-scoped",
+  "role": "D",
+  "machine": "macos-local",
+  "recorded_at": "2026-11-15T15:22:48.244790+00:00",
+  "result": "scoped k-task and global k-plan boundary integrated in product docs, factory and both projects; source writes frozen for this slice",
+  "changed_paths": {
+    "kstudio": [
+      "share/kstudio-skills/k-task/SKILL.md",
+      "share/kstudio-skills/k-plan/SKILL.md",
+      ".kstudio/skills/k-task/SKILL.md",
+      ".kstudio/skills/k-plan/SKILL.md",
+      "share/kstudio-agent-rules/k-skills.mdc",
+      ".kstudio/agent-rules/k-skills.mdc",
+      "docs/conductor-skills.md",
+      "docs/full-seat-utilization.md",
+      "docs/conductor-first-principles.md",
+      "docs/product-design-plan.md",
+      "docs/ddd-product-design.md",
+      "docs/ai-engineering-conformance.md",
+      ".kstudio/ENGINEERING.md",
+      ".kstudio/README.md",
+      "share/kstudio-skills/README.md",
+      "AGENTS.md"
+    ],
+    "inkstone": [
+      ".kstudio/skills/k-task/SKILL.md",
+      ".kstudio/skills/k-plan/SKILL.md",
+      ".kstudio/agent-rules/k-skills.mdc",
+      ".kstudio/ENGINEERING.md",
+      ".kstudio/README.md",
+      "AGENTS.md"
+    ]
+  },
+  "generated_outputs": [
+    "both repositories .cursor/skills/k-task/SKILL.md",
+    ".cursor/skills/k-plan/SKILL.md",
+    ".cursor/rules/k-skills.mdc",
+    ".kstudio/workflow/SYNC-SKILLS.stamp"
+  ],
+  "source_sha256": {
+    "kstudio": {
+      "share/kstudio-skills/k-task/SKILL.md": "b915c58de0639a2a90ab72c6bb5c917451e5f1cfe08a9d1a710a145358a226d7",
+      "share/kstudio-skills/k-plan/SKILL.md": "23d3bf459f9d398a1fa485a9168a66f5292d7a2120a67184c0ed1d9ecbc73b15",
+      ".kstudio/skills/k-task/SKILL.md": "b915c58de0639a2a90ab72c6bb5c917451e5f1cfe08a9d1a710a145358a226d7",
+      ".kstudio/skills/k-plan/SKILL.md": "23d3bf459f9d398a1fa485a9168a66f5292d7a2120a67184c0ed1d9ecbc73b15",
+      "share/kstudio-agent-rules/k-skills.mdc": "7a461f04a48a44eef04c0a80bff41fac3ff1714a4b707f231b6a796e2aa58f0d",
+      ".kstudio/agent-rules/k-skills.mdc": "7a461f04a48a44eef04c0a80bff41fac3ff1714a4b707f231b6a796e2aa58f0d",
+      "docs/conductor-skills.md": "a820f78ca91c4774c830d952e63ccd9025cec78a739d414539cefc27233dd360",
+      "docs/full-seat-utilization.md": "bb887ce54159cf99a82a19fc0ab1ae56b35e7106e5d8b7fb93e261725909c2f3",
+      "docs/conductor-first-principles.md": "936e542549f614245e28dcb8904e1a5638f4e798011ff3b9231e5227bacb03de",
+      "docs/product-design-plan.md": "bfcd9d7158d151acd3d22372f4a99eb30550ef872c83ead96b23607c3053454a",
+      "docs/ddd-product-design.md": "761c04c36308ceeafedf092e3bf9b4eb4c2f0754c9d312d227003b7469f99cb2",
+      "docs/ai-engineering-conformance.md": "ca15e45f7ed1dd32864b505893e127a7a06943a11feed403d42b34eb17c871a6",
+      ".kstudio/ENGINEERING.md": "873eb0fa25199da429917b0db5e62a6977cfed3ed287a8d0840d2c86014baf4c",
+      ".kstudio/README.md": "9f89178435b9a85f46d98cc2303a3f7f8a6a84c2af35dfffd5c55e92c8a94286",
+      "share/kstudio-skills/README.md": "cb5075d94fb76c973cc4180656677c61b98d30ac95a7095c246056a33264dc9c",
+      "AGENTS.md": "dc85b38bfca52f79dc69754575ebd68882a2480463abbfad8f73be0046ef6b33",
+      ".kstudio/workflow/print-paste.sh": "a2e943c9f2e742c8e1919b023d82402b2c4b77ebb6304a08ce1a455a06361273",
+      "share/kstudio-skills/k-review/SKILL.md": "adeeaade1c3aea63bd464177c479cbfcfae2038e9fa46f5ff08e7005a9be7457",
+      "share/kstudio-skills/k-clean/SKILL.md": "c2a724c50eddba22ed1329a07d752ae09e05e2b6de5d989be06a62d57a3c45a6"
+    },
+    "inkstone": {
+      ".kstudio/skills/k-task/SKILL.md": "b915c58de0639a2a90ab72c6bb5c917451e5f1cfe08a9d1a710a145358a226d7",
+      ".kstudio/skills/k-plan/SKILL.md": "23d3bf459f9d398a1fa485a9168a66f5292d7a2120a67184c0ed1d9ecbc73b15",
+      ".kstudio/agent-rules/k-skills.mdc": "7a461f04a48a44eef04c0a80bff41fac3ff1714a4b707f231b6a796e2aa58f0d",
+      ".kstudio/ENGINEERING.md": "d456991beb061e185a48bf8ad95d35dd2b4571b24f749f4b9ba7762580efacaf",
+      ".kstudio/README.md": "bb88a9cee83c609de3017456b0f929bb812b09de74a576db6690c8c6e595539a",
+      "AGENTS.md": "172655ba279726be7ef2156f041f2de72ec93c6cad0e20db180e4246ce940836",
+      ".kstudio/workflow/print-paste.sh": "a2e943c9f2e742c8e1919b023d82402b2c4b77ebb6304a08ce1a455a06361273",
+      ".kstudio/skills/k-review/SKILL.md": "adeeaade1c3aea63bd464177c479cbfcfae2038e9fa46f5ff08e7005a9be7457",
+      ".kstudio/skills/k-clean/SKILL.md": "c2a724c50eddba22ed1329a07d752ae09e05e2b6de5d989be06a62d57a3c45a6"
+    }
+  },
+  "verification": "verification.json",
+  "task_diff": "task-changes.patch",
+  "missing_local_doc_links": [],
+  "selected_role_behavior": [
+    {
+      "id": "kstudio-selected-B",
+      "expected_roles": [
+        "B"
+      ],
+      "actual_roles": [
+        "B"
+      ],
+      "exact_selected_roles": true,
+      "exit_code": 0
+    },
+    {
+      "id": "kstudio-selected-B-R",
+      "expected_roles": [
+        "B",
+        "R"
+      ],
+      "actual_roles": [
+        "B",
+        "R"
+      ],
+      "exact_selected_roles": true,
+      "exit_code": 0
+    },
+    {
+      "id": "inkstone-selected-B",
+      "expected_roles": [
+        "B"
+      ],
+      "actual_roles": [
+        "B"
+      ],
+      "exact_selected_roles": true,
+      "exit_code": 0
+    },
+    {
+      "id": "inkstone-selected-B-R",
+      "expected_roles": [
+        "B",
+        "R"
+      ],
+      "actual_roles": [
+        "B",
+        "R"
+      ],
+      "exact_selected_roles": true,
+      "exit_code": 0
+    }
+  ],
+  "skill_validation_count": 6,
+  "l3_at_recorded_snapshot": {
+    "kstudio-l3": 0,
+    "inkstone-l3": 0
+  },
+  "notes": [
+    "No helper implementation change: its full-role default remains available for k-plan.",
+    "No business source, MANIFEST, Tasks, active wave, branch, commit or push change.",
+    "Existing review/clean authority and both helper files match captured baselines.",
+    "Skill validation and exact helper output do not prove exhaustive model-role selection behavior.",
+    "USD token cost unknown: no session usage/model price meter."
+  ],
+  "ledger_writer": "root"
+}

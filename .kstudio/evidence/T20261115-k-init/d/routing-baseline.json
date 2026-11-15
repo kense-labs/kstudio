@@ -1,0 +1,119 @@
+{
+  "recorded_at": "2026-11-15T15:32:01.787681+00:00",
+  "paths": {
+    "factory": {
+      "share/kstudio-skills/k-clean/SKILL.md": {
+        "sha256_before": "c2a724c50eddba22ed1329a07d752ae09e05e2b6de5d989be06a62d57a3c45a6",
+        "matched_factory_before": true
+      },
+      "share/kstudio-skills/k-goal/SKILL.md": {
+        "sha256_before": "82e96b9397eeda19b3523be40d47e395253adc5282d54d7569616c222cb793eb",
+        "matched_factory_before": true
+      },
+      "share/kstudio-skills/k-init/SKILL.md": {
+        "sha256_before": "9fc5d8d75e698c847ec194fe5d8c3bb8a270f0c22bc983ddae2f2d69346ee38d",
+        "matched_factory_before": true
+      },
+      "share/kstudio-skills/k-plan/SKILL.md": {
+        "sha256_before": "23d3bf459f9d398a1fa485a9168a66f5292d7a2120a67184c0ed1d9ecbc73b15",
+        "matched_factory_before": true
+      },
+      "share/kstudio-skills/k-progress/SKILL.md": {
+        "sha256_before": "ac9cce05736e3ba87d77847ab4e16c2465691c2428fbbc44d76498f92a9be9e3",
+        "matched_factory_before": true
+      },
+      "share/kstudio-skills/k-review/SKILL.md": {
+        "sha256_before": "adeeaade1c3aea63bd464177c479cbfcfae2038e9fa46f5ff08e7005a9be7457",
+        "matched_factory_before": true
+      },
+      "share/kstudio-skills/k-status/SKILL.md": {
+        "sha256_before": "5ef15302aa175fadd9252e6db86ecd55c8876d985f367dacc57cb321c4eddf46",
+        "matched_factory_before": true
+      },
+      "share/kstudio-skills/k-task/SKILL.md": {
+        "sha256_before": "b915c58de0639a2a90ab72c6bb5c917451e5f1cfe08a9d1a710a145358a226d7",
+        "matched_factory_before": true
+      },
+      "share/kstudio-skills/k-wiki/SKILL.md": {
+        "sha256_before": "dd7eebfdce0dc21ce6f5da6941ccc812fa94f4467589aea4d1b69aa9e2ae8a4c",
+        "matched_factory_before": true
+      }
+    },
+    "kstudio": {
+      ".kstudio/skills/k-clean/SKILL.md": {
+        "sha256_before": "c2a724c50eddba22ed1329a07d752ae09e05e2b6de5d989be06a62d57a3c45a6",
+        "matched_factory_before": true
+      },
+      ".kstudio/skills/k-goal/SKILL.md": {
+        "sha256_before": "82e96b9397eeda19b3523be40d47e395253adc5282d54d7569616c222cb793eb",
+        "matched_factory_before": true
+      },
+      ".kstudio/skills/k-init/SKILL.md": {
+        "sha256_before": "9fc5d8d75e698c847ec194fe5d8c3bb8a270f0c22bc983ddae2f2d69346ee38d",
+        "matched_factory_before": true
+      },
+      ".kstudio/skills/k-plan/SKILL.md": {
+        "sha256_before": "23d3bf459f9d398a1fa485a9168a66f5292d7a2120a67184c0ed1d9ecbc73b15",
+        "matched_factory_before": true
+      },
+      ".kstudio/skills/k-progress/SKILL.md": {
+        "sha256_before": "ac9cce05736e3ba87d77847ab4e16c2465691c2428fbbc44d76498f92a9be9e3",
+        "matched_factory_before": true
+      },
+      ".kstudio/skills/k-review/SKILL.md": {
+        "sha256_before": "adeeaade1c3aea63bd464177c479cbfcfae2038e9fa46f5ff08e7005a9be7457",
+        "matched_factory_before": true
+      },
+      ".kstudio/skills/k-status/SKILL.md": {
+        "sha256_before": "5ef15302aa175fadd9252e6db86ecd55c8876d985f367dacc57cb321c4eddf46",
+        "matched_factory_before": true
+      },
+      ".kstudio/skills/k-task/SKILL.md": {
+        "sha256_before": "b915c58de0639a2a90ab72c6bb5c917451e5f1cfe08a9d1a710a145358a226d7",
+        "matched_factory_before": true
+      },
+      ".kstudio/skills/k-wiki/SKILL.md": {
+        "sha256_before": "dd7eebfdce0dc21ce6f5da6941ccc812fa94f4467589aea4d1b69aa9e2ae8a4c",
+        "matched_factory_before": true
+      }
+    },
+    "inkstone": {
+      "../../inkstone/.kstudio/skills/k-clean/SKILL.md": {
+        "sha256_before": "c2a724c50eddba22ed1329a07d752ae09e05e2b6de5d989be06a62d57a3c45a6",
+        "matched_factory_before": true
+      },
+      "../../inkstone/.kstudio/skills/k-goal/SKILL.md": {
+        "sha256_before": "82e96b9397eeda19b3523be40d47e395253adc5282d54d7569616c222cb793eb",
+        "matched_factory_before": true
+      },
+      "../../inkstone/.kstudio/skills/k-init/SKILL.md": {
+        "sha256_before": "9fc5d8d75e698c847ec194fe5d8c3bb8a270f0c22bc983ddae2f2d69346ee38d",
+        "matched_factory_before": true
+      },
+      "../../inkstone/.kstudio/skills/k-plan/SKILL.md": {
+        "sha256_before": "23d3bf459f9d398a1fa485a9168a66f5292d7a2120a67184c0ed1d9ecbc73b15",
+        "matched_factory_before": true
+      },
+      "../../inkstone/.kstudio/skills/k-progress/SKILL.md": {
+        "sha256_before": "ac9cce05736e3ba87d77847ab4e16c2465691c2428fbbc44d76498f92a9be9e3",
+        "matched_factory_before": true
+      },
+      "../../inkstone/.kstudio/skills/k-review/SKILL.md": {
+        "sha256_before": "adeeaade1c3aea63bd464177c479cbfcfae2038e9fa46f5ff08e7005a9be7457",
+        "matched_factory_before": true
+      },
+      "../../inkstone/.kstudio/skills/k-status/SKILL.md": {
+        "sha256_before": "5ef15302aa175fadd9252e6db86ecd55c8876d985f367dacc57cb321c4eddf46",
+        "matched_factory_before": true
+      },
+      "../../inkstone/.kstudio/skills/k-task/SKILL.md": {
+        "sha256_before": "b915c58de0639a2a90ab72c6bb5c917451e5f1cfe08a9d1a710a145358a226d7",
+        "matched_factory_before": true
+      },
+      "../../inkstone/.kstudio/skills/k-wiki/SKILL.md": {
+        "sha256_before": "dd7eebfdce0dc21ce6f5da6941ccc812fa94f4467589aea4d1b69aa9e2ae8a4c",
+        "matched_factory_before": true
+      }
+    }
+  }
+}

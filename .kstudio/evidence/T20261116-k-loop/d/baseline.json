@@ -1,0 +1,64 @@
+{
+  "recorded_at": "2026-11-15T16:39:32.539546+00:00",
+  "index_sha256": "6cec79bd4982068b2ad6d10d1ee39373a3ee5b039a7017e1f72bf456f6fde8c6",
+  "files": {
+    "kstudio": {
+      "AGENTS.md": "802d9dc4fc78c384580a2b0aca32445405add4519243a34fbd4d5f29aab2e3aa",
+      "README.md": "bd0d447729bfeda3eccc3612b118e6e8446fed1c24988f998bdc88abbc100ec4",
+      "docs/conductor-skills.md": "eb45e1169542c59904bae5094eb2ce574c718535f2c1c28c381ec26b5108362b",
+      "docs/ai-engineering-review.md": "d79131667ab3ba27eef6dc681dc1be5f1f3850da2b4a5f04109a9ec054413078",
+      "docs/project-initialization.md": "7ffc74b80906c721ac458bad453620c6cf7fa5977360b77cb13035d2bc696d28",
+      "docs/product-design-plan.md": "0cbd764af2f7b10cfda805fbdfcd4c45ddeceb26f9d9484fe3641ea357700a54",
+      "docs/ddd-product-design.md": "c681077bc4f54fcb009684cae9af9a27280072bbb850f51591df727a76f9ae00",
+      "docs/ai-engineering-conformance.md": "0670eb23e55988d44d48e939f26eb13296837f7e6180f96cb7e4b8da1164bc59",
+      "share/kstudio-skills/README.md": "5457169b7487d66c5e11a00856a1c52dc7cb32df54f599da194fa9b1f22e827a",
+      "share/kstudio-agent-rules/k-skills.mdc": "2c3eec5685d751bf74582f237cf1f7bae16f7b3ce0ce0c942246b6bafda6e73d",
+      ".kstudio/agent-rules/k-skills.mdc": "2c3eec5685d751bf74582f237cf1f7bae16f7b3ce0ce0c942246b6bafda6e73d",
+      ".kstudio/README.md": "57fe904f2edf63dbb2d364c8499ab93d13b4115e0235254c906a6bcce9f9ed62",
+      ".kstudio/ENGINEERING.md": "791cfc9c5442351b15eebb611fc23eb6ca3ad978cb118f9653385cbe3763be6c",
+      ".kstudio/skills/README.md": "3d4beafd8ffccb06a3b25ca1bab78dd8f36eabebd459356b6300db21db3c339c"
+    },
+    "inkstone": {
+      "AGENTS.md": "846c025fedd8c115b086c246b4d5b09a08a6befde53cdd8823e217daf5051ba1",
+      ".kstudio/README.md": "ee8d3b2e0fc298e1ef876353172d3827a101fe51cb48005cc9a7ececee1b777d",
+      ".kstudio/ENGINEERING.md": "38e8e4cce0ffe20a3395a40eda93660cc693a66f38d085d4ebf59a04743dc062",
+      ".kstudio/skills/README.md": "0669ea3c7c03fe10273485ae96564b8e5e9819bc363188185452fd772b93d4c6",
+      ".kstudio/agent-rules/k-skills.mdc": "2c3eec5685d751bf74582f237cf1f7bae16f7b3ce0ce0c942246b6bafda6e73d"
+    }
+  },
+  "prior_skills": {
+    "factory": {
+      "k-clean": "cac5ead7203c04c6d72f684c28ba0defd1d8cf22dc9e67db01f78b4ebf8ddbbf",
+      "k-goal": "c64dfc1ab76beecc5378e89752af8863aedf50b64a644e18f3af64d24baa6bb4",
+      "k-init": "1d0599bff36adcfca788777ce3c7d1e0f241524ff54def2ae5ef9e60781e15cc",
+      "k-plan": "1dd06ed87e864736f2619b65fecbde92add4d52a5bfa34b2037aeeca1f3107ed",
+      "k-progress": "ad9c4bab50bbb4ec9015b83e6159dea73af70fe78b0aa0c9f21c8d79dab9ee30",
+      "k-review": "86ceeedccc10181a21dea96b0dd5e0e85c57e294034e7171b164e1de39da05b4",
+      "k-status": "7607413c692db318d0c020aa9a82ee51e03bfcc47ff605ac11974fb3b66ed1af",
+      "k-task": "af0c62c8865b42798fe0d116c5af8ecf5fc8970a905ee0a143172791519dbe06",
+      "k-wiki": "b31a7c867095772c9b61202fd5a6e515ee49f3b7b1404e4d181872a4debd0265"
+    },
+    "kstudio": {
+      "k-clean": "cac5ead7203c04c6d72f684c28ba0defd1d8cf22dc9e67db01f78b4ebf8ddbbf",
+      "k-goal": "c64dfc1ab76beecc5378e89752af8863aedf50b64a644e18f3af64d24baa6bb4",
+      "k-init": "1d0599bff36adcfca788777ce3c7d1e0f241524ff54def2ae5ef9e60781e15cc",
+      "k-plan": "1dd06ed87e864736f2619b65fecbde92add4d52a5bfa34b2037aeeca1f3107ed",
+      "k-progress": "ad9c4bab50bbb4ec9015b83e6159dea73af70fe78b0aa0c9f21c8d79dab9ee30",
+      "k-review": "86ceeedccc10181a21dea96b0dd5e0e85c57e294034e7171b164e1de39da05b4",
+      "k-status": "7607413c692db318d0c020aa9a82ee51e03bfcc47ff605ac11974fb3b66ed1af",
+      "k-task": "af0c62c8865b42798fe0d116c5af8ecf5fc8970a905ee0a143172791519dbe06",
+      "k-wiki": "b31a7c867095772c9b61202fd5a6e515ee49f3b7b1404e4d181872a4debd0265"
+    },
+    "inkstone": {
+      "k-clean": "cac5ead7203c04c6d72f684c28ba0defd1d8cf22dc9e67db01f78b4ebf8ddbbf",
+      "k-goal": "c64dfc1ab76beecc5378e89752af8863aedf50b64a644e18f3af64d24baa6bb4",
+      "k-init": "1d0599bff36adcfca788777ce3c7d1e0f241524ff54def2ae5ef9e60781e15cc",
+      "k-plan": "1dd06ed87e864736f2619b65fecbde92add4d52a5bfa34b2037aeeca1f3107ed",
+      "k-progress": "ad9c4bab50bbb4ec9015b83e6159dea73af70fe78b0aa0c9f21c8d79dab9ee30",
+      "k-review": "86ceeedccc10181a21dea96b0dd5e0e85c57e294034e7171b164e1de39da05b4",
+      "k-status": "7607413c692db318d0c020aa9a82ee51e03bfcc47ff605ac11974fb3b66ed1af",
+      "k-task": "af0c62c8865b42798fe0d116c5af8ecf5fc8970a905ee0a143172791519dbe06",
+      "k-wiki": "b31a7c867095772c9b61202fd5a6e515ee49f3b7b1404e4d181872a4debd0265"
+    }
+  }
+}

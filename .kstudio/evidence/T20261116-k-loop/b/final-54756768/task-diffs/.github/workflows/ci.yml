@@ -1,0 +1,11 @@
+--- baseline/.github/workflows/ci.yml
++++ current/.github/workflows/ci.yml
+@@ -23,6 +23,8 @@
+     runs-on: ubuntu-latest
+     steps:
+       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
++      - name: Bounded engineering loop invariants
++        run: python3 scripts/test_k_loop.py
+       - name: Review receipt invariants
+         run: python3 scripts/test_k_review.py
+       - name: Project initialization invariants

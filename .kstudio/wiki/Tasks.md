@@ -2,6 +2,48 @@
 
 按任务查看已交付结果、产物与验证；最新完成记录在前。
 
+## T20261116-k-loop — 当前任务有限持久循环（组合验收中）
+
+- 记录日期：2026-11-16。
+- 当前结果：设计、技能、持久状态控制器及十技能接线已交付；独立反例修复后，同一任务四回执、六次累计动作的拒绝/负例/修复/接受/恢复闭环通过。正在验证干净组合暂存树，尚未发布。
+- 产物：[技能](../skills/k-loop/SKILL.md)、[产品规范](../../docs/task-engineering-loop.md)、[独立闭环](../evidence/T20261116-k-loop/m/post-repair/same-run-journey.json)、[发布准备](../evidence/T20261116-ai-eng-main-publish/prepare-ten-summary.json)。
+- 验证与限制：保留 index 漂移、无时区反馈与已证实改善误判振荡的旧红证据及修复回归；预算、owner、重放和真实拒绝负例必须可核对。未在真实项目启动循环、模型或服务；原生菜单热刷新与应用/硬件验收未认 Pass，美元 token 成本未知。
+
+## T20261116-ai-eng-main-publish — 十技能 AI 工程 main 发布（准备中）
+
+- 记录日期：2026-11-16。
+- 当前结果：已获提交、合并及推送 main 授权；旧九技能准备树保留为历史证据，新增 `/k-loop` 后组合十技能暂存并验证。尚未提交或推送，不记远端发布完成。
+- 产物：[十技能发布准备](../evidence/T20261116-ai-eng-main-publish/prepare-ten-summary.json)、[干净组合验证](../evidence/T20261116-ai-eng-main-publish/combined-ten-verification.json)、[此前准备](../evidence/T20261116-ai-eng-main-publish/prepare-summary.json)。
+- 验证与限制：M 单写 Git/index/Tasks；保留业务未提交工作与历史验收，private-baseline 与完整临时项目快照不发布。实际 tree、检查及远端确认另留独立回执；不把发布当整产品 Pass，美元 token 成本未知。
+
+## T20261115-agent-skill-activation — 本机四类 Agent 全局技能入口
+
+- 完成日期：2026-11-15。
+- 完成结果：为本机已安装的 Codex、Cursor Agent、OpenCode 及 Claude Desktop 内置 Claude Code 安装全部九个 k-skills，共 36 个可追溯原生链接；项目权威优先，全局入口用于发现与空项目 bootstrap。
+- 产物：[激活工具](../workflow/activate-k-skills.py)、[产品规范](../../docs/project-initialization.md)、[独立验收](../evidence/T20261115-agent-skill-activation/m/acceptance.json)、[原生发现增量](../evidence/T20261115-agent-skill-activation/m/native-discovery-addendum.json)、[最终汇总](../evidence/T20261115-k-init/root/acceptance.md)。
+- 验证与限制：12 项回归及独立临时 home 流程通过；Codex/OpenCode 在空目录的原生接口均列齐九技能。Cursor/Claude 已核安装路径、链接与加载器，未观察已有会话菜单；未重载用户既有服务、未运行模型任务。其余 Agent 未发现当前安装，不按历史目录冒认已启用。保留配置、自定义冲突和旧回执；美元 token 成本未知，不代表产品 Pass。
+
+## T20261115-k-init — 项目与空目录 AI 工程初始化
+
+- 完成日期：2026-11-15。
+- 完成结果：新增 `/k-init`、只创建缺失文件的初始化器与完整通用出厂骨架，接入产品设计和两仓；未知目标保持待澄清，空机队和未绑定角色，不复制真实项目历史。
+- 产物：[技能](../skills/k-init/SKILL.md)、[产品设计](../../docs/project-initialization.md)、[初始化工具](../workflow/init-kstudio.py)、[B 交接](../evidence/T20261115-k-init/b/final-d70e8ebf/handoff.json)、[M 独立验收](../evidence/T20261115-k-init/m/acceptance.json)、[最终汇总](../evidence/T20261115-k-init/root/acceptance.md)。
+- 验证与限制：20 项回归及独立真实流程通过；无 Git、中文空格目录可预览、补建并通过同步和 L3；重复执行、额外项目技能、配置/AGENTS/目标/活动波次/证据保护及损坏出厂包负例均验证。未重建真实两仓、未初始化 Git、未运行项目候选命令。最后整套回执另存，不复写此前验收；不表示产品验收，美元 token 成本未知。
+
+## T20261115-k-task-scoped — 定向派工与全局规划分界
+
+- 完成日期：2026-11-15。
+- 完成结果：`/k-task` 只为当前任务选择相关角色，显式传递所选席位；`/k-plan` 保留完整编制评估。产品规范、路由及两仓技能同步。
+- 产物：[k-task](../skills/k-task/SKILL.md)、[k-plan](../skills/k-plan/SKILL.md)、[技能规范](../../docs/conductor-skills.md)、[P18 范围](../../docs/full-seat-utilization.md)、[本次交接](../evidence/T20261115-k-task-scoped/d/handoff.json)。
+- 验证与限制：两仓实际执行显式 `B` 仅输出 B，`B R` 仅输出 B/R；六份技能结构校验、三方原件与 Cursor 镜像一致，交付时两仓同步和 L3 通过。未改 helper 全局默认、业务波次、既有 `/k-review` 或 `/k-clean`；后续 `/k-init` 增量另存证据。不代表产品验收，美元 token 成本未知。
+
+## T20261115-k-review — 验证优先设计与 /k-review、/k-clean 双仓落地
+
+- 完成日期：2026-11-15。
+- 完成结果：将信任分层、可执行纠错和验证优先接入 P20 产品设计；新增 `/k-review`，升级 `/k-clean` 的错误代码与垃圾清理流程；交付版本绑定检查回执、精确清理计划、负例与 CI，并同步 KStudio 和 Inkstone。
+- 产物：[产品设计](../../docs/ai-engineering-review.md)、[评审技能](../skills/k-review/SKILL.md)、[清理技能](../skills/k-clean/SKILL.md)、[评审工具](../workflow/review.py)、[清理工具](../workflow/clean-kstudio.py)、[本次验收](../evidence/T20261115-k-review/root/acceptance.md)、[M 独立验收](../evidence/T20261115-k-review/m/acceptance.json)。
+- 验证与限制：29 项回归及独立临时项目行为验收通过；三方工具、技能和规则同字节，两仓技能同步与配置校验通过。完整运行结果与时点见[最终验证记录](../evidence/T20261115-k-review/root/verification.json)；Inkstone 既有角色文件及测试探针红项单列。仅实时 cargo 分支补整体失败拒绝，旧 `--skip-tests` 缓存入口仍有证据边界。未执行真实清扫、应用构建或 Windows/Linux/VM 验收；未提交推送，不代表整产品 Pass，美元 token 成本未知。
+
 ## T20261115-k-wiki-main-publish — 发布 Wiki 与任务台账到 main
 
 - 完成日期：2026-11-15。

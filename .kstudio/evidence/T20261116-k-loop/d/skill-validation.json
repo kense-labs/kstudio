@@ -1,0 +1,140 @@
+{
+  "recorded_at": "2026-11-15T16:53:19.258253+00:00",
+  "checks": [
+    {
+      "skill": "k-clean",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": "",
+      "sha256": {
+        "factory": "cac5ead7203c04c6d72f684c28ba0defd1d8cf22dc9e67db01f78b4ebf8ddbbf",
+        "kstudio": "cac5ead7203c04c6d72f684c28ba0defd1d8cf22dc9e67db01f78b4ebf8ddbbf",
+        "inkstone": "cac5ead7203c04c6d72f684c28ba0defd1d8cf22dc9e67db01f78b4ebf8ddbbf"
+      },
+      "identical": true
+    },
+    {
+      "skill": "k-goal",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": "",
+      "sha256": {
+        "factory": "c64dfc1ab76beecc5378e89752af8863aedf50b64a644e18f3af64d24baa6bb4",
+        "kstudio": "c64dfc1ab76beecc5378e89752af8863aedf50b64a644e18f3af64d24baa6bb4",
+        "inkstone": "c64dfc1ab76beecc5378e89752af8863aedf50b64a644e18f3af64d24baa6bb4"
+      },
+      "identical": true
+    },
+    {
+      "skill": "k-init",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": "",
+      "sha256": {
+        "factory": "1d0599bff36adcfca788777ce3c7d1e0f241524ff54def2ae5ef9e60781e15cc",
+        "kstudio": "1d0599bff36adcfca788777ce3c7d1e0f241524ff54def2ae5ef9e60781e15cc",
+        "inkstone": "1d0599bff36adcfca788777ce3c7d1e0f241524ff54def2ae5ef9e60781e15cc"
+      },
+      "identical": true
+    },
+    {
+      "skill": "k-loop",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": "",
+      "sha256": {
+        "factory": "f9f449529a56a3c0fea7e4632083e4d9d20701733d58455fcc0a25550b556c4f",
+        "kstudio": "f9f449529a56a3c0fea7e4632083e4d9d20701733d58455fcc0a25550b556c4f",
+        "inkstone": "f9f449529a56a3c0fea7e4632083e4d9d20701733d58455fcc0a25550b556c4f"
+      },
+      "identical": true
+    },
+    {
+      "skill": "k-plan",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": "",
+      "sha256": {
+        "factory": "1dd06ed87e864736f2619b65fecbde92add4d52a5bfa34b2037aeeca1f3107ed",
+        "kstudio": "1dd06ed87e864736f2619b65fecbde92add4d52a5bfa34b2037aeeca1f3107ed",
+        "inkstone": "1dd06ed87e864736f2619b65fecbde92add4d52a5bfa34b2037aeeca1f3107ed"
+      },
+      "identical": true
+    },
+    {
+      "skill": "k-progress",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": "",
+      "sha256": {
+        "factory": "ad9c4bab50bbb4ec9015b83e6159dea73af70fe78b0aa0c9f21c8d79dab9ee30",
+        "kstudio": "ad9c4bab50bbb4ec9015b83e6159dea73af70fe78b0aa0c9f21c8d79dab9ee30",
+        "inkstone": "ad9c4bab50bbb4ec9015b83e6159dea73af70fe78b0aa0c9f21c8d79dab9ee30"
+      },
+      "identical": true
+    },
+    {
+      "skill": "k-review",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": "",
+      "sha256": {
+        "factory": "86ceeedccc10181a21dea96b0dd5e0e85c57e294034e7171b164e1de39da05b4",
+        "kstudio": "86ceeedccc10181a21dea96b0dd5e0e85c57e294034e7171b164e1de39da05b4",
+        "inkstone": "86ceeedccc10181a21dea96b0dd5e0e85c57e294034e7171b164e1de39da05b4"
+      },
+      "identical": true
+    },
+    {
+      "skill": "k-status",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": "",
+      "sha256": {
+        "factory": "7607413c692db318d0c020aa9a82ee51e03bfcc47ff605ac11974fb3b66ed1af",
+        "kstudio": "7607413c692db318d0c020aa9a82ee51e03bfcc47ff605ac11974fb3b66ed1af",
+        "inkstone": "7607413c692db318d0c020aa9a82ee51e03bfcc47ff605ac11974fb3b66ed1af"
+      },
+      "identical": true
+    },
+    {
+      "skill": "k-task",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": "",
+      "sha256": {
+        "factory": "af0c62c8865b42798fe0d116c5af8ecf5fc8970a905ee0a143172791519dbe06",
+        "kstudio": "af0c62c8865b42798fe0d116c5af8ecf5fc8970a905ee0a143172791519dbe06",
+        "inkstone": "af0c62c8865b42798fe0d116c5af8ecf5fc8970a905ee0a143172791519dbe06"
+      },
+      "identical": true
+    },
+    {
+      "skill": "k-wiki",
+      "exit_code": 0,
+      "stdout": "Skill is valid!\n",
+      "stderr": "",
+      "sha256": {
+        "factory": "b31a7c867095772c9b61202fd5a6e515ee49f3b7b1404e4d181872a4debd0265",
+        "kstudio": "b31a7c867095772c9b61202fd5a6e515ee49f3b7b1404e4d181872a4debd0265",
+        "inkstone": "b31a7c867095772c9b61202fd5a6e515ee49f3b7b1404e4d181872a4debd0265"
+      },
+      "identical": true
+    }
+  ],
+  "prior_nine_preserved": [
+    {
+      "location": "factory",
+      "unchanged": true
+    },
+    {
+      "location": "kstudio",
+      "unchanged": true
+    },
+    {
+      "location": "inkstone",
+      "unchanged": true
+    }
+  ],
+  "all_passed": true
+}

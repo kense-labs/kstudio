@@ -1,0 +1,34 @@
+{
+  "scanned_at": "2026-11-15T16:27:12.421895+00:00",
+  "scope": "staged blobs, not working-tree bytes",
+  "staged_count": 346,
+  "staged_bytes": 2010643,
+  "findings_paths_only": [],
+  "large_files": [],
+  "gitlinks": [],
+  "json_parse_errors": [],
+  "historical_receipt_log_integrity": [
+    {
+      "path": ".kstudio/evidence/T20261115-k-init/final-review/receipt.json",
+      "historical_status": "checks_passed",
+      "log_integrity_ok": true,
+      "problems": [],
+      "version_reverification_claimed": false
+    },
+    {
+      "path": ".kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review/receipt.json",
+      "historical_status": "failed",
+      "log_integrity_ok": true,
+      "problems": [],
+      "version_reverification_claimed": false
+    },
+    {
+      "path": ".kstudio/evidence/T20261115-k-review/final-review/receipt.json",
+      "historical_status": "checks_passed",
+      "log_integrity_ok": true,
+      "problems": [],
+      "version_reverification_claimed": false
+    }
+  ],
+  "limits": "Pattern scan is not a universal secret detector; no credential values printed. Old receipt log integrity does not make old source snapshots fresh."
+}

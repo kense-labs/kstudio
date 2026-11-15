@@ -1,0 +1,369 @@
+{
+  "scope": "controlled wall-clock input in isolated subprocesses; host clock untouched",
+  "source_sha256": "5c43bcb0854e15d999943144881133256d1ee0e196871d94ed16566605d1688e",
+  "results": [
+    {
+      "simulated_seconds_since_start": 10,
+      "exit_code": 0,
+      "returned_state": {
+        "schema": "kstudio.loop-state.v1",
+        "root": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-clock-z8q46n7p/repo",
+        "spec": {
+          "schema": "kstudio.loop-spec.v1",
+          "task_id": "clock",
+          "goal": "Bounded task",
+          "roles": [
+            "B"
+          ],
+          "write_paths": [
+            "src"
+          ],
+          "acceptance": {
+            "description": "The task is verified",
+            "check_ids": [
+              "one"
+            ]
+          },
+          "limits": {
+            "max_iterations": 20,
+            "max_seconds": 60,
+            "max_stagnant": 5,
+            "max_same_failure": 5
+          }
+        },
+        "spec_sha256": "4c1aa8f06261426b53199d5557ede0dfca7db4434119733096d8191a4e61da7b",
+        "controller": "owner",
+        "status": "running",
+        "stop_reason": "",
+        "started_at": 1794762209.000984,
+        "last_observed_at": 1794762219.000984,
+        "elapsed_seconds": 10.0,
+        "iterations": 0,
+        "stagnant": 0,
+        "same_failure": 0,
+        "sequence": 2,
+        "history": [
+          {
+            "sequence": 1,
+            "kind": "start",
+            "at": 1794762209.010196,
+            "status": "running",
+            "stop_reason": "",
+            "iterations": 0,
+            "detail": ""
+          },
+          {
+            "sequence": 2,
+            "kind": "observe",
+            "at": 1794762219.000984,
+            "status": "running",
+            "stop_reason": "",
+            "iterations": 0,
+            "detail": ""
+          }
+        ],
+        "initial_source": {
+          "src/x": {
+            "kind": "file",
+            "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+          }
+        },
+        "last_source": "8473cd1181ab161da250a48c5c59b658911fbc72d4b7c476a6ae273c7fc16bbd",
+        "seen_sources": [
+          "8473cd1181ab161da250a48c5c59b658911fbc72d4b7c476a6ae273c7fc16bbd"
+        ],
+        "seen_outcomes": [],
+        "seen_receipts": [],
+        "seen_feedback": [],
+        "seen_findings": [],
+        "review_epoch": 0,
+        "pending_checks": [],
+        "reproduced_checks": [],
+        "last_outcome": null,
+        "last_failure": null,
+        "best_passed": [],
+        "last_receipt_finished": 1794762209.000984,
+        "last_receipt_sha256": null,
+        "last_summary": {},
+        "config_sha256": "e379c73e5b04ade3edf7b1feeb752dab78e6b28ce1c20a6fe8f631f2be14a98e",
+        "evidence_dir": ".kstudio/evidence/k-loop/clock-78b83571a0b240f9a0ed5c6d8f66921b",
+        "remaining_seconds": 50.0,
+        "next_action": "implement_then_verify"
+      },
+      "persisted_state": {
+        "schema": "kstudio.loop-state.v1",
+        "root": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-clock-z8q46n7p/repo",
+        "spec": {
+          "schema": "kstudio.loop-spec.v1",
+          "task_id": "clock",
+          "goal": "Bounded task",
+          "roles": [
+            "B"
+          ],
+          "write_paths": [
+            "src"
+          ],
+          "acceptance": {
+            "description": "The task is verified",
+            "check_ids": [
+              "one"
+            ]
+          },
+          "limits": {
+            "max_iterations": 20,
+            "max_seconds": 60,
+            "max_stagnant": 5,
+            "max_same_failure": 5
+          }
+        },
+        "spec_sha256": "4c1aa8f06261426b53199d5557ede0dfca7db4434119733096d8191a4e61da7b",
+        "controller": "owner",
+        "status": "running",
+        "stop_reason": "",
+        "started_at": 1794762209.000984,
+        "last_observed_at": 1794762219.000984,
+        "elapsed_seconds": 10.0,
+        "iterations": 0,
+        "stagnant": 0,
+        "same_failure": 0,
+        "sequence": 2,
+        "history": [
+          {
+            "sequence": 1,
+            "kind": "start",
+            "at": 1794762209.010196,
+            "status": "running",
+            "stop_reason": "",
+            "iterations": 0,
+            "detail": ""
+          },
+          {
+            "sequence": 2,
+            "kind": "observe",
+            "at": 1794762219.000984,
+            "status": "running",
+            "stop_reason": "",
+            "iterations": 0,
+            "detail": ""
+          }
+        ],
+        "initial_source": {
+          "src/x": {
+            "kind": "file",
+            "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+          }
+        },
+        "last_source": "8473cd1181ab161da250a48c5c59b658911fbc72d4b7c476a6ae273c7fc16bbd",
+        "seen_sources": [
+          "8473cd1181ab161da250a48c5c59b658911fbc72d4b7c476a6ae273c7fc16bbd"
+        ],
+        "seen_outcomes": [],
+        "seen_receipts": [],
+        "seen_feedback": [],
+        "seen_findings": [],
+        "review_epoch": 0,
+        "pending_checks": [],
+        "reproduced_checks": [],
+        "last_outcome": null,
+        "last_failure": null,
+        "best_passed": [],
+        "last_receipt_finished": 1794762209.000984,
+        "last_receipt_sha256": null,
+        "last_summary": {},
+        "config_sha256": "e379c73e5b04ade3edf7b1feeb752dab78e6b28ce1c20a6fe8f631f2be14a98e",
+        "evidence_dir": ".kstudio/evidence/k-loop/clock-78b83571a0b240f9a0ed5c6d8f66921b"
+      }
+    },
+    {
+      "simulated_seconds_since_start": 5,
+      "exit_code": 77,
+      "returned_state": {
+        "schema": "kstudio.loop-state.v1",
+        "root": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-clock-z8q46n7p/repo",
+        "spec": {
+          "schema": "kstudio.loop-spec.v1",
+          "task_id": "clock",
+          "goal": "Bounded task",
+          "roles": [
+            "B"
+          ],
+          "write_paths": [
+            "src"
+          ],
+          "acceptance": {
+            "description": "The task is verified",
+            "check_ids": [
+              "one"
+            ]
+          },
+          "limits": {
+            "max_iterations": 20,
+            "max_seconds": 60,
+            "max_stagnant": 5,
+            "max_same_failure": 5
+          }
+        },
+        "spec_sha256": "4c1aa8f06261426b53199d5557ede0dfca7db4434119733096d8191a4e61da7b",
+        "controller": "owner",
+        "status": "blocked",
+        "stop_reason": "clock_regressed",
+        "started_at": 1794762209.000984,
+        "last_observed_at": 1794762219.000984,
+        "elapsed_seconds": 10.0,
+        "iterations": 0,
+        "stagnant": 0,
+        "same_failure": 0,
+        "sequence": 3,
+        "history": [
+          {
+            "sequence": 1,
+            "kind": "start",
+            "at": 1794762209.010196,
+            "status": "running",
+            "stop_reason": "",
+            "iterations": 0,
+            "detail": ""
+          },
+          {
+            "sequence": 2,
+            "kind": "observe",
+            "at": 1794762219.000984,
+            "status": "running",
+            "stop_reason": "",
+            "iterations": 0,
+            "detail": ""
+          },
+          {
+            "sequence": 3,
+            "kind": "guard",
+            "at": 1794762214.000984,
+            "status": "blocked",
+            "stop_reason": "clock_regressed",
+            "iterations": 0,
+            "detail": ""
+          }
+        ],
+        "initial_source": {
+          "src/x": {
+            "kind": "file",
+            "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+          }
+        },
+        "last_source": "8473cd1181ab161da250a48c5c59b658911fbc72d4b7c476a6ae273c7fc16bbd",
+        "seen_sources": [
+          "8473cd1181ab161da250a48c5c59b658911fbc72d4b7c476a6ae273c7fc16bbd"
+        ],
+        "seen_outcomes": [],
+        "seen_receipts": [],
+        "seen_feedback": [],
+        "seen_findings": [],
+        "review_epoch": 0,
+        "pending_checks": [],
+        "reproduced_checks": [],
+        "last_outcome": null,
+        "last_failure": null,
+        "best_passed": [],
+        "last_receipt_finished": 1794762209.000984,
+        "last_receipt_sha256": null,
+        "last_summary": {},
+        "config_sha256": "e379c73e5b04ade3edf7b1feeb752dab78e6b28ce1c20a6fe8f631f2be14a98e",
+        "evidence_dir": ".kstudio/evidence/k-loop/clock-78b83571a0b240f9a0ed5c6d8f66921b",
+        "remaining_seconds": 50.0,
+        "next_action": "halt"
+      },
+      "persisted_state": {
+        "schema": "kstudio.loop-state.v1",
+        "root": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-loop-m-clock-z8q46n7p/repo",
+        "spec": {
+          "schema": "kstudio.loop-spec.v1",
+          "task_id": "clock",
+          "goal": "Bounded task",
+          "roles": [
+            "B"
+          ],
+          "write_paths": [
+            "src"
+          ],
+          "acceptance": {
+            "description": "The task is verified",
+            "check_ids": [
+              "one"
+            ]
+          },
+          "limits": {
+            "max_iterations": 20,
+            "max_seconds": 60,
+            "max_stagnant": 5,
+            "max_same_failure": 5
+          }
+        },
+        "spec_sha256": "4c1aa8f06261426b53199d5557ede0dfca7db4434119733096d8191a4e61da7b",
+        "controller": "owner",
+        "status": "blocked",
+        "stop_reason": "clock_regressed",
+        "started_at": 1794762209.000984,
+        "last_observed_at": 1794762219.000984,
+        "elapsed_seconds": 10.0,
+        "iterations": 0,
+        "stagnant": 0,
+        "same_failure": 0,
+        "sequence": 3,
+        "history": [
+          {
+            "sequence": 1,
+            "kind": "start",
+            "at": 1794762209.010196,
+            "status": "running",
+            "stop_reason": "",
+            "iterations": 0,
+            "detail": ""
+          },
+          {
+            "sequence": 2,
+            "kind": "observe",
+            "at": 1794762219.000984,
+            "status": "running",
+            "stop_reason": "",
+            "iterations": 0,
+            "detail": ""
+          },
+          {
+            "sequence": 3,
+            "kind": "guard",
+            "at": 1794762214.000984,
+            "status": "blocked",
+            "stop_reason": "clock_regressed",
+            "iterations": 0,
+            "detail": ""
+          }
+        ],
+        "initial_source": {
+          "src/x": {
+            "kind": "file",
+            "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+          }
+        },
+        "last_source": "8473cd1181ab161da250a48c5c59b658911fbc72d4b7c476a6ae273c7fc16bbd",
+        "seen_sources": [
+          "8473cd1181ab161da250a48c5c59b658911fbc72d4b7c476a6ae273c7fc16bbd"
+        ],
+        "seen_outcomes": [],
+        "seen_receipts": [],
+        "seen_feedback": [],
+        "seen_findings": [],
+        "review_epoch": 0,
+        "pending_checks": [],
+        "reproduced_checks": [],
+        "last_outcome": null,
+        "last_failure": null,
+        "best_passed": [],
+        "last_receipt_finished": 1794762209.000984,
+        "last_receipt_sha256": null,
+        "last_summary": {},
+        "config_sha256": "e379c73e5b04ade3edf7b1feeb752dab78e6b28ce1c20a6fe8f631f2be14a98e",
+        "evidence_dir": ".kstudio/evidence/k-loop/clock-78b83571a0b240f9a0ed5c6d8f66921b"
+      }
+    }
+  ],
+  "remaining_seconds_grew": false
+}

@@ -1,0 +1,24 @@
+{
+  "command": [
+    "opencode",
+    "api",
+    "--standalone",
+    "GET",
+    "/api/skill"
+  ],
+  "exit_code": 0,
+  "scope": "fresh empty temporary directory; native skill catalog request only",
+  "skills": [],
+  "missing": [
+    "k-clean",
+    "k-goal",
+    "k-init",
+    "k-plan",
+    "k-progress",
+    "k-review",
+    "k-status",
+    "k-task",
+    "k-wiki"
+  ],
+  "empty_directory_remains_uninitialized": true
+}

@@ -1,0 +1,224 @@
+[
+  {
+    "label": "exact-plan-preview",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-03ffv18g/.kstudio/workflow/clean-kstudio.py",
+      "--root",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-03ffv18g",
+      "--plan",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-03ffv18g/.kstudio/evidence/task/clean-plan.json"
+    ],
+    "exit_code": 0,
+    "stdout": "dry-run: generated-file cleanup only; source changes require semantic review\ndelete: .cursor/commands/k-gone.md\ndelete: .kstudio/workflow/__pycache__/old.pyc\nflag: .cursor/commands/k-custom.md\nflag: draft.orig\nplan: /private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-03ffv18g/.kstudio/evidence/task/clean-plan.json\nAfter reviewing the exact plan, use --apply --plan <this-file.json>.\n",
+    "stderr": ""
+  },
+  {
+    "label": "plan-overwrite-refused",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-03ffv18g/.kstudio/workflow/clean-kstudio.py",
+      "--root",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-03ffv18g",
+      "--plan",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-03ffv18g/.kstudio/evidence/task/clean-plan.json"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "clean error: [Errno 17] File exists: '/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-03ffv18g/.kstudio/evidence/task/clean-plan.json'\n"
+  },
+  {
+    "label": "exact-plan-apply",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-03ffv18g/.kstudio/workflow/clean-kstudio.py",
+      "--root",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-03ffv18g",
+      "--apply",
+      "--plan",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-03ffv18g/.kstudio/evidence/task/clean-plan.json"
+    ],
+    "exit_code": 0,
+    "stdout": "deleted: .cursor/commands/k-gone.md\ndeleted: .kstudio/workflow/__pycache__/old.pyc\n",
+    "stderr": ""
+  },
+  {
+    "label": "exact-plan-post-state",
+    "later_file_preserved": true,
+    "custom_user_command_preserved": true,
+    "untracked_backup_preserved": true,
+    "historical_evidence_preserved": true
+  },
+  {
+    "label": "drift-preview",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-w3spdygw/.kstudio/workflow/clean-kstudio.py",
+      "--root",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-w3spdygw",
+      "--plan",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-w3spdygw/.kstudio/local/plan.json"
+    ],
+    "exit_code": 0,
+    "stdout": "dry-run: generated-file cleanup only; source changes require semantic review\ndelete: .kstudio/workflow/__pycache__/old.pyc\nplan: /private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-w3spdygw/.kstudio/local/plan.json\nAfter reviewing the exact plan, use --apply --plan <this-file.json>.\n",
+    "stderr": ""
+  },
+  {
+    "label": "drift-apply-refused",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-w3spdygw/.kstudio/workflow/clean-kstudio.py",
+      "--root",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-w3spdygw",
+      "--apply",
+      "--plan",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-w3spdygw/.kstudio/local/plan.json"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "clean error: refusing changed, referenced, protected, or non-generated file: .kstudio/workflow/__pycache__/old.pyc\n"
+  },
+  {
+    "label": "new-reference-preview",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-i4ii1ftg/.kstudio/workflow/clean-kstudio.py",
+      "--root",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-i4ii1ftg",
+      "--plan",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-i4ii1ftg/.kstudio/local/plan.json"
+    ],
+    "exit_code": 0,
+    "stdout": "dry-run: generated-file cleanup only; source changes require semantic review\ndelete: .kstudio/workflow/__pycache__/old.pyc\nplan: /private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-i4ii1ftg/.kstudio/local/plan.json\nAfter reviewing the exact plan, use --apply --plan <this-file.json>.\n",
+    "stderr": ""
+  },
+  {
+    "label": "new-reference-apply-refused",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-i4ii1ftg/.kstudio/workflow/clean-kstudio.py",
+      "--root",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-i4ii1ftg",
+      "--apply",
+      "--plan",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-i4ii1ftg/.kstudio/local/plan.json"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "clean error: refusing changed, referenced, protected, or non-generated file: .kstudio/workflow/__pycache__/old.pyc\n"
+  },
+  {
+    "label": "protected-preview",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l/.kstudio/workflow/clean-kstudio.py",
+      "--root",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l",
+      "--plan",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l/.kstudio/local/plan.json"
+    ],
+    "exit_code": 0,
+    "stdout": "dry-run: generated-file cleanup only; source changes require semantic review\nflag: .kstudio/workflow/__pycache__/tracked.pyc\nplan: /private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l/.kstudio/local/plan.json\nAfter reviewing the exact plan, use --apply --plan <this-file.json>.\n",
+    "stderr": ""
+  },
+  {
+    "label": "source-forged-refused",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l/.kstudio/workflow/clean-kstudio.py",
+      "--root",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l",
+      "--apply",
+      "--plan",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l/.kstudio/local/plan.json"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "clean error: refusing changed, referenced, protected, or non-generated file: src/app.py\n"
+  },
+  {
+    "label": "history-forged-refused",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l/.kstudio/workflow/clean-kstudio.py",
+      "--root",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l",
+      "--apply",
+      "--plan",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l/.kstudio/local/plan.json"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "clean error: refusing changed, referenced, protected, or non-generated file: .kstudio/evidence/history/__pycache__/keep.pyc\n"
+  },
+  {
+    "label": "tracked-forged-refused",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l/.kstudio/workflow/clean-kstudio.py",
+      "--root",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l",
+      "--apply",
+      "--plan",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l/.kstudio/local/plan.json"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "clean error: refusing changed, referenced, protected, or non-generated file: .kstudio/workflow/__pycache__/tracked.pyc\n"
+  },
+  {
+    "label": "symlink-parent-preview",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-nee8xx3c/.kstudio/workflow/clean-kstudio.py",
+      "--root",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-nee8xx3c",
+      "--plan",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-nee8xx3c/.kstudio/local/plan.json"
+    ],
+    "exit_code": 0,
+    "stdout": "dry-run: generated-file cleanup only; source changes require semantic review\nplan: /private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-nee8xx3c/.kstudio/local/plan.json\nAfter reviewing the exact plan, use --apply --plan <this-file.json>.\n",
+    "stderr": ""
+  },
+  {
+    "label": "symlink-parent-apply-refused",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-nee8xx3c/.kstudio/workflow/clean-kstudio.py",
+      "--root",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-nee8xx3c",
+      "--apply",
+      "--plan",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-nee8xx3c/.kstudio/local/plan.json"
+    ],
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "clean error: refusing changed, referenced, protected, or non-generated file: .kstudio/workflow/__pycache__/private.pyc\n"
+  },
+  {
+    "label": "probe-conclusion",
+    "all_asserts_passed": true,
+    "fixture_roots": [
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-03ffv18g",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-w3spdygw",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-i4ii1ftg",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-u4rlf68l",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-final-nee8xx3c",
+      "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-clean-m-external-ixn9iktb"
+    ],
+    "cleaner_sha256": "a8f130e2706075f0845e622af0598d96e5163208cc0c13d11698a803f01516c7"
+  }
+]

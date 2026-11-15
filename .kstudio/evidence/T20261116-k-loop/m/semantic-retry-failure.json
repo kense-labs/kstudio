@@ -1,0 +1,62 @@
+{
+  "scope": "independent actual notes API regression journey under the declared frozen helper",
+  "helper_sha256": "5c43bcb0854e15d999943144881133256d1ee0e196871d94ed16566605d1688e",
+  "result": "verified improvement stopped as outcome_cycle",
+  "driver": "final/same-run-journey.py",
+  "raw_results": "final/same-run-journey.json",
+  "key_states": [
+    {
+      "label": "initial-green-advance",
+      "status": "ready_for_review",
+      "stop_reason": "checks_passed_semantic_review_required",
+      "iterations": 1,
+      "progressed": true,
+      "reproduced_checks": [],
+      "best_passed": [
+        "notes-tests"
+      ]
+    },
+    {
+      "label": "reject-feedback",
+      "status": "running",
+      "stop_reason": "",
+      "iterations": 2,
+      "progressed": null,
+      "reproduced_checks": [],
+      "best_passed": []
+    },
+    {
+      "label": "green-without-reproduction-advance",
+      "status": "running",
+      "stop_reason": "",
+      "iterations": 3,
+      "progressed": false,
+      "reproduced_checks": [],
+      "best_passed": []
+    },
+    {
+      "label": "regression-red-advance",
+      "status": "running",
+      "stop_reason": "",
+      "iterations": 4,
+      "progressed": true,
+      "reproduced_checks": [
+        "notes-tests"
+      ],
+      "best_passed": []
+    },
+    {
+      "label": "fix-green-advance",
+      "status": "stopped",
+      "stop_reason": "outcome_cycle",
+      "iterations": 5,
+      "progressed": true,
+      "reproduced_checks": [
+        "notes-tests"
+      ],
+      "best_passed": [
+        "notes-tests"
+      ]
+    }
+  ]
+}
