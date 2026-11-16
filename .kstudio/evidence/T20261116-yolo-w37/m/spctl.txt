@@ -1,0 +1,3 @@
+/Applications/KStudio.app: rejected
+source=Unnotarized Developer ID
+origin=Developer ID Application: Lijin Zhu (5L9P7TS6DM)

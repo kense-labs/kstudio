@@ -166,7 +166,11 @@ impl SettingsPage {
             .p(px(14.))
             .gap(px(12.))
             .child(div().w_full().min_w(px(0.)).text_size(px(12.5)).text_color(theme.text_muted).child(
-                "KStudio iPad 版使用独立密钥直接连接你的机器。在 iPad 上轻点“与 Mac 配对”，扫描此处显示的二维码。",
+                if going.is_some() {
+                    "在 iPad 上轻点“与 Mac 配对”，扫描下方二维码；完成前两块屏幕会显示相同的验证码。"
+                } else {
+                    "点击下方“配对 iPad”生成二维码，再用 iPad 上的 KStudio 扫描；也可复制配对链接粘贴过去。"
+                },
             ))
             // Until it is: then its App Store link.
             .child(div().text_size(px(12.)).text_color(theme.text_placeholder).child("KStudio iPad 版尚未上架 App Store。"))

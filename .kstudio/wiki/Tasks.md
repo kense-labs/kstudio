@@ -2,6 +2,500 @@
 
 按任务查看已交付结果、产物与验证；最新完成记录在前。
 
+## T20261116-yolo-w65 — YOLO：工作流真实 prompt_path（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：见 [handoff](../evidence/T20261116-yolo-w65/b/handoff.json)。**≠Pass**。
+
+## T20261116-yolo-w64 — YOLO：工作流智能体/环境芯片选择（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`cycle_*` → `set_agent`/`set_env` 芯片（AGENTS + 机器 + 未选择）；仍走 set-role；W62 notice 保留。e2e 59 PASS。**≠Pass**。
+- 产物：[handoff](../evidence/T20261116-yolo-w64/b/handoff.json)。
+- 验证与限制：W65 真实 prompt_path 已派。
+
+## T20261116-yolo-w62 — YOLO：工作流启动/核对按角色跳过原因（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`notice` 在计数后列出各角色 missing/reason（超长截断）；不自动改绑。e2e 59 PASS。**≠Pass**。
+- 产物：[handoff](../evidence/T20261116-yolo-w62/b/handoff.json)。
+- 验证与限制：下一刀 W64 智能体/环境下拉已派。
+
+## T20261116-yolo-w63 — YOLO：更新信任失败恢复 + About tip 墨色（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`spctl` 失败文案追加 Gatekeeper 恢复句（未削弱校验）；About tip `text_muted`。e2e 80 PASS。**tip≠公证≠Pass**。
+- 产物：[handoff](../evidence/T20261116-yolo-w63/r/handoff.json)。
+- 验证与限制：未 commit/push；W62 跳过原因仍在飞。
+
+## T20261116-yolo-w61b — YOLO：迟到席位会合（编排切片）
+
+- 记录日期：2026-11-16。
+- 结果：W16–W27 / W33–W35 / W39 / W49 迟到短报已核对；**无需返工**。探索刀口已派 W62（跳过原因）/ W63（更新失败恢复+About tip 墨色）。**≠Pass**。
+- 产物：各席既有 evidence；RESUME 续开。
+
+## T20261116-yolo-w61 — YOLO：sitrep/L3 检查点（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：分支 `main`；L3 PASS；总体未达标。**%≠Pass**。
+- 产物：[sitrep](../evidence/T20261116-yolo-w61/m/sitrep.txt)、[l3](../evidence/T20261116-yolo-w61/m/l3.txt)。
+
+## T20261116-yolo-w60 — YOLO：updates 只读探测（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`kstudio updates --json` 可读（无 latest release 时如实）。**≠Pass**。
+- 产物：[updates.json](../evidence/T20261116-yolo-w60/m/updates.json)。
+
+## T20261116-yolo-w59 — YOLO：inkstone 关键技能字节对照（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：抽样 k-yolo/go/plan/init/review — miss=无 diff=无。**未写入下游**。**≠Pass**。
+- 产物：[bytes](../evidence/T20261116-yolo-w59/m/inkstone-skill-bytes.json)。
+
+## T20261116-yolo-w58 — YOLO：源码快照再刷新（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：snapshot 刷新（dirty 如实）。**未 draft**。**≠Pass**。
+- 产物：[source-snapshot.json](../evidence/T20261116-yolo-w58/m/source-snapshot.json)。
+
+## T20261116-yolo-w57 — YOLO：技能字节对齐抽查（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`sync-k-skills.py --check` OK；12 个 `SKILL.md` share↔项目字节一致。**≠Pass**。
+- 产物：[sync-check](../evidence/T20261116-yolo-w57/m/sync-check.txt)。
+
+## T20261116-yolo-w56 — YOLO：宽面 e2e 10/10 + 对比度抽检（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：主控/运行时/设置/关于 10 镜 PASS；overview/images/builds 对比度估约 **4.90**。**≠Pass**。
+- 产物：[e2e](../evidence/T20261116-yolo-w56/m/e2e/)、[acceptance](../evidence/T20261116-yolo-w56/m/acceptance.json)。
+
+## T20261116-yolo-w55 — YOLO：runtime parity 门禁（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：见 [runtime-parity](../evidence/T20261116-yolo-w55/m/runtime-parity.txt)。**≠Pass**。
+
+## T20261116-yolo-w54 — YOLO：更新连线门禁（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`check-update-wiring.py` 见证据。**≠Pass**。
+- 产物：[log](../evidence/T20261116-yolo-w54/m/check-update-wiring.txt)。
+
+## T20261116-yolo-w53 — YOLO：actions/图标门禁（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`check-actions.py` OK；icon distinctness OK。**≠Pass**。
+- 产物：[actions](../evidence/T20261116-yolo-w53/m/check-actions.txt)。
+
+## T20261116-yolo-w52 — YOLO：wiki/init 回归测试（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`test_wiki_site.py` 21 OK；`test_k_init.py` 20 OK。**≠Pass**。
+- 产物：[wiki](../evidence/T20261116-yolo-w52/m/test_wiki_site.txt)、[k-init](../evidence/T20261116-yolo-w52/m/test_k_init.txt)。
+
+## T20261116-yolo-w51 — YOLO：GitHub latest release 探测（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`kense-labs/kstudio` 无 latest release；日常路径仍靠本机 `--no-notarize` DMG + Gatekeeper 提示。**≠Pass**；发布/公证仍停放。
+- 产物：[acceptance](../evidence/T20261116-yolo-w51/m/acceptance.json)、[list](../evidence/T20261116-yolo-w51/m/gh-release-list.txt)。
+
+## T20261116-yolo-w50 — YOLO：品牌图标门禁（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`check-brand-icons.py` OK（BADGE=824, TARGET_RATIO=0.604）。**≠Pass**。
+- 产物：[brand-icons](../evidence/T20261116-yolo-w50/m/brand-icons.txt)。
+
+## T20261116-yolo-w49 — YOLO：README 无公证/Gatekeeper 诚实表述（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：Install 不再写死「已公证」；补充 `--no-notarize` Gatekeeper 恢复句并链 RELEASING。**≠Pass**。
+- 产物：[handoff](../evidence/T20261116-yolo-w49/d/handoff.json)。
+
+## T20261116-yolo-w48 — YOLO：收窄 Manual tip 入包（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：仅开发可执行文件 / 挂载临时副本两条 Manual 原因带 Gatekeeper 提示；重打安装。**≠公证 ≠Pass**。
+- 产物：[acceptance](../evidence/T20261116-yolo-w48/m/acceptance.json)、[e2e](../evidence/T20261116-yolo-w48/m/e2e/)。
+
+## T20261116-yolo-w47 — YOLO：inkstone L3 复跑 + 技能名对照（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：inkstone L3 PASS；出厂相对 inkstone 缺：无。**≠总体 Pass**（缺项不自动灌下游）。
+- 产物：[inkstone-l3](../evidence/T20261116-yolo-w47/m/inkstone-l3.txt)、[parity](../evidence/T20261116-yolo-w47/m/skill-parity.json)。
+
+## T20261116-yolo-w46 — YOLO：W45 DMG verification.json（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：双架构 `assessment=unverified-test-build`。**≠Pass**。
+- 产物：[arm64](../evidence/T20261116-yolo-w46/m/kstudio-0.2.2-macos-arm64.verification.json)、[x86_64](../evidence/T20261116-yolo-w46/m/kstudio-0.2.2-macos-x86_64.verification.json)。
+
+## T20261116-yolo-w45 — YOLO：Manual tip 入包重装（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：双架构 `--no-notarize` DMG；`/Applications` 二进制含 Gatekeeper 提示×3；About e2e。**≠公证 ≠Pass**。
+- 产物：[acceptance](../evidence/T20261116-yolo-w45/m/acceptance.json)、[e2e](../evidence/T20261116-yolo-w45/m/e2e/)。
+
+## T20261116-yolo-w39 — YOLO：更新资格 Manual 附 Gatekeeper 提示（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`Eligibility::reason` 对 Manual 追加与 About 相同的恢复句；Managed/Direct 不变。**tip≠公证≠Pass**。
+- 产物：[handoff](../evidence/T20261116-yolo-w39/r/handoff.json)。
+- 验证与限制：`cargo check` OK；未重打安装包（文案在下次 bundle 入包）。
+
+## T20261116-yolo-w44 — YOLO：主控制台多页 e2e（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：overview/jobs/github/schedules/workspaces/workflows 深链截图。**≠Pass**。
+- 产物：[e2e](../evidence/T20261116-yolo-w44/m/e2e/)、[acceptance](../evidence/T20261116-yolo-w44/m/acceptance.json)。
+
+## T20261116-yolo-w43 — YOLO：demo status 烟测（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`status --demo --json` 可读（模拟机队）。**≠Pass**。
+- 产物：[demo-status](../evidence/T20261116-yolo-w43/m/demo-status.json)、[acceptance](../evidence/T20261116-yolo-w43/m/acceptance.json)。
+
+## T20261116-yolo-w42 — YOLO：wiki 出厂资源对齐抽查（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`wiki.css` / `wiki-graph.js` / `wiki-trajectory.js` / `wiki_diagrams.py` share↔项目一致。**≠Pass**。
+- 产物：[acceptance](../evidence/T20261116-yolo-w42/m/acceptance.json)。
+
+## T20261116-yolo-w41 — YOLO：工作流 CLI 绑定启动跳过回归（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：create→start(O/B) 全部跳过并列出缺失；无静默换绑；归档删除干净。**≠Pass**。
+- 产物：[acceptance](../evidence/T20261116-yolo-w41/m/acceptance.json)、[start-skip](../evidence/T20261116-yolo-w41/m/start-skip.json)。
+- 验证与限制：未启动真实会话。
+
+## T20261116-yolo-w40 — YOLO：发布源码快照刷新（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：W37 后 `prepare-main-release.py --snapshot` 刷新身份（dirty 如实）。**未** `--draft`。**≠Pass**。
+- 产物：[source-snapshot.json](../evidence/T20261116-yolo-w40/m/source-snapshot.json)。
+- 验证与限制：未公证/未 push。
+
+## T20261116-yolo-w38 — YOLO：k-review 主题/安装切片（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`review.py --run` → **checks_passed**；源审：深色铬抬亮可接受、About tip 仍在、公证仍停放。**checks_passed≠产品 Pass**。
+- 产物：[review-run](../evidence/T20261116-yolo-w38/m/review-run.txt)、[notes](../evidence/T20261116-yolo-w38/m/review-notes.json)、[receipt](../evidence/k-review/20261116T005836Z-e163a339/receipt.json)。
+- 验证与限制：未 commit/push。
+
+## T20261116-yolo-w37 — YOLO：对比度主题重打安装（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：双架构 release + `--no-notarize` DMG；`/Applications` 新于 `themes.rs`；overview/images 对比度估 **4.90**；About tip 在包内；e2e 4/4。**≠公证 ≠Pass**。
+- 产物：[acceptance](../evidence/T20261116-yolo-w37/m/acceptance.json)、[e2e](../evidence/T20261116-yolo-w37/m/e2e/)、[verification](../evidence/T20261116-yolo-w37/m/)。
+- 验证与限制：`spctl` Unnotarized Developer ID。
+
+## T20261116-yolo-w33 — YOLO：稀疏运行时页对比度（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：kstudio-dark 边框/元素铬抬亮 + empty_state 用 `text_muted`；images/volume/network/events/snapshots 启发式对比度约 **4.90**。**≠ WCAG / ≠Pass**。
+- 产物：[acceptance](../evidence/T20261116-yolo-w33/m/acceptance.json)、[e2e](../evidence/T20261116-yolo-w33/b/e2e/)、[handoff](../evidence/T20261116-yolo-w33/b/handoff.json)。
+- 验证与限制：采集有 mouse deltas=4；未入公证包（待 W37 重打）。
+
+## T20261116-yolo-w35 — YOLO：Gatekeeper 首启提示 sufficiency（完成切片·停放）
+
+- 记录日期：2026-11-16。
+- 结果：复核 About 已有诚实提示；不加首启 toast（抢前台后才看得到、无 tip-once 偏好）。**≠公证 ≠Pass**。
+- 产物：[handoff](../evidence/T20261116-yolo-w35/r/handoff.json)、[about e2e](../evidence/T20261116-yolo-w35/r/e2e/80-dialog-about.png)。
+- 验证与限制：冷启动 Gatekeeper 仍依赖公证或用户「仍要打开」。
+
+## T20261116-yolo-w34 — YOLO：出厂模板补缺（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：补 `.kstudio/skills/GOALS.template.md` 与 `.kstudio/agent-rules/README.md`；`sync-k-skills.py --check` OK；未覆盖项目 `workflow/README.md`。**≠产品 Pass**。
+- 产物：[handoff](../evidence/T20261116-yolo-w34/d/handoff.json)。
+- 验证与限制：HG3 出厂 12 技能仍对齐。
+
+## T20261116-yolo-w36 — YOLO：设置页日常路径 e2e（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：settings general/appearance/keyboard/about 深链截图 PASS，无抢前台。**≠产品 Pass**。
+- 产物：[e2e](../evidence/T20261116-yolo-w36/m/e2e-settings/)、[acceptance](../evidence/T20261116-yolo-w36/m/acceptance.json)。
+- 验证与限制：无 Windows 机，双端拉伸停放；公证仍停放。
+
+## T20261116-k-wiki-header-navigation — 工作台左上角返回与 header 居中（完成）
+
+- 完成日期：2026-11-16。
+- 结果：知识图谱、轨迹入口及单任务页的唯一 SVG 返回链接位于真实 header 左上角，与现有控件同一行垂直居中；删除角落返回栏与回放条搬运逻辑。空态保留返回，窄屏图谱设置浮层不遮挡头部。
+- 产物：[知识图谱](Graph.md)、[轨迹分析](Trajectories.md)、[页面截图](../evidence/T20261116-k-wiki-header-navigation/root/header-preview.html)、[验收](../evidence/T20261116-k-wiki-header-navigation/root/acceptance.json)、[链接检查](../evidence/T20261116-k-wiki-header-navigation/root/site-links.json)、[B 交接](../evidence/T20261116-k-wiki-header-navigation/b/handoff.json)、[复盘](../evidence/T20261116-k-wiki-header-navigation/root/OUTCOME.md)。
+- 验证与限制：21 项生成回归、23 组浏览器回归、6 组独立实际站点检查，三 route × 五宽度、中心误差≤1px、Tab/Enter/点击返回、空态及 320×300 短窗通过；sync12/L3 通过。Linux Chromium file:// 验证，未验宿主 Safari/原生窗口；未 commit/push；约 $1 USD tokens（B 粗估，主席及总计费未知）。Wiki ≠ 整产品 Pass。
+
+## T20261116-yolo-w32 — YOLO：下游 L3 + 出厂对齐 + 工作流绑定启动证据（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：inkstone `verify-ai-eng.py --level L3` PASS；出厂 12 `k-*` 与项目一致；CLI 未绑定启动跳过并列出缺失（无静默换绑）；绑定 B 后 verify 通过；工作流页 e2e PASS；clean dry-run 空计划。**≠产品 Pass**；公证/推送仍停放。
+- 产物：[acceptance](../evidence/T20261116-yolo-w32/m/acceptance.json)、[inkstone-l3](../evidence/T20261116-yolo-w32/m/inkstone-l3.txt)、[start-unbound](../evidence/T20261116-yolo-w32/m/workflow-start-unbound.json)、[e2e-workflows](../evidence/T20261116-yolo-w32/m/e2e-workflows/)。
+- 验证与限制：`spctl` 仍 Unnotarized Developer ID；smoke 工作流已归档未删（删需确认）。
+
+## T20261116-yolo-w31 — YOLO：发布源码快照（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`prepare-main-release.py --snapshot` 写入完整源码身份（dirty 如实）。**未** `--draft`。**≠产品 Pass**。
+- 产物：[source-snapshot.json](../evidence/T20261116-yolo-w31/m/source-snapshot.json)。
+- 验证与限制：工作树脏；未公证/未 push。
+
+## T20261116-yolo-w30 — YOLO：无公证 verification.json（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`prepare-main-release.py --macos-report --notarized 0` 为双架构 DMG 写入 `assessment=unverified-test-build`。**≠产品 Pass**。
+- 产物：[arm64](../evidence/T20261116-yolo-w30/m/kstudio-0.2.2-macos-arm64.verification.json)、[x86_64](../evidence/T20261116-yolo-w30/m/kstudio-0.2.2-macos-x86_64.verification.json)。
+- 验证与限制：未公证；未 draft/push。
+
+## T20261116-yolo-w29 — YOLO：公证复开菜谱（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：写下凭证到位后的公证命令与当前无公证 DMG sha256。**≠产品 Pass**；凭证仍缺故未提交 Apple。
+- 产物：[notarize-resume.json](../evidence/T20261116-yolo-w29/m/notarize-resume.json)。
+- 验证与限制：无 `kstudio` profile / 无 `APPLE_API_KEY_*`；未 push。
+
+## T20261116-yolo-w28 — YOLO：关于页入包 + 对比度启发式 4.9（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：重打安装含 Gatekeeper 提示的 0.2.2；`10-overview`/`15-builds` 像素对比度估 **4.90**（启发式≥4.5）。**≠ WCAG 实测 Pass / ≠公证 / ≠产品 Pass**。
+- 产物：[e2e](../evidence/T20261116-yolo-w28/m/e2e/)、[contrast-10](../evidence/T20261116-yolo-w28/m/contrast-10.json)。
+- 验证与限制：`spctl` 仍 Unnotarized；未 push。
+
+## T20261116-yolo-w27 — YOLO：关于页 Gatekeeper 提示（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：macOS 关于页版本下增加「若系统提示无法打开…」；e2e 80 PASS。不声称已公证。**≠产品 Pass**。
+- 产物：[截图](../evidence/T20261116-yolo-w27/b/e2e/80-dialog-about.png)、[交接](../evidence/T20261116-yolo-w27/b/handoff.json)。
+- 验证与限制：`spctl` 仍 Unnotarized Developer ID；未 push。
+
+## T20261116-yolo-w26 — YOLO：主题对比度包重打安装（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：强制双架构重编并产出无公证 DMG，安装 `/Applications`（二进制新于 `themes.rs`）；e2e 4/4 PASS。**≠产品 Pass**。
+- 产物：[会合](../evidence/T20261116-yolo-w26/m/acceptance.json)、[e2e](../evidence/T20261116-yolo-w26/m/e2e/)。
+- 验证与限制：未公证；未 push。
+
+## T20261116-yolo-w25 — YOLO：对比度微调无增量（完成切片·停放空转）
+
+- 记录日期：2026-11-16。
+- 结果：相对 W24 再拧主题后像素对比度仍约 **4.33 WARN**。同路径空转停放；后续若再做需换路（铬/AA 或主题重设计）。**≠Pass**。
+- 产物：[raw](../evidence/T20261116-yolo-w25/b/ux-contrast-raw.jsonl)。
+- 验证与限制：未公证/未 push。
+
+## T20261116-yolo-w24 — YOLO：暗色铬抬亮对比度→4.33（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：kstudio-dark border/element 抬亮；10-overview/15-builds 对比度估到 **4.33 WARN**（仍＜4.5，≠Pass）。
+- 产物：[ux-contrast](../evidence/T20261116-yolo-w24/b/ux-contrast.json)。
+- 验证与限制：未公证/未 push。
+
+## T20261116-yolo-w23 — YOLO：暗色 muted 提亮（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：kstudio-dark `text_muted`/`text_placeholder` 提亮；15-builds 3.70→3.94；10-overview 仍 3.51（p99 被 ~#3c 铬钉住）。**仍 WARN≠Pass**。
+- 产物：[ux-contrast](../evidence/T20261116-yolo-w23/b/ux-contrast.json)。
+- 验证与限制：浅色主题未改；未公证/未 push。
+
+## T20261116-yolo-w22 — YOLO：运行时对比度 FAIL→WARN（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：overview/builds 主文案 `text_placeholder`→`text_muted`；像素对比度 10-overview 2.91→3.51、15-builds 2.53→3.70（仍 WARN＜4.5，≠Pass）。
+- 产物：[ux-contrast](../evidence/T20261116-yolo-w22/b/ux-contrast.json)、[e2e](../evidence/T20261116-yolo-w22/b/e2e/)。
+- 验证与限制：未公证/未 push；未改全主题。
+
+## T20261116-yolo-w21 — YOLO：近端 HG1 本机日常可装证据刷新（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：汇总当前 `/Applications` 0.2.2、status CLI、e2e 核心路径、无公证 DMG、L3。**近端本机证据 OK**；**≠公证 Pass / ≠总体 Pass**。
+- 产物：[会合](../evidence/T20261116-yolo-w21/m/acceptance.json)。
+- 验证与限制：未公证；未 push。
+
+## T20261116-yolo-w20 — YOLO：k-clean dry-run + 核心路径复验（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`clean-kstudio.py` dry-run 出计划（未 apply）；e2e 总览/用量骨架/工作流/键盘 4/4 PASS；review checks_passed。**≠产品 Pass**。
+- 产物：[计划](../evidence/T20261116-yolo-w20/m/clean-plan.json)、[e2e](../evidence/T20261116-yolo-w20/m/e2e/)。
+- 验证与限制：删除需另授；未公证/未 push。
+
+## T20261116-k-wiki-workbench-layout — 知识图谱与轨迹分析页面布局 UI/UX（完成）
+
+- 完成日期：2026-11-16。
+- 结果：轨迹分析入口直接进入 Aster 式工作台；所有任务页顶部支持搜索、键盘切换任务、原生返回与焦点恢复；保留指标、资源图/详情 70/30 分栏、底部回放与四轨时间线；空任务和窄屏可用。知识图谱维持已验的全屏画布与设置浮层。
+- 产物：[知识图谱](Graph.md)、[轨迹分析](Trajectories.md)、[实际页面布局](../evidence/T20261116-k-wiki-workbench-layout/root/layout-preview.html)、[验收](../evidence/T20261116-k-wiki-workbench-layout/root/acceptance.json)、[链接检查](../evidence/T20261116-k-wiki-workbench-layout/root/site-links.json)、[B 交接](../evidence/T20261116-k-wiki-workbench-layout/b/handoff.json)、[复盘](../evidence/T20261116-k-wiki-workbench-layout/root/OUTCOME.md)。
+- 验证与限制：21 项生成回归、22 组持久浏览器回归、8 组实际站点独立检查、五种宽度、技能同步与 L3 通过；Graph 引擎哈希保持一致。Linux Chromium `file://` 验证，未验宿主 Safari/原生窗口；切换任务初始化该任务回放；未 commit/push；约 $2 USD tokens（B 粗估，主席及总计费未知）。Wiki ≠ 整产品 Pass。
+
+## T20261116-yolo-w19 — YOLO：快捷键筛选搜索（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：设置›键盘「筛选快捷键」按动作名/键帽过滤；空分组隐藏。e2e 97 PASS。§5.7 item 6 搜索项已修。**≠产品 Pass**。
+- 产物：[截图](../evidence/T20261116-yolo-w19/b/e2e/97-settings-keyboard.png)。
+- 验证与限制：未公证/未 push。
+
+## T20261116-yolo-w18 — YOLO：用量加载骨架可证 + 无公证日用说明（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`usage:loading` 深链冻结骨架屏；e2e `52-main-usage` 可见 3 张骨架卡；`RELEASING.md` 增加 `--no-notarize` 本机日用与 Gatekeeper 说明（明确≠公证 Pass）。**≠产品 Pass**。
+- 产物：[截图](../evidence/T20261116-yolo-w18/b/e2e/52-main-usage.png)、[RELEASING](../../RELEASING.md)。
+- 验证与限制：未公证/未 push。
+
+## T20261116-yolo-w17 — YOLO：快捷键恢复默认/分组 + 审计标注（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：设置›键盘常显「恢复默认快捷键」并分组（导航/页面/…）；`docs/full-function-ux-audit.md` §5.7 标注 W5–W17 已修。e2e 97 PASS。**≠产品 Pass**。
+- 产物：[截图](../evidence/T20261116-yolo-w17/b/e2e/97-settings-keyboard.png)、[交接](../evidence/T20261116-yolo-w17/b/handoff.json)。
+- 验证与限制：快捷键搜索仍缺；未公证/未 push。
+
+## T20261116-yolo-w16 — YOLO：按钮文案 + 负载预警色（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：C04/C23 主按钮改为完整就地文案；机器指标 ≥75%/≥90% 黄/红；总览连接中显示「正在连接…」。e2e 2/2；inkstone L3 PASS；review checks_passed。**≠产品 Pass**。
+- 产物：[e2e](../evidence/T20261116-yolo-w16/b/e2e/)、[交接](../evidence/T20261116-yolo-w16/b/handoff.json)。
+- 验证与限制：未公证/未 push。
+
+## T20261116-yolo-w15 — YOLO：解锁后 e2e 复验 + UX 双架构重打（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：锁屏解除后 8/8 e2e PASS（会话结束危险色/空态/键盘/复制/菜单/设置滚动/工作流/总览）；强制 aarch64+x86_64 重编并产出 `dist/kstudio-0.2.2-macos-*.dmg`（`--no-notarize`）安装到 `/Applications`。UTF-8 探针确认 UX 文案。**≠产品 Pass**；公证/推送仍停放。
+- 产物：[e2e](../evidence/T20261116-yolo-w15/m/e2e/)、[会合](../evidence/T20261116-yolo-w15/m/acceptance.json)。
+- 验证与限制：未公证；未 commit/push。
+
+## T20261116-yolo-w14 — YOLO：Jobs 忙碌趋势单位（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：概览脉冲卡火花图脚注改为「忙碌 % · 最近几分钟」。cargo OK。**≠产品 Pass**。
+- 产物：[交接](../evidence/T20261116-yolo-w14/b/handoff.json)。
+- 验证与限制：锁屏未截图；未公证/未 push。
+
+## T20261116-yolo-w13 — YOLO：命令面板遮罩 scrim（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：打开命令面板时背景使用 `theme.scrim`（与 modal/settings 同型）。cargo OK。**≠产品 Pass**。
+- 产物：[交接](../evidence/T20261116-yolo-w13/b/handoff.json)。
+- 验证与限制：锁屏未截图；未公证/未 push。
+
+## T20261116-yolo-w12 — YOLO：命令面板无匹配建议（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：命令搜索无匹配时文案改为「没有匹配的命令。试试 >settings」。cargo OK；e2e 因锁屏跳过。**≠产品 Pass**。
+- 产物：[交接](../evidence/T20261116-yolo-w12/b/handoff.json)、[战役卷宗](../evidence/T20261116-yolo-campaign-w5-w12/campaign.json)。
+- 验证与限制：未公证/未 push；解锁后补截图。
+
+## T20261116-yolo-w11 — YOLO：会话操作菜单分组（完成切片·e2e 停放）
+
+- 记录日期：2026-11-16。
+- 结果：`C10` 会话操作菜单加会话标题与 git/审查/合并·总结/编辑提示词分组分隔。cargo build OK；e2e 因 `loginwindow` 停放。**≠产品 Pass**。
+- 产物：[交接](../evidence/T20261116-yolo-w11/b/handoff.json)。
+- 验证与限制：解锁后复跑 collect C10；未公证/未 push。
+
+## T20261116-yolo-w10 — YOLO：含 UX 的 0.2.2 双架构重打（完成切片·e2e 停放）
+
+- 记录日期：2026-11-16。
+- 结果：强制重编 aarch64/x86_64 release 后打包 `dist/kstudio-0.2.2-macos-*.dmg`（`--no-notarize`）并安装 `/Applications`。字符串探针含「尚未连接 / 向下滚动查看更多 / 结束会话」。**GUI e2e 因 `loginwindow`（锁屏）失败已停放**，可在解锁后复跑。**≠产品 Pass**。
+- 产物：[会合](../evidence/T20261116-yolo-w10/m/acceptance.json)、[字符串探针](../evidence/T20261116-yolo-w10/m/strings-proof.txt)。
+- 验证与限制：未公证；未 push；解锁后复跑 `collect.py --only 62-entity-session,63-m-empty`。
+
+## T20261116-k-wiki-aster-alignment — Wiki 图谱与轨迹分析对齐 Aster Studio（完成）
+
+- 完成日期：2026-11-16。
+- 结果：`/k-wiki` 知识图谱与任务分析工作台按 Aster 当前源码对齐布局、字体、图谱设置/分组、径向资源图与 Agent 循环、检查器、四轨时间线、筛选、回放、范围、键盘和真实动效；出厂资源及技能镜像同步。修复轨迹产物复制清空与失效链接；未知运行统计保持未知。
+- 产物：[知识图谱](Graph.md)、[任务轨迹](Trajectories.md)、[生成器](../workflow/wiki-site.py)、[同数据 UI 对照](../evidence/T20261116-k-wiki-aster-alignment/root/comparison.html)、[验收](../evidence/T20261116-k-wiki-aster-alignment/root/acceptance.json)、[B 交接](../evidence/T20261116-k-wiki-aster-alignment/b/handoff.json)、[复盘](../evidence/T20261116-k-wiki-aster-alignment/root/OUTCOME.md)。
+- 验证与限制：19 项生成回归、18 组持久浏览器回归、18 组独立 `file://` 验收通过；同数据 128 条连接与 Aster 原解析结果完全一致；五尺寸截图、技能同步与 L3 通过。浏览器使用隔离 Linux Chromium，未验宿主 Safari/原生窗口；未 commit/push；约 $16 USD tokens（粗估，单价待确认）。Wiki ≠ 整产品 Pass。
+
+## T20261116-yolo-w9 — YOLO：设置滚动提示 + 表头/空单元格（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：设置弹窗溢出时底部「向下滚动查看更多」；镜像表固定列头；服务/镜像空单元格「—」。**≠产品 Pass**。
+- 产物：[设置](../evidence/T20261116-yolo-w9/b/e2e/90-settings-general.png)、[镜像](../evidence/T20261116-yolo-w9/b/e2e/12-images.png)。
+- 验证与限制：未公证/未 push。
+
+## T20261116-yolo-w8 — YOLO：会话「结束」危险色 + wiki 刷新（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：会话工具栏「结束」改为 `ButtonStyle::Danger`；DeepWiki 站重建（71 pages）。**≠产品 Pass**。
+- 产物：[截图](../evidence/T20261116-yolo-w8/b/e2e/62-entity-session.png)、[站点](site/index.html)。
+- 验证与限制：未公证/未 push。
+
+## T20261116-yolo-w7 — YOLO：运行时空态 CTA + 快捷键字形（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：`63-m-empty` 断开态改为「尚未连接」+ 重试/打开设置 CTA，红点旁有原因；键盘设置键帽走 `shortcuts::label`/`kbd_font`，单测禁 ASCII `^`/`*` 冒充。**≠产品 Pass**。
+- 产物：[B 空态](../evidence/T20261116-yolo-w7/b/e2e/63-m-empty.png)、[R 键盘](../evidence/T20261116-yolo-w7/r/e2e/97-settings-keyboard.png)、[验收](../evidence/T20261116-yolo-w7/root/acceptance.json)。
+- 验证与限制：未公证/未 push；OCR 可能把 ⌃ 读成 ^。
+
+## T20261116-yolo-w6 — YOLO：review 门禁（wiki share + 12 技能激活）（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：对齐 `.kstudio/workflow/wiki-site.py`（及 wiki 资产）与 `share/kstudio-workflow-tools`；`test_activate_k_skills.py` 改为 12 技能 / 48 链接。`review.py --run` → **checks_passed**。**≠产品 Pass**。
+- 产物：[验收](../evidence/T20261116-yolo-w6/root/acceptance.json)、[会合](../evidence/T20261116-yolo-w6/m/acceptance.json)。
+- 验证与限制：wiki 15/15、activate 13/13、L3 PASS；未公证/未 push；`review_status` 仍 pending（源码评审未自动等同 Pass）。
+
+## T20261116-yolo-w5 — YOLO：0.2.2 无公证 DMG + 绑定 start + 禁用原因 UX（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：出厂 `dist/kstudio-0.2.2-macos-{arm64,x86_64}.dmg`（`--no-notarize`）并安装 `/Applications` 0.2.2；本机 refresh 后 `workflow start` 完整绑定启动 B/cursor；Copy/Move 主按钮旁禁用原因。e2e 4/4 PASS。**≠产品 Pass**。review 仍红：wiki share 字节不一致、技能激活测试仍按 10/40。
+- 产物：[验收](../evidence/T20261116-yolo-w5/root/acceptance.json)、[DMG 会合](../evidence/T20261116-yolo-w5/m/acceptance.json)、[绑定 start](../evidence/T20261116-yolo-w5/r/acceptance.json)。
+- 验证与限制：L3 PASS；未公证；未 commit/push；下刀 W6。
+
+## T20261116-k-yolo-stop-discipline — 修复 `/k-yolo` 总体未达标即停（完成）
+
+- 记录日期：2026-11-16。
+- 结果：收紧 `/k-yolo` 停机：Done 靶 = `GOALS.md` **总体目标**（或点名范围）；近期硬目标绿 / 单切片公证·推送硬阻 ≠ 战役停；硬阻先局部换路。产品总控/§4.6/合规已对齐；L3 闸门校验停机纪律短语；本机 Codex/Cursor/OpenCode/Claude 四 Agent `activate --apply/--check` ready且内容哈希一致。**≠产品 Pass**；公证/推送仍停放。
+- 产物：[技能](../skills/k-yolo/SKILL.md)、[出厂](../../share/kstudio-skills/k-yolo/SKILL.md)、[规范 §4.6](../../docs/conductor-skills.md)、[产品总控](../../docs/product-design-plan.md)、[验收](../evidence/T20261116-k-yolo-stop-discipline/acceptance.json)、[全 Agent 激活](../evidence/T20261116-k-yolo-stop-discipline/activate-all-agents.json)。
+- 验证与限制：本仓 L3 PASS；既有会话菜单/远端 Agent 不自动刷新；未公证、未 commit/push。
+
+## T20261116-yolo-w4 — YOLO：W4 证据 glob / 依赖门禁（完成）
+
+- 记录日期：2026-11-16。
+- 结果：`workflow_verify`（CLI/MCP/UI「核对证据」）：按 `evidence_glob` 扫描仓库；无匹配 blocked；命中则标记 `done` 并写入 `runs.evidence`；`depends_on` 需依赖 `role_complete`（含证据）后才可 start。CLI 负例/正例通过；UI 增加「绑定本机当前目录 / 切换智能体 / 切换环境 / 写入演示提示词」。**≠产品 Pass**。
+- 产物：[验收](../evidence/T20261116-yolo-w4/acceptance.json)、[未命中](../evidence/T20261116-yolo-w4/verify-miss.json)、[命中](../evidence/T20261116-yolo-w4/verify-hit.json)。
+- 验证与限制：workflow 单测 7/7；L3 PASS；公证仍硬阻塞；未 commit/push。
+
+## T20261116-k-wiki-deepwiki-maps — DeepWiki 图解 / 知识图谱 / 任务轨迹（完成）
+
+- 记录日期：2026-11-16。
+- 结果：`/k-wiki` 构建现生成 Kense OS 纸面风格架构·业务流程·时序 SVG；Obsidian 式知识图谱页；按 `Tasks.md`+evidence 生成可回放任务轨迹。出厂 share 与 `test_wiki_site.py` 已对齐。
+- 产物：[架构页](Architecture.md)、[图谱](Graph.md)、[轨迹索引](Trajectories.md)、[diagrams](diagrams/)、[生成器](../workflow/wiki-site.py)、[图解模块](../workflow/wiki_diagrams.py)、[站点](site/index.html)。
+- 验证与限制：`python3 scripts/test_wiki_site.py` 15/15；本机已 `wiki-site.py` 出站。未做真人浏览器点击验收；wiki ≠ Pass；美元 token 未知。
+
+## T20261116-yolo-w3 — YOLO：W3 workflow_start（完成切片）
+
+- 记录日期：2026-11-16。
+- 结果：新增 `workflow_start`（CLI/MCP/UI）：只启动完整绑定角色；不完整跳过并列出缺失；禁静默换机/换智能体；依赖未完成亦跳过；幂等复用运行中会话。未绑定冒烟 7 角色全 skip。**≠产品 Pass**；公证仍硬阻塞。
+- 产物：[验收](../evidence/T20261116-yolo-w3/acceptance.json)、[未绑定启动](../evidence/T20261116-yolo-w3/start-incomplete.json)。
+- 验证与限制：workflow 单测 5/5；L3 PASS；完整绑定+真实机器启动未在本机冒烟（需用户机与 agent）；未 commit/push。
+
+## T20261116-yolo-campaign — YOLO：日常可装强化 + 工作流创建崩溃修复（完成）
+
+- 记录日期：2026-11-16。
+- 结果：`/k-yolo` 两切片——(1) `workflows` 深链+e2e、本仓/inkstone L3 与 share 对齐证据；(2) 出厂模板 Role 缺 `write_policy`/`aliases`/职责枚举导致 `workflow create` panic → 已修；双实例创建、另存模板、改默认后新建通过；`/Applications` 0.2.2 重装。**≠产品 Pass**；公证硬阻塞（无 notary 凭据）。
+- 产物：[战役](../evidence/T20261116-yolo-campaign/root/campaign.json)、[工作流验收](../evidence/T20261116-yolo-campaign/workflow-acceptance/acceptance.json)、[HG2](../evidence/T20261116-yolo-campaign/hg2/acceptance.json)、[HG3](../evidence/T20261116-yolo-campaign/hg3/acceptance.json)、[e2e](../evidence/T20261116-yolo-campaign/r/e2e-post-fix/)。
+- 验证与限制：workflow 单测 3/3；L3 PASS；未公证、未 commit/push；W3/W4 绑定启动门禁未本轮闭合；美元 token 未知。
+
+## T20261116-macos-daily-usable — 本机 macOS 日常可装可用证据（完成）
+
+- 记录日期：2026-11-16。
+- 结果：当前 tree `bundle-macos` → `/Applications/KStudio.app` **0.2.2** 与 Cargo 对齐；冷启动与 `status --json` 可用；e2e `10-overview`/`50-main-overview` 双路径截图 PASS；L3 PASS 作必要非充分；**≠产品 Pass**。
+- 产物：[战役根](../evidence/T20261116-macos-daily-usable/root/campaign.json)、[B](../evidence/T20261116-macos-daily-usable/b/handoff.json)、[R](../evidence/T20261116-macos-daily-usable/r/handoff.json)、[M 验收](../evidence/T20261116-macos-daily-usable/m/acceptance.json)、[D 验收条](../evidence/T20261116-macos-daily-usable/d/acceptance-criteria.md)、[S 复盘](../evidence/T20261116-macos-daily-usable/s/after-action.md)。
+- 验证与限制：未公证/未推送；e2e `--allow-stale`；美元 token 未知；不宣称整产品 Pass。
+
+## T20261116-twelve-skill-land — 十二技能产品设计与三仓落地（完成）
+
+- 记录日期：2026-11-16。
+- 结果：产品设计更新 `/k-go` `/k-yolo`；kstudio / inkstone / aster 十二技能+闸门同步且 L3 PASS；本机 Codex/Cursor/OpenCode/Claude 共 48 入口 `activate --check` ready（新链 8：`k-go`/`k-yolo`×4）。
+- 产物：[产品设计](../../docs/product-design-plan.md)、[三仓落地](../evidence/T20261116-twelve-skill-land/triple-land.json)、[激活 apply](../evidence/T20261116-twelve-skill-land/activation-apply.json)、[激活 check](../evidence/T20261116-twelve-skill-land/activation-check.json)、[验收](../evidence/T20261116-twelve-skill-land/acceptance.json)。
+- 验证与限制：三仓 sync --check 与 L3 均 0；未 commit/push；未开 YOLO/GO 战役；既有会话菜单/远端 Agent 未刷新；美元 token 成本未知。
+
+## T20261116-k-yolo — GOALS 驱动无人值守战役（完成）
+
+- 记录日期：2026-11-16。
+- 结果：新增 `/k-yolo`：按总体目标自主规划、优先快赢、自由组合其它 `/k-*`，授权范围内不完成不闲停。
+- 产物：[技能](../skills/k-yolo/SKILL.md)、[出厂](../../share/kstudio-skills/k-yolo/SKILL.md)、[规范 §4.6](../../docs/conductor-skills.md)、[验收回执](../evidence/T20261116-k-yolo/acceptance.json)。
+- 验证与限制：sync 12 技能含 `/k-yolo` EFFECTIVE；`verify-ai-eng --level L3` PASS；未启动真实 YOLO 战役；未改产品 `src/`；未 commit/push；美元 token 成本未知。
+
+## T20261116-k-go — 规划后同会话按序执行（完成）
+
+- 记录日期：2026-11-16。
+- 结果：新增 `/k-go`：一次完整 `/k-plan` 后，在同一会话按 `发给` 顺序做完队列；出厂技能、规则、闸门与文档已接线。
+- 产物：[技能](../skills/k-go/SKILL.md)、[出厂](../../share/kstudio-skills/k-go/SKILL.md)、[规范 §4.5](../../docs/conductor-skills.md)、[验收回执](../evidence/T20261116-k-go/acceptance.json)。
+- 验证与限制：sync 11 技能含 `/k-go`；`verify-ai-eng --level L3` PASS；未对产品 `src/` 改动；未 commit/push；未跑全局 `activate --apply`；创建能力不等于擅自开产品战役；美元 token 成本未知。
+
 ## T20261116-k-loop — 当前任务有限持久循环（完成）
 
 - 记录日期：2026-11-16。

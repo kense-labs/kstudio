@@ -1,0 +1,8 @@
+{
+  "seat": "D",
+  "machine": "docs-any",
+  "did": "Wrote macOS daily-usable acceptance criteria aligned to GOALS hard goal #1",
+  "artifact": ".kstudio/evidence/T20261116-macos-daily-usable/d/acceptance-criteria.md",
+  "not_pass": true,
+  "cost_usd_tokens": "unknown"
+}

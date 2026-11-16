@@ -448,7 +448,8 @@ async fn a_machine_that_isnt_there_says_so_in_ssh_words() {
         "{refused}"
     );
     let mut gone = spec("ssh-unknown", 22);
-    gone.host = "tester@no-such-host.invalid".into();
+    // DNS proxies can synthesize .invalid addresses; fail lookup before DNS.
+    gone.host = "tester@no-such-host\0.invalid".into();
     let unknown = session(&gone).await.err().unwrap().to_string();
     assert_eq!(
         crate::fleet::build::unreachable_kind(&unknown),

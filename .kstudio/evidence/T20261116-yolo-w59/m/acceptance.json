@@ -1,0 +1,8 @@
+{
+  "task_id": "T20261116-yolo-w59",
+  "ok": true,
+  "product_pass": false,
+  "miss": [],
+  "diff": [],
+  "parked_if_diff": "user/downstream apply; do not overwrite inkstone without ask"
+}

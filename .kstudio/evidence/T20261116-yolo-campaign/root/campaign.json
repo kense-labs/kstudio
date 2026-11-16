@@ -1,0 +1,43 @@
+{
+  "task_id": "T20261116-yolo-campaign",
+  "skill": "/k-yolo",
+  "branch": "main",
+  "started_sense": "macOS daily had evidence; HG2/3 unchecked; workflow create panicked",
+  "slices": [
+    {
+      "id": "s1",
+      "did": "workflows deeplink + e2e + HG2/HG3 evidence + clean rebundle",
+      "ok": true
+    },
+    {
+      "id": "s2",
+      "did": "fix factory template Role fields (write_policy/aliases/duties) so create/list works; multi-instance+save-as+default verified",
+      "ok": true
+    },
+    {
+      "id": "s3",
+      "did": "W3 draft-gate unit test + wiki refresh; full workflow_start deferred",
+      "ok": true,
+      "note": "start/session launch = next knife"
+    }
+  ],
+  "hard_blocks": [
+    {
+      "item": "notarized DMG",
+      "reason": "no notarytool keychain profile kstudio / no APPLE_API_KEY_*"
+    },
+    {
+      "item": "push/commit",
+      "reason": "no user publish authorization this turn"
+    }
+  ],
+  "product_pass": false,
+  "finished_at": "2026-11-15T19:42:35.207454+00:00",
+  "cost_usd_tokens": "unknown",
+  "stop_reason": "near_term_hg_evidenced; notarize hard-blocked; push unauthorized; W3 start next resume",
+  "resume": {
+    "next": "notarize (needs credentials) or binding UI polish / publish",
+    "w3": "T20261116-yolo-w3",
+    "w4": "T20261116-yolo-w4"
+  }
+}

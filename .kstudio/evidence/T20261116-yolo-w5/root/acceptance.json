@@ -1,0 +1,28 @@
+{
+  "task_id": "T20261116-yolo-w5",
+  "at": "2026-11-15T20:14:09.331676+00:00",
+  "branch": "main",
+  "slice_ok": {
+    "d_acceptance": true,
+    "b_disable_reason_code": true,
+    "r_bound_start": true,
+    "m_dmg_0_2_2_no_notarize": true,
+    "e2e_smoke_4_4": true
+  },
+  "review": {
+    "receipt": ".kstudio/evidence/k-review/20261115T201234Z-aeefc56a/receipt.json",
+    "status": "failed",
+    "failed_checks": [
+      "wiki-regression",
+      "skill-activation-invariants"
+    ],
+    "note": "12 skills vs tests expecting 10/40; wiki-site.py local≠share"
+  },
+  "parked": [
+    "notarize credentials",
+    "push/commit auth"
+  ],
+  "product_pass": false,
+  "overall_done": false,
+  "next": "W6 fix review gates (share wiki parity + activation counts)"
+}

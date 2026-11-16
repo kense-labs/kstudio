@@ -86,8 +86,9 @@ impl Root {
                     .flex_col()
                     .items_center()
                     .gap(px(6.))
-                    .child(rail_home_btn(!runtime_active, &theme, cx))
-                    .child(rail_runtime_btn(runtime_active, &theme, cx)),
+                    .child(rail_home_btn(self.active_container==super::runtime::RailContainer::Main, &theme, cx))
+                    .child(rail_runtime_btn(runtime_active, &theme, cx))
+                    .child(rail_workflow_btn(self.active_container==super::runtime::RailContainer::Workflow,&theme,cx)),
             )
             .child(div().flex_1())
             .child(
@@ -100,6 +101,14 @@ impl Root {
                     .child(rail_settings_btn(settings_open, update, &theme, cx)),
             )
     }
+}
+
+fn rail_workflow_btn(selected:bool,theme:&Theme,cx:&mut Context<Root>)->impl IntoElement {
+    div().id("rail-workflow").w(px(40.)).h(px(40.)).rounded(kit::corner(10.)).flex().items_center().justify_center().cursor_pointer()
+        .when(selected,|d|d.bg(theme.element_selected)).when(!selected,|d|d.hover(|s|s.bg(theme.ghost_hover)))
+        .child(kit::color_icon(theme,"workflow-board",super::arc::ICON_MD,if selected{theme.text}else{theme.text_muted}))
+        .tooltip(|window,cx|kit::Tooltip::view(super::runtime::RailContainer::Workflow.label().into(),window,cx))
+        .on_click(cx.listener(|this,_,window,cx|this.navigate(Route::Workflows,window,cx)))
 }
 
 fn rail_brand_btn(theme: &Theme, cx: &mut Context<Root>) -> impl IntoElement {
@@ -187,7 +196,7 @@ fn rail_runtime_btn(selected: bool, theme: &Theme, cx: &mut Context<Root>) -> im
         })
         .on_click(cx.listener(|this, _, window, cx| {
             this.navigate(
-                Route::Runtime(super::runtime::RuntimePage::Overview),
+                Route::Runtime(this.runtime.last_page),
                 window,
                 cx,
             )

@@ -39,10 +39,11 @@ notarize() { # <file> <credentials...>
     file=$1
     shift
     echo "▸ notarizing $(basename "$file")"
-    out=$(xcrun notarytool submit "$file" "$@" --wait --output-format json) || true
-    status=$(printf '%s' "$out" | sed -n 's/.*"status":"\([^"]*\)".*/\1/p')
-    id=$(printf '%s' "$out" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
-    if [ "$status" != "Accepted" ]; then
+    submit_ok=1
+    out=$(xcrun notarytool submit "$file" "$@" --wait --timeout 20m --output-format json) || submit_ok=0
+    status=$(printf '%s' "$out" | python3 scripts/notary-result.py status) || status=Malformed
+    id=$(printf '%s' "$out" | python3 scripts/notary-result.py id) || id=
+    if [ "$submit_ok" != 1 ] || [ "$status" != "Accepted" ]; then
         echo "error: notarization ${status:-failed}: $out" >&2
         [ -n "$id" ] && xcrun notarytool log "$id" "$@" >&2 || true
         exit 1
@@ -53,7 +54,7 @@ notarize() { # <file> <credentials...>
 # not have the ticket yet right after notarizing, so it tries a few times.
 staple() { # <file>
     for try in 1 2 3 4 5; do
-        xcrun stapler staple "$1" && return
+        if xcrun stapler staple "$1" && xcrun stapler validate "$1"; then return; fi
         [ "$try" = 5 ] && break
         echo "▸ stapling failed; trying again in 20 seconds" >&2
         sleep 20
@@ -93,9 +94,11 @@ for lipo_arch in $arches; do
         codesign --verify --strict "$arch_app"
     fi
     if [ -n "$notarize" ]; then
+        [ -n "$identity" ] || { echo "error: notarization requires Developer ID signing" >&2; exit 1; }
         ditto -c -k --keepParent "$arch_app" "$work/kstudio-$arch.zip"
         notarize "$work/kstudio-$arch.zip" "$@"
         staple "$arch_app"
+        spctl --assess --type execute --verbose=4 "$arch_app"
     fi
 
     dmgdir=$work/dmg-$arch
@@ -127,5 +130,7 @@ for lipo_arch in $arches; do
         staple "$dmg"
         spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
     fi
+    # The final bytes, after signing and stapling, are the only published digest.
+    python3 scripts/prepare-main-release.py --macos-report "$dmg" --app "$arch_app" --notarized "${notarize:-0}"
     echo "Built $dmg ($(du -h "$dmg" | cut -f1))"
 done

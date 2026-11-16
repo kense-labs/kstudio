@@ -106,6 +106,429 @@ fn op_error(message: String) -> ApiError {
 
 pub type ApiResult<T> = Result<T, ApiError>;
 
+// Workflow metadata is shared by CLI, MCP and the ActivityBar view.
+pub use crate::fleet::workflow::{Binding as WorkflowBinding,Instance as WorkflowInstance,Role as WorkflowRole,Template as WorkflowTemplate};
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkflowEmptyRequest {}
+#[derive(Debug,Default,Deserialize)]
+#[serde(default,deny_unknown_fields)]
+pub struct WorkflowCreateRequest {pub title:Option<String>,pub template_id:Option<String>,pub repo_root:Option<String>}
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkflowRequest {pub workflow_id:String}
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkflowUpdateRequest {
+    pub workflow_id:String,
+    #[serde(default)] pub title:Option<String>,
+    #[serde(default)] pub repo_root:Option<String>,
+    #[serde(default)] pub roles:Option<Vec<WorkflowRole>>,
+    #[serde(default)] pub evidence_glob:Option<String>,
+    #[serde(default)] pub expected_revision:Option<u64>,
+}
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkflowRoleRequest {
+    pub workflow_id:String,pub binding:WorkflowBinding,
+    #[serde(default)] pub role:Option<WorkflowRole>,
+    #[serde(default)] pub expected_revision:Option<u64>,
+}
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkflowTemplateRequest {pub template_id:String}
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkflowSaveTemplateRequest {pub workflow_id:String,pub title:String}
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkflowDeleteRequest {pub workflow_id:String,#[serde(default)] pub confirmed:bool}
+#[derive(Debug,Default,Deserialize)]
+#[serde(default,deny_unknown_fields)]
+pub struct WorkflowVerifyRequest {
+    pub workflow_id:String,
+    #[serde(default)] pub role_id:Option<String>,
+    #[serde(default)] pub expected_revision:Option<u64>,
+}
+#[derive(Debug,Serialize)]
+pub struct WorkflowVerifyOut {
+    pub workflow:WorkflowInstance,
+    pub verified:Vec<String>,
+    pub blocked:Vec<WorkflowSkippedRole>,
+}
+#[derive(Debug,Default,Deserialize)]
+#[serde(default,deny_unknown_fields)]
+pub struct WorkflowStartRequest {
+    pub workflow_id:String,
+    /// When set, only these role ids are considered; others are ignored (not auto-substituted).
+    pub role_ids:Option<Vec<String>>,
+}
+#[derive(Debug,Serialize)]
+pub struct WorkflowSkippedRole {
+    pub role_id:String,
+    pub missing:Vec<String>,
+    pub reason:String,
+}
+#[derive(Debug,Serialize)]
+pub struct WorkflowStartedRole {
+    pub role_id:String,
+    pub session_id:Option<String>,
+    pub workspace_id:Option<String>,
+    pub reused:bool,
+    pub message:String,
+}
+#[derive(Debug,Serialize)]
+pub struct WorkflowStartOut {
+    pub workflow:WorkflowInstance,
+    pub started:Vec<WorkflowStartedRole>,
+    pub skipped:Vec<WorkflowSkippedRole>,
+}
+#[derive(Debug,Serialize)]
+pub struct WorkflowsOut {pub workflows:Vec<WorkflowInstance>}
+#[derive(Debug,Serialize)]
+pub struct WorkflowTemplatesOut {pub templates:Vec<WorkflowTemplate>,pub prefs:crate::fleet::workflow::Prefs}
+fn workflow_store(engine:&Engine)->crate::fleet::workflow::Store {crate::fleet::workflow::Store::new(&engine.paths().dir)}
+pub fn workflow_list(engine:&Engine)->ApiResult<WorkflowsOut> {Ok(WorkflowsOut{workflows:workflow_store(engine).list()?})}
+pub fn workflow_create(engine:&Engine,request:WorkflowCreateRequest)->ApiResult<WorkflowInstance> {workflow_store(engine).create(request.title,request.template_id,request.repo_root)}
+pub fn workflow_get(engine:&Engine,request:WorkflowRequest)->ApiResult<WorkflowInstance> {workflow_store(engine).get(&request.workflow_id)}
+pub fn workflow_update(engine:&Engine,request:WorkflowUpdateRequest)->ApiResult<WorkflowInstance> {
+    workflow_store(engine).edit(&request.workflow_id,request.expected_revision,|instance|{
+        if instance.active(){return Err(ApiError::invalid("工作流运行中，不能修改仓库或职责"));}
+        if let Some(title)=request.title{instance.title=title;}
+        if let Some(root)=request.repo_root{instance.repo_root=(!root.trim().is_empty()).then_some(root);}
+        if let Some(glob)=request.evidence_glob{instance.evidence_glob=(!glob.trim().is_empty()).then_some(glob);}
+        if let Some(roles)=request.roles{
+            crate::fleet::workflow::validate_roles(&roles)?;
+            instance.bindings=roles.iter().map(|role|instance.binding(&role.id).cloned().unwrap_or(WorkflowBinding{role_id:role.id.clone(),agent_id:None,model:None,environment_ref:None,workspace_policy:Default::default(),enabled:true})).collect();
+            instance.roles=roles;
+        }
+        instance.runs.clear();Ok(())
+    })
+}
+pub fn workflow_set_role(engine:&Engine,request:WorkflowRoleRequest)->ApiResult<WorkflowInstance> {
+    if let Some(agent)=&request.binding.agent_id {
+        if !crate::fleet::sessions::AGENTS.iter().any(|a|a.id==agent){return Err(ApiError::invalid("所选智能体不在注册表中，未自动更换智能体"));}
+    }
+    if let Some(environment)=&request.binding.environment_ref {
+        if !engine.current().machines.iter().any(|m|&m.id==environment){return Err(ApiError::invalid("所选环境不在当前机器目录中，未自动更换环境"));}
+    }
+    workflow_store(engine).set_role(&request.workflow_id,request.expected_revision,request.role,request.binding)
+}
+pub fn workflow_list_templates(engine:&Engine)->ApiResult<WorkflowTemplatesOut> {let (templates,prefs)=workflow_store(engine).templates()?;Ok(WorkflowTemplatesOut{templates,prefs})}
+pub fn workflow_set_default_template(engine:&Engine,request:WorkflowTemplateRequest)->ApiResult<crate::fleet::workflow::Prefs> {workflow_store(engine).set_default(&request.template_id)}
+pub fn workflow_save_as_template(engine:&Engine,request:WorkflowSaveTemplateRequest)->ApiResult<WorkflowTemplate> {workflow_store(engine).save_template(&request.workflow_id,request.title)}
+pub fn workflow_archive(engine:&Engine,request:WorkflowRequest)->ApiResult<WorkflowInstance> {
+    workflow_store(engine).edit(&request.workflow_id,None,|instance|{if instance.active(){return Err(ApiError::invalid("工作流仍有运行记录，请先结束会话并核对状态"));}instance.state=crate::fleet::workflow::State::Archived;Ok(())})
+}
+pub fn workflow_delete(engine:&Engine,request:WorkflowDeleteRequest)->ApiResult<WorkflowInstance> {workflow_store(engine).delete(&request.workflow_id,request.confirmed)}
+pub fn workflow_verify(engine:&Engine,request:WorkflowVerifyRequest)->ApiResult<WorkflowVerifyOut> {
+    let (workflow,verified,blocked)=workflow_store(engine).verify(
+        &request.workflow_id,
+        request.role_id,
+        request.expected_revision,
+    )?;
+    Ok(WorkflowVerifyOut{
+        workflow,
+        verified,
+        blocked:blocked.into_iter().map(|(role_id,reason)|WorkflowSkippedRole{
+            role_id,
+            missing:Vec::new(),
+            reason,
+        }).collect(),
+    })
+}
+/// Start sessions for fully-bound enabled roles only. Incomplete roles are skipped with reasons;
+/// never silently swaps agents or machines.
+pub async fn workflow_start(
+    engine: &std::sync::Arc<Engine>,
+    request: WorkflowStartRequest,
+    owner: &str,
+    surface: Surface,
+) -> ApiResult<WorkflowStartOut> {
+    use crate::fleet::workflow::{Run, WorkspacePolicy};
+    let store = workflow_store(engine);
+    let instance = store.get(&request.workflow_id)?;
+    if instance.state == crate::fleet::workflow::State::Archived {
+        return Err(ApiError::invalid("已归档的工作流不能启动"));
+    }
+    let wanted: Option<std::collections::BTreeSet<String>> = request
+        .role_ids
+        .map(|ids| ids.into_iter().filter(|id| !id.trim().is_empty()).collect());
+    let mut skipped = Vec::new();
+    let mut started = Vec::new();
+    let mut candidates = Vec::new();
+    for role in &instance.roles {
+        if wanted
+            .as_ref()
+            .is_some_and(|set| !set.contains(&role.id))
+        {
+            continue;
+        }
+        let Some(binding) = instance.binding(&role.id) else {
+            skipped.push(WorkflowSkippedRole {
+                role_id: role.id.clone(),
+                missing: vec!["绑定".into()],
+                reason: "没有绑定记录".into(),
+            });
+            continue;
+        };
+        if !binding.enabled {
+            skipped.push(WorkflowSkippedRole {
+                role_id: role.id.clone(),
+                missing: Vec::new(),
+                reason: "角色已禁用".into(),
+            });
+            continue;
+        }
+        let missing = instance.missing(role);
+        if !missing.is_empty() {
+            skipped.push(WorkflowSkippedRole {
+                role_id: role.id.clone(),
+                missing,
+                reason: "绑定不完整，未改绑其它机器或智能体".into(),
+            });
+            continue;
+        }
+        if !instance.dependencies_ready(role) {
+            skipped.push(WorkflowSkippedRole {
+                role_id: role.id.clone(),
+                missing: role.depends_on.clone(),
+                reason: "依赖角色尚未完成".into(),
+            });
+            continue;
+        }
+        if let Some(run) = instance.runs.get(&role.id) {
+            if matches!(run.status.as_str(), "starting" | "running") && run.session_id.is_some() {
+                started.push(WorkflowStartedRole {
+                    role_id: role.id.clone(),
+                    session_id: run.session_id.clone(),
+                    workspace_id: run.workspace_id.clone(),
+                    reused: true,
+                    message: "已有运行中的会话，复用".into(),
+                });
+                continue;
+            }
+        }
+        candidates.push(role.id.clone());
+    }
+    if candidates.is_empty() && started.is_empty() {
+        if skipped.is_empty() {
+            return Err(ApiError::invalid("没有可启动的角色"));
+        }
+        return Ok(WorkflowStartOut {
+            workflow: instance,
+            started,
+            skipped,
+        });
+    }
+    for role_id in candidates {
+        let role = instance
+            .roles
+            .iter()
+            .find(|r| r.id == role_id)
+            .expect("candidate role");
+        let binding = instance.binding(&role_id).expect("candidate binding");
+        let agent = binding.agent_id.clone().expect("complete binding");
+        let machine = binding.environment_ref.clone().expect("complete binding");
+        let prompt = match instance.resolve_prompt(role) {
+            Ok(p) => p,
+            Err(e) => {
+                skipped.push(WorkflowSkippedRole {
+                    role_id: role_id.clone(),
+                    missing: vec!["提示词".into()],
+                    reason: e.message,
+                });
+                continue;
+            }
+        };
+        let title = format!("{} · {}", instance.title, role.title);
+        let (workspace_id, cwd, ws_message) = match binding.workspace_policy {
+            WorkspacePolicy::Cwd => {
+                let root = instance.repo_root.clone().expect("complete");
+                (None, root, "使用仓库根目录作为会话工作目录".to_string())
+            }
+            WorkspacePolicy::Reuse => {
+                if let Some(existing) = instance
+                    .runs
+                    .get(&role_id)
+                    .and_then(|r| r.workspace_id.clone())
+                {
+                    match workspace_get(
+                        engine,
+                        WorkspaceRequest {
+                            workspace_id: existing.clone(),
+                        },
+                        surface,
+                    ) {
+                        Ok(ws) if ws.status == "ready" => (
+                            Some(ws.id),
+                            ws.path,
+                            "复用已有工作区".to_string(),
+                        ),
+                        _ => match workspace_create(
+                            engine,
+                            WorkspaceCreateRequest {
+                                machine_id: Some(machine.clone()),
+                                name: Some(format!("{}-{}", instance.id, role_id)),
+                                worktree_of: instance.repo_root.clone(),
+                                branch: role.branch_hint.clone(),
+                                ..Default::default()
+                            },
+                            owner,
+                            surface,
+                        )
+                        .await
+                        {
+                            Ok(created) => (
+                                Some(created.workspace.id.clone()),
+                                created.workspace.path,
+                                "复用失败，已新建工作区".to_string(),
+                            ),
+                            Err(e) => {
+                                skipped.push(WorkflowSkippedRole {
+                                    role_id: role_id.clone(),
+                                    missing: Vec::new(),
+                                    reason: format!("工作区：{}", e.message),
+                                });
+                                continue;
+                            }
+                        },
+                    }
+                } else {
+                    match workspace_create(
+                        engine,
+                        WorkspaceCreateRequest {
+                            machine_id: Some(machine.clone()),
+                            name: Some(format!("{}-{}", instance.id, role_id)),
+                            worktree_of: instance.repo_root.clone(),
+                            branch: role.branch_hint.clone(),
+                            ..Default::default()
+                        },
+                        owner,
+                        surface,
+                    )
+                    .await
+                    {
+                        Ok(created) => (
+                            Some(created.workspace.id.clone()),
+                            created.workspace.path,
+                            "已新建工作区".to_string(),
+                        ),
+                        Err(e) => {
+                            skipped.push(WorkflowSkippedRole {
+                                role_id: role_id.clone(),
+                                missing: Vec::new(),
+                                reason: format!("工作区：{}", e.message),
+                            });
+                            continue;
+                        }
+                    }
+                }
+            }
+            WorkspacePolicy::Worktree => match workspace_create(
+                engine,
+                WorkspaceCreateRequest {
+                    machine_id: Some(machine.clone()),
+                    name: Some(format!("{}-{}", instance.id, role_id)),
+                    worktree_of: instance.repo_root.clone(),
+                    branch: role.branch_hint.clone(),
+                    ..Default::default()
+                },
+                owner,
+                surface,
+            )
+            .await
+            {
+                Ok(created) => (
+                    Some(created.workspace.id.clone()),
+                    created.workspace.path,
+                    "已创建 worktree 工作区".to_string(),
+                ),
+                Err(e) => {
+                    skipped.push(WorkflowSkippedRole {
+                        role_id: role_id.clone(),
+                        missing: Vec::new(),
+                        reason: format!("工作区：{}", e.message),
+                    });
+                    continue;
+                }
+            },
+        };
+        match session_start(
+            engine,
+            SessionStartRequest {
+                machine_id: machine,
+                agent,
+                cwd: Some(cwd),
+                title: Some(title),
+                prompt: Some(prompt),
+            },
+        )
+        .await
+        {
+            Ok(session) => {
+                let run = Run {
+                    nonce: crate::fleet::workflow::new_id("run").unwrap_or_else(|_| {
+                        format!("run-{}", chrono::Utc::now().timestamp_millis())
+                    }),
+                    status: "running".into(),
+                    workspace_id: workspace_id.clone(),
+                    session_id: Some(session.id.clone()),
+                    message: ws_message.clone(),
+                    evidence: Vec::new(),
+                };
+                let _ = store.edit(&request.workflow_id, None, |inst| {
+                    inst.runs.insert(role_id.clone(), run);
+                    Ok(())
+                });
+                started.push(WorkflowStartedRole {
+                    role_id,
+                    session_id: Some(session.id),
+                    workspace_id,
+                    reused: false,
+                    message: ws_message,
+                });
+            }
+            Err(e) => {
+                skipped.push(WorkflowSkippedRole {
+                    role_id,
+                    missing: Vec::new(),
+                    reason: format!("会话：{}", e.message),
+                });
+            }
+        }
+    }
+    let workflow = store.get(&request.workflow_id)?;
+    Ok(WorkflowStartOut {
+        workflow,
+        started,
+        skipped,
+    })
+}
+/// One dispatcher behind both transports; request/response shapes are identical.
+pub fn workflow_call(engine:&Engine,name:&str,input:serde_json::Value)->ApiResult<serde_json::Value> {
+    fn decode<T:serde::de::DeserializeOwned>(input:serde_json::Value)->ApiResult<T> {serde_json::from_value(input).map_err(|e|ApiError::invalid(e.to_string()))}
+    fn value<T:Serialize>(input:ApiResult<T>)->ApiResult<serde_json::Value>{serde_json::to_value(input?).map_err(|e|ApiError::operation_failed(e.to_string()))}
+    match name {
+        "workflow_list"=>{let _:WorkflowEmptyRequest=decode(input)?;value(workflow_list(engine))},
+        "workflow_create"=>value(workflow_create(engine,decode(input)?)),
+        "workflow_get"=>value(workflow_get(engine,decode(input)?)),
+        "workflow_update"=>value(workflow_update(engine,decode(input)?)),
+        "workflow_set_role"=>value(workflow_set_role(engine,decode(input)?)),
+        "workflow_list_templates"=>{let _:WorkflowEmptyRequest=decode(input)?;value(workflow_list_templates(engine))},
+        "workflow_set_default_template"=>value(workflow_set_default_template(engine,decode(input)?)),
+        "workflow_save_as_template"=>value(workflow_save_as_template(engine,decode(input)?)),
+        "workflow_import_template"=>value(workflow_store(engine).import_template(decode(input)?)),
+        "workflow_archive"=>value(workflow_archive(engine,decode(input)?)),
+        "workflow_delete"=>value(workflow_delete(engine,decode(input)?)),
+        "workflow_verify"=>value(workflow_verify(engine,decode(input)?)),
+        "workflow_start"=>Err(ApiError::invalid(
+            "workflow_start 需异步调用：CLI 用 `kstudio workflow start`，MCP 用 workflow_start 工具",
+        )),
+        _=>Err(ApiError::not_found("工作流方法不存在")),
+    }
+}
+
 /// Who's asking, so hints name the right next step: an MCP tool or a CLI command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Surface {
@@ -3134,7 +3557,7 @@ mod tests {
 
     fn demo() -> Arc<Engine> {
         Engine::new(
-            Paths::resolve(Some(std::env::temp_dir().join("kstudio-api-test")), None),
+            Paths::resolve(Some(std::env::temp_dir().join(format!("kstudio-api-test-{}", std::process::id()))), None),
             true,
         )
     }

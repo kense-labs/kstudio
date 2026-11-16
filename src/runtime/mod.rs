@@ -6,6 +6,7 @@
 
 pub mod history;
 pub mod model;
+pub mod preferences;
 
 use crate::ops::kbox;
 
@@ -28,12 +29,14 @@ pub async fn collect_inventory() -> Inventory {
         kbox::RuntimePatch::Core {
             boxes,
             pool,
+            pool_running,
             stats,
             at,
             errors,
         } => {
             data.boxes = boxes;
             data.pool = pool;
+            data.pool_running = pool_running;
             data.stats = stats;
             data.core_at = at;
             for (key, message) in errors {

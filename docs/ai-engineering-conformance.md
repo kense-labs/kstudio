@@ -4,7 +4,7 @@
 **日期：** 2026-11-15  
 **总控：** [product-design-plan.md](product-design-plan.md)
 
-任何启用 `<repo>/.kstudio` 的项目（含 **本仓 kstudio** 与下游如 inkstone）MUST 按本清单自检。  
+任何启用 `<repo>/.kstudio` 的项目（含 **本仓 kstudio** 与下游如 inkstone、aster）MUST 按本清单自检。  
 产品类型仍以本仓 `docs/` + `contracts/` 为准；下游只外链，不分叉改义。
 
 规范性用语：MUST / MUST NOT / SHOULD / MAY（RFC 2119）。
@@ -49,7 +49,7 @@
 | `workflow/waves/<id>/` | `work-plan.md` · `STATUS.md` · `lineage.json` · `roles/*.md` · `timeline.jsonl` |
 | `workflow/print-paste.sh` | 打印普通人话「发给 X」/短报 |
 | `workflow/tty-fmt.py` | 进度条 / 工单字段辅助（P10a） |
-| `skills/` | 指挥 skill；MUST `k-*`；至少 `k-init`、`k-status`、`k-progress`、`k-plan`、`k-task`、`k-loop`、`k-goal`、`k-wiki`、`k-clean`、`k-review`；斜杠同名（P15） |
+| `skills/` | 指挥 skill；MUST `k-*`；至少 `k-init`、`k-status`、`k-progress`、`k-plan`、`k-go`、`k-yolo`、`k-task`、`k-loop`、`k-goal`、`k-wiki`、`k-clean`、`k-review`；斜杠同名（P15） |
 | `workflow/init-kstudio.py` | `/k-init` 预览与只创建缺失工程文件；L3 只检查工具存在 |
 | `workflow/loop-kstudio.py` | `/k-loop` 有限状态/证据控制；L3 不启动循环，也不代替其行为验收 |
 | `workflow/GOALS.md` | `/k-goal` 维护的总体目标（S · 海龟汤 · **一题一原生表单** · 不扩产品边界；见 [conductor-skills.md](conductor-skills.md) §4.1） |
@@ -102,7 +102,7 @@ O 对外说话 MUST 遵守 [conductor-output-profile.md](conductor-output-profil
 - 指挥会话崩溃或换会话后，接替会话 MUST 升席、重读 lineage/证据并续派；MUST NOT 因丢聊天而重开已完成切片（P10f）。  
 - 规划 MUST 先钉硬目标与最小因果链；真相优先级 MUST 为 lineage+证据 > STATUS > 聊天（P14 · [conductor-first-principles.md](conductor-first-principles.md)）。  
 - `/k-plan` 全局规划 SHOULD 评估现行编制全席的真活或持守；`/k-task` MUST 仅针对当前任务相关角色，不遍历全席或给无关席写持守。MUST NOT 为填席造假活（P18 · [full-seat-utilization.md](full-seat-utilization.md)）。  
-- 用户输入 `/k-init`|`/k-status`|`/k-progress`|`/k-plan`|`/k-task`|`/k-loop`|`/k-goal`|`/k-wiki`|`/k-clean`|`/k-review` 或自然语言问完成度·百分比 / 波次态势 / DeepWiki·文档站 / 下一步 / 总体目标 / 清理错误代码或垃圾 / 代码评审时，任意智能体 MUST 执行对应 `.kstudio/skills/k-*/SKILL.md`（P15）。`/k-progress` MUST 按 `GOALS.md` + **真实源码**估总体完成度%；MUST NOT 与 `/k-status` sitrep 混用。`/k-wiki` MUST 整理 `.kstudio/wiki`、生成本地 HTML 站并给出可打开的 `file://` 地址；wiki≠Pass。`/k-goal` MUST 以 **S** 钉**既有产品边界内**总体目标并用海龟汤（一题一原生表单 / 工具调用；禁聊天贴 JSON；禁对用户说「北辰」）；MUST NOT 扩大产品边界。`/k-clean` MUST 由 **M** 组织有证据的清理，默认 dry-run；源码修复交 B/R/I，工具删除消费已审精确计划，已有授权不重复确认；MUST NOT 擅自删证据/lineage/用户工作。`/k-review` MUST 核源码语义及版本绑定证据，不自动修复，检查通过不等于产品验收。下游 MUST 提供 `sync-k-skills.py` 并将 skill 同步到 Agent 可见树。MUST NOT 把进度%写成 Pass。  
+- 用户输入 `/k-init`|`/k-status`|`/k-progress`|`/k-plan`|`/k-go`|`/k-yolo`|`/k-task`|`/k-loop`|`/k-goal`|`/k-wiki`|`/k-clean`|`/k-review` 或自然语言问完成度·百分比 / 波次态势 / DeepWiki·文档站 / 下一步 / 规划后自动做完 / 全自动·无人值守 / 总体目标 / 清理错误代码或垃圾 / 代码评审时，任意智能体 MUST 执行对应 `.kstudio/skills/k-*/SKILL.md`（P15）。`/k-progress` MUST 按 `GOALS.md` + **真实源码**估总体完成度%；MUST NOT 与 `/k-status` sitrep 混用。`/k-wiki` MUST 整理 `.kstudio/wiki`、生成本地 HTML 站并给出可打开的 `file://` 地址；wiki≠Pass。`/k-goal` MUST 以 **S** 钉**既有产品边界内**总体目标并用海龟汤（一题一原生表单 / 工具调用；禁聊天贴 JSON；禁对用户说「北辰」）；MUST NOT 扩大产品边界。`/k-clean` MUST 由 **M** 组织有证据的清理，默认 dry-run；源码修复交 B/R/I，工具删除消费已审精确计划，已有授权不重复确认；MUST NOT 擅自删证据/lineage/用户工作。`/k-review` MUST 核源码语义及版本绑定证据，不自动修复，检查通过不等于产品验收。下游 MUST 提供 `sync-k-skills.py` 并将 skill 同步到 Agent 可见树。MUST NOT 把进度%写成 Pass。  
 - 任一席（含 O）MUST NOT 私自新建 git 分支或 worktree；需要新分支 MUST 经用户或指挥当回合指定并写入 lineage（P17 · [git-branch-discipline.md](git-branch-discipline.md)）。  
 - 任务需机器环境时 MUST 在结论与「发给 X」中提示用户（`机器：` 能力类）；MUST NOT 让用户猜该贴哪台机（P12 · [environment-prompt.md](environment-prompt.md)）。  
 - 派工 MUST 尽量避免写域/分支/机器冲突；结论 MUST 含冲突检查（P13 · [assignment-conflict-avoidance.md](assignment-conflict-avoidance.md)）。  
@@ -170,9 +170,11 @@ python3 .kstudio/workflow/verify-ai-eng.py --level L3
 | 仓 | 目标级别 | HEAD |
 | --- | --- | --- |
 | `kense/kstudio` | L3 | `wave1-workflow-activity` |
-| `inkstone` | L3 | `wave2-fix-combo` |
+| `inkstone` | L3 | 以该仓 `.kstudio/workflow/HEAD` 为准 |
+| `aster` | L3 | 以该仓 `.kstudio/workflow/HEAD` 为准 |
 
-战史波次（如 inkstone `wave1-abcde`）可保留旧字母；现行 HEAD MUST 用 ARIL。
+战史波次（如 inkstone `wave1-abcde`）可保留旧字母；现行 HEAD MUST 用 ARIL。  
+P15 出厂十二技能（含 `/k-go` `/k-yolo`；`/k-yolo` 总体目标未达标不得闲停、单切片硬阻先换路）；项目 `sync-k-skills` + 本机 `activate-k-skills --factory <kstudio>/share`。
 
 ---
 
@@ -180,6 +182,8 @@ python3 .kstudio/workflow/verify-ai-eng.py --level L3
 
 | 日期 | 变更 |
 | --- | --- |
+| 2026-11-16 | 十二技能（`/k-go` `/k-yolo`）；示范仓扩至 aster；本机激活入口 |
+| 2026-11-16 | `/k-yolo` 停机纪律入产品设计与 L3；本机四 Agent `activate` 对齐出厂技能 |
 | 2026-11-15 | 首版：L0–L3 清单；对齐 ARIL / P10 / P10a / 布局合同 |
 | 2026-11-15 | 加入人话汇报便签 + `verify-ai-eng.py` 落地闸门 |
 | 2026-11-15 | `escalates_to`→**I**；P10f / P14；真相优先级与 sha 可 checkout |

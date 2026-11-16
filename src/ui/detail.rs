@@ -312,6 +312,7 @@ impl Root {
         if let Some(p) = p {
             let mem = format::mem_fraction(&m);
             let disk = format::disk_used_fraction(&m);
+            let cpu_f = p.cpu_pct.map(|v| v as f32 / 100.0);
             body = body.child(
                 div()
                     .flex()
@@ -321,8 +322,8 @@ impl Root {
                         "CPU",
                         p.cpu_pct.map(|v| format!("{v:.0}%")),
                         p.cores.map(|c| format!("{c} 核")),
-                        p.cpu_pct.map(|v| v as f32 / 100.0),
-                        theme.accent,
+                        cpu_f,
+                        kit::load_meter_color(&theme, cpu_f.unwrap_or(0.)),
                     ))
                     .child(metric_card(
                         &theme,
@@ -332,7 +333,7 @@ impl Root {
                             .zip(p.mem_total)
                             .map(|(u, t)| format!("{} / {}", format::bytes(u), format::bytes(t))),
                         mem,
-                        theme.accent,
+                        kit::load_meter_color(&theme, mem.unwrap_or(0.)),
                     ))
                     .child(metric_card(
                         &theme,
@@ -349,7 +350,7 @@ impl Root {
                         if format::disk_low(&m) {
                             theme.error
                         } else {
-                            theme.accent
+                            kit::load_meter_color(&theme, disk.unwrap_or(0.))
                         },
                     ))
                     .children(
@@ -375,13 +376,14 @@ impl Root {
                                     .trim_start_matches("GeForce ")
                                     .trim_start_matches("AMD ")
                                     .to_string();
+                                let busy = g.busy.map(|b| b as f32 / 100.);
                                 metric_card(
                                     &theme,
                                     "GPU",
                                     g.busy.map(|b| format!("{b:.0}%")),
                                     Some(format!("{name}{mem}")),
-                                    g.busy.map(|b| b as f32 / 100.),
-                                    theme.accent,
+                                    busy,
+                                    kit::load_meter_color(&theme, busy.unwrap_or(0.)),
                                 )
                             }),
                     )

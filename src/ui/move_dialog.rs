@@ -153,6 +153,10 @@ impl Render for MoveDialog {
             })
             .collect();
         let none = agents.is_empty();
+        // Primary stays disabled with no agents; say why next to the button (not only above).
+        let disable_reason = none.then(|| {
+            format!("在{there}上未发现可用智能体，请先安装 Claude Code、Codex 等")
+        });
         let agent = div()
             .flex()
             .flex_col()
@@ -240,23 +244,44 @@ impl Render for MoveDialog {
                 cx.notify()
             }),
         ))
-        .child(footer(vec![
-            Button::new("mv-cancel", "取消")
-                .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Dismissed)))
-                .into_any_element(),
-            Button::new("mv-go", "移动")
-                .icon("arrow-right-left")
-                .style(ButtonStyle::Primary)
-                .disabled(none)
-                .on_click(cx.listener(|this, _, _, cx| {
-                    cx.emit(DialogEvent::Handoff {
-                        session: this.session.id.clone(),
-                        agent: this.agent.clone(),
-                        machine: Some(this.machine.clone()),
-                        keep: this.keep,
-                    })
-                }))
-                .into_any_element(),
-        ]))
+        .child({
+            let mut foot: Vec<AnyElement> = vec![
+                Button::new("mv-cancel", "取消")
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Dismissed)))
+                    .into_any_element(),
+            ];
+            if let Some(reason) = disable_reason.clone() {
+                foot.push(
+                    div()
+                        .id("mv-go-reason")
+                        .max_w(px(280.))
+                        .truncate()
+                        .text_size(px(12.))
+                        .text_color(theme.text_muted)
+                        .child(reason)
+                        .into_any_element(),
+                );
+            }
+            foot.push(
+                Button::new("mv-go", "移动")
+                    .icon("arrow-right-left")
+                    .style(ButtonStyle::Primary)
+                    .disabled(none)
+                    .tooltip(
+                        disable_reason
+                            .unwrap_or_else(|| "将会话移动到目标机器".into()),
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        cx.emit(DialogEvent::Handoff {
+                            session: this.session.id.clone(),
+                            agent: this.agent.clone(),
+                            machine: Some(this.machine.clone()),
+                            keep: this.keep,
+                        })
+                    }))
+                    .into_any_element(),
+            );
+            footer(foot)
+        })
     }
 }

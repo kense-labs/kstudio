@@ -1,0 +1,26 @@
+{
+  "task": "T20261116-yolo-w12",
+  "seat": "B",
+  "branch": "main",
+  "ok": true,
+  "summary": "C25 palette command empty-state: when command search has zero matches, show「没有匹配的命令。试试 >settings」instead of only「没有匹配的命令。」. Overlay/scrim (C24) not in this partial. cargo build OK; e2e skipped (host GUI locked / loginwindow).",
+  "changes": [
+    {
+      "path": "src/ui/palette.rs",
+      "note": "commands empty branch: append short suggestion「试试 >settings」beside existing no-match copy"
+    }
+  ],
+  "verify": {
+    "cargo_build": {
+      "cmd": "cargo build --locked -p kstudio --bin kstudio",
+      "ok": true
+    },
+    "e2e": {
+      "ok": false,
+      "reason": "host GUI locked / loginwindow; task authorizes cargo build only"
+    }
+  },
+  "evidence": [
+    ".kstudio/evidence/T20261116-yolo-w12/b/handoff.json"
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "all_match": true,
+  "files": [
+    {
+      "path": ".kstudio/workflow/wiki-site.py",
+      "expected": "5349ce463d08b06334b35c8dd2913223fc7c61175703b05d7b0e979080117396",
+      "actual": "5349ce463d08b06334b35c8dd2913223fc7c61175703b05d7b0e979080117396",
+      "matches": true
+    },
+    {
+      "path": "scripts/test_wiki_site.py",
+      "expected": "46027941e66c4516e34230327b07383672c29debe89a8e553217831cddffd428",
+      "actual": "46027941e66c4516e34230327b07383672c29debe89a8e553217831cddffd428",
+      "matches": true
+    },
+    {
+      "path": "scripts/test_wiki_workbenches.cjs",
+      "expected": "90a872690481b81dfac368068640f33fb189236315e40e0c8a3c3a9794b4293b",
+      "actual": "90a872690481b81dfac368068640f33fb189236315e40e0c8a3c3a9794b4293b",
+      "matches": true
+    },
+    {
+      "path": ".kstudio/skills/k-wiki/SKILL.md",
+      "expected": "0ea4d817543d156a1801ceb4fcbee04f73829e304503f142df233a3864d6d037",
+      "actual": "0ea4d817543d156a1801ceb4fcbee04f73829e304503f142df233a3864d6d037",
+      "matches": true
+    },
+    {
+      "path": ".cursor/skills/k-wiki/SKILL.md",
+      "expected": "0ea4d817543d156a1801ceb4fcbee04f73829e304503f142df233a3864d6d037",
+      "actual": "0ea4d817543d156a1801ceb4fcbee04f73829e304503f142df233a3864d6d037",
+      "matches": true
+    },
+    {
+      "path": "share/kstudio-skills/k-wiki/SKILL.md",
+      "expected": "0ea4d817543d156a1801ceb4fcbee04f73829e304503f142df233a3864d6d037",
+      "actual": "0ea4d817543d156a1801ceb4fcbee04f73829e304503f142df233a3864d6d037",
+      "matches": true
+    },
+    {
+      "path": ".kstudio/workflow/wiki-assets/wiki.css",
+      "expected": "f22230ed2ba72f41e85fee4419e2a3165d299851fc80360c0c06b31c7d8716fb",
+      "actual": "f22230ed2ba72f41e85fee4419e2a3165d299851fc80360c0c06b31c7d8716fb",
+      "matches": true
+    },
+    {
+      "path": "share/kstudio-workflow-tools/wiki-assets/wiki.css",
+      "expected": "f22230ed2ba72f41e85fee4419e2a3165d299851fc80360c0c06b31c7d8716fb",
+      "actual": "f22230ed2ba72f41e85fee4419e2a3165d299851fc80360c0c06b31c7d8716fb",
+      "matches": true
+    },
+    {
+      "path": ".kstudio/workflow/wiki-assets/wiki-graph.js",
+      "expected": "d941a018918c44fb9006c96dc8b6a6ba8324e340ae9831687c5d0d1d1b4deff3",
+      "actual": "d941a018918c44fb9006c96dc8b6a6ba8324e340ae9831687c5d0d1d1b4deff3",
+      "matches": true
+    },
+    {
+      "path": "share/kstudio-workflow-tools/wiki-assets/wiki-graph.js",
+      "expected": "d941a018918c44fb9006c96dc8b6a6ba8324e340ae9831687c5d0d1d1b4deff3",
+      "actual": "d941a018918c44fb9006c96dc8b6a6ba8324e340ae9831687c5d0d1d1b4deff3",
+      "matches": true
+    },
+    {
+      "path": ".kstudio/workflow/wiki-assets/wiki-trajectory.js",
+      "expected": "aa0c7f0b0c994a8b1ca4347b17870010e06d1c2dd3e8217e82536a202db8fd8d",
+      "actual": "aa0c7f0b0c994a8b1ca4347b17870010e06d1c2dd3e8217e82536a202db8fd8d",
+      "matches": true
+    },
+    {
+      "path": "share/kstudio-workflow-tools/wiki-assets/wiki-trajectory.js",
+      "expected": "aa0c7f0b0c994a8b1ca4347b17870010e06d1c2dd3e8217e82536a202db8fd8d",
+      "actual": "aa0c7f0b0c994a8b1ca4347b17870010e06d1c2dd3e8217e82536a202db8fd8d",
+      "matches": true
+    },
+    {
+      "path": ".kstudio/workflow/wiki-assets/fira-code-latin-400-normal.woff2",
+      "expected": "6dc9da171ccea71d525379ee1cbf51d143e31acac330a251bb71b3d6060e687c",
+      "actual": "6dc9da171ccea71d525379ee1cbf51d143e31acac330a251bb71b3d6060e687c",
+      "matches": true
+    },
+    {
+      "path": "share/kstudio-workflow-tools/wiki-assets/fira-code-latin-400-normal.woff2",
+      "expected": "6dc9da171ccea71d525379ee1cbf51d143e31acac330a251bb71b3d6060e687c",
+      "actual": "6dc9da171ccea71d525379ee1cbf51d143e31acac330a251bb71b3d6060e687c",
+      "matches": true
+    },
+    {
+      "path": ".kstudio/workflow/wiki-assets/fira-code-latin-500-normal.woff2",
+      "expected": "9e4da5ad2c147be02544df5a732d22830a82b1e9800dc06267ba656f5c40f7e9",
+      "actual": "9e4da5ad2c147be02544df5a732d22830a82b1e9800dc06267ba656f5c40f7e9",
+      "matches": true
+    },
+    {
+      "path": "share/kstudio-workflow-tools/wiki-assets/fira-code-latin-500-normal.woff2",
+      "expected": "9e4da5ad2c147be02544df5a732d22830a82b1e9800dc06267ba656f5c40f7e9",
+      "actual": "9e4da5ad2c147be02544df5a732d22830a82b1e9800dc06267ba656f5c40f7e9",
+      "matches": true
+    },
+    {
+      "path": ".kstudio/workflow/wiki-assets/FiraCode-OFL.txt",
+      "expected": "126cd7bf732b86f42885f1fbf682e6aeea456672c7fdb99f2d557ec44e468a28",
+      "actual": "126cd7bf732b86f42885f1fbf682e6aeea456672c7fdb99f2d557ec44e468a28",
+      "matches": true
+    },
+    {
+      "path": "share/kstudio-workflow-tools/wiki-assets/FiraCode-OFL.txt",
+      "expected": "126cd7bf732b86f42885f1fbf682e6aeea456672c7fdb99f2d557ec44e468a28",
+      "actual": "126cd7bf732b86f42885f1fbf682e6aeea456672c7fdb99f2d557ec44e468a28",
+      "matches": true
+    },
+    {
+      "path": "share/kstudio-workflow-tools/wiki-site.py",
+      "expected": "5349ce463d08b06334b35c8dd2913223fc7c61175703b05d7b0e979080117396",
+      "actual": "5349ce463d08b06334b35c8dd2913223fc7c61175703b05d7b0e979080117396",
+      "matches": true
+    }
+  ]
+}

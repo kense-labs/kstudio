@@ -1,0 +1,199 @@
+{
+ "summary": {
+  "baseline": {
+   "frontmost": "iTerm2",
+   "mouse_x": 2049,
+   "mouse_y": 602,
+   "frontmost_pid": 74671
+  },
+  "final": {
+   "frontmost": "iTerm2",
+   "mouse_y": 602,
+   "frontmost_pid": 74671,
+   "mouse_x": 2049
+  },
+  "views": 2,
+  "groups": [
+   "runtime",
+   "settings"
+  ],
+  "by_group": {
+   "runtime": {
+    "views": 1,
+    "shots_ok": 1
+   },
+   "settings": {
+    "views": 1,
+    "shots_ok": 1
+   }
+  },
+  "demo_views": 1,
+  "shots_ok": 2,
+  "blank_screens": 0,
+  "unstable_views": [],
+  "frontmost_values": [
+   "iTerm2"
+  ],
+  "kstudio_foreground_count": 0,
+  "frontmost_to_kstudio": [],
+  "window_focused_count": 0,
+  "mouse_delta_count": 0,
+  "tools": [
+   "agent-desktop list-windows",
+   "agent-desktop snapshot --window-id",
+   "agent-desktop screenshot --window-id",
+   "screencapture -x -l",
+   "swift probe (read-only)"
+  ],
+  "forbidden_used": [],
+  "launch": "open -g KStudioRunner.app (LSUIElement) + launcher script",
+  "cleanup": "kill the launcher PID from current-pid, never pkill by name",
+  "retry_policy": "a view whose launch takes the foreground is re-captured up to 3x"
+ },
+ "records": [
+  {
+   "tag": "12-images",
+   "view": "runtime:images",
+   "group": "runtime",
+   "demo": false,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-1604",
+   "pid": 66877,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 880.0,
+     "width": 1380.0,
+     "x": 270.0,
+     "y": 100.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "width": 1448,
+    "height": 948,
+    "distinct": 91,
+    "luminance_spread": 0.9411764705882353
+   },
+   "shot_ok": true,
+   "settle": 4.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "mouse_y": 602,
+    "frontmost": "iTerm2",
+    "frontmost_pid": 74671,
+    "mouse_x": 2049
+   },
+   "after": {
+    "mouse_y": 602,
+    "frontmost_pid": 74671,
+    "frontmost": "iTerm2",
+    "mouse_x": 2049
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": false,
+   "attempts": [
+    {
+     "before": {
+      "mouse_y": 602,
+      "frontmost": "iTerm2",
+      "frontmost_pid": 74671,
+      "mouse_x": 2049
+     },
+     "after": {
+      "mouse_y": 602,
+      "frontmost_pid": 74671,
+      "frontmost": "iTerm2",
+      "mouse_x": 2049
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "90-settings-general",
+   "view": "settings:general",
+   "group": "settings",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-1608",
+   "pid": 67067,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 866.0,
+     "width": 1358.0,
+     "x": 281.0,
+     "y": 107.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "height": 948,
+    "luminance_spread": 0.9999999999999999,
+    "distinct": 154,
+    "width": 1448
+   },
+   "shot_ok": true,
+   "settle": 4.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "frontmost_pid": 74671,
+    "mouse_x": 2049,
+    "frontmost": "iTerm2",
+    "mouse_y": 602
+   },
+   "after": {
+    "frontmost": "iTerm2",
+    "mouse_x": 2049,
+    "frontmost_pid": 74671,
+    "mouse_y": 602
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": false,
+   "attempts": [
+    {
+     "before": {
+      "frontmost_pid": 74671,
+      "mouse_x": 2049,
+      "frontmost": "iTerm2",
+      "mouse_y": 602
+     },
+     "after": {
+      "frontmost": "iTerm2",
+      "mouse_x": 2049,
+      "frontmost_pid": 74671,
+      "mouse_y": 602
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  }
+ ]
+}

@@ -267,6 +267,8 @@ def main() -> int:
             "k-status",
             "k-progress",
             "k-plan",
+            "k-go",
+            "k-yolo",
             "k-task",
             "k-goal",
             "k-wiki",
@@ -278,6 +280,20 @@ def main() -> int:
             sk = skills_dir / req_skill / "SKILL.md"
             if not sk.is_file():
                 fail(f"missing .kstudio/skills/{req_skill}/SKILL.md (P15)", errors)
+        yolo_skill = skills_dir / "k-yolo" / "SKILL.md"
+        if yolo_skill.is_file():
+            yolo_text = yolo_skill.read_text(encoding="utf-8")
+            for needle in (
+                "Target of record",
+                "Hard block = slice-local first",
+                "Forbidden premature stops",
+                "overall goal",
+            ):
+                if needle not in yolo_text:
+                    fail(
+                        f"k-yolo/SKILL.md missing stop-discipline phrase: {needle}",
+                        errors,
+                    )
         if not (ks / "workflow" / "loop-kstudio.py").is_file():
             fail("missing workflow/loop-kstudio.py (P15 k-loop)", errors)
         if not (ks / "workflow" / "init-kstudio.py").is_file():

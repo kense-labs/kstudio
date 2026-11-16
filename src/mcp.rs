@@ -337,6 +337,8 @@ async fn dispatch(
     a: Value,
 ) -> Result<Value, ApiError> {
     match name {
+        "workflow_start" => ok(api::workflow_start(engine, args(a)?, &session.owner(), Surface::Mcp).await?),
+        name if name.starts_with("workflow_") => api::workflow_call(engine,name,a),
         "runtime_inventory" | "runtime_summary" | "runtime_capabilities" => {
             if name == "runtime_capabilities" {
                 let caps = crate::runtime::Capabilities::kbox();
@@ -542,8 +544,35 @@ const SESSION_ID: &str = "Session id from session_list or session_start: \"<mach
 const RUNNER_ID: &str = "Runner id: \"<machine-id>/<runner-name>\", or \"github/<name>\" for a runner no machine lists. A bare runner name works when unique.";
 
 /// The tool catalog. Descriptions are written for a model deciding what to call.
+fn workflow_tools()->Vec<Value> {
+    let contract:Value=serde_json::from_str(include_str!("../contracts/workflow-board.v1.json")).expect("checked-in workflow contract");
+    let defs=contract["$defs"].clone();
+    let id=json!({"type":"string"});
+    let properties=vec![
+        ("workflow_list","列出独立工作流实例",true,json!({}),vec![]),
+        ("workflow_create","从当前默认模板或指定模板新建无绑定工作流；不会启动会话",false,json!({"title":id,"template_id":id,"repo_root":id}),vec![]),
+        ("workflow_get","读取工作流职责、绑定与运行记录",true,json!({"workflow_id":id}),vec!["workflow_id"]),
+        ("workflow_update","修改工作流名称、仓库或职责；运行中拒绝修改",false,json!({"workflow_id":id,"title":id,"repo_root":id,"evidence_glob":id,"roles":{"type":"array","items":{"$ref":"#/$defs/Role"}},"expected_revision":{"type":"integer"}}),vec!["workflow_id"]),
+        ("workflow_set_role","只修改指定实例的角色/绑定；未配置保持为空，不换绑机器或智能体",false,json!({"workflow_id":id,"role":{"$ref":"#/$defs/Role"},"binding":{"$ref":"#/$defs/Binding"},"expected_revision":{"type":"integer"}}),vec!["workflow_id","binding"]),
+        ("workflow_list_templates","列出出厂/用户职责模板和当前新建默认模板",true,json!({}),vec![]),
+        ("workflow_set_default_template","设置之后新建使用的默认模板；已有实例不变",false,json!({"template_id":id}),vec!["template_id"]),
+        ("workflow_save_as_template","把实例职责另存为模板，剥离所有智能体、模型、环境与运行绑定",false,json!({"workflow_id":id,"title":id}),vec!["workflow_id","title"]),
+        ("workflow_archive","归档实例元数据，不停止会话或删除工作区；运行中拒绝归档",false,json!({"workflow_id":id}),vec!["workflow_id"]),
+        ("workflow_delete","确认后删除工作流元数据，不删除会话/工作区；需 confirmed=true",false,json!({"workflow_id":id,"confirmed":{"type":"boolean"}}),vec!["workflow_id","confirmed"]),
+        ("workflow_start","仅启动已完整绑定的角色（智能体+环境+提示词）；不完整则跳过并列出缺失，绝不静默换机/换智能体",false,json!({"workflow_id":id,"role_ids":{"type":"array","items":{"type":"string"}}}),vec!["workflow_id"]),
+        ("workflow_verify","按 evidence_glob 核对角色证据并标记完成；无匹配则 blocked，不伪造 Pass",false,json!({"workflow_id":id,"role_id":id,"expected_revision":{"type":"integer"}}),vec!["workflow_id"]),
+    ];
+    let mut tools=properties.into_iter().map(|(name,description,readonly,properties,required)|{
+        let mut input=schema(properties,&required);input["$defs"]=defs.clone();
+        json!({"name":name,"description":description,"inputSchema":input,"annotations":annotations(description,readonly,name=="workflow_delete",readonly,false)})
+    }).collect::<Vec<_>>();
+    let mut input=defs["Template"].clone();input["$defs"]=defs;
+    tools.push(json!({"name":"workflow_import_template","description":"导入无绑定的用户职责模板；重名不会覆盖","inputSchema":input,"annotations":annotations("Import workflow template",false,false,false,false)}));
+    tools
+}
+
 pub fn tools() -> Vec<Value> {
-    vec![
+    let mut result=vec![
         json!({
             "name": "runtime_inventory",
             "description": "List the local runtime's containers, images, volumes and networks. Uses the same kbox inventory as the GUI and `kstudio runtime --json`. Each query fails independently: `errors` names any resource that could not be read. Read-only.",
@@ -1419,7 +1448,9 @@ pub fn tools() -> Vec<Value> {
             }), &["machine_id", "path", "action"]),
             "annotations": annotations("Git fetch/pull/push", false, false, false, true),
         }),
-    ]
+    ];
+    result.extend(workflow_tools());
+    result
 }
 
 /// Ready-to-paste setup for common MCP clients.

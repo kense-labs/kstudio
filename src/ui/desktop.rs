@@ -1479,6 +1479,11 @@ impl Render for DesktopView {
                     .flex_col()
                     .items_center()
                     .gap(px(10.))
+                    .p(px(28.))
+                    .rounded(kit::corner(12.))
+                    .border_1()
+                    .border_color(theme.border_variant)
+                    .bg(theme.element)
                     .child(kit::color_tile("monitor", 44.))
                     .child(
                         div()
@@ -1487,6 +1492,14 @@ impl Render for DesktopView {
                             .text_size(px(13.))
                             .text_color(theme.text_muted)
                             .child(why.clone()),
+                    )
+                    .child(
+                        div()
+                            .max_w(px(460.))
+                            .text_center()
+                            .text_size(px(12.))
+                            .text_color(theme.text_placeholder)
+                            .child("连接在线机器后可查看实时画面；确认机器在线后点“重试”。"),
                     )
                     .child(
                         div()
@@ -1609,7 +1622,13 @@ impl Render for DesktopView {
             .track_focus(&self.focus)
             .size_full()
             .relative()
-            .bg(gpui::black())
+            // A pure black frame with no picture looks like a crashed render.
+            // When the stream has ended, keep the app's themed surface.
+            .bg(if matches!(self.state, State::Ended(_)) && self.frame.is_none() {
+                theme.surface
+            } else {
+                gpui::black()
+            })
             // An app's window: the pointer shaped as it is there.
             .cursor(if self.shows_window() {
                 self.pointer

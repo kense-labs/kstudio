@@ -37,7 +37,7 @@ python3 <initializer-path>/init-kstudio.py --root <target> --factory <factory-sh
 ## 发现与权威
 
 项目建立后，`.kstudio/skills` 是项目技能权威，镜像应与保留的项目正文一致。
-出厂包包含 `/k-loop` 在内的十个工程技能；初始化只安装其能力，不启动任务循环。
+出厂包包含 `/k-go`、`/k-yolo`、`/k-loop` 在内的十二个工程技能；初始化只安装其能力，不启动任务循环、`/k-go` 或 `/k-yolo` 战役。
 空项目尚无项目技能，可由本机原生技能目录中的全局 bootstrap 指针进入 `/k-init`。
 全局入口指向出厂权威，不存放项目波次或另一份可漂移的产品正文。
 技能按自身解析后的真实位置寻找 factory；共享内容不写个人机器路径。

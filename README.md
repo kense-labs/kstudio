@@ -50,7 +50,7 @@ Agents can also **borrow a machine as a work environment**: an [agent workspace]
 
 Download the app from the [latest release](https://github.com/kense-labs/kstudio/releases/latest):
 
-- **macOS** 12 or later: `kstudio-<version>-macos-arm64.dmg` (Apple silicon) or `kstudio-<version>-macos-x86_64.dmg` (Intel). Open it and drag KStudio to Applications. It's signed and notarized.
+- **macOS** 12 or later: `kstudio-<version>-macos-arm64.dmg` (Apple silicon) or `kstudio-<version>-macos-x86_64.dmg` (Intel). Open it and drag KStudio to Applications. Release builds are Developer ID–signed; see Gatekeeper notes below when a build is not notarized.
 - **Linux** with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36, openSUSE Tumbleweed, RHEL 10 and later), for Intel and AMD (`x86_64`) or Arm (`aarch64`):
   - Debian and Ubuntu: `kstudio-<version>-linux-x86_64.deb`, then `sudo apt install ./kstudio-<version>-linux-x86_64.deb`.
   - Fedora, openSUSE and RHEL: `kstudio-<version>-linux-x86_64.rpm`, then `sudo dnf install ./kstudio-<version>-linux-x86_64.rpm` (or `zypper install`).
@@ -102,7 +102,9 @@ To get a real app with the KStudio icon:
 - **Linux:** `./scripts/package-linux.sh` makes a tarball; its `install.sh` puts KStudio in `~/.local` with an entry in your app menu.
 - **Windows:** `scripts\package-windows.ps1` makes the installer.
 
-Releases (a notarized DMG, and for Linux and Windows a tarball and an installer each for Intel/AMD and Arm) are built by GitHub Actions from a version tag: see [RELEASING.md](RELEASING.md).
+`scripts/notarize-macos.sh --no-notarize` makes Developer ID–signed DMGs that are **not** notarized. If Gatekeeper blocks a double-click open, allow the app in System Settings › Privacy & Security, or right-click › Open once. Details: [RELEASING.md](RELEASING.md#local-daily-install-without-notarization).
+
+Releases (macOS DMG, and for Linux and Windows a tarball and an installer each for Intel/AMD and Arm) are built by GitHub Actions from a version tag: see [RELEASING.md](RELEASING.md).
 
 ## Quick start
 
@@ -146,21 +148,25 @@ The ActivityBar has two containers: **开发** (the first button — your machin
 
 **运行时** is a lightweight management console over kbox: the inventory is a live projection of CLI output, while management commands go back through a narrow, whitelisted channel. KStudio never writes kbox's state file and keeps no second execution state machine. Every command runs `kbox` with an argument array (never a shell string); destructive operations ask first in the app-wide confirm dialog, and `-e` values are masked in the operation log. KStudio manages only kbox — there is no runtime backend switch.
 
-The sidebar groups nine pages in three groups (工作负载, 资源, 运维).
+The sidebar groups ten pages in three groups (工作负载, 资源, 运维).
 
-- **概览** — version and status, host and VM backend, home directory, clickable metric cards with drill-down, CPU/memory trend sparklines and recent events.
-- **容器** — containers with run, stop, restart, pause, resume, kill and delete, a full-window detail sub-page with 概览/日志/统计 tabs, filters and batch actions. Below the container table the same page lists **Compose 项目** (click a project for its services and per-service up/down/restart/logs, or 项目操作 for project-wide config/up/down) and a **预热池** card with running / idle / in-use state and its instances, plus a 预热池操作 button. Compose and the warm pool are second views of containers rather than separate top-level pages. The 运行容器 dialog uses preset pickers for 网络 / 重启策略 / 平台 (custom values still allowed), a unit toggle for 内存 and a stepper for CPU, and refuses to emit `--restart` together with `--rm` because the engine rejects that combination.
-- **镜像 / 快照 / 网络 / 卷** — image pull, push, build, tag, prune, system-prune and history (with digest in the list); snapshot create, restore and remove; networks and volumes each have their own page, its action dialog (create/remove, connect/disconnect) and a **detail sub-page** reachable by clicking a row, showing structured facts plus raw `inspect`. Every generic table supports column sorting, row navigation and an explicit "show the rest" control instead of silently truncating at 40 rows. The 镜像 page keeps a small **最近构建** pointer to the newest build and a 查看全部 link to the Builds page.
+- **概览** — runtime health, resource counts with drill-down, CPU/memory trends and recent events; detailed host and VM facts live on System.
+- **容器** — four views for containers, Compose projects, the warm pool and snapshots. Each view has one primary action; container rows offer Start, Stop or Resume according to their state, and menus explain unavailable actions. Details, state filters and batch selection remain available. Snapshot creation requires a stopped container. Compose operations carry the selected project and require an explicit configuration file. The warm pool starts as a background process and is checked for readiness through kbox status.
+- **镜像 / 网络 / 卷** — image pull/build and contextual push/tag, network creation and contextual connect/disconnect/remove, and volume creation/removal. Each task has its own form and one footer action. Tables share sortable headers and visible row menus. Network and volume rows open structured details with raw inspect data. Returning from details keeps the view's search, filters, page, selection and scroll position within the current window. The image page keeps a **最近构建** link to Builds.
 - **构建** — an OrbStack-style history of builds started from the app (kbox has no build-history query, so the app persists its own records in `build-history.json`). The left-hand list shows outcome, tag, duration and age; the right-hand pane shows the status, metadata, command and a step list with `cached` flags and per-step durations. **所有步骤 / 内部步骤 / 原始输出** tabs switch the view, **展开全部** reveals long commands and **全窗口详情** opens the same pane as a full-window sub-page. Steps are parsed from the builder's log — BuildKit `#N [2/4] RUN …` lines, plain Dockerfile instructions, `CACHED` and `DONE 0.1s` markers — and logs with no parseable steps fall back to the raw output tab. The page search filters the history.
 
 Until the first real build, the page shows an empty state with a one-click copyable `kbox build -t my-app:latest .` command. There is no demo or fixture data: the list is exactly the builds started from the app. `docs/builds-preview.html` is a standalone design mock from an earlier iteration; it is not part of the app.
 
 Long build roots are capped by display width with a trailing ellipsis (`kit::clip`) before rendering: GPUI's `truncate()` on text nested in a flex child collapses the label to a bare ellipsis, which made every history row unidentifiable. The detail pane uses a short repository name as its title and keeps the full path on a secondary line; step commands are clipped until **展开全部** is pressed, and metadata is split into two bounded rows.
-The **运维** group (活动监控 / 事件 / 系统) is back in the sidebar. Activity shows CPU/memory/network/disk sparklines over the last 64 samples; Events has kind chips and keyword filtering over type, target and detail; System shows the full `kbox info`, disk usage, refresh timestamps and a re-probe button. Runtime settings (CLI path, refresh intervals, event subscription) are also behind the **设置** gear button in the top-right toolbar. Deep links `--view runtime:activity`, `runtime:events`, `runtime:system`, `runtime:builds` still work.
+The **运维** group separates container usage, event history, diagnostics and command reference. Activity reads kbox JSON and shows CPU, resident memory and cumulative network/disk I/O over the latest 64 successful samples; cumulative counters are labelled as such. Events shows the connection state, last receipt time, subscription switch and filters. System owns full runtime information, disk usage, probe errors and cleanup. Commands provides copyable terminal commands and has no inventory refresh control. Runtime settings remain behind the toolbar gear.
 
-Data arrives in tiers: core state (containers, pool, stats) every 3 seconds, the full inventory (version, info, images, snapshots, networks, volumes, Compose and disk usage) about every 30 seconds, with each command isolated so one failure never blanks the page. Logs can follow `kbox logs -f` as a live stream. Commands, JSON and logs use the bundled Fira Code with restrained semantic highlighting, and every form, detail and confirmation uses the same dialog shell as the rest of the app.
+Data arrives in tiers: containers, pool and stats every 3 seconds, and the full inventory about every 30 seconds. Failed reads retain the last successful data and its timestamp. Details display read failures with a refresh path. Logs can follow `kbox logs -f` as a live stream. Commands, JSON and logs use bundled Fira Code; forms and confirmations share the app's dialog shell.
+
+Runtime tasks show running state, actual elapsed time, success/failure and output across pages and details. Repeating safe operations such as pulls and builds has an explicit retry action; operations that may have partially created or deleted resources ask the user to inspect the refreshed state first. Task completion preserves other open dialogs and drafts. KStudio does not invent percentage progress or expose a cancellation button that kbox cannot fulfil. Current kbox MicroVMs do not support dynamic port forwarding; the disabled action explains that ports must be mapped when creating the container. CPU and memory configuration changes require stopping the container first.
 
 ⌘⇧F focuses the cross-resource search; it filters resource tables, the event stream and the container log view. ⌥↓ / ⌥↑ step through pages, and Esc closes any dialog or returns from a detail sub-page. Settings are behind the **设置** gear button in the top-right toolbar; `KBOX_BIN` overrides the CLI path (used by the screenshot tests). Deep links such as `--view runtime:boxes:run` open a page or dialog directly.
+
+The image page has separate **拉取镜像** and **构建镜像** actions, each with only its own fields and one footer action. An image row's **⋯** menu carries its reference into Run, Push and Tag; registry access and image-only cleanup live in the page's **⋯** menu. Container cleanup and system cleanup are on System and still require confirmation. Build history also has a direct build action. Registry sign-in copies a command for terminal entry of credentials; the app never asks for a token in this form.
 
 kbox must be installed (`~/.kbox/bin/kbox` by default); KStudio detects it on startup and shows a clear empty state when it isn't.
 
@@ -745,7 +751,7 @@ cargo run -- status --demo --json
 
 **Product design + AI eng:** [docs/product-design-plan.md](docs/product-design-plan.md) · [`.kstudio/`](.kstudio/README.md) (`print-paste.sh`; Conductor role **O** never writes code).
 
-Use `/k-init` to [initialize project AI engineering](docs/project-initialization.md), `/k-loop` for [bounded task execution](docs/task-engineering-loop.md), `/k-review` for source review and version-bound check evidence, and `/k-clean` for evidence-based code and junk cleanup. See [verification-first engineering](docs/ai-engineering-review.md).
+Use `/k-init` to [initialize project AI engineering](docs/project-initialization.md), `/k-go` to plan then finish the wave in one session, `/k-yolo` for unattended GOALS-driven work until done, `/k-loop` for [bounded task execution](docs/task-engineering-loop.md), `/k-review` for source review and version-bound check evidence, and `/k-clean` for evidence-based code and junk cleanup. See [verification-first engineering](docs/ai-engineering-review.md).
 
 Source layout:
 

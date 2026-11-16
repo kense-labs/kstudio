@@ -5,7 +5,7 @@
 | 路径 | 用途 |
 | --- | --- |
 | `MANIFEST.json` | 布局 + `ai_engineering` + `conductor` |
-| `skills/` | 工程 skill（P15）：`k-init` · `k-status` · `k-progress` · `k-plan` · `k-task` · `k-loop` · `k-goal` · `k-wiki` · `k-clean` · `k-review` |
+| `skills/` | 工程 skill（P15）：`k-init` · `k-status` · `k-progress` · `k-plan` · `k-go` · `k-yolo` · `k-task` · `k-loop` · `k-goal` · `k-wiki` · `k-clean` · `k-review` |
 | `workflow/GOALS.md` | 总体目标（`/k-goal` · S · 海龟汤） |
 | `config.kcl` / `config.kcl.example` | 机队/模型/席位偏好（P16 · Kense KCL） |
 | `workflow/` | HEAD / billets / waves / lineage / print-paste / sitrep / sync / load-config / verify |
@@ -20,7 +20,7 @@
 **硬约束：** P10…P20（升席/接替/机器/避冲突/第一性原理/Skill/`config.kcl`/分支纪律/全席利用率）；短报=作战回传（禁自拟下一步）。
 
 ```bash
-python3 .kstudio/workflow/sync-k-skills.py   # → /k-init /k-status /k-progress /k-plan /k-task /k-loop /k-goal /k-wiki /k-clean /k-review
+python3 .kstudio/workflow/sync-k-skills.py   # → /k-init /k-status /k-progress /k-plan /k-go /k-yolo /k-task /k-loop /k-goal /k-wiki /k-clean /k-review
 python3 .kstudio/workflow/load-config.py
 python3 .kstudio/workflow/sitrep.py
 .kstudio/workflow/print-paste.sh B           # 当前任务示例：只打印所选 B 席

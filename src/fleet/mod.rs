@@ -30,5 +30,6 @@ pub mod tar_filter;
 pub mod usage;
 pub mod wake;
 pub mod workspaces;
+pub mod workflow;
 
 pub use engine::Engine;

@@ -1,0 +1,55 @@
+{
+  "task_id": "T20261116-k-wiki-header-navigation",
+  "recorded_at": "2026-11-16T00:51:56.283004+00:00",
+  "result": "PASS for wiki header navigation and alignment; not whole-product acceptance",
+  "scope": [
+    "One SVG return link is the first item in each existing graph/analysis header; shared corner bar and playback relocation were removed",
+    "Graph remains a single 44px toolbar; analysis stays a single vertically aligned 47px header including task/event empty states",
+    "Narrow graph settings start 8px below the toolbar and retain 12px bottom clearance; no header controls are covered",
+    "Standalone file URLs, keyboard Tab/Enter and click return retain the existing document destination; factory/skill mirrors agree"
+  ],
+  "verification": {
+    "generator_tests": 21,
+    "persistent_browser_groups": 23,
+    "independent_actual_site_groups": 6,
+    "viewports": [
+      1600,
+      900,
+      640,
+      390,
+      320
+    ],
+    "header_center_tolerance_px": 1,
+    "keyboard_and_click_return": "PASS on graph, analysis entry, single-task file URLs",
+    "zero_tasks_header": "47px, one return link, selector hidden",
+    "narrow_short_window": "320x300 graph settings stay below header and inside viewport",
+    "page_errors": [],
+    "skill_sync": "PASS 12 skills and rules",
+    "ai_eng_gate": "PASS L3",
+    "source_hashes": "source-verification.json",
+    "links": "site-links.json; full crawl includes payload destinations",
+    "final_actual_site_check": "header-check-final.txt; completed after task ledger integration",
+    "visual_sha256": {
+      "header-preview.html": "bc7a83c84471ad05012379086f031ae63bb4c2f10ebe6f1428a79535f19b96c2",
+      "graph-1600.png": "14922219fe3e84195c4a918271ba985c23e090bcdc4f0b0f5b371990a7e9272c",
+      "graph-390.png": "64116449a6c4c883d46275c7adfb856f80d1fd943b79927eb39390d98ea6df08",
+      "analysis-1600.png": "33d1478d41dd2799aedb20d94c9f1bd098de720781975bbb170c3cbd6915e9da",
+      "analysis-390.png": "8252c0cbf5b0a10899a99fd4189a5ad1ea577a1815bd12c278894b113b888d05"
+    }
+  },
+  "artifacts": [
+    ".kstudio/wiki/site/pages/graph.html",
+    ".kstudio/wiki/site/pages/trajectories.html",
+    "header-preview.html",
+    "independent-headers.json"
+  ],
+  "limitations": [
+    "Native macOS/Safari rendering was not checked; browser evidence uses Linux Chromium.",
+    "No commit/push; this wiki UI verification is not whole-product Pass."
+  ],
+  "cost": {
+    "implementer_estimate": "约 $1 USD tokens（粗估、待确认单价；分席精确token/计费仪表未知）",
+    "root_and_total": "精确token/总计费未知，不当作订阅账单"
+  },
+  "previous_evidence": "Prior layout and Aster alignment receipts retained at their own task paths"
+}

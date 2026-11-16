@@ -1,0 +1,60 @@
+{
+  "task": "T20261116-yolo-w63",
+  "seat": "R",
+  "branch": "main",
+  "ok": true,
+  "decision": "trust_fail_tip_plus_about_ink",
+  "summary": "Knife4: appended About Gatekeeper recovery tip to spctl trust-fail strings (candidate app + DMG); spctl still required; update_install already paints i.error so tip surfaces there. Knife5: About macOS tip ink text_placeholder→text_muted only. tip≠notarized≠Pass.",
+  "files": [
+    {
+      "path": "src/update/macos.rs",
+      "role": "changed",
+      "note": "validate_candidate + validate_dmg map_err append: 。若系统提示无法打开：系统设置 › 隐私与安全性，或右键 › 打开 — spctl assess unchanged"
+    },
+    {
+      "path": "src/ui/update_install.rs",
+      "role": "reviewed_not_changed",
+      "note": "error row already renders i.error in theme.error; tip rides inside trust-fail message"
+    },
+    {
+      "path": "src/ui/about.rs",
+      "role": "changed",
+      "note": "macOS Gatekeeper tip under version: text_placeholder→text_muted; other placeholder uses (出品 etc.) kept"
+    }
+  ],
+  "behavior": {
+    "before": "trust-fail messages stopped at cannot auto-install; About tip used text_placeholder",
+    "after": "both trust-fail strings include About recovery tip; About tip uses text_muted",
+    "copy": "若系统提示无法打开：系统设置 › 隐私与安全性，或右键 › 打开",
+    "notarization_claim": false,
+    "spctl_weakened": false
+  },
+  "verify": {
+    "cargo_build": {
+      "cmd": "cargo build --locked -p kstudio --bin kstudio",
+      "ok": true
+    },
+    "e2e": {
+      "cmd": "python3 -u scripts/e2e/collect.py --only 80-dialog-about --settle 3 --out .kstudio/evidence/T20261116-yolo-w63/r/e2e",
+      "ok": true,
+      "result": "PASS",
+      "shots": ["80-dialog-about"]
+    },
+    "rg": {
+      "cmd": "rg -n \"候选应用未通过|安装包未通过|隐私与安全性\" src/update/macos.rs src/ui/about.rs",
+      "ok": true
+    }
+  },
+  "artifacts": [
+    ".kstudio/evidence/T20261116-yolo-w63/r/e2e/80-dialog-about.png",
+    ".kstudio/evidence/T20261116-yolo-w63/r/e2e/80-dialog-about.meta.json",
+    ".kstudio/evidence/T20261116-yolo-w63/r/handoff.json"
+  ],
+  "limits": [
+    "tip ≠ notarized ≠ Pass",
+    "spctl/trust verification not weakened",
+    "no commit/push",
+    "branch main only (P17)"
+  ],
+  "finished_at": "2026-11-16T01:13:59Z"
+}

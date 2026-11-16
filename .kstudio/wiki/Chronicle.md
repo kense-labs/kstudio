@@ -2,6 +2,21 @@
 
 ---
 
+## 2026-11-16 · `/k-yolo` 停机纪律
+
+**变更：** Done 靶改为 `GOALS.md` **总体目标**；近期硬目标绿 / 单切片公证·推送硬阻 ≠ 战役停；硬阻先局部换路。L3 闸门锁停机短语；`/k-yolo` 命令条写入 Stop discipline。  
+**范围：** `.kstudio/skills/k-yolo` · `share/kstudio-skills/k-yolo` · `docs/conductor-skills.md` §4.6 · `verify-ai-eng` · `sync-k-skills` write_command。  
+**声明：** 技能修复 ≠ 产品 Pass；总体仍未达标。
+
+---
+
+## 2026-11-16 · DeepWiki 图解 / 图谱 / 轨迹
+
+**变更：** `/k-wiki` 构建自动生成 Kense OS 纸面风格架构·流程·时序 SVG；Obsidian 式知识图谱；按任务证据做轨迹分析与回放。  
+**范围：** `.kstudio/workflow/wiki-site.py` · `wiki_diagrams.py` · `wiki-assets/` · 出厂 `share/kstudio-workflow-tools`。  
+**声明：** wiki / 图谱 / 轨迹 ≠ Pass。
+
+---
 
 ## 2026-11-15 · 军事简报 · 美金代价 · P19
 
@@ -119,3 +134,10 @@ Token 视同士兵生命。短报强制代价三行；指挥简报强制「代�
 - 产品：一题一原生表单；不扩产品边界；禁聊天 JSON；禁对用户说「北辰」。
 - 闸门：双仓 `sync-k-skills` + `verify-ai-eng L3` Pass。
 - 迁移：`.kstudio/migration/2026-11-15-k-goal-native-form-no-boundary-expand.md`
+
+## 2026-11-16 · /k-yolo W5–W7
+
+- W5：0.2.2 无公证 DMG + 绑定 `workflow start` + Copy/Move 禁用原因。
+- W6：wiki share 对齐；激活测试 12/48；review checks_passed。
+- W7：运行时空态 CTA；快捷键字形路径。
+- 停放：公证凭证、push 口令。总体未达标；%≠Pass。

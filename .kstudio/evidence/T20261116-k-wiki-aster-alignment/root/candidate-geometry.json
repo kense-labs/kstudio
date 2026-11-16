@@ -1,0 +1,432 @@
+[
+  {
+    "mode": "graph",
+    "width": 1600,
+    "scrollWidth": 1600,
+    "innerWidth": 1600,
+    "regions": [
+      {
+        "name": "wiki-graph-header",
+        "x": 0,
+        "y": 0,
+        "width": 1600,
+        "height": 44
+      },
+      {
+        "name": "wiki-graph-settings",
+        "x": 1348,
+        "y": 12,
+        "width": 240,
+        "height": 602.390625
+      },
+      {
+        "name": "wiki-graph-zoom",
+        "x": 12,
+        "y": 950,
+        "width": 142.3125,
+        "height": 38
+      }
+    ]
+  },
+  {
+    "mode": "graph",
+    "width": 900,
+    "scrollWidth": 900,
+    "innerWidth": 900,
+    "regions": [
+      {
+        "name": "wiki-graph-header",
+        "x": 0,
+        "y": 0,
+        "width": 900,
+        "height": 44
+      },
+      {
+        "name": "wiki-graph-settings",
+        "x": 648,
+        "y": 12,
+        "width": 240,
+        "height": 602.390625
+      },
+      {
+        "name": "wiki-graph-zoom",
+        "x": 12,
+        "y": 750,
+        "width": 142.3125,
+        "height": 38
+      }
+    ]
+  },
+  {
+    "mode": "graph",
+    "width": 640,
+    "scrollWidth": 640,
+    "innerWidth": 640,
+    "regions": [
+      {
+        "name": "wiki-graph-header",
+        "x": 0,
+        "y": 0,
+        "width": 640,
+        "height": 44
+      },
+      {
+        "name": "wiki-graph-settings",
+        "x": 388,
+        "y": 12,
+        "width": 240,
+        "height": 602.390625
+      },
+      {
+        "name": "wiki-graph-zoom",
+        "x": 12,
+        "y": 750,
+        "width": 142.3125,
+        "height": 38
+      }
+    ]
+  },
+  {
+    "mode": "graph",
+    "width": 390,
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "regions": [
+      {
+        "name": "wiki-graph-header",
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 44
+      },
+      {
+        "name": "wiki-graph-settings",
+        "x": 138,
+        "y": 12,
+        "width": 240,
+        "height": 602.390625
+      },
+      {
+        "name": "wiki-graph-zoom",
+        "x": 12,
+        "y": 750,
+        "width": 142.3125,
+        "height": 38
+      }
+    ]
+  },
+  {
+    "mode": "graph",
+    "width": 320,
+    "scrollWidth": 320,
+    "innerWidth": 320,
+    "regions": [
+      {
+        "name": "wiki-graph-header",
+        "x": 0,
+        "y": 0,
+        "width": 320,
+        "height": 44
+      },
+      {
+        "name": "wiki-graph-settings",
+        "x": 68,
+        "y": 12,
+        "width": 240,
+        "height": 602.390625
+      },
+      {
+        "name": "wiki-graph-zoom",
+        "x": 12,
+        "y": 750,
+        "width": 142.3125,
+        "height": 38
+      }
+    ]
+  },
+  {
+    "mode": "analysis",
+    "width": 1600,
+    "scrollWidth": 1600,
+    "innerWidth": 1600,
+    "regions": [
+      {
+        "name": "wiki-traj-metrics",
+        "x": 0,
+        "y": 0,
+        "width": 1600,
+        "height": 38
+      },
+      {
+        "name": "wiki-traj-main",
+        "x": 0,
+        "y": 38,
+        "width": 1600,
+        "height": 667
+      },
+      {
+        "name": "wiki-traj-inspector",
+        "x": 1120,
+        "y": 38,
+        "width": 480,
+        "height": 667
+      },
+      {
+        "name": "wiki-traj-playback",
+        "x": 0,
+        "y": 705,
+        "width": 1600,
+        "height": 43
+      },
+      {
+        "name": "wiki-traj-filters-bar",
+        "x": 0,
+        "y": 748,
+        "width": 1600,
+        "height": 39
+      },
+      {
+        "name": "wiki-traj-timeline-wrap",
+        "x": 0,
+        "y": 787,
+        "width": 1600,
+        "height": 213
+      }
+    ]
+  },
+  {
+    "mode": "analysis",
+    "width": 900,
+    "scrollWidth": 900,
+    "innerWidth": 900,
+    "regions": [
+      {
+        "name": "wiki-traj-metrics",
+        "x": 0,
+        "y": 0,
+        "width": 900,
+        "height": 38
+      },
+      {
+        "name": "wiki-traj-main",
+        "x": 0,
+        "y": 38,
+        "width": 900,
+        "height": 467
+      },
+      {
+        "name": "wiki-traj-inspector",
+        "x": 630,
+        "y": 38,
+        "width": 270,
+        "height": 467
+      },
+      {
+        "name": "wiki-traj-playback",
+        "x": 0,
+        "y": 505,
+        "width": 900,
+        "height": 43
+      },
+      {
+        "name": "wiki-traj-filters-bar",
+        "x": 0,
+        "y": 548,
+        "width": 900,
+        "height": 39
+      },
+      {
+        "name": "wiki-traj-timeline-wrap",
+        "x": 0,
+        "y": 587,
+        "width": 900,
+        "height": 213
+      }
+    ]
+  },
+  {
+    "mode": "analysis",
+    "width": 640,
+    "scrollWidth": 640,
+    "innerWidth": 640,
+    "regions": [
+      {
+        "name": "wiki-traj-metrics",
+        "x": 0,
+        "y": 0,
+        "width": 640,
+        "height": 38
+      },
+      {
+        "name": "wiki-traj-main",
+        "x": 0,
+        "y": 38,
+        "width": 640,
+        "height": 800
+      },
+      {
+        "name": "wiki-traj-inspector",
+        "x": 0,
+        "y": 558,
+        "width": 640,
+        "height": 280
+      },
+      {
+        "name": "wiki-traj-playback",
+        "x": 0,
+        "y": 838,
+        "width": 640,
+        "height": 75
+      },
+      {
+        "name": "wiki-traj-filters-bar",
+        "x": 0,
+        "y": 913,
+        "width": 640,
+        "height": 39
+      },
+      {
+        "name": "wiki-traj-timeline-wrap",
+        "x": 0,
+        "y": 952,
+        "width": 640,
+        "height": 213
+      }
+    ]
+  },
+  {
+    "mode": "analysis",
+    "width": 390,
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "regions": [
+      {
+        "name": "wiki-traj-metrics",
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 63
+      },
+      {
+        "name": "wiki-traj-main",
+        "x": 0,
+        "y": 63,
+        "width": 390,
+        "height": 800
+      },
+      {
+        "name": "wiki-traj-inspector",
+        "x": 0,
+        "y": 583,
+        "width": 390,
+        "height": 280
+      },
+      {
+        "name": "wiki-traj-playback",
+        "x": 0,
+        "y": 863,
+        "width": 390,
+        "height": 109
+      },
+      {
+        "name": "wiki-traj-filters-bar",
+        "x": 0,
+        "y": 972,
+        "width": 390,
+        "height": 39
+      },
+      {
+        "name": "wiki-traj-timeline-wrap",
+        "x": 0,
+        "y": 1011,
+        "width": 390,
+        "height": 213
+      }
+    ]
+  },
+  {
+    "mode": "analysis",
+    "width": 320,
+    "scrollWidth": 320,
+    "innerWidth": 320,
+    "regions": [
+      {
+        "name": "wiki-traj-metrics",
+        "x": 0,
+        "y": 0,
+        "width": 320,
+        "height": 88
+      },
+      {
+        "name": "wiki-traj-main",
+        "x": 0,
+        "y": 88,
+        "width": 320,
+        "height": 800
+      },
+      {
+        "name": "wiki-traj-inspector",
+        "x": 0,
+        "y": 608,
+        "width": 320,
+        "height": 280
+      },
+      {
+        "name": "wiki-traj-playback",
+        "x": 0,
+        "y": 888,
+        "width": 320,
+        "height": 109
+      },
+      {
+        "name": "wiki-traj-filters-bar",
+        "x": 0,
+        "y": 997,
+        "width": 320,
+        "height": 39
+      },
+      {
+        "name": "wiki-traj-timeline-wrap",
+        "x": 0,
+        "y": 1036,
+        "width": 320,
+        "height": 213
+      }
+    ]
+  },
+  {
+    "mode": "docs",
+    "width": 1600,
+    "scrollWidth": 1600,
+    "innerWidth": 1600,
+    "regions": []
+  },
+  {
+    "mode": "docs",
+    "width": 900,
+    "scrollWidth": 900,
+    "innerWidth": 900,
+    "regions": []
+  },
+  {
+    "mode": "docs",
+    "width": 640,
+    "scrollWidth": 640,
+    "innerWidth": 640,
+    "regions": []
+  },
+  {
+    "mode": "docs",
+    "width": 390,
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "regions": []
+  },
+  {
+    "mode": "docs",
+    "width": 320,
+    "scrollWidth": 320,
+    "innerWidth": 320,
+    "regions": []
+  }
+]

@@ -170,6 +170,7 @@ pub struct TextInput {
     selected_range: Range<usize>,
     selection_reversed: bool,
     marked_range: Option<Range<usize>>,
+    scroll_anchor: Option<gpui::ScrollAnchor>,
     last_layout: Option<ShapedLine>,
     last_bounds: Option<Bounds<Pixels>>,
     /// How far the text is scrolled left, to keep the cursor in view when
@@ -190,12 +191,13 @@ impl EventEmitter<InputEvent> for TextInput {}
 impl TextInput {
     pub fn new(cx: &mut Context<Self>, placeholder: impl Into<SharedString>) -> Self {
         TextInput {
-            focus_handle: cx.focus_handle(),
+            focus_handle: cx.focus_handle().tab_stop(true),
             content: SharedString::default(),
             placeholder: placeholder.into(),
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
+            scroll_anchor: None,
             last_layout: None,
             last_bounds: None,
             scroll_x: px(0.),
@@ -395,11 +397,16 @@ impl TextInput {
         self.replace_text_in_range(None, "", window, cx)
     }
 
+    pub fn is_composing(&self) -> bool { self.marked_range.is_some() }
+
+    pub fn set_scroll_anchor(&mut self, anchor: gpui::ScrollAnchor) { self.scroll_anchor = Some(anchor); }
+
     fn enter(&mut self, _: &Enter, _: &mut Window, cx: &mut Context<Self>) {
-        cx.emit(InputEvent::Submit);
+        if submit_allowed(self.is_composing(), &self.content) { cx.emit(InputEvent::Submit); }
     }
 
     fn escape(&mut self, _: &Escape, _: &mut Window, cx: &mut Context<Self>) {
+        if self.marked_range.take().is_some() { cx.notify(); return; }
         cx.emit(InputEvent::Cancel);
     }
 
@@ -1098,14 +1105,20 @@ impl Element for TextElement {
     }
 }
 
+fn submit_allowed(composing: bool, content: &str) -> bool {
+    !composing && !content.contains(['\n', '\r'])
+}
+
 impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let focused = self.focus_handle.is_focused(window);
         div()
+            .id("text-input")
             .flex()
             .items_center()
             .key_context(CONTEXT)
+            .anchor_scroll(self.scroll_anchor.clone())
             .track_focus(&self.focus_handle(cx))
             .cursor(CursorStyle::IBeam)
             .on_action(cx.listener(Self::backspace))
@@ -1171,6 +1184,14 @@ impl Focusable for TextInput {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn enter_preserves_composition_and_multiline_content() {
+        assert!(submit_allowed(false, "中文输入"));
+        assert!(!submit_allowed(true, "中文输入"));
+        assert!(!submit_allowed(false, "echo first\necho second"));
+        assert!(!submit_allowed(false, "echo first\recho second"));
+    }
 
     #[test]
     fn words_end_at_slashes_and_spaces() {

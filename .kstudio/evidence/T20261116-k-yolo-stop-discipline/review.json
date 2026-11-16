@@ -1,0 +1,26 @@
+{
+  "task_id": "T20261116-k-yolo-stop-discipline",
+  "review_scope": "k-yolo stop-discipline skill/docs/gate only",
+  "at": "2026-11-15T20:00:57.599703+00:00",
+  "checks_passed": {
+    "verify-ai-eng L3 kstudio": true,
+    "verify-ai-eng L3 inkstone": true,
+    "verify-ai-eng L3 aster": true,
+    "activate --check 4 agents": true,
+    "e2e smoke overview+workflows": true,
+    "stop-discipline needles": true,
+    "frontmatter name:k-yolo": true
+  },
+  "source_review": [
+    "Done target clarified to overall GOALS (near-term ≠ Done)",
+    "Hard block is slice-local first; campaign hard block only after alternatives exhausted",
+    "Forbidden premature stops enumerated",
+    "L3 gate locks phrases; sync write_command embeds stop discipline for /k-yolo"
+  ],
+  "risks": [
+    "Agents may still stop if they ignore SKILL.md; rule+command+gate reduce but do not eliminate",
+    "Notarize/push remain parked — not campaign Done"
+  ],
+  "product_acceptance": false,
+  "review_status": "slice_accepted_for_skill_fix"
+}

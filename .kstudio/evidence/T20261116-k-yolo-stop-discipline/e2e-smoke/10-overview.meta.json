@@ -1,0 +1,72 @@
+{
+ "tag": "10-overview",
+ "view": "runtime:overview",
+ "group": "runtime",
+ "demo": false,
+ "frozen": false,
+ "backend": "kbox",
+ "window_id": "w-1297",
+ "pid": 5261,
+ "window": {
+  "visible": true,
+  "accessible": true,
+  "is_focused": false,
+  "bounds": {
+   "height": 876.0,
+   "width": 1374.0,
+   "x": 1033.0,
+   "y": 282.0
+  }
+ },
+ "capture": "agent-desktop",
+ "stable": null,
+ "stability_rounds": 0,
+ "stability_diff": null,
+ "blank_screen": false,
+ "pixel_stats": {
+  "distinct": 117,
+  "luminance_spread": 0.9999999999999999,
+  "height": 948,
+  "width": 1448
+ },
+ "shot_ok": true,
+ "settle": 6.0,
+ "ax_refs": 3,
+ "ax_available": true,
+ "ax_error": null,
+ "ax_retries": 0,
+ "before": {
+  "frontmost": "夸克",
+  "frontmost_pid": 74678,
+  "mouse_y": 834,
+  "mouse_x": 1757
+ },
+ "after": {
+  "frontmost": "iTerm2",
+  "frontmost_pid": 74671,
+  "mouse_x": 1553,
+  "mouse_y": 1022
+ },
+ "kstudio_foreground": false,
+ "frontmost_to_kstudio": false,
+ "window_focused": false,
+ "mouse_delta": true,
+ "attempts": [
+  {
+   "before": {
+    "frontmost": "夸克",
+    "frontmost_pid": 74678,
+    "mouse_y": 834,
+    "mouse_x": 1757
+   },
+   "after": {
+    "frontmost": "iTerm2",
+    "frontmost_pid": 74671,
+    "mouse_x": 1553,
+    "mouse_y": 1022
+   },
+   "frontmost_to_kstudio": false,
+   "window_focused": false
+  }
+ ]
+}

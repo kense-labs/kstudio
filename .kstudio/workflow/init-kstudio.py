@@ -19,7 +19,7 @@ from pathlib import Path
 TOOLS = ("loop-kstudio.py", "init-kstudio.py", "activate-k-skills.py", "review.py", "clean-kstudio.py", "verify-ai-eng.py",
          "sync-k-skills.py", "load-config.py", "sitrep.py", "progress-scan.py",
          "wiki-site.py", "tty-fmt.py", "print-paste.sh")
-SKILLS = ("k-init", "k-status", "k-progress", "k-plan", "k-task", "k-goal", "k-wiki", "k-clean", "k-review", "k-loop")
+SKILLS = ("k-init", "k-status", "k-progress", "k-plan", "k-go", "k-yolo", "k-task", "k-goal", "k-wiki", "k-clean", "k-review", "k-loop")
 SEATS = ("O", "B", "R", "M", "I", "S", "D")
 
 
@@ -128,7 +128,7 @@ def bundle(root: Path, factory: Path) -> tuple[dict[str, bytes], set[str]]:
         dest = f".kstudio/workflow/{name}"
         files[dest] = source_bytes(factory, f"kstudio-workflow-tools/{name}")
         managed.add(dest)
-    for name in ("styles.css", "wiki.css", "kense-icon.png", "kense-mark.png"):
+    for name in ("styles.css", "wiki.css", "wiki-graph.js", "wiki-trajectory.js", "kense-icon.png", "kense-mark.png"):
         files[f".kstudio/workflow/wiki-assets/{name}"] = source_bytes(factory, f"kstudio-workflow-tools/wiki-assets/{name}")
     names = {p.name for p in safe_path(factory, "kstudio-skills").iterdir() if p.name.startswith("k-")}
     for name in SKILLS:

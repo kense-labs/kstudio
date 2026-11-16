@@ -1,0 +1,27 @@
+{
+  "task_id": "T20261116-yolo-w5",
+  "seat": "B",
+  "branch": "main",
+  "machine": "local",
+  "scope": "docs/full-function-ux-audit.md §5.7 item 4 — Copy/Move primary disable reason",
+  "files_changed": [
+    "src/ui/files.rs",
+    "src/ui/move_dialog.rs"
+  ],
+  "did": [
+    "CopyDialog: when primary disabled, compute short disable_reason (no selection / source not ready / target listing failed or loading / same folder) and render muted text id=cp-go-reason immediately before cp-go; tooltip mirrors reason",
+    "MoveDialog: when no agents on target (button disabled), render muted text id=mv-go-reason before mv-go; tooltip mirrors reason"
+  ],
+  "build": {
+    "command": "cargo build --locked -p kstudio --bin kstudio",
+    "ok": true,
+    "note": "dev profile finished; linker __eh_frame compact-unwind warning only"
+  },
+  "acceptance": {
+    "copy_disable_reason_near_button": true,
+    "move_disable_reason_near_button": true,
+    "build_ok": true,
+    "product_pass": false
+  },
+  "product_pass": false
+}

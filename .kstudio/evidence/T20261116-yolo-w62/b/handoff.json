@@ -1,0 +1,38 @@
+{
+  "task_id": "T20261116-yolo-w62",
+  "seat": "B",
+  "branch": "main",
+  "machine": "local",
+  "knife": 2,
+  "scope": "After workflow start/verify, show per-role skip/block reasons in notice (not counts only)",
+  "files_changed": [
+    "src/ui/workflow.rs"
+  ],
+  "did": [
+    "Added role_outcome_notice / skipped_role_line helpers: list role_id + missing/reason in military-plain Chinese; truncate at 240 chars",
+    "workflow_start success notice appends 跳过：… from WorkflowSkippedRole",
+    "workflow_verify success notice appends 受阻：… from blocked roles",
+    "No bind/start semantics change; still uses this.notice only"
+  ],
+  "build": {
+    "command": "cargo build --locked -p kstudio --bin kstudio",
+    "ok": true,
+    "note": "dev profile; linker __eh_frame compact-unwind warning only"
+  },
+  "e2e": {
+    "command": "python3 scripts/e2e/collect.py --only 59-main-workflows --settle 4 --out .kstudio/evidence/T20261116-yolo-w62/b/e2e",
+    "id": "59-main-workflows",
+    "ok": true,
+    "shot": true
+  },
+  "acceptance": {
+    "per_role_skip_reasons_in_notice": true,
+    "no_auto_bind": true,
+    "build_ok": true,
+    "e2e_59_main_workflows_pass": true,
+    "product_pass": false
+  },
+  "product_pass": false,
+  "commit": false,
+  "push": false
+}

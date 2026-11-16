@@ -1,0 +1,12 @@
+{
+  "task_id": "T20261116-yolo-w4",
+  "slice": "evidence_glob + depends_on gate via workflow_verify",
+  "unit_tests": "7/7",
+  "cli": {
+    "miss": true,
+    "hit": true
+  },
+  "product_pass": false,
+  "at": "2026-11-15T19:54:16.229027+00:00",
+  "cost_usd_tokens": "unknown"
+}

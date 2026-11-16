@@ -1,0 +1,13 @@
+{
+  "task_id": "T20261116-yolo-w42",
+  "ok": true,
+  "product_pass": false,
+  "checks": [
+    {
+      "id": "wiki_assets_sync",
+      "ok": true,
+      "detail": "css/graph/trajectory/diagrams SAME share\u2194.kstudio"
+    }
+  ],
+  "at": "2026-11-16T00:59:56.754216Z"
+}

@@ -41,7 +41,7 @@ class ActivationTests(unittest.TestCase):
         settings.write_text('{"custom": true}')
         first = self.run_activation()
         self.assertEqual(first["status"], "ready")
-        self.assertEqual(len(first["entries"]), 40)
+        self.assertEqual(len(first["entries"]), 48)
         for entry in first["entries"]:
             self.assertTrue(Path(entry["path"]).is_symlink())
             self.assertEqual(Path(entry["path"]).resolve(), Path(entry["source"]))
@@ -119,7 +119,7 @@ class ActivationTests(unittest.TestCase):
         custom = self.root / "opencode-config"
         report = self.run_activation(agents=["opencode"], env={"OPENCODE_CONFIG_DIR": str(custom), "XDG_CONFIG_HOME": "relative"})
         self.assertEqual(report["status"], "ready")
-        self.assertEqual(len(report["entries"]), 10)
+        self.assertEqual(len(report["entries"]), 12)
         self.assertTrue((custom / "skills/k-init").is_symlink())
         self.assertEqual(list(self.home.iterdir()), [])
 

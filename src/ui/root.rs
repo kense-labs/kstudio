@@ -48,6 +48,8 @@ actions!(
         FocusRuntimeSearch,
         RuntimeNextPage,
         RuntimePrevPage,
+        RuntimeNextFocus,
+        RuntimePrevFocus,
         GoToMachine1,
         GoToMachine2,
         GoToMachine3,
@@ -97,6 +99,9 @@ const WORKSPACE: &str = "Root";
 pub(super) const SIDEBAR_DEFAULT: f32 = 256.;
 const SIDEBAR_MIN: f32 = 220.;
 const SIDEBAR_MAX: f32 = 420.;
+fn sidebar_width_at(x: f32) -> f32 {
+    (x - super::activity_bar::WIDTH).round().clamp(SIDEBAR_MIN, SIDEBAR_MAX)
+}
 /// Utilization samples kept for the overview's pulse chart.
 const PULSE_SAMPLES: usize = 64;
 const PULSE_EVERY: Duration = Duration::from_secs(5);
@@ -125,6 +130,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("secondary-shift-f", FocusRuntimeSearch, Some(WORKSPACE)),
         KeyBinding::new("alt-down", RuntimeNextPage, Some(WORKSPACE)),
         KeyBinding::new("alt-up", RuntimePrevPage, Some(WORKSPACE)),
+        KeyBinding::new("tab", RuntimeNextFocus, Some(WORKSPACE)),
+        KeyBinding::new("shift-tab", RuntimePrevFocus, Some(WORKSPACE)),
     ]);
 }
 
@@ -309,8 +316,40 @@ pub enum Route {
     Runtime(RuntimePage),
     /// A full-window detail sub-page reached from a runtime table row.
     RuntimeDetail(RuntimeDetail),
+    Workflows,
     Settings,
     About,
+}
+
+impl Route {
+    fn can_go_back(&self, history: &[Route]) -> bool {
+        matches!(self, Self::RuntimeDetail(_)) || !history.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod navigation_tests {
+    use super::*;
+    #[test]
+    fn divider_release_uses_window_coordinates_and_respects_supported_widths() {
+        let rail = super::super::activity_bar::WIDTH;
+        assert_eq!(sidebar_width_at(rail + 256.), 256.);
+        assert_eq!(sidebar_width_at(rail + 219.), 220.);
+        assert_eq!(sidebar_width_at(rail + 421.), 420.);
+        assert_eq!(sidebar_width_at(rail + 301.6), 302.);
+    }
+
+    #[test]
+    fn runtime_details_have_a_parent_return_even_without_history() {
+        for detail in [RuntimeDetail::Box("web".into()), RuntimeDetail::Image("alpine:latest".into()),
+            RuntimeDetail::Compose("app".into()), RuntimeDetail::Network("test".into()),
+            RuntimeDetail::Volume("data".into()), RuntimeDetail::Build("build-1".into())] {
+            assert!(Route::RuntimeDetail(detail).can_go_back(&[]));
+        }
+        assert!(!Route::Overview.can_go_back(&[]));
+        assert!(!Route::Runtime(RuntimePage::Images).can_go_back(&[]));
+        assert!(Route::Runtime(RuntimePage::Images).can_go_back(&[Route::Overview]));
+    }
 }
 
 /// User-facing page names. The sidebar, the macOS 视图 menu, the toolbar
@@ -327,6 +366,7 @@ pub(super) mod labels {
     pub const RUN: &str = "批量执行";
     pub const SCHEDULES: &str = "定时任务";
     pub const RUNTIME: &str = "运行时";
+    pub const WORKFLOW: &str = "工作流";
     pub const ACTIVITY: &str = "操作记录";
     pub const SETTINGS: &str = "设置";
 }
@@ -495,6 +535,7 @@ struct ClipboardSeen {
 }
 
 pub struct Root {
+    pub(super) workflow:Entity<super::workflow::WorkflowPage>,
     pub(super) engine: Arc<Engine>,
     pub(super) snapshot: Arc<Snapshot>,
     pub(super) focus: FocusHandle,
@@ -586,6 +627,9 @@ pub struct Root {
     pub(super) usage_days: u32,
     pub(super) usage_data: Option<super::github::Load<super::usage::UsageData>>,
     pub(super) usage_at: Option<Instant>,
+    /// Screenshot-only (`--view usage:loading`): keep the loading/skeleton
+    /// branch and ignore late usage polls. Inert outside e2e/`--view`.
+    pub(super) usage_probe_frozen: bool,
     /// The Run page: the command field, the machines picked (None: all
     /// online), the last command run and the ones before it.
     pub(super) run_input: Entity<TextInput>,
@@ -613,7 +657,7 @@ pub struct Root {
     /// ⌘P / ⇧⌘P, while it's open.
     pub(super) palette: Option<super::palette::Palette>,
     /// Focus the root on the next render (the focused terminal went away).
-    refocus: bool,
+    pub(super) refocus: bool,
     /// The newest session notice already announced (None until the first snapshot).
     last_notice: Option<u64>,
     window_active: bool,
@@ -622,6 +666,9 @@ pub struct Root {
     /// Which ActivityBar container is active, plus the runtime page's state.
     pub(super) active_container: RailContainer,
     pub(super) runtime: RuntimeUi,
+    pub(super) runtime_modal_focus: FocusHandle,
+    pub(super) runtime_dialog_seen: super::runtime::RuntimeDialog,
+    pub(super) runtime_field_anchors: HashMap<&'static str, gpui::ScrollAnchor>,
     /// Shared search field for the runtime pages' tables.
     pub(super) runtime_filter: Entity<TextInput>,
     /// Runtime settings form fields.
@@ -690,26 +737,41 @@ impl Root {
         subscriptions.push(cx.subscribe_in(
             &runtime_filter,
             window,
-            |this, _, event: &InputEvent, _window, cx| {
+            |this, _, event: &InputEvent, window, cx| {
                 match event {
                     InputEvent::Changed => {
-                        this.runtime.query = this.runtime_filter.read(cx).text().to_string();
+                        let query = this.runtime_filter.read(cx).text().to_string();
+                        if this.runtime.query != query && matches!(this.route, Route::Runtime(RuntimePage::Volume)) {
+                            this.runtime.table_page.remove("卷");
+                        }
+                        this.runtime.query = query;
                         cx.notify();
                     }
                     InputEvent::Cancel => {
+                        if this.context_menu.is_some() || this.palette.is_some() || this.modal.is_some()
+                            || this.settings_popup_open || this.runtime.dialog != super::runtime::RuntimeDialog::None {
+                            this.dismiss(&Dismiss, window, cx);
+                            return;
+                        }
                         // Escape in the search field clears and collapses it.
                         this.runtime.query.clear();
                         this.runtime.search_expanded = false;
                         this.runtime_filter.update(cx, |f, cx| f.set_text("", cx));
+                        window.focus(&this.focus);
                         cx.notify();
                     }
                     _ => {}
                 }
             },
         ));
+        let runtime_modal_scroll = ScrollHandle::new();
+        let mut runtime_field_anchors = HashMap::new();
         let mut runtime_inputs: HashMap<&'static str, Entity<TextInput>> = HashMap::new();
         for (key, placeholder) in super::runtime::FORM_FIELDS {
             let input = cx.new(|cx| TextInput::new(cx, *placeholder));
+            let anchor = gpui::ScrollAnchor::for_handle(runtime_modal_scroll.clone());
+            input.update(cx, |field, _| field.set_scroll_anchor(anchor.clone()));
+            runtime_field_anchors.insert(*key, anchor);
             if *key == "registry" {
                 let configured = runtime_config.registry.clone();
                 input.update(cx, |field, cx| field.set_text(configured, cx));
@@ -722,7 +784,11 @@ impl Root {
             subscriptions.push(cx.subscribe_in(
                 &input,
                 window,
-                move |this, _, event: &InputEvent, _, cx| {
+                move |this, _, event: &InputEvent, window, cx| {
+                    if matches!(event, InputEvent::Cancel) {
+                        this.dismiss(&Dismiss, window, cx);
+                        return;
+                    }
                     if super::runtime::is_tag_field(key) {
                         // Multi-value fields keep committed values in `form`;
                         // the TextInput is only a draft. Enter commits it.
@@ -731,16 +797,26 @@ impl Root {
                         }
                         return;
                     }
+                    if matches!(event, InputEvent::Submit) {
+                        this.submit_runtime_dialog(window, cx);
+                        return;
+                    }
                     if matches!(event, InputEvent::Changed) {
                         if let Some(field) = this.runtime_inputs.get(key) {
                             let value = field.read(cx).text().to_string();
                             this.runtime.form.insert(key, value);
+                            this.runtime.form_errors.remove(key);
                         }
                         cx.notify();
                     }
                 },
             ));
             runtime_inputs.insert(key, input);
+        }
+        for input in [&runtime_cli_input, &runtime_core_input, &runtime_full_input, &runtime_registry_input] {
+            subscriptions.push(cx.subscribe_in(input, window, |this, _, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::Cancel) { this.dismiss(&Dismiss, window, cx); }
+            }));
         }
         // The runtime container polls the local kbox CLI and subscribes to events.
         let runtime_poll = super::runtime::spawn_polling(cx);
@@ -855,6 +931,7 @@ impl Root {
         std::thread::spawn(crate::fleet::editor::warm_icons);
         // The Run page's command: Return runs it.
         let run_input = cx.new(|cx| TextInput::new(cx, "命令，例如 df -h /").mono());
+        subscriptions.push(cx.observe_global::<super::updates::Updates>(|_,cx|cx.notify()));
         subscriptions.push(cx.subscribe_in(
             &run_input,
             window,
@@ -864,7 +941,11 @@ impl Root {
                 }
             },
         ));
+        let mut runtime = RuntimeUi::load_preferences(engine.paths().dir.join(crate::runtime::preferences::FILE_NAME));
+        runtime.streams_suspended=super::updates::blocking(cx).is_some();
+        runtime.modal_scroll = runtime_modal_scroll;
         let mut ws = Root {
+            workflow:cx.new(|cx|super::workflow::WorkflowPage::new(engine.clone(),cx)),
             engine,
             snapshot,
             focus: cx.focus_handle(),
@@ -929,6 +1010,7 @@ impl Root {
             usage_days: 7,
             usage_data: None,
             usage_at: None,
+            usage_probe_frozen: false,
             ports_more: Default::default(),
             machine_gpus: Default::default(),
             forward_seen: Default::default(),
@@ -948,7 +1030,10 @@ impl Root {
             ws_ui: WorkspaceUi::default(),
             box_ui: super::boxes::BoxUi::default(),
             active_container: RailContainer::default(),
-            runtime: RuntimeUi::default(),
+            runtime,
+            runtime_modal_focus: cx.focus_handle(),
+            runtime_dialog_seen: super::runtime::RuntimeDialog::None,
+            runtime_field_anchors,
             runtime_filter,
             runtime_cli_input,
             runtime_core_input,
@@ -977,6 +1062,14 @@ impl Root {
             }
         });
         ws._tasks.push(watch);
+        cx.on_app_quit(|this, _| {
+            // Quit may not poll cancelled foreground futures before exiting.
+            let children = this.runtime.stop_streams();
+            this._tasks.clear();
+            async move {
+                for mut child in children { let _ = child.wait().await; }
+            }
+        }).detach();
         ws
     }
 
@@ -993,6 +1086,12 @@ impl Root {
         // Rendering has stopped, so this wouldn't be noticed: notices for the
         // session that was showing stay unread now.
         self.window_active = false;
+        self.runtime.streams_suspended = true;
+        self.runtime.events_generation = self.runtime.events_generation.wrapping_add(1);
+        self.runtime.log_generation = self.runtime.log_generation.wrapping_add(1);
+        self.runtime.events_connected = false;
+        let children = self.runtime.stop_streams();
+        cx.spawn(async move |_, _| { for mut child in children { let _ = child.wait().await; } }).detach();
         (self.show_keys, self.keys_soon) = (false, None);
         // Nobody can see these, and a machine would go on capturing its screen.
         for view in self.all_desktops() {
@@ -1002,6 +1101,7 @@ impl Root {
 
     /// The window is back (see `ui::show_main_window`).
     pub(super) fn window_shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.runtime.streams_suspended = false;
         for view in self.all_desktops() {
             view.update(cx, |view, cx| view.resume(window, cx));
         }
@@ -1151,7 +1251,9 @@ impl Root {
             }
             _ => {}
         }
-        self.active_container = if matches!(route, Route::Runtime(_) | Route::RuntimeDetail(_)) {
+        self.active_container = if route==Route::Workflows {
+            RailContainer::Workflow
+        }else if matches!(route, Route::Runtime(_) | Route::RuntimeDetail(_)) {
             RailContainer::Runtime
         } else {
             RailContainer::Main
@@ -1166,10 +1268,10 @@ impl Root {
             return;
         }
         self.settings_popup_open = false;
+        self.prepare_runtime_navigation(&route, cx);
         let previous = std::mem::replace(&mut self.route, route);
         self.back.push(previous);
         self.forward.clear();
-        self.page_scroll = ScrollHandle::new();
         cx.notify();
     }
 
@@ -1182,6 +1284,8 @@ impl Root {
     }
 
     pub(super) fn on_route_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.active_container=match &self.route {Route::Workflows=>RailContainer::Workflow,Route::Runtime(_)|Route::RuntimeDetail(_)=>RailContainer::Runtime,_=>RailContainer::Main};
+        if self.route==Route::Workflows {window.focus(&self.workflow.focus_handle(cx));}
         // The Settings page lives in the floating dialog; it's created when the
         // dialog opens and stops recording shortcuts when it closes.
         // A machine's page: what's listening there, fresh (keeping what was shown meanwhile).
@@ -1290,12 +1394,14 @@ impl Root {
             }
             _ => window.focus(&self.focus),
         }
-        self.page_scroll = ScrollHandle::new();
+        if !matches!(self.route, Route::Runtime(_) | Route::RuntimeDetail(_)) {
+            self.page_scroll = ScrollHandle::new();
+        }
+        self.reload_runtime_detail(cx);
         cx.notify();
     }
 
-    /// Screenshot-only helper: pre-fill one run-form field through the same
-    /// TextInput entity the user types into, so the form and preview agree.
+    /// Set a runtime form value and its TextInput together.
     pub(super) fn set_run_form_field(
         &mut self,
         key: &'static str,
@@ -1368,7 +1474,7 @@ impl Root {
                 } else {
                     arg.to_string()
                 };
-                self.show(Route::RuntimeDetail(RuntimeDetail::Image(name)), cx);
+                self.navigate(Route::RuntimeDetail(RuntimeDetail::Image(name)), window, cx);
             }
             "runtime-build-detail" => {
                 let id = if arg.is_empty() {
@@ -1376,10 +1482,21 @@ impl Root {
                 } else {
                     arg.to_string()
                 };
-                self.show(Route::RuntimeDetail(RuntimeDetail::Build(id)), cx);
+                self.navigate(Route::RuntimeDetail(RuntimeDetail::Build(id)), window, cx);
             }
             "jobs" => self.navigate(Route::Jobs, window, cx),
-            "usage" => self.navigate(Route::Usage, window, cx),
+            "workflows" | "workflow" => self.navigate(Route::Workflows, window, cx),
+            // "usage" or screenshot-only "usage:loading" (skeleton freeze).
+            // The loading preset is inert outside e2e/`--view`.
+            "usage" => {
+                if arg == "loading" {
+                    self.usage_probe_frozen = true;
+                    self.usage_data =
+                        Some(super::github::Load::Loading);
+                    self.usage_at = Some(Instant::now());
+                }
+                self.navigate(Route::Usage, window, cx);
+            }
             // "schedules", or "schedules:<machine>/<id>" with that one's runs open.
             "schedules" => {
                 self.navigate(Route::Schedules, window, cx);
@@ -1460,6 +1577,7 @@ impl Root {
                     "commands" => RuntimePage::Commands,
                     _ => RuntimePage::Overview,
                 };
+                self.runtime.probe_frozen = true;
                 self.navigate(Route::Runtime(page), window, cx);
                 // Preset first: build-detail routes need the injected record
                 // before they resolve the record id.
@@ -1467,12 +1585,12 @@ impl Root {
                 match mechanism {
                     "detail-logs" | "detail-stats" | "log-follow" | "exec-output"
                     | "detail-loading" => self.show(
-                        Route::RuntimeDetail(RuntimeDetail::Box("probe-box".into())),
+                        Route::RuntimeDetail(RuntimeDetail::Box("probe-box-0".into())),
                         cx,
                     ),
                     "image-layers" | "image-config" | "image-raw"
                     | "image-detail-loading" => self.show(
-                        Route::RuntimeDetail(RuntimeDetail::Image("alpine:latest".into())),
+                        Route::RuntimeDetail(RuntimeDetail::Image("probe/image-0:latest".into())),
                         cx,
                     ),
                     "build-internal" | "build-raw" | "build-expanded" => {
@@ -1489,7 +1607,7 @@ impl Root {
                         self.show(Route::RuntimeDetail(RuntimeDetail::Build(id)), cx)
                     }
                     "resource-detail-loading" | "resource-detail" => self.show(
-                        Route::RuntimeDetail(RuntimeDetail::Network("bridge".into())),
+                        Route::RuntimeDetail(RuntimeDetail::Network("probe-net-0".into())),
                         cx,
                     ),
                     _ => {}
@@ -1504,6 +1622,7 @@ impl Root {
                 let extra = parts.next().unwrap_or("");
                 let follow = extra == "follow";
                 let page = match page_name {
+                    "" => self.runtime.last_page,
                     "boxes" => RuntimePage::Boxes,
                     "compose" => RuntimePage::Compose,
                     "pool" => RuntimePage::Pool,
@@ -1551,6 +1670,9 @@ impl Root {
                         } else {
                             None
                         };
+                        if tab == "presets" {
+                            self.runtime.modal_scroll.scroll_to_bottom();
+                        }
                         if tab == "conflict" {
                             self.set_run_form_field("restart", "always", cx);
                         } else if tab == "filled" {
@@ -1559,7 +1681,17 @@ impl Root {
                             self.set_run_form_field("network", "bridge", cx);
                         }
                     } else if selected == "dialog" {
-                        self.runtime.dialog = match page {
+                        if page == RuntimePage::Images {
+                            self.runtime.image_task = match tab {
+                                "build" => super::runtime::ImageTask::Build,
+                                "push" => super::runtime::ImageTask::Push,
+                                "tag" => super::runtime::ImageTask::Tag,
+                                "login" => super::runtime::ImageTask::Login,
+                                "logout" => super::runtime::ImageTask::Logout,
+                                _ => super::runtime::ImageTask::Pull,
+                            };
+                        }
+                        let dialog = match page {
                             RuntimePage::Images => super::runtime::RuntimeDialog::ImageActions,
                             RuntimePage::Network => super::runtime::RuntimeDialog::NetworkActions,
                             RuntimePage::Volume => super::runtime::RuntimeDialog::VolumeActions,
@@ -1569,6 +1701,7 @@ impl Root {
                             RuntimePage::System => super::runtime::RuntimeDialog::Settings,
                             _ => super::runtime::RuntimeDialog::Run,
                         };
+                        self.open_runtime_dialog(dialog, cx);
                     } else if page == RuntimePage::Compose {
                         self.runtime.selected_compose = Some(selected.to_string());
                         self.load_compose_services(cx);
@@ -1673,6 +1806,42 @@ impl Root {
                         cx,
                     );
                 }
+            }
+            // Screenshot-only: the ten MenuTarget variants that had no deep
+            // link of their own. Like the other e2e entries, this is inert
+            // outside `--view` and never performs an action.
+            "e2e-menu" => {
+                use super::menu::MenuTarget;
+                let target = match arg {
+                    "machine-more" => MenuTarget::MachineMore("forge".into()),
+                    "session" => MenuTarget::Session("forge/claude-7f3a".into()),
+                    "repo" => MenuTarget::Repo("acme/api".into()),
+                    "item" => MenuTarget::Item {
+                        repo: "acme/api".into(),
+                        number: 418,
+                        pull: false,
+                        url: "https://github.com/acme/api/issues/418".into(),
+                    },
+                    "github-accounts" => MenuTarget::GithubAccounts,
+                    "workspace" => MenuTarget::Workspace("ws-9c4e71".into()),
+                    "display" => MenuTarget::Display {
+                        machine: "forge".into(),
+                        display: "builtin".into(),
+                    },
+                    "apps" => MenuTarget::Apps("forge".into()),
+                    "runtime-resource" => MenuTarget::RuntimeResource {
+                        kind: "box".into(),
+                        name: "probe-box-0".into(),
+                    },
+                    "runtime-images" => MenuTarget::RuntimeImageActions,
+                    "runtime-sort" => MenuTarget::RuntimeSort {
+                        title: "容器",
+                        columns: &["名称", "镜像", "状态"],
+                        show_stopped: Some(true),
+                    },
+                    _ => return,
+                };
+                self.open_menu(target, gpui::point(px(700.), px(180.)), cx);
             }
             "sidebar" if arg == "hidden" => {
                 self.sidebar_hidden = true;
@@ -2081,6 +2250,7 @@ impl Root {
             s.update(cx, |s, cx| s.show_tab(tab, cx));
         }
         self.settings_popup_open = true;
+        window.focus(&self.focus);
         cx.notify();
     }
 
@@ -2099,6 +2269,7 @@ impl Root {
             return;
         }
         self.settings_popup_open = false;
+        self.refocus = true;
         if let Some(page) = &self.settings {
             page.update(cx, |p, cx| p.stop_recording(cx));
         }
@@ -3474,6 +3645,10 @@ impl Root {
     }
 
     fn focus_filter(&mut self, _: &FocusFilter, window: &mut Window, cx: &mut Context<Self>) {
+        if self.active_container == RailContainer::Runtime {
+            self.focus_runtime_search(window, cx);
+            return;
+        }
         // Not from under an open dialog.
         if self.modal.is_none() {
             window.focus(&self.filter.focus_handle(cx));
@@ -3481,7 +3656,15 @@ impl Root {
     }
 
     pub(super) fn go_back(&mut self, _: &GoBack, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(prev) = self.back.pop() {
+        let previous = if let Route::RuntimeDetail(detail) = &self.route {
+            let parent = self.runtime.detail_origin.unwrap_or_else(|| detail.parent());
+            if let Some(index) = self.back.iter().rposition(|r| *r == Route::Runtime(parent)) {
+                self.back.truncate(index);
+            }
+            Some(Route::Runtime(parent))
+        } else { self.back.pop() };
+        if let Some(prev) = previous {
+            self.prepare_runtime_navigation(&prev, cx);
             let current = std::mem::replace(&mut self.route, prev);
             self.forward.push(current);
             self.on_route_changed(window, cx);
@@ -3490,6 +3673,7 @@ impl Root {
 
     fn go_forward(&mut self, _: &GoForward, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(next) = self.forward.pop() {
+            self.prepare_runtime_navigation(&next, cx);
             let current = std::mem::replace(&mut self.route, next);
             self.back.push(current);
             self.on_route_changed(window, cx);
@@ -3519,13 +3703,15 @@ impl Root {
     }
 
     fn dismiss(&mut self, _: &Dismiss, window: &mut Window, cx: &mut Context<Self>) {
-        // A sticky error notice has a mouse close button; Escape is its
-        // keyboard equivalent, so it never needs a pointer to dismiss.
-        if !self.notices.is_empty() {
-            self.notices.remove(0);
-            cx.notify();
+        if self.context_menu.take().is_some() { window.focus(&self.focus); cx.notify(); return; }
+        if self.palette.is_some() { self.close_palette(window, cx); return; }
+        if self.modal.take().is_some() { window.focus(&self.focus); cx.notify(); return; }
+        if self.runtime.dialog != super::runtime::RuntimeDialog::None {
+            self.close_runtime_dialog(window, cx);
             return;
         }
+        if self.settings_popup_open { self.close_settings(cx); return; }
+        if !self.notices.is_empty() { self.notices.remove(0); cx.notify(); return; }
         if self.runtime.search_expanded && self.active_container == RailContainer::Runtime {
             self.runtime.search_expanded = false;
             self.runtime.query.clear();
@@ -3533,33 +3719,9 @@ impl Root {
             cx.notify();
             return;
         }
-        if self.runtime.dialog != super::runtime::RuntimeDialog::None {
-            self.runtime.dialog = super::runtime::RuntimeDialog::None;
-            self.runtime.pending = None;
-            cx.notify();
-            return;
-        }
-        // A detail sub-page behaves like a page: Escape returns to its list.
         if matches!(self.route, Route::RuntimeDetail(_)) {
             self.go_back(&GoBack, window, cx);
             return;
-        }
-        if self.palette.is_some() {
-            self.close_palette(window, cx);
-            return;
-        }
-        if self.context_menu.take().is_some() {
-            cx.notify();
-            return;
-        }
-        // A dialog stacked over Settings closes first, then Settings itself.
-        if self.modal.take().is_some() {
-            window.focus(&self.focus);
-            cx.notify();
-            return;
-        }
-        if self.settings_popup_open {
-            self.close_settings(cx);
         }
         cx.notify();
     }
@@ -3568,6 +3730,7 @@ impl Root {
     // Sidebar
 
     fn render_sidebar(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.active_container==RailContainer::Workflow{return self.render_workflow_sidebar(cx);}
         if self.active_container == RailContainer::Runtime {
             return self.render_runtime_sidebar(cx);
         }
@@ -4747,9 +4910,7 @@ impl Root {
             cx.notify();
             return;
         }
-        let width = (f32::from(e.event.position.x) - super::activity_bar::WIDTH)
-            .round()
-            .clamp(SIDEBAR_MIN, SIDEBAR_MAX);
+        let width = sidebar_width_at(f32::from(e.event.position.x));
         self.sidebar_resizing = true;
         if width != self.sidebar_width {
             self.sidebar_width = width;
@@ -4998,7 +5159,15 @@ impl Root {
         let theme = cx.theme();
         let s = self.snapshot.clone();
         let (section, title) = route_title(&s, &self.route);
-        let add_machine = (self.active_container != RailContainer::Runtime).then(|| {
+        let full_title = SharedString::from(match &section {
+            Some(section) => format!("{section} › {title}"),
+            None => title.clone(),
+        });
+        let back_label = match &self.route {
+            Route::RuntimeDetail(detail) => format!("返回{}", self.runtime.detail_origin.unwrap_or_else(|| detail.parent()).title()),
+            _ => "后退".into(),
+        };
+        let add_machine = (self.active_container == RailContainer::Main).then(|| {
             Button::icon_only("toolbar-add-machine", "monitor-plus")
                 .hover_bg(theme.element_selected)
                 .hover_ink(theme.text)
@@ -5048,8 +5217,11 @@ impl Root {
                     .gap(px(2.))
                     .child(
                         Button::icon_only("back", "arrow-left")
-                            .tooltip(tip("后退", &super::shortcuts::label_for(cx, "back")))
-                            .disabled(self.back.is_empty())
+                            .tooltip(tip(
+                                &back_label,
+                                &super::shortcuts::label_for(cx, "back"),
+                            ))
+                            .disabled(!self.route.can_go_back(&self.back))
                             .on_click(
                                 cx.listener(|this, _, window, cx| {
                                     this.go_back(&GoBack, window, cx)
@@ -5067,24 +5239,28 @@ impl Root {
             )
             .child(
                 div()
+                    .id("toolbar-location")
+                    .tooltip(move |window, cx| super::kit::Tooltip::view(full_title.clone(), window, cx))
                     .flex()
+                    .flex_1()
                     .items_center()
                     .gap(px(6.))
                     .min_w(px(0.))
+                    .overflow_hidden()
                     .text_size(px(13.5))
                     .when_some(section, |d, sec| {
-                        d.child(div().text_color(theme.text_placeholder).child(sec))
-                            .child(div().text_color(theme.text_placeholder).child("›"))
+                        d.child(div().flex_none().text_color(theme.text_placeholder).child(sec))
+                            .child(div().flex_none().text_color(theme.text_placeholder).child("›"))
                     })
                     .child(
                         div()
+                            .flex_1().min_w(px(0.))
                             .truncate()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(theme.text)
                             .child(title),
                     ),
             )
-            .child(div().flex_1())
             .children(add_machine)
             // One fixed home for the Kbox version/status: the right of the
             // window title bar, shared by every runtime page.
@@ -5750,6 +5926,7 @@ impl Root {
         // below is never Settings/About.
         match self.route.clone() {
             Route::Overview => self.render_overview(window, cx).into_any_element(),
+            Route::Workflows => self.workflow.clone().into_any_element(),
             Route::Jobs => self.render_jobs(cx).into_any_element(),
             Route::Workspaces => self.render_workspaces(cx).into_any_element(),
             Route::Boxes => self.render_boxes(cx).into_any_element(),
@@ -5796,6 +5973,10 @@ impl Root {
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
+        super::updates::rendered(self.engine.clone(),self.runtime.preferences_loaded() && self.snapshot.inventory.error.is_none() && self.snapshot.inventory.loaded_at.is_some(),window,cx);
+        let update_blocking=super::updates::blocking(cx);
+        if update_blocking.is_some(){window.focus(&self.focus);}
+        if self.runtime.dialog == super::runtime::RuntimeDialog::None { self.runtime_dialog_seen = super::runtime::RuntimeDialog::None; }
         // A drag released outside the window never reaches `on_drop`.
         if self.sidebar_resizing && !cx.has_active_drag() {
             self.finish_sidebar_resize(cx);
@@ -5850,13 +6031,14 @@ impl Render for Root {
         });
         let notice = self.render_notice(&theme, cx);
         let batch_bar = self.box_batch_bar(&theme, cx);
-        let menu = self.render_menu(&theme, cx);
+        let menu = self.render_menu(&theme, window, cx);
         let palette = self.render_palette(&theme, cx);
 
         div()
             .id("workspace")
             .key_context(WORKSPACE)
             .track_focus(&self.focus)
+            .when(update_blocking.is_none(),|d|d
             .on_action(cx.listener(Self::check_now))
             .on_action(cx.listener(Self::sync_github))
             .on_action(cx.listener(Self::show_overview))
@@ -5880,12 +6062,12 @@ impl Render for Root {
                 this.navigate(Route::Schedules, window, cx)
             }))
             .on_action(cx.listener(|this, _: &ShowRuntime, window, cx| {
-                this.navigate(Route::Runtime(RuntimePage::Overview), window, cx)
+                this.navigate(Route::Runtime(this.runtime.last_page), window, cx)
             }))
+            .on_action(cx.listener(|this, _: &RuntimeNextFocus, window, cx| this.step_runtime_focus(false, window, cx)))
+            .on_action(cx.listener(|this, _: &RuntimePrevFocus, window, cx| this.step_runtime_focus(true, window, cx)))
             .on_action(cx.listener(|this, _: &FocusRuntimeSearch, window, cx| {
-                if this.active_container == RailContainer::Runtime {
-                    window.focus(&this.runtime_filter.read(cx).focus_handle(cx));
-                }
+                this.focus_runtime_search(window, cx);
             }))
             .on_action(cx.listener(|this, _: &RuntimeNextPage, window, cx| {
                 this.runtime_step_page(1, window, cx)
@@ -5978,10 +6160,16 @@ impl Render for Root {
             }))
             .on_action(cx.listener(Self::dismiss))
             .on_drag_move(cx.listener(Self::resize_sidebar))
-            .on_drop(cx.listener(|this, _: &DraggedSidebar, _, cx| {
+            .on_drop(cx.listener(|this, _: &DraggedSidebar, window, cx| {
+                // Drag initiation consumes the first move; a quick drop may be the only update.
+                this.sidebar_width = sidebar_width_at(f32::from(window.mouse_position().x));
                 this.finish_sidebar_resize(cx);
                 cx.notify();
             }))
+            )
+            .when(update_blocking.is_some(),|d|d
+                .capture_key_down(|_,_,cx|cx.stop_propagation())
+                .capture_key_up(|_,_,cx|cx.stop_propagation()))
             .relative()
             .flex()
             .size_full()
@@ -6001,7 +6189,7 @@ impl Render for Root {
                     .flex_1()
                     .min_w(px(0.))
                     .child(self.render_toolbar(window, cx))
-                    .child(div().relative().flex_1().min_h(px(0.)).child(page)),
+                    .child(div().relative().flex_1().min_h(px(0.)).child(page).child(batch_bar)),
             )
             .when(show_sidebar, |d| d.child(self.sidebar_handle(&theme, cx)))
             .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
@@ -6009,7 +6197,6 @@ impl Render for Root {
                 d.child(self.render_settings_popup(window, cx))
             })
             .children(notice)
-            .child(batch_bar)
             .children(menu)
             .children(palette)
             .when_some(modal, |d, modal| {
@@ -6041,8 +6228,16 @@ impl Render for Root {
                     && self.runtime.dialog != super::runtime::RuntimeDialog::None,
                 |d| d.child(self.render_runtime_modal(window, cx, modal_top, modal_max_height)),
             )
+            .when_some(update_blocking,|d,message|d.child(
+                div().id("update-restart-pending").absolute().inset_0().occlude().bg(theme.scrim)
+                    .flex().items_center().justify_center()
+                    .child(div().flex().flex_col().gap(px(16.)).max_w(px(540.)).p(px(24.)).bg(theme.canvas)
+                        .rounded(kit::corner(12.)).text_color(theme.text)
+                        .child(spinner("update-restart-spinner",24.,theme.text_muted)).child(message)
+                        .child("正在确认应用与原有界面偏好，请稍候；尚未清理旧版。"))))
             // Over everything, dialogs too: the edges to resize the window from.
             .children(super::frame::resize_edges(window))
+            .into_any_element()
     }
 }
 
@@ -6088,6 +6283,7 @@ fn route_title(s: &Snapshot, route: &Route) -> (Option<&'static str>, String) {
         Route::Overview => (None, labels::OVERVIEW.into()),
         Route::Jobs => (None, labels::JOBS.into()),
         Route::Workspaces => (Some(labels::BOXES), labels::WORKSPACES.into()),
+        Route::Workflows => (None, labels::WORKFLOW.into()),
         Route::Boxes => (None, labels::BOXES.into()),
         Route::Activity => (None, labels::ACTIVITY.into()),
         Route::Usage => (None, labels::USAGE.into()),

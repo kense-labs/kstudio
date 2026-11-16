@@ -3,6 +3,8 @@
 import contextlib
 import importlib.util
 import io
+import json
+import re
 import tempfile
 import unittest
 from html.parser import HTMLParser
@@ -121,13 +123,17 @@ class WikiSiteTests(unittest.TestCase):
             self.assertEqual((out / "assets/styles.css").read_bytes(), (wiki.VENDOR_ASSETS / "styles.css").read_bytes())
             self.assertEqual((out / "assets/wiki.css").read_bytes(), (wiki.VENDOR_ASSETS / "wiki.css").read_bytes())
             self.assertIn('class="nav-records"><summary>', home)
-            self.assertLess(home.index('href="pages/decisions.html"'), home.index('<details class="nav-records">'))
+            self.assertLess(home.index('href="pages/decisions.html"'), home.index(">决策记录 <span"))
+            self.assertIn("图解与图谱</p>", home)
+            self.assertIn("轨迹分析</p>", home)
             self.assertIn('项目目标</span></a>', home)
             self.assertIn('AI 工程说明</span></a>', home)
             self.assertIn('href="pages/tasks.html" title="已完成任务与对应产物"><span>任务与产物</span></a>', home)
             self.assertLess(home.index('href="pages/readme.html" title='), home.index('href="pages/tasks.html" title='))
             self.assertIn('href="pages/tasks.html#t2026-11-15-demo-完成示例任务"', home)
-            self.assertLess(home.index('项目概览</p>'), home.index('工程与目标</p>'))
+            self.assertLess(home.index('项目概览</p>'), home.index('图解与图谱</p>'))
+            self.assertLess(home.index('图解与图谱</p>'), home.index('轨迹分析</p>'))
+            self.assertLess(home.index('轨迹分析</p>'), home.index('工程与目标</p>'))
             self.assertLess(home.index('工程与目标</p>'), home.index('架构决策</p>'))
             self.assertRegex(home, r'href="pages/file-[a-f0-9]+\.html">项目说明</a>')
             self.assertIn('href="artifacts/reports/report.html#ok"', home)
@@ -200,7 +206,193 @@ class WikiSiteTests(unittest.TestCase):
 
     def test_factory_generator_matches_local(self):
         self.assertEqual((ROOT / ".kstudio/workflow/wiki-site.py").read_bytes(), (ROOT / "share/kstudio-workflow-tools/wiki-site.py").read_bytes())
-        self.assertEqual((ROOT / ".kstudio/workflow/wiki-assets/wiki.css").read_bytes(), (ROOT / "share/kstudio-workflow-tools/wiki-assets/wiki.css").read_bytes())
+        self.assertEqual((ROOT / ".kstudio/workflow/wiki_diagrams.py").read_bytes(), (ROOT / "share/kstudio-workflow-tools/wiki_diagrams.py").read_bytes())
+        for name in ("wiki.css", "wiki-graph.js", "wiki-trajectory.js", "fira-code-latin-400-normal.woff2", "fira-code-latin-500-normal.woff2", "FiraCode-OFL.txt"):
+            self.assertEqual(
+                (ROOT / f".kstudio/workflow/wiki-assets/{name}").read_bytes(),
+                (ROOT / f"share/kstudio-workflow-tools/wiki-assets/{name}").read_bytes(),
+            )
+
+    def test_build_emits_kense_diagrams_graph_and_trajectory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ks = root / ".kstudio"
+            source = ks / "wiki"
+            source.mkdir(parents=True)
+            (source / "Home.md").write_text("# Home\n\n概览\n\n[任务](Tasks.md)\n", encoding="utf-8")
+            (source / "Tasks.md").write_text(
+                "# 任务与产物\n\n## T2026-demo — 示例\n\n- 记录日期：2026-11-16。\n- 结果：演示轨迹。\n- 产物：[回执](../evidence/T2026-demo/acceptance.json)。\n",
+                encoding="utf-8",
+            )
+            evidence = ks / "evidence" / "T2026-demo"
+            evidence.mkdir(parents=True)
+            (evidence / "acceptance.json").write_text('{"ok": true}\n', encoding="utf-8")
+            (ks / "workflow").mkdir(parents=True)
+            (ks / "workflow" / "HEAD").write_text("wave-demo\n", encoding="utf-8")
+            (ks / "skills" / "k-wiki").mkdir(parents=True)
+            out = source / "site"
+            with patch.multiple(wiki, ROOT=root, KS=ks, WIKI=source, OUT=out, PAGES=out / "pages", ASSETS=out / "assets"), patch("sys.argv", ["wiki-site.py"]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(wiki.main(), 0)
+            for name in ("architecture.svg", "flow.svg", "sequence.svg"):
+                svg = (source / "diagrams" / name).read_text(encoding="utf-8")
+                self.assertIn("#F8F6F0", svg)
+                self.assertIn("#4E60FF", svg)
+                self.assertIn("M2 1L8 5L2 9", svg)
+            architecture = (out / "pages/architecture.html").read_text(encoding="utf-8")
+            self.assertIn("artifacts/.kstudio/wiki/diagrams/architecture.svg", architecture)
+            graph_page = (out / "pages/graph.html").read_text(encoding="utf-8")
+            self.assertIn('id="wiki-graph"', graph_page)
+            self.assertIn("wiki-graph.js", graph_page)
+            self.assertIn('"edges"', graph_page)
+            graph_header = graph_page.split('<header class="wiki-graph-header">', 1)[1].split('</header>', 1)[0]
+            self.assertIn('class="wiki-workbench-back" href="../index.html"', graph_header)
+            self.assertEqual(graph_page.count('class="wiki-workbench-back"'), 1)
+            self.assertNotIn('class="wiki-workbench-bar"', graph_page)
+            traj = (out / "pages/trajectories--t2026-demo.html").read_text(encoding="utf-8")
+            self.assertIn('id="wiki-trajectory"', traj)
+            self.assertIn("wiki-trajectory.js", traj)
+            self.assertIn("acceptance.json", traj)
+            task_header = traj.split('data-traj-task-header>', 1)[1].split('</header>', 1)[0]
+            self.assertIn('class="wiki-workbench-back" href="../index.html"', task_header)
+            self.assertEqual(traj.count('class="wiki-workbench-back"'), 1)
+            self.assertTrue((out / "assets/wiki-graph.js").is_file())
+            self.assertTrue((out / "assets/wiki-trajectory.js").is_file())
+
+    def test_graph_uses_resolved_links_and_ignores_code_and_ambiguous_wikilinks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            source = root / ".kstudio/wiki"
+            names = ["Home.md", "Target.md", "a/Duplicate.md", "b/Duplicate.md", "other/Relative.md"]
+            for name in names:
+                path = source / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("# " + path.stem)
+            (source / "Home.md").write_text(
+                "[real](Target.md#ok) [[Target|alias]] [[Duplicate]] "
+                "[missing](not-there/Relative.md) `[code](Target.md)`\n"
+                "```md\n[example](other/Relative.md)\n```\n"
+            )
+            pages = [{"id": str(i), "path": source / name, "rel": name, "group": "Overview", "title": name} for i, name in enumerate(names)]
+            with patch.multiple(wiki, ROOT=root, KS=root / ".kstudio", WIKI=source, OUT=source / "site"):
+                graph = wiki.build_graph_payload(pages, "0", "0")
+            self.assertEqual(graph["edges"], [{"from": "0", "to": "1"}])
+
+    def test_trajectory_inventory_is_complete_and_never_invents_execution(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            root = Path(tmp).resolve()
+            ks = root / ".kstudio"
+            evidence = ks / "evidence/T2026-demo"
+            evidence.mkdir(parents=True)
+            for index in range(100):
+                (evidence / f"acceptance-{index}.json").write_text('{"ok": true}')
+            secret = Path(outside) / "not-project.json"
+            secret.write_text('{"secret": true}')
+            (evidence / "external.json").symlink_to(secret)
+            rows = [
+                {"kind":"verify", "at":"2026-11-16T10:00:00Z", "status":"error", "command":"pytest", "paths":["src/app.py"]},
+                {"kind":"edit", "at":"2026-11-16T10:00:01", "status":["malformed"]},
+                ["not an event"],
+            ]
+            (evidence / "timeline.jsonl").write_text("\n".join(json.dumps(row) for row in rows))
+            task = {"id":"T2026-demo", "title":"示例", "date":"记录日期：2026-11-16。"}
+            with patch.multiple(wiki, ROOT=root, KS=ks, WIKI=ks / "wiki", OUT=ks / "wiki/site"):
+                events = wiki.collect_task_events(task)
+            self.assertEqual(len(events), 103)
+            artifacts = [event for event in events if "_path" in event]
+            self.assertTrue(all(event["kind"] == "artifact" and event["status"] == "unknown" for event in artifacts))
+            self.assertTrue(all("非执行时间" in event["time_source"] for event in artifacts))
+            self.assertFalse(any(event["title"] == "external.json" for event in events))
+            self.assertIsNone(next(event for event in events if event["kind"] == "note")["t"])
+            self.assertIsNone(next(event for event in events if event["kind"] == "edit")["t"])
+
+    def test_script_payload_preserves_text_without_script_injection(self):
+        title = 'A & B </script><img src=x onerror=alert(1)>'
+        graph = wiki.graph_interactive_html({"nodes":[{"id":"a", "title":title}], "edges":[]})
+        payload = graph.split('id="wiki-graph-data">', 1)[1].split('</script>', 1)[0]
+        self.assertEqual(json.loads(payload)["nodes"][0]["title"], title)
+        self.assertNotIn('<img src=x', graph)
+
+    def test_build_packages_every_trajectory_and_html_dependencies_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ks = root / ".kstudio"
+            source = ks / "wiki"
+            source.mkdir(parents=True)
+            (source / "Home.md").write_text("# Home\n")
+            (source / "Tasks.md").write_text("# Tasks\n\n## T2026-first — First\n\n## T2026-last — Last\n")
+            for task in ("T2026-first", "T2026-last"):
+                evidence = ks / "evidence" / task
+                evidence.mkdir(parents=True)
+                (evidence / "report.html").write_text('<!doctype html><html><head><link rel="stylesheet" href="report.css"></head><body>report</body></html>')
+                (evidence / "report.css").write_text('body { color: black; }')
+            out = source / "site"
+            with patch.multiple(wiki, ROOT=root, KS=ks, WIKI=source, OUT=out, PAGES=out / "pages", ASSETS=out / "assets"), patch("sys.argv", ["wiki-site.py"]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(wiki.main(), 0)
+            for page in (out / "pages").glob("trajectories--*.html"):
+                payload = json.loads(page.read_text().split('id="wiki-trajectory-data">', 1)[1].split('</script>', 1)[0])
+                for event in payload["events"]:
+                    if event.get("href"):
+                        target = page.parent / unquote(event["href"])
+                        self.assertTrue(target.is_file(), target)
+                        self.assertTrue(target.with_suffix(".css").is_file(), target)
+
+    def test_trajectories_entry_renders_first_task_and_preserves_static_task_routes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ks = root / ".kstudio"
+            source = ks / "wiki"
+            source.mkdir(parents=True)
+            (source / "Home.md").write_text("# Home\n")
+            (source / "Tasks.md").write_text("# Tasks\n\n## T2026-first — First & selected\n\n## T2026-second — Second task\n")
+            for task, marker in (("T2026-first", "FIRST-PREVIEW-ONLY"), ("T2026-second", "SECOND-PREVIEW-ONLY")):
+                evidence = ks / "evidence" / task
+                evidence.mkdir(parents=True)
+                (evidence / "note.txt").write_text(marker)
+            out = source / "site"
+            with patch.multiple(wiki, ROOT=root, KS=ks, WIKI=source, OUT=out, PAGES=out / "pages", ASSETS=out / "assets"), patch("sys.argv", ["wiki-site.py"]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(wiki.main(), 0)
+            entry = (out / "pages/trajectories.html").read_text()
+            self.assertIn('<body class="wiki-workbench">', entry)
+            self.assertIn('id="wiki-trajectory"', entry)
+            self.assertIn('data-selected-value="T2026-first"', entry)
+            self.assertIn('轨迹分析 — First &amp; selected', entry)
+            payload = json.loads(entry.split('id="wiki-trajectory-data">', 1)[1].split('</script>', 1)[0])
+            self.assertEqual(payload["task"], {"id":"T2026-first", "title":"First & selected"})
+            self.assertEqual([task["id"] for task in payload["task_options"]], ["T2026-first", "T2026-second"])
+            self.assertEqual(payload["task_options"][1]["href"], "trajectories--t2026-second.html")
+            self.assertIn("FIRST-PREVIEW-ONLY", entry)
+            self.assertNotIn("SECOND-PREVIEW-ONLY", entry)
+            direct = (out / "pages/trajectories--t2026-second.html").read_text()
+            selected = json.loads(direct.split('id="wiki-trajectory-data">', 1)[1].split('</script>', 1)[0])
+            self.assertEqual(selected["task"]["id"], "T2026-second")
+            self.assertIn('data-selected-value="T2026-second"', direct)
+            self.assertIn('id="analysis-task"', direct)
+            self.assertIn('轨迹分析 — Second task', direct)
+            self.assertEqual((source / "Trajectories.md").read_text().splitlines()[0], "# 任务轨迹")
+            self.assertIn("trajectories/T2026-second.md", (source / "Trajectories.md").read_text())
+
+    def test_trajectories_entry_without_tasks_is_still_an_analysis_workbench(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ks = root / ".kstudio"
+            source = ks / "wiki"
+            source.mkdir(parents=True)
+            (source / "Home.md").write_text("# Home\n")
+            (source / "Tasks.md").write_text("# Tasks\n")
+            out = source / "site"
+            with patch.multiple(wiki, ROOT=root, KS=ks, WIKI=source, OUT=out, PAGES=out / "pages", ASSETS=out / "assets"), patch("sys.argv", ["wiki-site.py"]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(wiki.main(), 0)
+            entry = (out / "pages/trajectories.html").read_text()
+            self.assertIn('<body class="wiki-workbench">', entry)
+            payload = json.loads(entry.split('id="wiki-trajectory-data">', 1)[1].split('</script>', 1)[0])
+            self.assertEqual(payload["task_options"], [])
+            self.assertEqual(payload["events"], [])
+            self.assertTrue(payload["project_scope"])
+            self.assertIn('aria-label="返回文档"', entry)
+            header = entry.split('data-traj-task-header>', 1)[1].split('</header>', 1)[0]
+            self.assertIn('class="wiki-workbench-back" href="../index.html"', header)
+            self.assertIn('data-task-select hidden', header)
+            self.assertEqual(entry.count('class="wiki-workbench-back"'), 1)
 
     def test_missing_task_ledger_does_not_invent_a_page_or_records(self):
         with tempfile.TemporaryDirectory() as tmp:

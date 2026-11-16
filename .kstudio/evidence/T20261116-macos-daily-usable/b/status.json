@@ -1,0 +1,57 @@
+{
+  "summary": "1 machine, 0 runners: 0 working, 0 idle, 0 offline. 0 queued jobs, 0 running. Nothing needs attention.",
+  "counts": {
+    "machines": 1,
+    "runners": 0,
+    "working": 0,
+    "idle": 0,
+    "offline": 0,
+    "unknown": 0,
+    "queued_jobs": 0,
+    "running_jobs": 0
+  },
+  "github": {
+    "configured": false,
+    "live": false,
+    "token": "gh",
+    "login": null,
+    "watching": [],
+    "detected": [],
+    "last_sync_at": null,
+    "hint": "Not watching GitHub yet: run `kstudio watch <org>` (or owner/repo)."
+  },
+  "last_check_at": "2026-11-15T19:31:22.558588Z",
+  "attention": [],
+  "machines": [
+    {
+      "id": "roylins-macbook-pro-m5-max",
+      "name": "RoyLins-MacBook-Pro-M5-Max",
+      "host": "local",
+      "status": "online",
+      "checking": false,
+      "platform": "darwin-arm64",
+      "runners": "no runners",
+      "runner_counts": {
+        "total": 0,
+        "working": 0,
+        "idle": 0,
+        "offline": 0,
+        "unknown": 0
+      },
+      "cpu_pct": 31.9,
+      "mem_pct": 51.3,
+      "disk_free": "851 GB",
+      "disk_free_bytes": 851098550272,
+      "uptime": "9 天 20 小时",
+      "docker": "29.8.2",
+      "problems": 0,
+      "worst": null,
+      "checked_at": "2026-11-15T19:31:22.558563Z",
+      "last_seen_at": "2026-11-15T19:31:22.558563Z"
+    }
+  ],
+  "inventory": {
+    "path": "~/.config/kstudio/config.toml"
+  },
+  "demo": false
+}

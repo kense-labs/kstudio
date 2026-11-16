@@ -1,0 +1,2912 @@
+{
+  "html_files": 191,
+  "local_urls_checked": 41900,
+  "payload_urls_checked": 693,
+  "failures": [
+    {
+      "page": "pages/trajectories--t20261116-k-yolo-stop-discipline.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-yolo-stop-discipline/e2e-smoke/home/state.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-yolo-stop-discipline.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-yolo-stop-discipline/e2e-smoke/10-overview.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-yolo-stop-discipline.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-yolo-stop-discipline/e2e-smoke/home/cache/update.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-yolo-stop-discipline.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-yolo-stop-discipline/e2e-smoke/10-overview.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-yolo-stop-discipline.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-yolo-stop-discipline/e2e-smoke/10-overview.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-yolo-stop-discipline.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-yolo-stop-discipline/e2e-smoke/50-main-overview.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-yolo-stop-discipline.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-yolo-stop-discipline/e2e-smoke/50-main-overview.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-yolo-stop-discipline.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-yolo-stop-discipline/e2e-smoke/50-main-overview.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-yolo-stop-discipline.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-yolo-stop-discipline/e2e-smoke/59-main-workflows.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-yolo-stop-discipline.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-yolo-stop-discipline/e2e-smoke/59-main-workflows.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-yolo-stop-discipline.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-yolo-stop-discipline/e2e-smoke/59-main-workflows.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-yolo-stop-discipline.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-yolo-stop-discipline/e2e-smoke/probe-log.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-yolo-stop-discipline.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-yolo-stop-discipline/review.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w3.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w3/home/workflows/board.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w3.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w3/create.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w3.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w3/l3.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w3.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w3/e2e/59-main-workflows.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w3.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w3/e2e/59-main-workflows.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w3.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w3/e2e/59-main-workflows.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w3.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w3/e2e/probe-log.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w4.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w4/create.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w4.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w4/update.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w4.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w4/repo/.kstudio/evidence/slice/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w4.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w4/home/workflows/board.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w4.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w4/l3.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w4.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w4/e2e-bind/59-main-workflows.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w4.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w4/e2e-bind/59-main-workflows.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w4.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w4/e2e-bind/59-main-workflows.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w4.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w4/e2e-bind/probe-log.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w4.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w4/l3-bind.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/d/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/b/status.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/b/version-align.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/b/smoke-at.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/b/codesign.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/cold-start-pgrep.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/window_id.stdout.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/window_id.stderr.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/window_id.exit.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/e2e/home/state.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/e2e/10-overview.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/e2e/10-overview.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/e2e/10-overview.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/e2e/home/crash.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/e2e/50-main-overview.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/e2e/50-main-overview.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/e2e/50-main-overview.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/e2e/probe-log.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/m/l3.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/m/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/workflow-ls.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/s/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/r/workflow-list.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-macos-daily-usable.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-macos-daily-usable/root/acceptance.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/kstudio/docs/ai-engineering-review.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/kstudio/docs/product-design-plan.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/kstudio/docs/ddd-product-design.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/kstudio/share/kstudio-skills/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/kstudio/.kstudio/skills/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/kstudio/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/kstudio/AGENTS.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/kstudio/.kstudio/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/kstudio/.kstudio/ENGINEERING.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/inkstone/AGENTS.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/inkstone/.kstudio/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/inkstone/.kstudio/skills/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/kstudio/docs/project-initialization.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline/kstudio/docs/conductor-skills.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/baseline.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/baseline.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/native-entries-before.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/activation-regressions.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/cli-interface.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/source-verification.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/skill-validation.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/root/work-order.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/inkstone-role-append.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/role-before/B.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/role-before/S.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/role-before/R.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/role-before/M.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/role-before/I.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/inkstone-role-append.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/inkstone-role-check.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/report.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/baseline/.kstudio/workflow/review-checks.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/baseline/share/kstudio-project-skeleton/MANIFEST.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/baseline/share/kstudio-workflow-tools/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/preflight-boundaries-before.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/time-budget-observation-before.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/final-54756768/loop-tests.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/final-54756768/initializer-tests.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/final-54756768/task-diffs/share/kstudio-workflow-tools/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/final-54756768/task-diffs/.kstudio/workflow/review-checks.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/final-54756768/task-diffs/share/kstudio-project-skeleton/MANIFEST.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/final-54756768/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/project-ten-skill-integration.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/activation-apply.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/activation-apply.stderr.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/activation-check.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/activation-check.stderr.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/activation-summary.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/final/boundary-retest.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/final/clock-observation.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/codex-native-ten.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/opencode-native-ten.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/final/same-run-journey.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/final-source-hashes.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/d/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/s/after-action.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/semantic-retry-failure.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/verification.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/handoff.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/repair-outcome-cycle-64b6b6c4/before.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/repair-outcome-cycle-64b6b6c4/regression-before.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/repair-outcome-cycle-64b6b6c4/regression-before.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/repair-outcome-cycle-64b6b6c4/regression-after.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/repair-outcome-cycle-64b6b6c4/loop-suite.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/b/repair-outcome-cycle-64b6b6c4/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/r/repair-outcome-cycle-delta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/event-0001-856170c35d0447eeb9e27076c77debc6.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/review-1/logs/notes-tests.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/review-1/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/round-0001-41b6ab97cf594d2d984d7ce8e51cc459/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/round-0001-41b6ab97cf594d2d984d7ce8e51cc459/logs/notes-tests.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/event-0002-fec0f6da705a42b9865e06600fe2fee2.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/reject-review.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/feedback-0002-1500da2bf3b84823abfb48cb6e5471aa/feedback.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/feedback-0002-1500da2bf3b84823abfb48cb6e5471aa/review.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/event-0003-401957186d45434b8f29ce6a779a1a16.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/review-2/logs/notes-tests.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/review-2/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/round-0003-3ce7207a918141ab8c3fbbce0a0dcf15/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/round-0003-3ce7207a918141ab8c3fbbce0a0dcf15/logs/notes-tests.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/event-0004-5f5b4f782b4a43848f367195e4e260ea.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/review-3/logs/notes-tests.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/native-evidence-review.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/review-3/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/round-0004-b4792ec094064e088cc1bdd3cd3f7fda/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/round-0004-b4792ec094064e088cc1bdd3cd3f7fda/logs/notes-tests.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/event-0005-6ca1c1ad0ba241f4a1635a7724f2dce5.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/review-4/logs/notes-tests.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/review-4/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/round-0005-392275157be84f67b927eb80fed89191/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/round-0005-392275157be84f67b927eb80fed89191/logs/notes-tests.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/event-0006-90ffb0b4821d4830a379a27216ce56a1.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/accept-review.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/feedback-0006-aae212a38f42496fba00a357a6f84ed1/feedback.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/feedback-0006-aae212a38f42496fba00a357a6f84ed1/review.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/post-repair/journey-evidence/k-loop/read-note-37f5cbbb96f84cf0a2d52cbb62ffd99e/event-0007-cf83a6dc67b5483ab9ece93c470f95fe.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/acceptance.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-loop.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-loop/m/review.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/d/acceptance-criteria.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/d/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/r/create.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/r/get-before.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/r/set-role-b.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/r/pre-start.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/r/start.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/r/home/state.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/r/status-refresh.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/r/home/workflows/board.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/r/start-retry.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/r/session-read.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/r/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/r/session-ls.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/r/session-stop.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/b/build.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/b/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/b/notes.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/bundle.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/dmg.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/status-installed.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/review-collect.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/home/state.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/10-overview.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/10-overview.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/10-overview.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/50-main-overview.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/50-main-overview.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/50-main-overview.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/59-main-workflows.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/59-main-workflows.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/59-main-workflows.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/C02-dialog-copy.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/C02-dialog-copy.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/C02-dialog-copy.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke/probe-log.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/e2e-smoke.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/m/review-run.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/s/after-action.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/s/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w5.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w5/root/campaign.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/private-baseline/file-manifest.before.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/baseline-summary.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/kstudio-stage-plan.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/export-tree.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/export-roots.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/activation-12.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/sync.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/l3.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/check-config.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/wiki-regression.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/action-contracts.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/runtime-manifest.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/init-20.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/export-logs/review-29.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/export-verification.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/staged-audit.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/staged-scope.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/prepare-summary.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/link-audit.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/scan-summary.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/pause-for-k-loop.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/ten-delta-plan.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/ten-stage-delta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/combined-ten-tree.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/combined-ten-export-roots.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/combined-ten-logs/skill-sync.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/combined-ten-logs/ai-engineering.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/combined-ten-logs/runtime-manifest.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/combined-ten-logs/wiki-regression.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/combined-ten-logs/action-contracts.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/combined-ten-logs/skill-activation-invariants.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/combined-ten-logs/initialization-invariants.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/combined-ten-logs/review-invariants.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/combined-ten-logs/bounded-loop-invariants.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/prepare-ten-summary.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/private-baseline/diff-check.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/final-stage-audit.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/feature-commit.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/feature-commit.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/feature-push.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/feature-push.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/private-baseline/pre-archive-worktree.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/archive-audit.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/archive-fetch.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/archive-commit.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/archive-commit.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/archive-push.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/archive-push.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-ai-eng-main-publish.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-ai-eng-main-publish/archive-push-confirmed.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/activation-dry-run.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/inventory-before.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/activation-apply.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/activation-apply.stderr.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/activation-check.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/activation-check.stderr.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/codex-native-discovery.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/opencode-api-probes.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/opencode-native-discovery.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/opencode-native-commands.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/m/activation-edge-before.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/opencode-persistent-probe.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/m/independent-results.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/m/real-native-links-check.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/m/independent-summary.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/opencode-default-service-discovery.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/m/regressions.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/opencode-config-diagnostics.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/opencode-operation-probes.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/project-nine-skill-sync.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/final-tool-mirrors.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/m/review.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/opencode-owned-server-discovery.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/codex-project-authority-discovery.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/opencode-native-invocation.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/m/review-addendum.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/codex-project-authority-path-note.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/activation-final-check.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/sources-and-loader-evidence.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/i/research.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/i/research.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/verification.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-agent-skill-activation.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-agent-skill-activation/r/handoff.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/root/context.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/d/verification.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/d/verification-final.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/regressions.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/config.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/l3.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/clean-dry-run.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review/logs/skill-sync.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review/logs/ai-engineering.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review/logs/review-invariants.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review/logs/action-contracts.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review/logs/runtime-manifest.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review/logs/wiki-regression.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review-run.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/review-verify.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/verification-2fc140b3/verification.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/clean-evidence-plan-before-fix.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/clean-evidence-plan-before-fix.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-root.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-snapshot/AGENTS.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-snapshot/notes/welcome.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-snapshot/private.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-snapshot/.kstudio/workflow/review-checks.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-snapshot/.kstudio/skills/k-review/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-snapshot/.kstudio/skills/k-clean/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-snapshot/.cursor/commands/k-removed.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-snapshot/.kstudio/evidence/m-forward/collect/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-snapshot/.kstudio/evidence/m-forward/run/logs/note-regression.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-snapshot/.kstudio/evidence/m-forward/run/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-snapshot/.kstudio/local/cleanup.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-clean-plan.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-custom-command-before.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-post-clean.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/subprocess-results.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/tool-source-hashes.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/custom-owned-repro.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/receipt-negative-fixture/.kstudio/evidence/a/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/receipt-negative-fixture/source.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/receipt-negative-fixture/.kstudio/evidence/a/logs/ok.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/receipt-negative-fixture/.kstudio/workflow/review-checks.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/receipt-negative-fixture/.kstudio/evidence/timeout/logs/worker.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/receipt-negative-fixture/.kstudio/evidence/timeout/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/receipt-negative-fixture/after-timeout.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/receipt-negative-results.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/final-regressions.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/clean-final-results.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/fixture-review.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/final/receipt-negative-fixture/.kstudio/evidence/a/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/final/receipt-negative-fixture/source.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/final/receipt-negative-fixture/.kstudio/evidence/a/logs/ok.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/final/receipt-negative-fixture/.kstudio/workflow/review-checks.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/final/receipt-negative-fixture/.kstudio/evidence/timeout/logs/worker.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/final/receipt-negative-fixture/.kstudio/evidence/timeout/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/final/receipt-negative-results.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/final-bea7ff94/regressions.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/final-bea7ff94/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/final/regressions.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/sync-final.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/final/integration-checks.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/baseline/share/kstudio-workflow-tools/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/b/factory-readme-verification.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/legacy-coverage-fixture/scripts/e2e/runtime-features.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/legacy-coverage-fixture/cached/cargo-test.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/legacy-coverage-fixture/cached/coverage.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/legacy-coverage-path.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/final/factory-install-check.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/final/source-manifest.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/review.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/m/temp-cleanup.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/s/retrospective.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/final-review/logs/skill-sync.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/final-review/logs/ai-engineering.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/final-review/logs/review-invariants.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/final-review/logs/action-contracts.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/final-review/logs/runtime-manifest.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/final-review/logs/wiki-regression.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/final-review/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-review.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-review/final-review/command-results.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w6.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w6/root/campaign.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w6.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w6/d/acceptance-criteria.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w6.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w6/d/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w6.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w6/b/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w6.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w6/m/wiki-tests.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w6.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w6/m/activate-tests.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w6.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w6/m/l3.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w6.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w6/m/sync-check.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w6.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w6/m/review-run.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w6.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w6/m/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w6.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w6/s/after-action.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-w6.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-w6/s/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/hg2/inkstone-l3.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/hg2/kstudio-l3.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/hg3/sync-check.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/hg3/inkstone-sync-check.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/hg3/share-parity.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e/home/state.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e/10-overview.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e/10-overview.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e/home/cache/update.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e/10-overview.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e/home/crash.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e/59-main-workflows.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e/59-main-workflows.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e/59-main-workflows.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e/probe-log.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/b/version.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/b/rebundle-at.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/m/review-collect/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/m/review-collect.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/m/slice-review.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/m/acceptance.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/workflow-acceptance/templates-before.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/workflow-acceptance/create-a.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/workflow-acceptance/create-b.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/workflow-acceptance/list-two.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/workflow-acceptance/save-as-template.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/workflow-acceptance/templates-after.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/workflow-acceptance/set-default.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/workflow-acceptance/home/workflows/board.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/workflow-acceptance/create-from-default.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e-post-fix/59-main-workflows.ax.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e-post-fix/59-main-workflows.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e-post-fix/59-main-workflows.meta.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/r/e2e-post-fix/probe-log.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/workflow-acceptance/set-role-empty.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/m/l3-after-fix.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/hg3/sync-after.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/root/acceptance.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-yolo-campaign.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-yolo-campaign/d/wiki-build.txt",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/skills/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/.kstudio/skills/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/skills/k-review/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/share/kstudio-skills/k-review/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/skills/k-clean/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/share/kstudio-skills/k-clean/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/share/kstudio-skills/k-task/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/share/kstudio-skills/k-plan/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/conductor-skills.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ddd-product-design.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/share/kstudio-skills/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/.kstudio/ENGINEERING.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/.kstudio/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/AGENTS.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/inkstone/AGENTS.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/skills/k-task/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/inkstone/.kstudio/skills/k-plan/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline/kstudio/docs/product-design-plan.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/b/baseline/share/kstudio-workflow-tools/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/factory/k-clean/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/factory/k-goal/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/factory/k-init/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/factory/k-plan/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/factory/k-progress/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/factory/k-review/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/factory/k-status/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/factory/k-task/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/factory/k-wiki/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/kstudio/k-clean/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/kstudio/k-goal/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/kstudio/k-init/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/kstudio/k-plan/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/kstudio/k-progress/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/kstudio/k-review/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/kstudio/k-status/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/kstudio/k-task/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/kstudio/k-wiki/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/inkstone/k-clean/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/inkstone/k-goal/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/inkstone/k-init/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/inkstone/k-plan/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/inkstone/k-progress/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/inkstone/k-review/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/inkstone/k-status/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/inkstone/k-task/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/baseline-routing/inkstone/k-wiki/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/routing-baseline.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/skill-verification.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/initializer-preview-smoke.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/d/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/b/verification-3c4b36af/initializer-tests.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/b/verification-3c4b36af/task-diffs/share/kstudio-workflow-tools/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/b/verification-3c4b36af/handoff.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/skills/k-personal/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/commands/k-clean.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/commands/k-goal.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/commands/k-init.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/commands/k-plan.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/commands/k-progress.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/commands/k-review.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/commands/k-status.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/commands/k-task.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/commands/k-wiki.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/skills/k-clean/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/skills/k-goal/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/skills/k-init/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/skills/k-plan/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/skills/k-progress/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/skills/k-review/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/skills/k-status/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/skills/k-task/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.cursor/skills/k-wiki/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/ENGINEERING.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/MANIFEST.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/contexts/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/evidence/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/evidence/index.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/extensions/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/lanes/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/migration/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/skills/k-clean/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/skills/k-goal/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/skills/k-init/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/skills/k-plan/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/skills/k-progress/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/skills/k-review/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/skills/k-status/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/skills/k-task/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/skills/k-wiki/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/wiki/Chronicle.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/wiki/Decisions.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/wiki/Home.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/wiki/Tasks.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/GOALS.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/billets.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/review-checks.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/waves/bootstrap/STATUS.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/waves/bootstrap/lineage.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/waves/bootstrap/roles/B.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/waves/bootstrap/roles/D.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/waves/bootstrap/roles/I.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/waves/bootstrap/roles/M.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/waves/bootstrap/roles/O.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/waves/bootstrap/roles/R.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/waves/bootstrap/roles/S.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/waves/bootstrap/work-plan.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/wiki-assets/kense-icon.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflow/wiki-assets/kense-mark.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/.kstudio/workflows/templates/parallel-lanes-example.v1.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-fixture-before/AGENTS.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/custom-project-skill-before.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/root/work-order.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/malformed-factory-before.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/b/final-d70e8ebf/initializer-tests.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/regressions.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/independent-results.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/independent-summary.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/malformed-factory-after.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/integration-checks.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/source-manifest.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/integration-final.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/review.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/m/temporary-fixtures-cleanup.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/s/retrospective.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/final-review/logs/skill-sync.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/final-review/logs/ai-engineering.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/final-review/logs/review-invariants.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/final-review/logs/action-contracts.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/final-review/logs/runtime-manifest.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/final-review/logs/wiki-regression.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/final-review/logs/initialization-invariants.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/final-review/logs/skill-activation-invariants.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/final-review/receipt.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/final-review/command-results.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/root/global-final-check.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/root/verification.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-init.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-init/root/work-order-completion.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-wiki-deepwiki-maps.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-wiki-deepwiki-maps/graph-safari.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-wiki-deepwiki-maps.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-wiki-deepwiki-maps/chrome-graph.log",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-wiki-deepwiki-maps.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-wiki-deepwiki-maps/graph-workbench.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261116-k-wiki-deepwiki-maps.html",
+      "href": "../artifacts/.kstudio/evidence/T20261116-k-wiki-deepwiki-maps/trajectory-workbench.png",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/conductor-first-principles.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/share/kstudio-skills/k-plan/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/.kstudio/skills/k-plan/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/skills/k-plan/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/share/kstudio-skills/k-task/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/.kstudio/skills/k-task/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/skills/k-task/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/full-seat-utilization.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/product-design-plan.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ddd-product-design.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/AGENTS.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/ENGINEERING.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/conductor-skills.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/share/kstudio-skills/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/.kstudio/ENGINEERING.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/AGENTS.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/skills/k-review/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/share/kstudio-skills/k-review/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/inkstone/.kstudio/skills/k-clean/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/share/kstudio-skills/k-clean/SKILL.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/docs/ai-engineering-conformance.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline/kstudio/.kstudio/README.md",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/baseline.json",
+      "error": "missing target"
+    },
+    {
+      "page": "pages/trajectories--t20261115-k-task-scoped.html",
+      "href": "../artifacts/.kstudio/evidence/T20261115-k-task-scoped/d/verification.json",
+      "error": "missing target"
+    }
+  ]
+}

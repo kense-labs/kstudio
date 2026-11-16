@@ -1,0 +1,122 @@
+{
+ "summary": {
+  "baseline": {
+   "frontmost_pid": 74677,
+   "mouse_y": 554,
+   "frontmost": "微信",
+   "mouse_x": 513
+  },
+  "final": {
+   "frontmost": "微信",
+   "frontmost_pid": 74677,
+   "mouse_x": 1648,
+   "mouse_y": 294
+  },
+  "views": 1,
+  "groups": [
+   "main"
+  ],
+  "by_group": {
+   "main": {
+    "views": 1,
+    "shots_ok": 1
+   }
+  },
+  "demo_views": 1,
+  "shots_ok": 1,
+  "blank_screens": 0,
+  "unstable_views": [],
+  "frontmost_values": [
+   "微信"
+  ],
+  "kstudio_foreground_count": 0,
+  "frontmost_to_kstudio": [],
+  "window_focused_count": 0,
+  "mouse_delta_count": 1,
+  "tools": [
+   "agent-desktop list-windows",
+   "agent-desktop snapshot --window-id",
+   "agent-desktop screenshot --window-id",
+   "screencapture -x -l",
+   "swift probe (read-only)"
+  ],
+  "forbidden_used": [],
+  "launch": "open -g KStudioRunner.app (LSUIElement) + launcher script",
+  "cleanup": "kill the launcher PID from current-pid, never pkill by name",
+  "retry_policy": "a view whose launch takes the foreground is re-captured up to 3x"
+ },
+ "records": [
+  {
+   "tag": "59-main-workflows",
+   "view": "workflows",
+   "group": "main",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-2644",
+   "pid": 61552,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 880.0,
+     "width": 1380.0,
+     "x": 270.0,
+     "y": 100.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "distinct": 77,
+    "luminance_spread": 0.9999999999999999,
+    "height": 948,
+    "width": 1448
+   },
+   "shot_ok": true,
+   "settle": 4.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "mouse_x": 513,
+    "frontmost_pid": 74677,
+    "frontmost": "微信",
+    "mouse_y": 554
+   },
+   "after": {
+    "frontmost": "微信",
+    "mouse_x": 953,
+    "frontmost_pid": 74677,
+    "mouse_y": 562
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "mouse_x": 513,
+      "frontmost_pid": 74677,
+      "frontmost": "微信",
+      "mouse_y": 554
+     },
+     "after": {
+      "frontmost": "微信",
+      "mouse_x": 953,
+      "frontmost_pid": 74677,
+      "mouse_y": 562
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  }
+ ]
+}

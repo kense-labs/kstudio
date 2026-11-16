@@ -1,0 +1,13 @@
+{
+  "schema": "kstudio.review-checks.v1",
+  "checks": [
+    {
+      "id": "note-regression",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        "-B",
+        "test_notes.py"
+      ]
+    }
+  ]
+}

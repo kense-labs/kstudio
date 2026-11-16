@@ -1,0 +1,72 @@
+{
+ "tag": "59-main-workflows",
+ "view": "workflows",
+ "group": "main",
+ "demo": true,
+ "frozen": false,
+ "backend": "kbox",
+ "window_id": "w-1517",
+ "pid": 66613,
+ "window": {
+  "visible": true,
+  "accessible": true,
+  "is_focused": false,
+  "bounds": {
+   "height": 876.0,
+   "width": 1374.0,
+   "x": 1033.0,
+   "y": 282.0
+  }
+ },
+ "capture": "agent-desktop",
+ "stable": null,
+ "stability_rounds": 0,
+ "stability_diff": null,
+ "blank_screen": false,
+ "pixel_stats": {
+  "distinct": 72,
+  "luminance_spread": 0.9411764705882353,
+  "width": 1448,
+  "height": 948
+ },
+ "shot_ok": true,
+ "settle": 4.0,
+ "ax_refs": 3,
+ "ax_available": true,
+ "ax_error": null,
+ "ax_retries": 0,
+ "before": {
+  "mouse_y": 699,
+  "frontmost_pid": 74671,
+  "frontmost": "iTerm2",
+  "mouse_x": 1867
+ },
+ "after": {
+  "mouse_x": 1867,
+  "frontmost_pid": 74671,
+  "mouse_y": 698,
+  "frontmost": "iTerm2"
+ },
+ "kstudio_foreground": false,
+ "frontmost_to_kstudio": false,
+ "window_focused": false,
+ "mouse_delta": true,
+ "attempts": [
+  {
+   "before": {
+    "mouse_y": 699,
+    "frontmost_pid": 74671,
+    "frontmost": "iTerm2",
+    "mouse_x": 1867
+   },
+   "after": {
+    "mouse_x": 1867,
+    "frontmost_pid": 74671,
+    "mouse_y": 698,
+    "frontmost": "iTerm2"
+   },
+   "frontmost_to_kstudio": false,
+   "window_focused": false
+  }
+ ]
+}

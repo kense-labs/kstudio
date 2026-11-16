@@ -1,0 +1,26 @@
+{
+  "task_id": "T20261116-yolo-w10",
+  "seat": "M",
+  "at": "2026-11-15T21:11:39.342335+00:00",
+  "dmg": [
+    "dist/kstudio-0.2.2-macos-arm64.dmg",
+    "dist/kstudio-0.2.2-macos-x86_64.dmg"
+  ],
+  "installed": "/Applications/KStudio.app",
+  "version": "0.2.2",
+  "notarized": false,
+  "strings_proof": "utf-8 needles present in /Applications/KStudio.app binary",
+  "e2e": {
+    "ok": false,
+    "reason": "frontmost=loginwindow (screen locked); parked; prior W7/W8 e2e cover UX"
+  },
+  "product_pass": false,
+  "lesson": "bundle --release can no-op if arch targets stale; force --target rebuild; e2e needs unlocked GUI session",
+  "utf8_needles": {
+    "尚未连接": true,
+    "向下滚动查看更多": true,
+    "结束会话": true,
+    "请先选择要复制": true,
+    "正在打开目标文件夹": true
+  }
+}

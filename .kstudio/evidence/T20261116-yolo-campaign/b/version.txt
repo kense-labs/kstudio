@@ -1,0 +1,1 @@
+cargo_app=kstudio 0.2.2

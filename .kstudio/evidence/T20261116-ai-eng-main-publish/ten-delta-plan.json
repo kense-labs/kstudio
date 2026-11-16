@@ -1,0 +1,23 @@
+{
+  "status": "waiting_for_final_outcome-cycle_fix",
+  "old_validated_nine_skill_trees": {
+    "kstudio": "4fa9cfda5685935563859132781342c543d5e9bb",
+    "inkstone": "4d59ae7781db37ed6a0e8f9d847a84b0183066eb"
+  },
+  "planned_ten_skill_source_paths": [
+    "share/kstudio-skills/k-loop/SKILL.md",
+    "share/kstudio-workflow-tools/loop-kstudio.py",
+    "scripts/test_k_loop.py",
+    "docs/task-engineering-loop.md"
+  ],
+  "planned_updates": [
+    "D/B/R declared AI docs, common skills/rules/tools/init/verifier/activation requirements",
+    "project MANIFEST loop_ref/loop_tool metadata",
+    "native project mirrors and sync stamps",
+    "CI only AI hunk; README only AI hunk",
+    "new task evidence and Tasks blocks"
+  ],
+  "inkstone_role_strategy": "For B/S/R/M/I construct index blob = existing nine-skill index bytes + D exact 305-byte fragment; do not use dirty working role body.",
+  "preserve_user_dirty": true,
+  "no_old_nine_commit_or_push": true
+}

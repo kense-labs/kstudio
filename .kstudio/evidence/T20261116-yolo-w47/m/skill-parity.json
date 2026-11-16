@@ -1,0 +1,45 @@
+{
+  "kstudio_factory": [
+    "k-clean",
+    "k-go",
+    "k-goal",
+    "k-init",
+    "k-loop",
+    "k-plan",
+    "k-progress",
+    "k-review",
+    "k-status",
+    "k-task",
+    "k-wiki",
+    "k-yolo"
+  ],
+  "inkstone": [
+    "k-clean",
+    "k-go",
+    "k-goal",
+    "k-init",
+    "k-loop",
+    "k-plan",
+    "k-progress",
+    "k-review",
+    "k-status",
+    "k-task",
+    "k-wiki",
+    "k-yolo"
+  ],
+  "factory_in_inkstone": [
+    "k-clean",
+    "k-go",
+    "k-goal",
+    "k-init",
+    "k-loop",
+    "k-plan",
+    "k-progress",
+    "k-review",
+    "k-status",
+    "k-task",
+    "k-wiki",
+    "k-yolo"
+  ],
+  "factory_missing_in_inkstone": []
+}

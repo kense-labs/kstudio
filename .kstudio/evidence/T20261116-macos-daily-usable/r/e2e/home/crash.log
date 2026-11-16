@@ -1,0 +1,48 @@
+=== kstudio 0.2.2 panicked at unix time 1794771153
+thread: tokio-rt-worker
+at: src/fleet/workflow.rs:369:6
+checked-in workflow template: Error("unknown field `write_policy`, expected one of `id`, `title`, `duty`, `prompt_path`, `prompt_uri`, `depends_on`, `escalates_to`, `evidence_glob`, `branch_hint`", line: 12, column: 20)
+
+backtrace:
+   0: __mh_execute_header
+   1: __mh_execute_header
+   2: __mh_execute_header
+   3: __mh_execute_header
+   4: __mh_execute_header
+   5: __mh_execute_header
+   6: __mh_execute_header
+   7: __mh_execute_header
+   8: __mh_execute_header
+   9: __mh_execute_header
+  10: __mh_execute_header
+  11: __mh_execute_header
+  12: __mh_execute_header
+  13: __mh_execute_header
+  14: __mh_execute_header
+  15: __mh_execute_header
+  16: __pthread_cond_wait
+
+=== kstudio 0.2.2 panicked at unix time 1794771163
+thread: tokio-rt-worker
+at: src/fleet/workflow.rs:369:6
+checked-in workflow template: Error("unknown field `write_policy`, expected one of `id`, `title`, `duty`, `prompt_path`, `prompt_uri`, `depends_on`, `escalates_to`, `evidence_glob`, `branch_hint`", line: 12, column: 20)
+
+backtrace:
+   0: __mh_execute_header
+   1: __mh_execute_header
+   2: __mh_execute_header
+   3: __mh_execute_header
+   4: __mh_execute_header
+   5: __mh_execute_header
+   6: __mh_execute_header
+   7: __mh_execute_header
+   8: __mh_execute_header
+   9: __mh_execute_header
+  10: __mh_execute_header
+  11: __mh_execute_header
+  12: __mh_execute_header
+  13: __mh_execute_header
+  14: __mh_execute_header
+  15: __mh_execute_header
+  16: __pthread_cond_wait
+

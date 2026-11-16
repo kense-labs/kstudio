@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "source_sha256": "a0e203ddd3e8184f9f15632c191bdf7907d7e5ef10ced9728be8f8057525ed0d",
+  "head": "8ba431cbf3c218c7be128cf9f34250129b9749ca",
+  "dirty": true,
+  "files": 2653,
+  "product_pass": false,
+  "note": "snapshot only; no GitHub --draft"
+}

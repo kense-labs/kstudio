@@ -1,0 +1,2 @@
+checks_passed: /Users/roylin/code/kense/kstudio/.kstudio/evidence/k-review/20261115T235533Z-4ccde79a/receipt.json
+review pending; not product Pass

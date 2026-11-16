@@ -1,0 +1,30 @@
+{
+  "task_id": "T20261116-yolo-w5",
+  "skill": "/k-yolo",
+  "branch": "main",
+  "at": "2026-11-15T20:05:28.616526+00:00",
+  "sense": {
+    "overall_gap": "默认 AI 工程控制台未达标：本机可装证据有，但 dist DMG 仍 0.2.1、公证停放、绑定启动未闭环、中优先 UX 禁用原因未修",
+    "overall_pct_estimate": 72,
+    "pct_ne_pass": true,
+    "parked": [
+      "notarize needs keychain profile kstudio",
+      "push/commit needs user auth"
+    ]
+  },
+  "lesson": "近轮短报以 near-term/公证硬阻当战役停；本轮必须换路：无公证 DMG 货币化 + 绑定 start 证据 + 中优先 UX",
+  "queue": [
+    "D",
+    "B",
+    "R",
+    "M",
+    "S"
+  ],
+  "hold": {
+    "I": "无未关硬案；禁用态/绑定属实现非硬研"
+  },
+  "slice": "w5-local-dmg-bound-start-ux-disable-reason",
+  "finished_at": "2026-11-15T20:14:09.331676+00:00",
+  "result": "slice_ok_overall_open",
+  "product_pass": false
+}

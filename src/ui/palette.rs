@@ -1050,7 +1050,7 @@ impl Root {
                                 .child(if picking {
                                     "没有匹配的主题。"
                                 } else if commands {
-                                    "没有匹配的命令。"
+                                    "没有匹配的命令。试试 >settings"
                                 } else {
                                     "没有匹配结果。输入 > 使用命令。"
                                 }),
@@ -1076,6 +1076,8 @@ impl Root {
                 .id("palette-layer")
                 .absolute()
                 .inset_0()
+                // Same scrim as modal/settings layers so the page dims behind the panel.
+                .bg(theme.scrim)
                 .flex()
                 .justify_center()
                 // At the top, as tall as what it lists.

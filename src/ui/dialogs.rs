@@ -1147,7 +1147,11 @@ impl Render for RenameDialog {
                     if self.saving {
                         "正在保存…"
                     } else {
-                        "重命名"
+                        // Completes here — no further step (avoid 「重命名…」).
+                        match &self.target {
+                            RenameTarget::Session(_) => "保存标题",
+                            _ => "保存名称",
+                        }
                     },
                 )
                 .style(ButtonStyle::Primary)
@@ -1380,7 +1384,8 @@ impl Render for AddDisplayDialog {
                         if self.adding {
                             "正在添加…"
                         } else {
-                            "添加显示器"
+                            // Completes here — no further step (avoid 「添加显示器 →」).
+                            "添加此显示器"
                         },
                     )
                     .style(ButtonStyle::Primary)
@@ -1402,7 +1407,14 @@ impl Render for AddDisplayDialog {
         .children(error_line(&theme, &self.error))
         .child(footer(vec![
             Button::new("ad-cancel", "取消").style(ButtonStyle::Ghost).on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Dismissed))).into_any_element(),
-            Button::new("ad-add", if self.adding { "正在添加…" } else { "添加显示器" })
+            Button::new(
+                "ad-add",
+                if self.adding {
+                    "正在添加…"
+                } else {
+                    "添加此显示器"
+                },
+            )
                 .style(ButtonStyle::Primary)
                 .loading(self.adding)
                 .key_hint("↵")

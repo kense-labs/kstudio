@@ -51,6 +51,7 @@ pub enum MenuTarget {
     },
     /// A runtime resource row (container, image, volume, network, build).
     RuntimeResource { kind: String, name: String },
+    RuntimeImageActions,
     /// The toolbar's Sort & Filter menu for one runtime table.
     RuntimeSort {
         title: &'static str,
@@ -59,8 +60,16 @@ pub enum MenuTarget {
     },
 }
 
+impl MenuTarget {
+    fn uses_runtime_icons(&self) -> bool {
+        matches!(self, Self::RuntimeResource { .. } | Self::RuntimeImageActions | Self::RuntimeSort { .. })
+    }
+}
+
 pub struct ContextMenu {
     pub target: MenuTarget,
+    pub focus: gpui::FocusHandle,
+    focus_pending: bool,
     /// Where the click was, in window coordinates.
     pub position: Point<Pixels>,
 }
@@ -112,6 +121,11 @@ enum Action {
     RuntimeSort(&'static str, usize),
     /// Show or hide stopped containers.
     RuntimeShowStopped(bool),
+    RuntimeImageTask(super::runtime::ImageTask, Option<String>),
+    RuntimeRunImage(String),
+    RuntimeRemoveImage(String),
+    RuntimeTask(super::runtime::ResourceTask, Option<String>),
+    RuntimeCommand(Vec<String>),
     ItemToAgent(String, u64, super::github::Handoff),
     UseAccount(String, Option<String>),
     WorkspaceSession(String),
@@ -164,25 +178,55 @@ enum Glyph {
     None,
 }
 
+fn runtime_query_command(kind: &str, name: &str, file: Option<&str>) -> Option<String> {
+    let argv: Vec<&str> = match kind {
+        "container" => vec!["inspect", name], "image" => vec!["image-inspect", name],
+        "network" => vec!["network", "inspect", name], "volume" => vec!["volume", "inspect", name],
+        "snapshot" => vec!["snapshot", "inspect", name], "pool" => vec!["pool", "status", "--json"],
+        "compose" => vec!["compose", "-p", name, "-f", file?, "ps"],
+        _ => return None,
+    };
+    Some(format!("kbox {}", argv.iter().map(|arg| crate::ops::remote::sh_quote(arg)).collect::<Vec<_>>().join(" ")))
+}
+
 /// The things to ask a session's agent: the ones that fit its branch, the
-/// others dimmed, then where to change their prompts.
+/// others dimmed, then where to change their prompts. Grouped with a short
+/// context title so the popover reads as that session's actions.
 fn session_actions(x: &crate::fleet::sessions::SessionInfo) -> Vec<Item> {
     use crate::fleet::sessions::actions::ACTIONS;
-    let mut items: Vec<Item> = ACTIONS
-        .iter()
-        .map(|a| match a.fits(x.git.as_ref()) {
-            true => Item::Action {
-                label: a.label_for(x.git.as_ref()),
-                glyph: Glyph::Icon(a.icon),
-                action: Action::SessionAction(x.id.clone(), a.id),
-                danger: false,
-            },
-            false => Item::Off {
-                label: a.label.to_string(),
-                glyph: Glyph::Icon(a.icon),
-            },
-        })
-        .collect();
+
+    let item_for = |a: &crate::fleet::sessions::actions::SessionAction| match a.fits(x.git.as_ref())
+    {
+        true => Item::Action {
+            label: a.label_for(x.git.as_ref()),
+            glyph: Glyph::Icon(a.icon),
+            action: Action::SessionAction(x.id.clone(), a.id),
+            danger: false,
+        },
+        false => Item::Off {
+            label: a.label.to_string(),
+            glyph: Glyph::Icon(a.icon),
+        },
+    };
+    let push_group = |items: &mut Vec<Item>, ids: &[&str]| {
+        for id in ids {
+            if let Some(a) = ACTIONS.iter().find(|a| a.id == *id) {
+                items.push(item_for(a));
+            }
+        }
+    };
+
+    let header = match x.title.trim() {
+        "" => "会话操作".to_string(),
+        t => t.to_string(),
+    };
+    let mut items = vec![Item::Note(header)];
+    // Git → review → merge/wrap-up → settings.
+    push_group(&mut items, &["commit", "commit_push", "pull_request"]);
+    items.push(Item::Separator);
+    push_group(&mut items, &["review", "fix_comments"]);
+    items.push(Item::Separator);
+    push_group(&mut items, &["conflicts", "recap"]);
     items.push(Item::Separator);
     items.push(Item::Action {
         label: "编辑提示词…".into(),
@@ -271,7 +315,7 @@ impl Root {
         position: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        self.context_menu = Some(ContextMenu { target, position });
+        self.context_menu = Some(ContextMenu { target, position, focus: cx.focus_handle(), focus_pending: true });
         cx.notify();
     }
 
@@ -287,6 +331,23 @@ impl Root {
             danger: false,
         };
         match &menu.target {
+            MenuTarget::RuntimeImageActions => {
+                use super::runtime::ImageTask;
+                let mut items = vec![
+                    act("登录镜像仓库…", ImageTask::Login.icon(), Action::RuntimeImageTask(ImageTask::Login, None)),
+                    act("登出镜像仓库…", ImageTask::Logout.icon(), Action::RuntimeImageTask(ImageTask::Logout, None)),
+                    Item::Separator,
+                ];
+                for task in [ImageTask::Prune, ImageTask::PruneAll] {
+                    items.push(Item::Action {
+                        label: format!("{}…", task.action().0),
+                        glyph: Glyph::Icon(task.icon()),
+                        action: Action::RuntimeImageTask(task, None),
+                        danger: true,
+                    });
+                }
+                items
+            }
             MenuTarget::RuntimeSort {
                 title,
                 columns,
@@ -319,25 +380,79 @@ impl Root {
             }
             MenuTarget::RuntimeResource { kind, name } => {
                 let engine = crate::runtime::BACKEND_LABEL;
-                let verb = match kind.as_str() {
-                    "container" => "logs -f",
-                    "image" => "history",
-                    _ => "inspect",
+                let mut items = Vec::new();
+                if kind == "image" {
+                    use super::runtime::ImageTask;
+                    items.extend([
+                        act("运行容器…", "play", Action::RuntimeRunImage(name.clone())),
+                        act("推送镜像…", ImageTask::Push.icon(), Action::RuntimeImageTask(ImageTask::Push, Some(name.clone()))),
+                        act("添加标签…", ImageTask::Tag.icon(), Action::RuntimeImageTask(ImageTask::Tag, Some(name.clone()))),
+                        Item::Separator,
+                        Item::Action {
+                            label: "删除镜像…".into(),
+                            glyph: Glyph::Icon("trash-2"),
+                            action: Action::RuntimeRemoveImage(name.clone()),
+                            danger: true,
+                        },
+                        Item::Separator,
+                    ]);
+                }
+                use super::runtime::ResourceTask;
+                let tasks: &[ResourceTask] = match kind.as_str() {
+                    "network" => &[ResourceTask::NetworkConnect, ResourceTask::NetworkDisconnect, ResourceTask::NetworkRemove],
+                    "volume" => &[ResourceTask::VolumeRemove],
+                    "snapshot" => &[ResourceTask::SnapshotRestore, ResourceTask::SnapshotRemove],
+                    "compose" => &[ResourceTask::ComposeUp, ResourceTask::ComposeConfig, ResourceTask::ComposeStop, ResourceTask::ComposeRestart, ResourceTask::ComposeLogs, ResourceTask::ComposeDown],
+                    "pool" => &[ResourceTask::PoolStop],
+                    _ => &[],
                 };
-                vec![
-                    act("复制名称", "copy", Action::CopyUrl(name.clone())),
-                    Item::Separator,
-                    act(
-                        "复制 inspect 命令",
-                        "terminal",
-                        Action::CopyUrl(format!("{engine} inspect {name}")),
-                    ),
-                    act(
-                        "复制日志/详情命令",
-                        "scroll-text",
-                        Action::CopyUrl(format!("{engine} {verb} {name}")),
-                    ),
-                ]
+                for task in tasks {
+                    items.push(if let Some(reason) = self.resource_task_reason(*task, Some(name)) {
+                        Item::Off { label: format!("{} · {reason}", task.action().0), glyph: Glyph::Icon(task.icon()) }
+                    } else { Item::Action {
+                        label: format!("{}…", task.action().0), glyph: Glyph::Icon(task.icon()),
+                        action: Action::RuntimeTask(*task, Some(name.clone())), danger: task.action().3,
+                    }});
+                }
+                if !tasks.is_empty() { items.push(Item::Separator); }
+                if kind == "container" {
+                    let record = self.runtime.data.boxes.iter().find(|b| b.label() == name);
+                    for (label, verb) in [("启动", "start"), ("停止", "stop"), ("重启", "restart"), ("暂停", "pause"), ("继续运行", "unpause"), ("强制停止", "kill"), ("删除容器", "rm")] {
+                        let glyph = Glyph::Icon(super::runtime::action_icon(label).unwrap_or("box"));
+                        if let Some(reason) = super::runtime::box_action_reason(record, verb, self.runtime.busy) {
+                            items.push(Item::Off { label: format!("{label} · {reason}"), glyph });
+                        } else {
+                            let argv = if verb == "rm" { vec!["rm".into(), "-f".into(), name.clone()] } else { vec![verb.into(), name.clone()] };
+                            items.push(Item::Action { label: format!("{label}…"), glyph, action: Action::RuntimeCommand(argv), danger: matches!(verb, "kill" | "rm") });
+                        }
+                    }
+                    if let Some(reason) = self.resource_task_reason(ResourceTask::SnapshotCreate, Some(name)) {
+                        items.push(Item::Off { label: format!("创建快照 · {reason}"), glyph: Glyph::Icon(ResourceTask::SnapshotCreate.icon()) });
+                    } else {
+                        items.push(act("创建快照…", ResourceTask::SnapshotCreate.icon(), Action::RuntimeTask(ResourceTask::SnapshotCreate, Some(name.clone()))));
+                    }
+                    items.push(Item::Separator);
+                }
+                items.push(act("复制名称", "copy", Action::CopyUrl(name.clone())));
+                let command = runtime_query_command(kind, name, self.runtime.compose_files.get(name).map(String::as_str));
+                if let Some(command) = command {
+                    items.push(act("复制查询命令", "terminal", Action::CopyUrl(command)));
+                } else if kind == "compose" {
+                    items.push(Item::Off { label: "查询命令 · 请先关联配置文件".into(), glyph: Glyph::Icon("terminal") });
+                }
+                let quoted = crate::ops::remote::sh_quote(name);
+                if kind == "container" {
+                    items.push(act("复制日志命令", "scroll-text", Action::CopyUrl(format!("{engine} logs -f --tail 100 {quoted}"))));
+                } else if kind == "image" {
+                    items.push(act("复制层历史命令", "layers", Action::CopyUrl(format!("{engine} history {quoted}"))));
+                } else if kind == "build" {
+                    if let Some(build) = self.runtime.build_history.records().iter().find(|b| b.id == *name) {
+                        if !build.argv.is_empty() {
+                            items.push(act("重新构建", super::runtime::ImageTask::Build.icon(), Action::RuntimeCommand(build.argv.clone())));
+                        }
+                    }
+                }
+                items
             }
             MenuTarget::Machine(id) => {
                 let Some(m) = s.machines.iter().find(|m| &m.id == id) else {
@@ -797,7 +912,7 @@ impl Root {
                 };
                 let mut items = Vec::new();
                 if x.agent != "shell" && !x.agent.is_empty() && x.status == "running" {
-                    items.push(Item::Note("向智能体发起操作".into()));
+                    // session_actions already leads with the session title.
                     items.extend(session_actions(x));
                     items.push(Item::Separator);
                 }
@@ -1119,19 +1234,26 @@ impl Root {
 
     fn run_menu_action(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         self.context_menu = None;
+        window.focus(&self.focus);
         match action {
             Action::RuntimeSort(title, column) => {
-                let entry = self
-                    .runtime
-                    .table_sort
-                    .entry(title)
-                    .or_insert((column, false));
-                if entry.0 == column {
-                    entry.1 = !entry.1;
-                } else {
-                    *entry = (column, false);
-                }
+                self.runtime.sort_table(title, column);
+                self.save_runtime_preferences(cx);
                 cx.notify();
+            }
+            Action::RuntimeImageTask(task, image) => {
+                self.open_image_task(task, image.as_deref(), cx);
+            }
+            Action::RuntimeTask(task, target) => self.open_resource_task(task, target.as_deref(), cx),
+            Action::RuntimeCommand(argv) => self.runtime_start(argv, cx),
+            Action::RuntimeRunImage(image) => {
+                self.set_run_form_field("image", &image, cx);
+                self.runtime.run_source_image = Some(image);
+                self.runtime.dialog = super::runtime::RuntimeDialog::Run;
+                cx.notify();
+            }
+            Action::RuntimeRemoveImage(image) => {
+                self.runtime_start(vec!["rmi".into(), image], cx);
             }
             Action::RuntimeShowStopped(on) => {
                 self.runtime.box_filter = if on {
@@ -1139,6 +1261,7 @@ impl Root {
                 } else {
                     super::runtime::BoxFilter::Running
                 };
+                self.save_runtime_preferences(cx);
                 cx.notify();
             }
             Action::NewTerminal(machine) => {
@@ -1308,9 +1431,14 @@ impl Root {
     pub(super) fn render_menu(
         &mut self,
         theme: &Theme,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        let menu = self.context_menu.as_mut()?;
+        if menu.focus_pending { window.focus(&menu.focus); menu.focus_pending = false; }
+        let focus = menu.focus.clone();
         let position = self.context_menu.as_ref()?.position;
+        let runtime_icons = self.context_menu.as_ref()?.target.uses_runtime_icons();
         let items = self.menu_items(cx);
         if items.is_empty() {
             self.context_menu = None;
@@ -1330,8 +1458,9 @@ impl Root {
             .fold(0., f32::max);
         let width = longest.clamp(200., 420.);
         let close =
-            |this: &mut Root, _: &gpui::MouseDownEvent, _: &mut Window, cx: &mut Context<Root>| {
+            |this: &mut Root, _: &gpui::MouseDownEvent, window: &mut Window, cx: &mut Context<Root>| {
                 this.context_menu = None;
+                window.focus(&this.focus);
                 cx.notify();
             };
         let rows: Vec<AnyElement> = items
@@ -1359,12 +1488,13 @@ impl Root {
                     .into_any_element(),
                 Item::Off { label, glyph } => div()
                     .flex()
-                    .items_center()
+                    .items_start()
                     .gap(px(9.))
-                    .h(px(28.))
+                    .min_h(px(28.))
+                    .py(px(6.))
                     .mx(px(4.))
                     .px(px(8.))
-                    .opacity(0.4)
+                    .opacity(0.65)
                     .text_size(px(13.))
                     .text_color(theme.text)
                     .child(
@@ -1372,9 +1502,9 @@ impl Root {
                             .w(px(18.))
                             .flex()
                             .justify_center()
-                            .child(menu_glyph(theme, glyph)),
+                            .child(menu_glyph(theme, glyph, runtime_icons)),
                     )
-                    .child(div().w(px(width - 56.)).truncate().child(label))
+                    .child(div().w(px(width - 56.)).whitespace_normal().child(label))
                     .into_any_element(),
                 Item::Action {
                     label,
@@ -1383,9 +1513,10 @@ impl Root {
                     danger,
                 } => {
                     let color = if danger { theme.error } else { theme.text };
-                    let glyph = menu_glyph(theme, glyph);
+                    let glyph = menu_glyph(theme, glyph, runtime_icons);
                     div()
                         .id(("menu-item", i))
+                        .focusable().tab_stop(true).focus(|s| s.bg(theme.element_selected))
                         .flex()
                         .items_center()
                         .gap(px(9.))
@@ -1409,6 +1540,13 @@ impl Root {
             .collect();
         let menu = div()
             .id("context-menu")
+            .track_focus(&focus)
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                if matches!(event.keystroke.key.as_str(), "up" | "down") {
+                    this.step_runtime_focus(event.keystroke.key == "up", window, cx);
+                    cx.stop_propagation();
+                }
+            }))
             .occlude()
             .w(px(width))
             .py(px(4.))
@@ -1486,8 +1624,9 @@ fn platform_label(label: &str) -> Option<&'static str> {
     }
 }
 
-fn menu_glyph(theme: &Theme, glyph: Glyph) -> AnyElement {
+fn menu_glyph(theme: &Theme, glyph: Glyph, runtime_icons: bool) -> AnyElement {
     match glyph {
+        Glyph::Icon(name) if runtime_icons => kit::icon(name, 14., theme.text).into_any_element(),
         Glyph::Icon(name) => kit::color_tile(name, 18.).into_any_element(),
         Glyph::Agent(agent) => {
             let (name, (from, to)) = kit::agent_look(agent);
@@ -1500,5 +1639,26 @@ fn menu_glyph(theme: &Theme, glyph: Glyph) -> AnyElement {
         Glyph::App(None, name) => kit::color_tile(name, 18.).into_any_element(),
         Glyph::Selected => icon("check", 14., theme.accent).into_any_element(),
         Glyph::None => div().into_any_element(),
+    }
+}
+
+#[cfg(test)]
+mod runtime_menu_tests {
+    use super::*;
+    #[test]
+    fn runtime_menus_use_the_same_icon_family_as_their_task_buttons() {
+        for target in [MenuTarget::RuntimeResource { kind: "image".into(), name: "web".into() },
+            MenuTarget::RuntimeImageActions, MenuTarget::RuntimeSort { title: "镜像", columns: &["名称"], show_stopped: None }] {
+            assert!(target.uses_runtime_icons());
+        }
+        assert!(!MenuTarget::Machine("local".into()).uses_runtime_icons());
+        assert!(!MenuTarget::Session("session".into()).uses_runtime_icons());
+    }
+    #[test]
+    fn query_commands_use_the_right_resource_and_quote_file_paths() {
+        assert_eq!(runtime_query_command("snapshot", "backup", None).unwrap(), "kbox 'snapshot' 'inspect' 'backup'");
+        assert!(runtime_query_command("compose", "shop", None).is_none());
+        assert_eq!(runtime_query_command("compose", "shop", Some("/tmp/my shop/compose.yaml")).unwrap(), "kbox 'compose' '-p' 'shop' '-f' '/tmp/my shop/compose.yaml' 'ps'");
+        assert!(runtime_query_command("resource", "Images", None).is_none());
     }
 }

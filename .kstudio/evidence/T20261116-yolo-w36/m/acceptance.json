@@ -1,0 +1,15 @@
+{
+  "task_id": "T20261116-yolo-w36",
+  "seat": "M",
+  "branch": "main",
+  "at": "2026-11-16T00:53:17.074757Z",
+  "checks": [
+    {
+      "id": "e2e_settings",
+      "ok": true,
+      "detail": "90/91/97/C07 settings paths"
+    }
+  ],
+  "product_pass": false,
+  "note": "settings daily path regression; Windows stretch parked (no win machine)"
+}

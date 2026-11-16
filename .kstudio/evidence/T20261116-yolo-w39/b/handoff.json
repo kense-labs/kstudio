@@ -1,0 +1,56 @@
+{
+  "task": "T20261116-yolo-w39",
+  "slice": "W39b",
+  "seat": "B",
+  "branch": "main",
+  "ok": true,
+  "decision": "gatekeeper_tip_scoped_to_discover_manual_reasons",
+  "summary": "Scoped About Gatekeeper tip onto discover() Manual reasons for 开发可执行文件 and mount/temp/AppTranslocation only. Reverted R blanket Manual reason() append so other Manual strings stay unchanged. tip≠notarized≠Pass.",
+  "files": [
+    {
+      "path": "src/update/macos.rs",
+      "role": "changed",
+      "note": "discover() Err for 开发可执行文件 + temporary/mount/AppTranslocation append tip; Eligibility::reason Manual returns reason.clone() again"
+    },
+    {
+      "path": "src/ui/about.rs",
+      "role": "source_of_tip_wording",
+      "note": "unchanged; tip string reused verbatim"
+    }
+  ],
+  "behavior": {
+    "before": "R appended tip to every Eligibility::Manual via reason(); discover Err bodies had no tip",
+    "after": "Only two Gatekeeper-adjacent discover Manual strings include tip; other Manual/Managed/Direct reasons unchanged",
+    "tipped_reasons": [
+      "这是开发可执行文件，请先手动安装正式 KStudio.app。若系统提示无法打开：系统设置 › 隐私与安全性，或右键 › 打开",
+      "挂载、临时预览或隔离副本不能直接更新，请先移动到可写的应用安装位置。若系统提示无法打开：系统设置 › 隐私与安全性，或右键 › 打开"
+    ],
+    "copy": "若系统提示无法打开：系统设置 › 隐私与安全性，或右键 › 打开",
+    "notarization_claim": false,
+    "spctl_probing": false
+  },
+  "verify": {
+    "rg": {
+      "cmd": "rg -n \"隐私与安全性|无法打开|开发可执行|挂载、临时\" src/update/macos.rs src/ui/about.rs",
+      "ok": true,
+      "hits": [
+        "src/ui/about.rs:140",
+        "src/update/macos.rs:251",
+        "src/update/macos.rs:273"
+      ]
+    },
+    "cargo_check": {
+      "cmd": "cargo check --locked -p kstudio --bin kstudio",
+      "ok": true,
+      "exit_code": 0
+    }
+  },
+  "limits": [
+    "scoped tip only (2 discover reasons)",
+    "no notarization claim",
+    "no spctl probing",
+    "no commit/push",
+    "branch main only (P17)"
+  ],
+  "finished_at": "2026-11-16T01:03:11Z"
+}

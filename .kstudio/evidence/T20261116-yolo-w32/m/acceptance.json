@@ -1,0 +1,45 @@
+{
+  "task_id": "T20261116-yolo-w32",
+  "seat": "M",
+  "branch": "main",
+  "at": "2026-11-16T00:50:56.492117Z",
+  "checks": [
+    {
+      "id": "inkstone_l3",
+      "ok": true,
+      "detail": "PASS (L3) inkstone HEAD=wave2-fix-combo seats=O,B,R,M,I,S,D"
+    },
+    {
+      "id": "share_skills_12",
+      "ok": true,
+      "detail": "factory==project 12 k-* skills; README drift intentional (factory vs project wave README)"
+    },
+    {
+      "id": "e2e_workflows",
+      "ok": true,
+      "detail": "59-main-workflows PASS"
+    },
+    {
+      "id": "workflow_bound_start_skip",
+      "ok": true,
+      "detail": "unbound B start skipped missing 智能体/环境/提示词; no silent substitute"
+    },
+    {
+      "id": "workflow_bind_verify",
+      "ok": true,
+      "detail": "set-role B cursor@local + prompt → verify ['B']"
+    },
+    {
+      "id": "clean_dry_run",
+      "ok": true,
+      "detail": "delete=[] flag=[]; apply parked"
+    },
+    {
+      "id": "spctl",
+      "ok": true,
+      "detail": "still Unnotarized Developer ID expected"
+    }
+  ],
+  "product_pass": false,
+  "pct_note": "HG2 inkstone L3 green; HG3 factory skills aligned; notarize/push still parked"
+}

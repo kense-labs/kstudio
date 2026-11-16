@@ -944,11 +944,17 @@ impl Root {
             .child(
                 Button::new("session-end", if box_agent { "暂停" } else { "结束" })
                     .icon(if box_agent { "pause" } else { "power" })
-                    .style(ButtonStyle::Ghost)
+                    // 结束 is destructive; keep 暂停 (recoverable box stop) ghost.
+                    .style(if box_agent {
+                        ButtonStyle::Ghost
+                    } else {
+                        ButtonStyle::Danger
+                    })
                     .disabled(offline.is_some())
                     .when(box_agent, |b| {
                         b.tooltip("暂停任务箱：智能体和容器会停止，文件与对话会保留，可随时恢复。")
                     })
+                    .when(!box_agent, |b| b.tooltip("结束会话"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         if let Some(s) = this
                             .snapshot

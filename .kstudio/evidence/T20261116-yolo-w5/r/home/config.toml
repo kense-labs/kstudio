@@ -1,0 +1,98 @@
+# KStudio: settings, look and machines. The app writes [settings] and [ui];
+# change them here or in Settings. Comments on machines are kept.
+
+[settings]
+github_poll_seconds = 20
+check_interval_minutes = 15
+code_folders = ["~/Developer:4", "~/code:4", "~/Code:4", "~/src:4", "~/projects:4", "~/Projects:4", "~/repos:4", "~/git:4", "~/dev:4", "~/work:4", "~/workspace:4", "~/kstudio/workspaces:2", "~:1"]
+favorite_repos = []
+share_clipboard = false
+check_updates = true
+editor = ""
+
+[settings.github]
+orgs = []
+repos = []
+scan_repos = 10
+api_url = "https://api.github.com"
+account = ""
+account_machine = ""
+
+[settings.cloud]
+provider = "aliyun"
+digitalocean_auth = "token"
+region = ""
+size = "s-2vcpu-4gb"
+install = ["docker", "gh", "node", "claude", "codex", "tailscale"]
+idle_action = "warn"
+idle_hours = 3
+
+[settings.cloud.aliyun]
+region = ""
+zone = ""
+size = ""
+image = ""
+vpc = ""
+vswitch = ""
+security_group = ""
+system_disk_category = "cloud_essd"
+system_disk_size = 40
+internet_max_bandwidth_out = 5
+
+[settings.share]
+server = ""
+
+[ui]
+mode = "dark"
+light = "kstudio-light"
+dark = "kstudio-dark"
+sidebar_width = 220.0
+sidebar_hidden = false
+terminal_font = "SF Mono"
+terminal_font_size = 13.0
+terminal_line_height = 1.3
+terminal_cursor_blink = true
+github_group_by_owner = false
+github_folded_owners = []
+split_ratio = 0.5
+desktops = []
+panes = []
+favorite_machines = []
+forwards = []
+icon_style = "minimal"
+close_hints = 0
+tray = true
+
+[ui.shortcuts]
+
+# KStudio: your settings and machines. Settings and the app's look go in
+# [settings] and [ui], which KStudio adds when you change them.
+#
+# Each [[machine]] is a computer KStudio connects to: for agent sessions, its
+# desktop, files, workspaces, or the GitHub Actions runners on it. KStudio
+# checks machines over SSH (or directly when host = "local") and reads CPU,
+# memory, disk, uptime and which runners are installed. Checks are read-only.
+#
+# Runners installed in the usual places (~/actions-runner*, ~/runners/*,
+# /opt/actions-runner*, C:\actions-runner*) are discovered automatically.
+# List them in `runners` so a missing one gets flagged.
+
+[[machine]]
+name = "RoyLins-MacBook-Pro-M5-Max"
+host = "local"
+# runners = ["roylins-macbook-pro-m5-max-01"]
+
+# [[machine]]
+# name = "Forge"
+# host = "ci@forge.local"             # anything `ssh` accepts, including ~/.ssh/config aliases
+# runners = ["forge-01", "forge-02"]
+# runner_dirs = ["/Volumes/Fast/runners/*"]   # extra places to look for runners
+
+# [[machine]]
+# name = "Beacon"
+# host = "deploy@beacon"
+# id = "beacon"                       # keeps its id (and history) if you rename it
+
+# [[machine]]
+# name = "Vault"                      # no runners: listed under "Other machines"
+# host = "vault"

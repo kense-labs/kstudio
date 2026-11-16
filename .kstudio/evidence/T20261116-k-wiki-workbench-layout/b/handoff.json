@@ -1,0 +1,113 @@
+{
+  "task_id": "T20261116-k-wiki-workbench-layout",
+  "role": "B",
+  "reported_at": "2026-11-16T00:09:29.792781+00:00",
+  "result": "implementation complete; source frozen for root acceptance",
+  "host": "macOS local; browser checks in owned Linux Chromium Docker container",
+  "changes": [
+    "pages/trajectories.html directly renders the first ledger task in the full-screen project analysis workbench",
+    "All generated analysis routes keep the 200px searchable task header; native local URL navigation preserves history, current task, title and trigger focus",
+    "Task navigation survives event-empty tasks; zero-task entry renders the Aster empty state and retains the document return link",
+    "Trajectories.md remains the source narrative/index, navigation label is 轨迹分析; factory/skill mirrors synchronized"
+  ],
+  "commands": [
+    {
+      "name": "generator-regression",
+      "command": [
+        "python3",
+        "scripts/test_wiki_site.py"
+      ],
+      "exit_code": 0,
+      "output": ".kstudio/evidence/T20261116-k-wiki-workbench-layout/b/final-checks-verified/generator-regression.txt"
+    },
+    {
+      "name": "skill-sync",
+      "command": [
+        "python3",
+        ".kstudio/workflow/sync-k-skills.py",
+        "--check"
+      ],
+      "exit_code": 0,
+      "output": ".kstudio/evidence/T20261116-k-wiki-workbench-layout/b/final-checks-verified/skill-sync.txt"
+    },
+    {
+      "name": "ai-eng-l3",
+      "command": [
+        "python3",
+        ".kstudio/workflow/verify-ai-eng.py",
+        "--level",
+        "L3"
+      ],
+      "exit_code": 0,
+      "output": ".kstudio/evidence/T20261116-k-wiki-workbench-layout/b/final-checks-verified/ai-eng-l3.txt"
+    },
+    {
+      "name": "trajectory-syntax",
+      "command": [
+        "node",
+        "--check",
+        ".kstudio/workflow/wiki-assets/wiki-trajectory.js"
+      ],
+      "exit_code": 0,
+      "output": ".kstudio/evidence/T20261116-k-wiki-workbench-layout/b/final-checks-verified/trajectory-syntax.txt"
+    },
+    {
+      "name": "site-build",
+      "command": [
+        "python3",
+        ".kstudio/workflow/wiki-site.py"
+      ],
+      "exit_code": 0,
+      "output": ".kstudio/evidence/T20261116-k-wiki-workbench-layout/b/final-checks-verified/site-build.txt"
+    },
+    {
+      "name": "workbench-browser",
+      "command": [
+        "docker",
+        "exec",
+        "-e",
+        "PLAYWRIGHT_MODULE=/work/aster/apps/studio/node_modules/@playwright/test",
+        "-e",
+        "CHROMIUM_PATH=/usr/bin/chromium",
+        "kstudio-wiki-layout-20261116",
+        "node",
+        "/work/kense/kstudio/scripts/test_wiki_workbenches.cjs"
+      ],
+      "exit_code": 0,
+      "output": ".kstudio/evidence/T20261116-k-wiki-workbench-layout/b/final-checks-verified/workbench-browser.txt"
+    }
+  ],
+  "source_sha256": {
+    ".kstudio/workflow/wiki-site.py": "ee67086d75aba5807147cc4ec01441785e685cb66d2cd169308e46e238d6033a",
+    ".kstudio/workflow/wiki-assets/wiki-trajectory.js": "136af2d349ea9b4829de1d496b595abc62490c51d41575e5f4165e0221eae477",
+    ".kstudio/workflow/wiki-assets/wiki.css": "3e0e53ac977ab88ce751555eb1f3cdb6878b0ef12baac50e06deae2cf58e81fd",
+    "share/kstudio-workflow-tools/wiki-site.py": "ee67086d75aba5807147cc4ec01441785e685cb66d2cd169308e46e238d6033a",
+    "share/kstudio-workflow-tools/wiki-assets/wiki-trajectory.js": "136af2d349ea9b4829de1d496b595abc62490c51d41575e5f4165e0221eae477",
+    "share/kstudio-workflow-tools/wiki-assets/wiki.css": "3e0e53ac977ab88ce751555eb1f3cdb6878b0ef12baac50e06deae2cf58e81fd",
+    "scripts/test_wiki_site.py": "491d0695d7e38a3b586e6ca2cf0ccdbb3761c8141e60bb35b3d3f8d882669f8a",
+    "scripts/test_wiki_workbenches.cjs": "481a2b85b2b5d205e6cb2f315fe7bfe473d23e6699873f5de30f041e0fc32254",
+    ".kstudio/skills/k-wiki/SKILL.md": "06a612cdf18c69b6c8d8f0e60bbfe90aaf083231d6c497da029d4ad6dc728827",
+    "share/kstudio-skills/k-wiki/SKILL.md": "06a612cdf18c69b6c8d8f0e60bbfe90aaf083231d6c497da029d4ad6dc728827",
+    ".cursor/skills/k-wiki/SKILL.md": "06a612cdf18c69b6c8d8f0e60bbfe90aaf083231d6c497da029d4ad6dc728827"
+  },
+  "unchanged_graph_source_sha256": {
+    ".kstudio/workflow/wiki-assets/wiki-graph.js": "d941a018918c44fb9006c96dc8b6a6ba8324e340ae9831687c5d0d1d1b4deff3",
+    "share/kstudio-workflow-tools/wiki-assets/wiki-graph.js": "d941a018918c44fb9006c96dc8b6a6ba8324e340ae9831687c5d0d1d1b4deff3"
+  },
+  "artifacts": [
+    ".kstudio/wiki/site/pages/trajectories.html",
+    ".kstudio/wiki/site/pages/graph.html",
+    ".kstudio/wiki/Trajectories.md"
+  ],
+  "baseline": ".kstudio/evidence/T20261116-k-wiki-workbench-layout/b/baseline",
+  "retained_failure": {
+    "output": ".kstudio/evidence/T20261116-k-wiki-workbench-layout/b/final-checks/workbench-browser.txt",
+    "cause": "Strict equality in the existing 5px graph movement assertion rejected 4.999999999999993; only the test was changed to 1e-9 tolerance. Graph source hashes remain unchanged."
+  },
+  "limitations": [
+    "Native macOS/Safari window was not tested; browser evidence uses Linux Chromium.",
+    "Only selected-task previews are embedded; selecting another task navigates its static local page and starts its replay state.",
+    "No git commit/push; wiki acceptance is not whole-product Pass."
+  ],
+  "cost": "约 $2 USD tokens（粗估、待确认单价；分席精确token/计费仪表未知）"
+}

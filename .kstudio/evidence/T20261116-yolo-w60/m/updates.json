@@ -1,0 +1,11 @@
+{
+  "update": null,
+  "verdict": "current",
+  "source": "network",
+  "checked_at": 1794791555,
+  "attempted_at": 1794791555,
+  "stale": false,
+  "complete": true,
+  "warning": null,
+  "current": "0.2.2"
+}

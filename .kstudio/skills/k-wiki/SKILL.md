@@ -20,13 +20,18 @@ Helper: `python3 .kstudio/workflow/wiki-site.py`
 1. Keep **authoritative narrative** in `.kstudio/wiki/` (Home / Tasks / Chronicle / Decisions / ADR).  
 2. Auto-**organize & refresh** wiki so it matches HEAD / GOALS / recent decisions — do not invent Pass.  
 3. Build a **local static site** and give the user a **directly openable** `file://…/index.html` address.  
-4. **Style MUST align with the KRun docs site** (`runtime/docs/assets/styles.css` + same chrome: `docs-header` / `docs-layout` / `docs-sidebar` / `prose` / `docs-toc` / `docs-footer`). MUST NOT invent a separate theme (no dark-only custom skin).  
+4. **Ordinary article style MUST align with the KRun docs site** (`runtime/docs/assets/styles.css` + same chrome: `docs-header` / `docs-layout` / `docs-sidebar` / `prose` / `docs-toc` / `docs-footer`). **Knowledge graph and task analysis use the Aster Studio full-screen workbenches** (`apps/studio/src/renderer/pages/knowledge/KnowledgeGraphView.tsx` and `WorkspaceAnalysisPage.tsx`, in the sibling Aster repository when available), with the same light UI, layout, controls, interactions, and 640px responsive breakpoint. Do not replace these pages with a generic chart theme; the emitted site remains standalone and works under `file://`.  
 5. MAY edit `.kstudio/wiki/**` and run the site builder. MUST NOT rewrite business `src/` / product app code.  
-6. Wiki explains *why*; lineage/evidence remain gate truth.
+6. Wiki explains *why*; lineage/evidence remain gate truth.  
+7. DeepWiki generation MUST also emit **Kense OS paper-style** architecture / business-flow / sequence SVGs under `.kstudio/wiki/diagrams/`, an **Obsidian-like knowledge graph** page (Obsidian-like local graph, light chrome), and **per-task trajectory analysis + replay** pages from `Tasks.md` + `.kstudio/evidence/<id>/` (task trajectory analysis and replay UI/UX). Diagrams/graph/trajectory **≠ Pass**.
 
 ## Documentation acceptance (MUST)
 
-- Preserve the original white KRun three-column chrome, base typography, colors, and spacing. Refine menu and content hierarchy using the same components; do not introduce a new theme or search interface.
+- Preserve the original white KRun three-column chrome, base typography, colors, and spacing on ordinary articles. Refine menu and content hierarchy using the same components; do not introduce a new documentation search interface. Graph and analysis pages use the Aster workbench exception above, with one visible, keyboard-accessible SVG return link at the top left of each existing workbench header and a visually hidden, accessible H1. Vertically center the return link and header controls on one row; keep it visible in empty states, and move the narrow-screen graph settings panel below the toolbar so it cannot cover navigation or counts.
+- Graph acceptance: floating settings and list/canvas toggle; resolved-link graph, searchable color groups, filters, display/force controls, animated layout/reset, zoom/pan, node drag, adjacent-node focus/hover and keyboard movement. Exclude code examples and unresolved or ambiguous links.
+- Analysis entry: `pages/trajectories.html` itself MUST render the project-scope workbench with the first ledger task selected, or a clear empty state when no tasks exist. Keep a 200px searchable task selector on generated analysis pages, including tasks without execution events; switching follows standalone local task URLs with correct selected task, title and keyboard focus. Retain `Trajectories.md` as narrative/index source and keep its existing URL usable. Never make the user traverse a document directory to reach analysis.
+- Analysis acceptance: radial resource graph + context/action/verify loop; event inspector and original evidence; playback and 1/4/16 speed; Aster multi-select OR filters; real time/step coordinates, four tracks (tasks/events/tokens/context), hover/cluster selection, range zoom, task focus and collapse. Preserve camera, focus, reduced-motion behavior and all resources at dense sizes.
+- Keep inventory snapshots distinct from execution events: file modification times are not execution times, acceptance filenames do not prove verification, and missing runtime/token metrics stay unknown. No silent event cap. Check all trajectory payload URLs and their local HTML/CSS dependencies after a real build.
 - Group navigation by purpose and use concise menu labels without changing full article H1 titles. Keep real decision IDs (`D####`), remove meaningless global page numbering, and use native collapsible groups with the current page's group open. Clearly mark the current page and provide meaningful breadcrumbs.
 - Use one H1 per page, an H2/H3 page outline, and unique, linkable heading anchors. Preserve keyboard focus and the skip-to-content link.
 - Do not repeat the first paragraph as an automatic summary. Keep source/build provenance in the footer. Preserve code examples when rendering or rewriting links.
@@ -60,6 +65,9 @@ ls .kstudio/wiki
 
 2. **Organize / update wiki markdown** (as needed):  
    - `Home.md` — bird’s-eye aligned to current `workflow/HEAD` + overall goal  
+   - `Architecture.md` / `diagrams/*.svg` — Kense OS style architecture, flow, sequence  
+   - `Graph.md` — knowledge-graph entry (site injects interactive graph)  
+   - `Trajectories.md` + `trajectories/T*.md` — task replay index/pages  
    - `Tasks.md` — retain completed tasks, actual artifacts, and validation under the rules above  
    - `Decisions.md` — index complete for `decisions/D*.md`  
    - `Chronicle.md` — append only if a real wave/control-plane change happened this session  
@@ -72,7 +80,9 @@ ls .kstudio/wiki
 python3 .kstudio/workflow/wiki-site.py
 ```
 
-4. **Verify:** check visual consistency, anchors, relative links, and cited source/artifact targets against the acceptance rules above, including a real PNG and an HTML artifact with local styles. For generator changes in this repository, run `python3 scripts/test_wiki_site.py` before browser checks.
+Builder refreshes diagrams, graph payload and trajectory pages automatically.
+
+4. **Verify:** check visual consistency, anchors, relative links, diagram SVGs, graph/trajectory interactions, and cited source/artifact targets against the acceptance rules above, including a real PNG and an HTML artifact with local styles. For generator changes in this repository, run `python3 scripts/test_wiki_site.py` before browser checks.
 
 5. Reply TTY-style with:  
    - what wiki files changed (brief)  

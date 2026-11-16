@@ -35,9 +35,9 @@ PAGE_SHOTS = {
 }
 DIALOG_SHOTS = {
     "Run": "27-run", "ImageActions": "40-dialog-images",
-    "NetworkActions": "41-dialog-network", "VolumeActions": "42-dialog-volume",
-    "SnapshotActions": "43-dialog-snapshots", "PoolActions": "44-dialog-pool",
-    "ComposeActions": "45-dialog-compose", "Settings": "46-dialog-settings",
+    "NetworkActions": "70-task-net-create", "VolumeActions": "70-task-vol-create",
+    "SnapshotActions": "70-task-snap-create", "PoolActions": "70-task-pool-start",
+    "ComposeActions": "70-task-compose-up", "Settings": "46-dialog-settings",
     "Confirm": None, "None": None,
 }
 
@@ -123,22 +123,32 @@ def main() -> int:
             "evidence": {"type": "shot", "tag": shot} if shot else {"type": "contract"},
         })
 
-    # Action templates used by every action_buttons() dialog.
+    # Task enums own resource/image templates; container extras still use action_buttons.
     template_re = re.compile(
-        r'\(\s*"([^"]+)",\s*"([a-z][a-z0-9-]*)",\s*&\[(.*?)\],\s*(true|false),?\s*\)',
+        r'\(\s*"([^"]+)",\s*"([a-z][a-z0-9-]*)",\s*&\[((?:\s*"(?:\\.|[^"\\])*"\s*,?)*\s*)\],\s*(true|false),?\s*\)',
         re.S,
     )
+    # A three-field sort mapping must not consume a later four-field action tuple.
+    sample = '("容器", "boxes", &["name"]), ("删除", "remove", &["rm", "@name"], true)'
+    assert [match.group(2) for match in template_re.finditer(sample)] == ["remove"]
     actions = []
+    task_ranges = {}
+    for task in ("ResourceTask", "ImageTask"):
+        start = src.index(f"impl {task} {{")
+        task_ranges[task] = (start, src.index("\n}\n", start))
     for match in template_re.finditer(src):
         label, ident, raw, danger = match.groups()
         parts = re.findall(r'"([^"]*)"', raw)
         if not parts:
             continue
+        owner = next((task for task, (start, end) in task_ranges.items()
+                      if start <= match.start() <= end), None)
         actions.append({
             "id": f"action.{ident}", "category": "action", "label": label,
             "template": parts, "danger": danger == "true",
-            "source": f"action_buttons({ident})",
-            "evidence": {"type": "rust", "test": "feature_action_templates_all"},
+            "source": f"{owner}::action({ident})" if owner else f"action_buttons({ident})",
+            "evidence": {"type": "rust", "test": "resource_tasks_only_show_fields_used_by_their_command"
+                         if owner == "ResourceTask" else "feature_action_templates_all"},
         })
     # Image dialog builds its templates with vec![...] instead of &[...].
     seen_ids = {a["id"] for a in actions}

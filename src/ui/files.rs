@@ -551,6 +551,28 @@ impl Render for CopyDialog {
             && to_shown.is_some()
             && self.current_path(Side::From).is_some()
             && !same_place;
+        // Why the primary button is gray: keep it next to the button, not only in the panes.
+        let disable_reason: Option<String> = if ready {
+            None
+        } else if self.selected.is_empty() {
+            Some("请先选择要复制的内容".into())
+        } else if self.current_path(Side::From).is_none() {
+            Some(match &self.from.listing {
+                Load::Loading => "正在打开来源文件夹…".into(),
+                Load::Failed(e) => e.clone(),
+                Load::Ready(_) => "请打开来源文件夹".into(),
+            })
+        } else if to_shown.is_none() {
+            Some(match &self.to.listing {
+                Load::Loading => "正在打开目标文件夹…".into(),
+                Load::Failed(e) => e.clone(),
+                Load::Ready(_) => "请打开目标文件夹".into(),
+            })
+        } else if same_place {
+            Some("源与目标是同一文件夹".into())
+        } else {
+            None
+        };
         let summary = match self.selected.len() {
             0 => "请在左侧选择文件或文件夹。".to_string(),
             n => format!(
@@ -566,6 +588,9 @@ impl Render for CopyDialog {
             Some(p) => format!("复制到 {to_name} {p}"),
             None => "复制".into(),
         };
+        let go_tip = disable_reason
+            .clone()
+            .unwrap_or_else(|| copy_label.clone());
         let hidden = self.show_hidden;
         super::dialogs::frame_wide(&theme, "复制文件", None, 860.)
             .id("copy-dialog")
@@ -629,37 +654,54 @@ impl Render for CopyDialog {
                     .child(icon("circle-x", 16., theme.error))
                     .child(div().min_w(px(0.)).truncate().child(e))
             }))
-            .child(super::dialogs::footer(vec![
-                kit::checkbox(&theme, "cp-hidden", hidden, "隐藏文件", {
-                    let this = cx.entity().downgrade();
-                    move |on, _, cx| {
-                        let on = *on;
-                        let _ = this.update(cx, |this, cx| {
-                            this.show_hidden = on;
-                            cx.notify()
-                        });
-                    }
-                })
-                .into_any_element(),
-                div()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .truncate()
-                    .text_size(px(12.))
-                    .text_color(theme.text_placeholder)
-                    .child(summary)
+            .child({
+                let mut foot: Vec<AnyElement> = vec![
+                    kit::checkbox(&theme, "cp-hidden", hidden, "隐藏文件", {
+                        let this = cx.entity().downgrade();
+                        move |on, _, cx| {
+                            let on = *on;
+                            let _ = this.update(cx, |this, cx| {
+                                this.show_hidden = on;
+                                cx.notify()
+                            });
+                        }
+                    })
                     .into_any_element(),
-                Button::new("cp-cancel", "取消")
-                    .style(ButtonStyle::Ghost)
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Dismissed)))
-                    .into_any_element(),
-                Button::new("cp-go", copy_label.clone())
-                    .style(ButtonStyle::Primary)
-                    .disabled(!ready)
-                    .max_w(px(280.))
-                    .tooltip(copy_label)
-                    .on_click(cx.listener(|this, _, _, cx| this.submit(cx)))
-                    .into_any_element(),
-            ]))
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .truncate()
+                        .text_size(px(12.))
+                        .text_color(theme.text_placeholder)
+                        .child(summary)
+                        .into_any_element(),
+                    Button::new("cp-cancel", "取消")
+                        .style(ButtonStyle::Ghost)
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Dismissed)))
+                        .into_any_element(),
+                ];
+                if let Some(reason) = disable_reason {
+                    foot.push(
+                        div()
+                            .id("cp-go-reason")
+                            .max_w(px(240.))
+                            .truncate()
+                            .text_size(px(12.))
+                            .text_color(theme.text_muted)
+                            .child(reason)
+                            .into_any_element(),
+                    );
+                }
+                foot.push(
+                    Button::new("cp-go", copy_label.clone())
+                        .style(ButtonStyle::Primary)
+                        .disabled(!ready)
+                        .max_w(px(280.))
+                        .tooltip(go_tip)
+                        .on_click(cx.listener(|this, _, _, cx| this.submit(cx)))
+                        .into_any_element(),
+                );
+                super::dialogs::footer(foot)
+            })
     }
 }

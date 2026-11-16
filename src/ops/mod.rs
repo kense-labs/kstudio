@@ -2375,24 +2375,26 @@ mod engine_tests {
         let tmp = std::env::temp_dir().join(format!("kstudio-ops-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let base = tmp.join("runners");
-        stub_runner(&base.join("or-test-01"), "or-test-01");
+        // The probe discovers other test processes too, keyed by runner name.
+        let name = format!("or-test-{}", std::process::id());
+        stub_runner(&base.join(&name), &name);
         std::fs::write(
             tmp.join("config.toml"),
-            format!("# test fleet\n[[machine]]\nname = \"Here\"\nhost = \"local\"\nrunners = [\"or-test-01\"]\nrunner_dirs = [\"{}/*\"]\n", base.display()),
+            format!("# test fleet\n[[machine]]\nname = \"Here\"\nhost = \"local\"\nrunners = [\"{name}\"]\nrunner_dirs = [\"{}/*\"]\n", base.display()),
         )
         .unwrap();
 
         let engine = Engine::new(Paths::resolve(Some(tmp.clone()), None), false);
         engine.run_check(None).await;
-        let id = "here/or-test-01";
+        let id = format!("here/{name}");
         assert_eq!(
-            state(&engine, id),
+            state(&engine, &id),
             "offline",
             "{:?}",
             engine.current().machines[0].diagnostics
         );
 
-        let op = engine.runner_action(id, RunnerAction::Logs).unwrap();
+        let op = engine.runner_action(&id, RunnerAction::Logs).unwrap();
         let o = wait(&engine, op).await;
         assert_eq!(o.status, "succeeded", "{:?}", o.log);
         assert!(
@@ -2403,20 +2405,20 @@ mod engine_tests {
 
         let o = wait(
             &engine,
-            engine.runner_action(id, RunnerAction::Start).unwrap(),
+            engine.runner_action(&id, RunnerAction::Start).unwrap(),
         )
         .await;
         assert_eq!(o.status, "succeeded", "{:?}", o.log);
-        assert_eq!(state(&engine, id), "idle");
+        assert_eq!(state(&engine, &id), "idle");
 
         let o = wait(
             &engine,
-            engine.runner_action(id, RunnerAction::Stop).unwrap(),
+            engine.runner_action(&id, RunnerAction::Stop).unwrap(),
         )
         .await;
         assert_eq!(o.status, "succeeded", "{:?}", o.log);
         assert!(o.log.iter().any(|l| l == "Stopped."), "{:?}", o.log);
-        assert_eq!(state(&engine, id), "offline");
+        assert_eq!(state(&engine, &id), "offline");
 
         // Machines can be added and removed without losing the file's comments.
         let new_id = engine

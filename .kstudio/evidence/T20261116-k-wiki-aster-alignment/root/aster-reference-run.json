@@ -1,0 +1,965 @@
+{
+  "sessionId": "analysis-reference",
+  "sourceRevision": "run-a83c9911",
+  "events": [
+    {
+      "id": "message:user-1:prompt",
+      "seq": 0,
+      "kind": "prompt",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "user-1",
+          "partIndex": 0
+        }
+      ],
+      "command": "Fix the orders API and verify the result.",
+      "timestamp": 0,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "paths": []
+    },
+    {
+      "id": "message:assistant-1:part:0",
+      "seq": 1,
+      "kind": "response",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 0
+        }
+      ],
+      "command": "I will inspect the route and delegate a focused review.",
+      "timestamp": 1000,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [],
+      "tokenUsage": {
+        "input": 6000,
+        "output": 2000,
+        "total": 8000,
+        "context": 100000
+      }
+    },
+    {
+      "id": "message:assistant-1:part:1",
+      "seq": 2,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 1
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders.ts",
+      "timestamp": 1000,
+      "durationMs": 100,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:2",
+      "seq": 3,
+      "kind": "edit",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 2
+        }
+      ],
+      "title": "write_file",
+      "command": "src/orders.ts",
+      "timestamp": 1200,
+      "durationMs": 200,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:3",
+      "seq": 4,
+      "kind": "verify",
+      "status": "error",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 3
+        }
+      ],
+      "title": "bash",
+      "command": "pnpm test orders",
+      "timestamp": 1500,
+      "durationMs": 500,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": []
+    },
+    {
+      "id": "message:assistant-1:part:4",
+      "seq": 5,
+      "kind": "verify",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 4
+        }
+      ],
+      "title": "bash",
+      "command": "pnpm test orders",
+      "timestamp": 2100,
+      "durationMs": 500,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [],
+      "retryOf": "message:assistant-1:part:3"
+    },
+    {
+      "id": "message:assistant-1:part:5",
+      "seq": 6,
+      "kind": "subagent",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 5
+        }
+      ],
+      "title": "agent",
+      "command": "Review the orders change",
+      "timestamp": 2700,
+      "durationMs": 100,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": []
+    },
+    {
+      "id": "message:assistant-1:part:6",
+      "seq": 7,
+      "kind": "task",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 6
+        }
+      ],
+      "title": "Focused orders review",
+      "command": "The retry covers the original failure.",
+      "timestamp": 2800,
+      "durationMs": 700,
+      "agentId": "task:launch-reviewer",
+      "taskId": "task:message:user-1:prompt",
+      "parentToolCallId": "launch-reviewer",
+      "model": "model-a",
+      "paths": []
+    },
+    {
+      "id": "message:assistant-1:part:7",
+      "seq": 8,
+      "kind": "compaction",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 7
+        }
+      ],
+      "timestamp": 3800,
+      "durationMs": 200,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [],
+      "compaction": {
+        "preTokens": 100000,
+        "postTokens": 20000
+      }
+    },
+    {
+      "id": "message:assistant-1:part:8",
+      "seq": 9,
+      "kind": "artifact",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 8
+        }
+      ],
+      "title": "report_artifacts",
+      "timestamp": 3800,
+      "durationMs": 100,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": []
+    },
+    {
+      "id": "message:assistant-1:part:9",
+      "seq": 10,
+      "kind": "mcp",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 9
+        }
+      ],
+      "title": "mcp__github__search_issues",
+      "command": "orders",
+      "timestamp": 4000,
+      "durationMs": 200,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": []
+    },
+    {
+      "id": "message:assistant-1:part:10",
+      "seq": 11,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 10
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-01.ts",
+      "timestamp": 4000,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-01.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:11",
+      "seq": 12,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 11
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-02.ts",
+      "timestamp": 4100,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-02.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:12",
+      "seq": 13,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 12
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-03.ts",
+      "timestamp": 4200,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-03.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:13",
+      "seq": 14,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 13
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-04.ts",
+      "timestamp": 4300,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-04.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:14",
+      "seq": 15,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 14
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-05.ts",
+      "timestamp": 4400,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-05.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:15",
+      "seq": 16,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 15
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-06.ts",
+      "timestamp": 4500,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-06.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:16",
+      "seq": 17,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 16
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-07.ts",
+      "timestamp": 4600,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-07.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:17",
+      "seq": 18,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 17
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-08.ts",
+      "timestamp": 4700,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-08.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:18",
+      "seq": 19,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 18
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-09.ts",
+      "timestamp": 4800,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-09.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:19",
+      "seq": 20,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 19
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-10.ts",
+      "timestamp": 4900,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-10.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:20",
+      "seq": 21,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 20
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-11.ts",
+      "timestamp": 5000,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-11.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:21",
+      "seq": 22,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 21
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-12.ts",
+      "timestamp": 5100,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-12.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:22",
+      "seq": 23,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 22
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-13.ts",
+      "timestamp": 5200,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-13.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:23",
+      "seq": 24,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 23
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-14.ts",
+      "timestamp": 5300,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-14.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:24",
+      "seq": 25,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 24
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-15.ts",
+      "timestamp": 5400,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-15.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:25",
+      "seq": 26,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 25
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-16.ts",
+      "timestamp": 5500,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-16.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:26",
+      "seq": 27,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 26
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-17.ts",
+      "timestamp": 5600,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-17.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:27",
+      "seq": 28,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 27
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-18.ts",
+      "timestamp": 5700,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-18.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:28",
+      "seq": 29,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 28
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-19.ts",
+      "timestamp": 5800,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-19.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:29",
+      "seq": 30,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 29
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-20.ts",
+      "timestamp": 5900,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-20.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:30",
+      "seq": 31,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 30
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-21.ts",
+      "timestamp": 6000,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-21.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:31",
+      "seq": 32,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 31
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-22.ts",
+      "timestamp": 6100,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-22.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:32",
+      "seq": 33,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 32
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-23.ts",
+      "timestamp": 6200,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-23.ts"
+      ]
+    },
+    {
+      "id": "message:assistant-1:part:33",
+      "seq": 34,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-1",
+          "partIndex": 33
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/support-24.ts",
+      "timestamp": 6300,
+      "durationMs": 50,
+      "agentId": "main",
+      "taskId": "task:message:user-1:prompt",
+      "model": "model-a",
+      "paths": [
+        "src/orders/support-24.ts"
+      ]
+    },
+    {
+      "id": "message:user-2:prompt",
+      "seq": 35,
+      "kind": "prompt",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "user-2",
+          "partIndex": 0
+        }
+      ],
+      "command": "Check the remaining deferred evidence.",
+      "timestamp": 6800,
+      "agentId": "main",
+      "taskId": "task:message:user-2:prompt",
+      "paths": []
+    },
+    {
+      "id": "message:assistant-2:part:0",
+      "seq": 36,
+      "kind": "response",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-2",
+          "partIndex": 0
+        }
+      ],
+      "command": "The remaining evidence is deferred and must load only on demand.",
+      "timestamp": 7000,
+      "agentId": "main",
+      "taskId": "task:message:user-2:prompt",
+      "model": "model-b",
+      "paths": [],
+      "tokenUsage": {
+        "input": 900,
+        "output": 300,
+        "total": 1200,
+        "context": 20000
+      },
+      "signals": [
+        {
+          "kind": "model_switch",
+          "from": "model-a",
+          "to": "model-b"
+        }
+      ]
+    },
+    {
+      "id": "message:assistant-2:part:1",
+      "seq": 37,
+      "kind": "read",
+      "status": "success",
+      "evidence": [
+        {
+          "kind": "message_part",
+          "sessionId": "analysis-reference",
+          "messageId": "assistant-2",
+          "partIndex": 1
+        },
+        {
+          "kind": "tool_result",
+          "sessionId": "analysis-reference",
+          "topicId": "session-1",
+          "messageId": "assistant-2",
+          "toolCallId": "read-deferred"
+        }
+      ],
+      "title": "read_file",
+      "command": "src/orders/deferred.ts",
+      "timestamp": 7000,
+      "durationMs": 100,
+      "agentId": "main",
+      "taskId": "task:message:user-2:prompt",
+      "model": "model-b",
+      "paths": [
+        "src/orders/deferred.ts"
+      ]
+    }
+  ],
+  "coverage": {
+    "history": "complete",
+    "hasOlder": false,
+    "loadedMessageCount": 4,
+    "deferredEvidenceCount": 1,
+    "unavailableEvidenceCount": 0,
+    "truncated": false,
+    "reasons": []
+  },
+  "agents": [
+    {
+      "id": "main",
+      "kind": "main"
+    },
+    {
+      "id": "task:launch-reviewer",
+      "parentId": "main",
+      "kind": "subagent",
+      "model": "model-a"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task:message:user-1:prompt",
+      "title": "Fix the orders API and verify the result.",
+      "startEventId": "message:user-1:prompt",
+      "endEventId": "message:assistant-1:part:33"
+    },
+    {
+      "id": "task:message:user-2:prompt",
+      "title": "Check the remaining deferred evidence.",
+      "startEventId": "message:user-2:prompt",
+      "endEventId": "message:assistant-2:part:1"
+    }
+  ],
+  "metrics": {
+    "turns": 2,
+    "toolCalls": 32,
+    "errors": 1,
+    "files": 26,
+    "totalTokens": 9200,
+    "durationMs": 5700,
+    "costUsd": null
+  },
+  "resources": {
+    "centerNodeId": "task:analysis-reference",
+    "nodes": [],
+    "links": [],
+    "layoutRevision": "run-a83c9911"
+  }
+}

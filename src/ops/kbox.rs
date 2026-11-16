@@ -19,7 +19,7 @@ use serde_json::Value;
 use tokio::process::Command;
 
 // ---------------------------------------------------------------------------
-// User settings (persisted under ~/.config/kstudio/runtime.json)
+// User settings (persisted alongside KStudio's config.toml)
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RuntimeSettings {
@@ -120,8 +120,7 @@ mod registry_tests {
 }
 
 fn settings_path() -> PathBuf {
-    let home = std::env::var("HOME").unwrap_or_default();
-    PathBuf::from(home).join(".config/kstudio/runtime.json")
+    crate::config::dir_from_env().join("runtime.json")
 }
 
 static SETTINGS: OnceLock<RwLock<RuntimeSettings>> = OnceLock::new();
@@ -140,20 +139,16 @@ pub fn settings() -> RuntimeSettings {
     state().read().map(|guard| guard.clone()).unwrap_or_default()
 }
 
-pub fn save_settings(value: RuntimeSettings) {
-    if let Ok(mut guard) = state().write() {
-        *guard = value.clone();
-    }
-    if let Some(parent) = settings_path().parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if let Ok(text) = serde_json::to_string_pretty(&value) {
-        let _ = std::fs::write(settings_path(), text);
-    }
+pub fn save_settings(value: RuntimeSettings) -> Result<(), String> {
+    let mut guard = state().write().map_err(|e| format!("无法更新运行时设置：{e}"))?;
+    let bytes = serde_json::to_vec_pretty(&value).map_err(|e| e.to_string())?;
+    crate::config::write_atomic(&settings_path(), &bytes).map_err(|e| format!("运行时设置保存失败：{e}"))?;
+    *guard = value;
+    Ok(())
 }
 
-pub fn reset_settings() {
-    save_settings(RuntimeSettings::default());
+pub fn reset_settings() -> Result<(), String> {
+    save_settings(RuntimeSettings::default())
 }
 
 // ---------------------------------------------------------------------------
@@ -193,6 +188,14 @@ pub struct ImageRecord {
     pub digest: String,
     pub size: String,
     pub pulled: String,
+}
+
+impl ImageRecord {
+    pub fn reference(&self) -> String {
+        if self.repository == "<none>" || self.tag == "<none>" { self.digest.clone() }
+        else if self.tag.is_empty() { self.repository.clone() }
+        else { format!("{}:{}", self.repository, self.tag) }
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -280,6 +283,7 @@ pub struct RuntimeData {
     pub compose: Vec<ComposeRecord>,
     pub df: Vec<DiskRow>,
     pub pool: Vec<PoolRecord>,
+    pub pool_running: Option<bool>,
     pub stats: String,
     pub errors: BTreeMap<String, String>,
     pub core_at: String,
@@ -314,6 +318,7 @@ pub enum RuntimePatch {
     Core {
         boxes: Vec<BoxRecord>,
         pool: Vec<PoolRecord>,
+        pool_running: Option<bool>,
         stats: String,
         at: String,
         errors: Vec<(String, String)>,
@@ -350,7 +355,15 @@ pub fn cli_path() -> PathBuf {
 }
 
 async fn run(argv: &[&str], timeout: Duration) -> Result<String, String> {
-    let mut command = Command::new(cli_path());
+    run_cli(&cli_path(), argv, timeout).await
+}
+
+async fn run_cli(cli: &std::path::Path, argv: &[&str], timeout: Duration) -> Result<String, String> {
+    run_command(cli, argv, timeout, false).await
+}
+
+async fn run_command(cli: &std::path::Path, argv: &[&str], timeout: Duration, include_stderr: bool) -> Result<String, String> {
+    let mut command = Command::new(cli);
     command
         .args(argv)
         .stdin(Stdio::null())
@@ -361,31 +374,26 @@ async fn run(argv: &[&str], timeout: Duration) -> Result<String, String> {
         .env("PAGER", "cat");
     let output = tokio::time::timeout(timeout, command.output())
         .await
-        .map_err(|_| "命令超时".to_string())?
+        .map_err(|_| if include_stderr { "命令超时，资源可能已部分变化，请刷新状态后检查".to_string() } else { "命令超时".to_string() })?
         .map_err(|e| format!("无法执行 kbox：{e}"))?;
     if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).to_string())
+        let mut text = String::from_utf8_lossy(&output.stdout).to_string();
+        if include_stderr && !output.stderr.is_empty() {
+            if !text.is_empty() && !text.ends_with('\n') { text.push('\n'); }
+            text.push_str(&String::from_utf8_lossy(&output.stderr));
+        }
+        Ok(text)
     } else {
-        let text = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        let text = [String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr)]
+            .iter().map(|s| s.trim()).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n");
         Err(if text.is_empty() {
             format!("退出码 {}", output.status.code().unwrap_or(-1))
         } else {
             // kbox prints the real reason on the lines after the first one
             // (e.g. "Failed to remove image(s):" then "<ref>: Image not found").
             // Keeping only line one made every failure look identical.
-            text.lines().take(4).collect::<Vec<_>>().join(" | ")
+            if include_stderr { text } else { text.lines().take(4).collect::<Vec<_>>().join(" | ") }
         })
-    }
-}
-
-/// Runs a command, recording its own failure without affecting other fields.
-async fn read(label: &str, argv: &[&str], errors: &mut Vec<(String, String)>) -> Option<String> {
-    match run(argv, Duration::from_secs(5)).await {
-        Ok(text) => Some(text),
-        Err(error) => {
-            errors.push((label.to_string(), error));
-            None
-        }
     }
 }
 
@@ -662,7 +670,7 @@ fn parse_pool(text: &str) -> Vec<PoolRecord> {
             PoolRecord {
                 image: field(item, &["image", "Image"]),
                 idle: num(&["idle", "Idle", "ready"]),
-                in_use: num(&["in_use", "in-use", "used", "acquired"]),
+                in_use: num(&["in_use", "in-use", "used", "leased", "active"]),
                 max: num(&["max", "Max", "size"]),
             }
         })
@@ -696,12 +704,17 @@ pub async fn collect_core() -> RuntimePatch {
     // All reads run concurrently: a single stalled kbox command must not
     // stall the whole page (the old serial loop could take 3 x 10s).
     let timeout = Duration::from_secs(5);
+    let cli = cli_path();
     let (boxes_result, pool_result, stats_result) = tokio::join!(
         run(&["ps", "-a", "--format", "json"], timeout),
-        run(&["pool", "status", "--json"], timeout),
-        run(&["stats"], timeout),
+        pool_status(&cli),
+        run(&["stats", "--no-stream", "--format", "json"], timeout),
     );
     let mut errors = Vec::new();
+    let (pool, pool_running) = match pool_result {
+        Ok((pool, running)) => (pool, Some(running)),
+        Err(error) => { errors.push(("pool".into(), error)); (Vec::new(), None) }
+    };
     let mut take = |label: &str, result: Result<String, String>| -> String {
         match result {
             Ok(text) => text,
@@ -712,15 +725,25 @@ pub async fn collect_core() -> RuntimePatch {
         }
     };
     let boxes = parse_boxes(&take("boxes", boxes_result));
-    let pool = parse_pool(&take("pool", pool_result));
+    let stats_result = stats_result.and_then(validate_stats_output);
     let stats = take("stats", stats_result).trim().to_string();
     RuntimePatch::Core {
         boxes,
         pool,
+        pool_running,
         stats,
         at: chrono::Local::now().format("%H:%M:%S").to_string(),
         errors,
     }
+}
+
+async fn pool_status(cli: &std::path::Path) -> Result<(Vec<PoolRecord>, bool), String> {
+    let output = run_cli(cli, &["pool", "status", "--json"], Duration::from_secs(5)).await?;
+    let pool = parse_pool(&output);
+    if !pool.is_empty() { return Ok((pool, true)); }
+    // An empty JSON array also means a live daemon with no warmed images.
+    let status = run_cli(cli, &["pool", "status"], Duration::from_secs(5)).await?;
+    Ok((pool, status.contains("No warm pools yet") || status.contains("POOL")))
 }
 
 pub async fn collect_full() -> RuntimePatch {
@@ -818,16 +841,9 @@ pub async fn collect_full() -> RuntimePatch {
 }
 
 /// Services of one compose project. `kbox compose -p <project> ps` prints a table.
-pub async fn compose_services(project: &str) -> Vec<ServiceRecord> {
-    let Some(text) = read(
-        "compose-services",
-        &["compose", "-p", project, "ps"],
-        &mut Vec::new(),
-    )
-    .await else {
-        return Vec::new();
-    };
-    table_rows(&text)
+pub async fn compose_services(project: &str, file: &str) -> Result<Vec<ServiceRecord>, String> {
+    let text = run(&["compose", "-p", project, "-f", file, "ps"], Duration::from_secs(10)).await?;
+    Ok(table_rows(&text)
         .iter()
         .map(|r| ServiceRecord {
             name: cell(r, 0),
@@ -836,7 +852,7 @@ pub async fn compose_services(project: &str) -> Vec<ServiceRecord> {
             status: cell(r, 3),
             ports: cell(r, 4),
         })
-        .collect()
+        .collect())
 }
 
 /// One row of a build's step list. kbox has no build-history query, so the
@@ -1230,7 +1246,7 @@ mod build_tests {
 
 }
 
-/// One Activity Monitor sample. CPU is a percentage, memory/disk MB, network KB/s.
+/// One Activity Monitor sample. CPU is percent of one core; memory and cumulative I/O are MiB.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ResourceSample {
     pub cpu: f32,
@@ -1248,39 +1264,34 @@ pub struct StatRow {
     pub disk: f32,
 }
 
-/// `kbox stats` prints one line per box; keep it tolerant of column drift.
-pub fn parse_stats(text: &str) -> Vec<StatRow> {
-    text.lines()
-        .filter(|line| !line.trim().is_empty() && !line.contains("No active"))
-        .map(|line| {
-            let parts: Vec<&str> = line.split_whitespace().collect();
-            let cpu = parts
-                .iter()
-                .find(|p| p.ends_with('%'))
-                .map(|p| p.trim_end_matches('%').to_string())
-                .unwrap_or_default();
-            let memory = parts
-                .iter()
-                .find(|p| p.ends_with("MB") || p.ends_with("GB") || p.ends_with("MiB"))
-                .map(|p| p.to_string())
-                .unwrap_or_default();
-            let num_after = |prefix: &str| -> f32 {
-                parts
-                    .iter()
-                    .find(|p| p.starts_with(prefix))
-                    .and_then(|p| p.trim_start_matches(prefix).trim_end_matches("KB/s").parse().ok())
-                    .unwrap_or(0.)
-            };
-            StatRow {
-                name: parts.first().map(|v| v.to_string()).unwrap_or_default(),
-                cpu,
-                memory,
-                network: num_after("NET="),
-                disk: num_after("DISK="),
+fn validate_stats_output(text: String) -> Result<String, String> {
+    if text.trim().is_empty() { return Ok("[]".into()); }
+    let rows: Vec<Value> = serde_json::from_str(&text).map_err(|e| format!("统计输出不是有效 JSON：{e}"))?;
+    for (index, row) in rows.iter().enumerate() {
+        if field(row, &["name", "id"]).trim().is_empty() {
+            return Err(format!("第 {} 条统计缺少容器名称", index + 1));
+        }
+        for key in ["cpu_percent", "memory_bytes", "network_rx_bytes", "network_tx_bytes", "block_read_bytes", "block_write_bytes"] {
+            if !row.get(key).and_then(Value::as_f64).is_some_and(|v| v.is_finite() && v >= 0. && v <= f32::MAX as f64) {
+                return Err(format!("第 {} 条容器统计缺少有效的 {key}", index + 1));
             }
-        })
-        .filter(|row| !row.name.is_empty())
-        .collect()
+        }
+    }
+    Ok(text)
+}
+
+/// Structured kbox samples; network and disk counters are cumulative MiB.
+pub fn parse_stats(text: &str) -> Vec<StatRow> {
+    json_array(text).iter().filter(|item| item.is_object()).map(|item| {
+        let value = |key: &str| item.get(key).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+        StatRow {
+            name: field(item, &["name", "id"]),
+            cpu: format!("{:.2}", value("cpu_percent")),
+            memory: format!("{:.1} MiB", value("memory_bytes") / 1_048_576.),
+            network: (value("network_rx_bytes") + value("network_tx_bytes")) / 1_048_576.,
+            disk: (value("block_read_bytes") + value("block_write_bytes")) / 1_048_576.,
+        }
+    }).filter(|row| !row.name.is_empty()).collect()
 }
 
 /// Fold a stats table into one dashboard sample.
@@ -1288,13 +1299,7 @@ pub fn sample_from_stats(rows: &[StatRow]) -> ResourceSample {
     let mut sample = ResourceSample::default();
     for row in rows {
         sample.cpu += row.cpu.parse::<f32>().unwrap_or(0.);
-        sample.memory += row
-            .memory
-            .trim_end_matches("MiB")
-            .trim_end_matches("MB")
-            .trim()
-            .parse::<f32>()
-            .unwrap_or(0.);
+        sample.memory += crate::runtime::parse_size(&row.memory) as f32 / 1_048_576.;
         sample.network += row.network;
         sample.disk += row.disk;
     }
@@ -1333,16 +1338,23 @@ const ALLOWED_ROOTS: &[&str] = &[
 ];
 
 /// Commands that must be confirmed by the user before they are sent.
+pub fn subcommand(argv: &[String]) -> &str {
+    if argv.first().is_some_and(|a| a == "compose") {
+        let mut skip = false;
+        for arg in argv.iter().skip(1) {
+            if skip { skip = false; continue; }
+            if matches!(arg.as_str(), "-p" | "--project-name" | "-f" | "--file") { skip = true; continue; }
+            if !arg.starts_with('-') { return arg; }
+        }
+        ""
+    } else { argv.get(1).map(String::as_str).unwrap_or_default() }
+}
+
 pub fn needs_confirm(argv: &[String]) -> bool {
     let first = argv.first().map(String::as_str).unwrap_or("");
-    let pair = argv
-        .get(1)
-        .map(|second| format!("{first} {second}"))
-        .unwrap_or_default();
+    let pair = format!("{first} {}", subcommand(argv));
     matches!(first, "rm" | "kill" | "prune" | "system-prune" | "image-prune" | "rmi" | "update")
-        || matches!(pair.as_str(), "network rm" | "volume rm" | "snapshot rm" | "snapshot restore" | "compose down" | "compose rm" | "compose kill" | "pool stop")
-        || (first == "compose"
-            && argv.iter().any(|a| matches!(a.as_str(), "down" | "rm" | "kill")))
+        || matches!(pair.as_str(), "network rm" | "network disconnect" | "volume rm" | "snapshot rm" | "snapshot restore" | "snapshot prune" | "compose down" | "compose stop" | "compose rm" | "compose kill" | "pool stop")
 }
 
 /// Validate one action without running it. Split out so the entire command
@@ -1354,7 +1366,17 @@ pub fn validate_action_argv(argv: &[String]) -> Result<(), String> {
     if !ALLOWED_ROOTS.contains(&first.as_str()) {
         return Err(format!("不允许的命令：{first}"));
     }
-    if argv
+    if argv.iter().any(|arg| arg.contains('\0')) {
+        return Err("参数不能包含 NUL 字符".into());
+    }
+    // Guest argv is passed literally; keep management arguments under the
+    // existing restriction without rejecting printf formats or literal '$'.
+    let management_end = if matches!(first.as_str(), "exec" | "run") {
+        argv.iter().position(|arg| arg == "--").unwrap_or(argv.len())
+    } else {
+        argv.len()
+    };
+    if argv[..management_end]
         .iter()
         .any(|a| a.chars().any(|c| matches!(c, ';' | '|' | '&' | '`' | '$' | '\n' | '\r')))
     {
@@ -1363,12 +1385,286 @@ pub fn validate_action_argv(argv: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// POSIX quoting/escaping only: no expansions, pipes, or shell invocation.
+pub fn parse_command(input: &str) -> Result<Vec<String>, String> {
+    if input.contains('\0') {
+        return Err("命令不能包含 NUL 字符".into());
+    }
+    let argv = shlex::split(input)
+        .ok_or("命令格式无效：请闭合单/双引号，并补全末尾反斜线后的字符")?;
+    if argv.first().is_none_or(String::is_empty) {
+        return Err("请填写要执行的命令（程序名不能为空）".into());
+    }
+    Ok(argv)
+}
+
+pub fn exec_argv(name: &str, command: &str) -> Result<Vec<String>, String> {
+    let mut argv = vec!["exec".into(), name.into(), "--".into()];
+    argv.extend(parse_command(command)?);
+    validate_action_argv(&argv)?;
+    Ok(argv)
+}
+
 /// Validate and run one command. Returns its output or why it was refused.
 pub async fn action(argv: &[String]) -> Result<String, String> {
+    action_with_cli(&cli_path(), argv).await
+}
+
+async fn action_with_cli(cli: &std::path::Path, argv: &[String]) -> Result<String, String> {
     validate_action_argv(argv)?;
+    if argv.first().is_some_and(|a| a == "pool") && argv.get(1).is_some_and(|a| a == "start") {
+        return start_pool(cli, argv, Duration::from_secs(120)).await;
+    }
     let refs: Vec<&str> = argv.iter().map(String::as_str).collect();
-    let text = run(&refs, Duration::from_secs(30)).await?;
+    let text = run_command(cli, &refs, action_timeout(&argv[0]), true).await?;
     Ok(text.trim().to_string())
+}
+
+/// Only commands whose repetition is safe get an immediate retry button.
+pub fn retry_safe(argv: &[String]) -> bool {
+    let head = argv.first().map(String::as_str).unwrap_or_default();
+    matches!(head, "pull" | "push" | "build" | "ps" | "version" | "info" | "stats" | "df" | "images" | "inspect" | "logs" | "top" | "port" | "diff" | "history" | "image-inspect")
+        || (matches!(head, "network" | "volume" | "snapshot" | "pool") && argv.get(1).is_some_and(|a| matches!(a.as_str(), "ls" | "inspect" | "status")))
+        || (head == "compose" && matches!(subcommand(argv), "config" | "logs" | "ps" | "ls"))
+}
+
+async fn start_pool(cli: &std::path::Path, argv: &[String], timeout: Duration) -> Result<String, String> {
+    if pool_status(cli).await?.1 {
+        return Err("预热池已在运行，请先停止再更改配置".into());
+    }
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
+    let log_path = std::env::temp_dir().join(format!("kstudio-pool-{}-{stamp}.log", std::process::id()));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    { use std::os::unix::fs::OpenOptionsExt; options.mode(0o600); }
+    let log = options.open(&log_path).map_err(|e| format!("无法创建预热池日志：{e}"))?;
+    let stderr = log.try_clone().map_err(|e| format!("无法创建预热池日志：{e}"))?;
+    // pool start serves in the foreground. It must keep its own output file
+    // and survive the task handle once the daemon starts answering status.
+    let mut child = Command::new(cli).args(argv).stdin(Stdio::null())
+        .stdout(log).stderr(stderr).kill_on_drop(false).env("NO_COLOR", "1")
+        .spawn().map_err(|e| format!("无法启动预热池：{e}"))?;
+    let started = std::time::Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+            let output = std::fs::read_to_string(&log_path).unwrap_or_default();
+            return Err(format!("预热池进程已退出（{status}）：{output}\n日志：{}", log_path.display()));
+        }
+        if let Ok((_, true)) = pool_status(cli).await {
+            return Ok(format!("预热池已启动。可在预热池视图查看实例数量。\n进程日志：{}", log_path.display()));
+        }
+        if started.elapsed() >= timeout {
+            // A timeout is not cancellation: keep the process and its log so
+            // a late warm-up does not lose its VMs or leave misleading success.
+            return Err(format!("等待预热池就绪超时，启动进程仍在运行。请刷新状态，必要时使用 kbox pool stop 停止。\n日志：{}", log_path.display()));
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+}
+
+fn action_timeout(command: &str) -> Duration {
+    Duration::from_secs(if matches!(command, "build" | "pull" | "push" | "compose" | "snapshot") { 30 * 60 } else { 30 })
+}
+
+#[cfg(test)]
+mod action_timeout_tests {
+    use super::*;
+
+    #[test]
+    fn command_parser_preserves_words_quotes_empty_arguments_and_escapes() {
+        for (input, expected) in [
+            ("  echo   hello\t中文  ", vec!["echo", "hello", "中文"]),
+            ("printf '%s|%s' 'hello world' ''", vec!["printf", "%s|%s", "hello world", ""]),
+            (r#"printf "%s" "双引号 参数" """#, vec!["printf", "%s", "双引号 参数", ""]),
+            (r#"echo hello\ world 'C:\tmp' \"quoted\""#, vec!["echo", "hello world", r"C:\tmp", "\"quoted\""]),
+            (r#"echo '$HOME' '$(id)' `id` * | ; &&"#, vec!["echo", "$HOME", "$(id)", "`id`", "*", "|", ";", "&&"]),
+        ] {
+            assert_eq!(parse_command(input).unwrap(), expected, "{input}");
+        }
+    }
+
+    #[test]
+    fn command_parser_rejects_incomplete_or_invalid_commands() {
+        for input in ["", " \t", "'' arg", "\"\"", "echo 'unfinished", "echo \"unfinished", "echo \\", "echo a\0b"] {
+            assert!(parse_command(input).is_err(), "accepted {input:?}");
+            assert!(exec_argv("test", input).is_err(), "built partial exec for {input:?}");
+        }
+    }
+
+    #[test]
+    fn guest_arguments_are_literal_but_management_arguments_stay_validated() {
+        for verb in ["exec", "run"] {
+            let argv = [verb, "target", "--", "printf", "%s|%s", "$(id); & `id`\n", ""].map(String::from);
+            assert!(validate_action_argv(&argv).is_ok());
+            let display = display_command(&argv);
+            assert_eq!(shlex::split(display.strip_prefix("kbox ").unwrap()).unwrap(), argv);
+            assert!(validate_action_argv(&[verb.into(), "bad$name".into(), "--".into(), "true".into()]).is_err());
+            assert!(validate_action_argv(&[verb.into(), "target".into(), "--".into(), "a\0b".into()]).is_err());
+        }
+        assert!(validate_action_argv(&["rm".into(), "--".into(), "bad$name".into()]).is_err());
+        let shown = display_command(&["run".into(), "-e".into(), "TOKEN=secret value".into(), "alpine".into()]);
+        assert!(shown.contains("TOKEN=<redacted>") && !shown.contains("secret value"));
+    }
+
+    #[test]
+    fn image_transfers_and_builds_have_time_to_finish() {
+        for command in ["build", "pull", "push", "compose", "snapshot"] {
+            assert_eq!(action_timeout(command), Duration::from_secs(1800));
+        }
+        assert_eq!(action_timeout("stop"), Duration::from_secs(30));
+    }
+
+    #[test]
+    fn retries_exclude_operations_that_may_have_created_or_deleted_resources() {
+        for args in [vec!["pull", "alpine"], vec!["build", "-t", "app", "."], vec!["pool", "status"], vec!["network", "inspect", "net"], vec!["compose", "-p", "down", "-f", "/tmp/compose.yaml", "config"], vec!["compose", "logs", "--tail", "100"]] {
+            assert!(retry_safe(&args.into_iter().map(String::from).collect::<Vec<_>>()));
+        }
+        for args in [vec!["run", "alpine"], vec!["snapshot", "restore", "snap"], vec!["volume", "rm", "data"], vec!["pool", "start"], vec!["compose", "up"], vec!["compose", "-p", "logs", "down"]] {
+            assert!(!retry_safe(&args.into_iter().map(String::from).collect::<Vec<_>>()));
+        }
+    }
+
+    #[test]
+    fn statistics_reject_missing_or_invalid_metrics_without_rejecting_real_zeroes() {
+        let valid = serde_json::json!([{"name":"web", "cpu_percent":0, "memory_bytes":0,
+            "network_rx_bytes":0,"network_tx_bytes":0,"block_read_bytes":0,"block_write_bytes":0}]);
+        assert!(validate_stats_output(valid.to_string()).is_ok());
+        assert!(validate_stats_output("[]".into()).is_ok());
+        for key in ["cpu_percent", "memory_bytes", "network_rx_bytes", "network_tx_bytes", "block_read_bytes", "block_write_bytes"] {
+            for value in [None, Some(Value::Null), Some(Value::String("0".into())), Some(serde_json::json!(-1))] {
+                let mut broken = valid.clone();
+                if let Some(value) = value { broken[0][key] = value; } else { broken[0].as_object_mut().unwrap().remove(key); }
+                assert!(validate_stats_output(broken.to_string()).unwrap_err().contains(key));
+            }
+        }
+        for invalid in ["{}", "not json", "[null]", "[{}]"] {
+            assert!(validate_stats_output(invalid.into()).is_err());
+        }
+    }
+
+    #[test]
+    fn statistics_use_reported_percent_bytes_and_cumulative_io() {
+        let rows = parse_stats(r#"[{"name":"web","cpu_percent":250.5,"memory_bytes":2147483648,"network_rx_bytes":1048576,"network_tx_bytes":2097152,"block_read_bytes":4194304,"block_write_bytes":0}]"#);
+        assert_eq!(rows.len(), 1);
+        let sample = sample_from_stats(&rows);
+        assert_eq!(sample.cpu, 250.5);
+        assert_eq!(sample.memory, 2048.);
+        assert_eq!(sample.network, 3.);
+        assert_eq!(sample.disk, 4.);
+        assert!(parse_stats("BOX ID  NAME  CPU %").is_empty());
+        assert!(parse_stats("[]").is_empty());
+        let pool = parse_pool(r#"[{"image":"alpine","idle":2,"leased":3,"active":1,"max":8}]"#);
+        assert_eq!(pool[0].in_use, 3);
+    }
+
+    #[test]
+    fn compose_flags_and_project_names_do_not_change_the_operation() {
+        let query = ["compose", "-p", "down", "-f", "/tmp/stop/compose.yaml", "config"].map(String::from);
+        assert_eq!(subcommand(&query), "config");
+        assert!(!needs_confirm(&query));
+        let stop = ["compose", "--project-name=shop", "--file=/tmp/compose.yaml", "stop"].map(String::from);
+        assert_eq!(subcommand(&stop), "stop");
+        assert!(needs_confirm(&stop));
+    }
+
+    #[cfg(unix)]
+    struct MockCli(PathBuf);
+
+    #[cfg(unix)]
+    impl MockCli {
+        fn new() -> Self {
+            use std::os::unix::fs::PermissionsExt;
+            use std::sync::atomic::{AtomicU64, Ordering};
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+            let dir = std::env::temp_dir().join(format!("kstudio-cli-mock-{}-{stamp}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+            std::fs::create_dir(&dir).unwrap();
+            let cli = dir.join("kbox");
+            std::fs::write(&cli, r#"#!/bin/sh
+work=$(dirname "$0")
+case "$1:$2" in
+pool:status)
+    if [ "$3" != --json ] && [ -f "$work/live-empty" ]; then echo 'No warm pools yet';
+    elif [ -f "$work/status" ]; then cat "$work/status"; else echo '[]'; fi ;;
+pool:start)
+    if [ "$4" = fail ]; then echo 'boot failed' >&2; exit 7; fi
+    touch "$work/running"
+    if [ "$4" = empty ]; then touch "$work/live-empty";
+    elif [ "$4" != pending ]; then echo '[{"image":"alpine","idle":1,"leased":0,"max":2}]' > "$work/status"; fi
+    echo 'warming' >&2
+    while [ -f "$work/running" ]; do sleep 0.05; done ;;
+pool:stop) rm -f "$work/running" "$work/status" "$work/live-empty"; echo stopped ;;
+pull:fail) echo download-step; echo network-error >&2; exit 7 ;;
+exec:*) printf 'arg=<%s>\n' "$@" ;;
+*) printf '%s\n' "$@"; echo diagnostic >&2 ;;
+esac
+"#).unwrap();
+            std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o700)).unwrap();
+            Self(cli)
+        }
+    }
+
+    #[cfg(unix)]
+    impl Drop for MockCli {
+        fn drop(&mut self) { let _ = std::fs::remove_dir_all(self.0.parent().unwrap()); }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn exec_arguments_reach_the_process_unchanged_without_evaluation() {
+        let cli = MockCli::new();
+        let argv = exec_argv("test box", r#"printf '%s|%s' 'hello world' '' 中文 '$(id)' a\ b"#).unwrap();
+        assert_eq!(argv, ["exec", "test box", "--", "printf", "%s|%s", "hello world", "", "中文", "$(id)", "a b"]);
+        let expected = argv.iter().map(|arg| format!("arg=<{arg}>")).collect::<Vec<_>>().join("\n");
+        assert_eq!(action_with_cli(&cli.0, &argv).await.unwrap(), expected);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn resource_commands_preserve_arguments_and_both_output_streams() {
+        let cli = MockCli::new();
+        for args in [vec!["volume", "create", "data with spaces"], vec!["network", "connect", "net", "web"], vec!["snapshot", "restore", "--name", "restored", "snap"], vec!["compose", "-f", "/tmp/project with spaces/compose.yaml", "up", "-d"]] {
+            let expected = format!("{}\ndiagnostic", args.join("\n"));
+            let argv = args.into_iter().map(String::from).collect::<Vec<_>>();
+            assert_eq!(action_with_cli(&cli.0, &argv).await.unwrap(), expected);
+        }
+        let error = action_with_cli(&cli.0, &["pull".into(), "fail".into()]).await.unwrap_err();
+        assert!(error.contains("download-step") && error.contains("network-error"));
+        // Inventory JSON remains uncontaminated by stderr diagnostics.
+        assert_eq!(run_cli(&cli.0, &["images"], Duration::from_secs(1)).await.unwrap().trim(), "images");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn pool_start_finishes_on_readiness_and_reports_exit_or_unconfirmed_start() {
+        let cli = MockCli::new();
+        let argv = vec!["pool".into(), "start".into(), "--image".into(), "alpine".into()];
+        let result = start_pool(&cli.0, &argv, Duration::from_secs(3)).await.unwrap();
+        assert!(result.contains("预热池已启动"));
+        assert!(cli.0.parent().unwrap().join("running").exists());
+        assert!(start_pool(&cli.0, &argv, Duration::from_secs(1)).await.unwrap_err().contains("已在运行"));
+        action_with_cli(&cli.0, &["pool".into(), "stop".into()]).await.unwrap();
+        let mut failed = argv.clone();
+        failed[3] = "fail".into();
+        assert!(start_pool(&cli.0, &failed, Duration::from_secs(1)).await.unwrap_err().contains("boot failed"));
+        failed[3] = "pending".into();
+        assert!(start_pool(&cli.0, &failed, Duration::from_millis(100)).await.unwrap_err().contains("进程仍在运行"));
+        action_with_cli(&cli.0, &["pool".into(), "stop".into()]).await.unwrap();
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_live_empty_pool_is_ready_and_can_be_stopped() {
+        let cli = MockCli::new();
+        assert!(!pool_status(&cli.0).await.unwrap().1);
+        let argv = ["pool", "start", "--image", "empty"].map(String::from);
+        let result = start_pool(&cli.0, &argv, Duration::from_millis(400)).await;
+        assert!(pool_status(&cli.0).await.unwrap().1);
+        action_with_cli(&cli.0, &["pool".into(), "stop".into()]).await.unwrap();
+        assert!(!pool_status(&cli.0).await.unwrap().1);
+        assert!(result.is_ok(), "{result:?}");
+    }
 }
 
 /// The command as it would appear in a terminal (values of -e are not shown).
@@ -1382,7 +1678,7 @@ pub fn display_command(argv: &[String]) -> String {
             arg.clone()
         };
         out.push(' ');
-        out.push_str(&shown);
+        out.push_str(&shlex::try_quote(&shown).unwrap_or_else(|_| "<invalid NUL>".into()));
         previous = arg;
     }
     out

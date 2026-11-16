@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 AGENTS = ("codex", "claude", "cursor", "opencode")
-CORE_SKILLS = {"k-init", "k-status", "k-progress", "k-plan", "k-task", "k-loop", "k-goal", "k-wiki", "k-review", "k-clean"}
+CORE_SKILLS = {"k-init", "k-status", "k-progress", "k-plan", "k-go", "k-yolo", "k-task", "k-loop", "k-goal", "k-wiki", "k-review", "k-clean"}
 NAME = re.compile(r"^k-[a-z0-9-]+$")
 
 

@@ -19,6 +19,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWrite
 pub enum Request {
     Show,
     Quit,
+    UpdateQuit {pid:u32,nonce:String},
 }
 
 pub enum Claim {
@@ -136,6 +137,7 @@ fn encode(request: &Request) -> String {
     match request {
         Request::Show => "show".into(),
         Request::Quit => "quit".into(),
+        Request::UpdateQuit{pid,nonce} => format!("update-quit {pid} {nonce}"),
     }
 }
 
@@ -145,7 +147,13 @@ fn decode(line: &str) -> Option<(&str, Request)> {
     let request = match rest {
         "show" => Request::Show,
         "quit" => Request::Quit,
-        _ => return None,
+        _ => {
+            let mut pieces=rest.split_whitespace();
+            if pieces.next()? != "update-quit" {return None;}
+            let pid=pieces.next()?.parse().ok()?; let nonce=pieces.next()?;
+            if pieces.next().is_some() || nonce.len()!=32 || !nonce.bytes().all(|b|b.is_ascii_hexdigit()){return None;}
+            Request::UpdateQuit{pid,nonce:nonce.into()}
+        },
     };
     Some((version, request))
 }
@@ -162,7 +170,7 @@ async fn answer(
         return Ok(());
     };
     // Another version was installed: opening it should run it. It takes over.
-    let replacing = version != VERSION && request != Request::Quit;
+    let replacing = version != VERSION && request == Request::Show;
     stream
         .get_mut()
         .write_all(if replacing { b"replacing\n" } else { b"ok\n" })

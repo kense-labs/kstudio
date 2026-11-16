@@ -1,0 +1,6 @@
+error: the subcommand 'status' cannot be used with '--demo'
+
+Usage: kstudio [OPTIONS]
+       kstudio <COMMAND>
+
+For more information, try '--help'.

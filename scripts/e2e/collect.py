@@ -87,6 +87,10 @@ RUNTIME_VIEWS = [
     ("33-page-pool", "runtime:pool", None),
     ("34-page-snapshots", "runtime:snapshots", None),
     ("40-dialog-images", "runtime:images:dialog", None),
+    ("40-dialog-image-build", "runtime:images:dialog:build", None),
+    ("40-dialog-image-push", "runtime:images:dialog:push", None),
+    ("40-dialog-image-tag", "runtime:images:dialog:tag", None),
+    ("40-dialog-image-login", "runtime:images:dialog:login", None),
     ("41-dialog-network", "runtime:network:dialog", None),
     ("42-dialog-volume", "runtime:volume:dialog", None),
     ("43-dialog-snapshots", "runtime:snapshots:dialog", None),
@@ -102,7 +106,8 @@ RUNTIME_VIEWS = [
 APP_VIEWS = [
     ("50-main-overview", "display:builtin", None, "main", True),
     ("51-main-jobs", "jobs", None, "main", True),
-    ("52-main-usage", "usage", None, "main", True),
+    # usage:loading freezes the skeleton branch (screenshot-only; see Root::open_view).
+    ("52-main-usage", "usage:loading", None, "main", True),
     ("53-main-activity", "activity", None, "main", True),
     ("53-main-activity-failed", "activity-filter:failed", None, "main", True),
     ("54-main-boxes", "boxes", None, "main", True),
@@ -110,6 +115,7 @@ APP_VIEWS = [
     ("56-main-run", "run", None, "main", True),
     ("57-main-schedules", "schedules", None, "main", True),
     ("58-main-workspaces", "workspaces", None, "main", True),
+    ("59-main-workflows", "workflows", None, "main", True),
     ("60-entity-machine", "machine:forge", None, "entity", True),
     ("61-entity-runner", "runner:forge/forge-01", None, "entity", True),
     ("62-entity-session", "session:forge/claude-7f3a", None, "entity", True),
@@ -219,7 +225,80 @@ APP_VIEWS = [
     ("70-m-tag-empty", "runtime-state:boxes:tag-empty", None, "mechanisms", False),
     ("70-m-tag-invalid", "runtime-state:boxes:tag-invalid", None, "mechanisms", False),
     ("71-m-batch-toast", "runtime-state:boxes:batch-toast", None, "mechanisms", False),
+    # Coverage group: every UI entry point that had no screenshot
+    # evidence before the full-function agent-desktop pass.
+    ("C01-dialog-install", "install:forge", None, "coverage", True),
+    ("C02-dialog-copy", "copy:forge@~>forge-01:notes.txt", None, "coverage", True),
+    ("C03-dialog-schedule", "schedule", None, "coverage", True),
+    ("C04-dialog-add-display", "add-display:forge", None, "coverage", True),
+    ("C05-dialog-move", "move:forge/claude-7f3a@forge-01", None, "coverage", True),
+    ("C06-settings-ipads", "settings:ipads", None, "coverage", True),
+    ("C07-settings-about", "settings:about", None, "coverage", True),
+    ("C08-menu-job", "job-menu", None, "coverage", True),
+    ("C09-menu-runner", "runner-menu:forge/forge-01", None, "coverage", True),
+    ("C10-menu-session-actions", "session-actions:forge/claude-7f3a", None, "coverage", True),
+    ("C11-menu-handoff", "handoff:forge/claude-7f3a", None, "coverage", True),
+    ("C12-menu-editors", "editors:forge@~", None, "coverage", True),
+    ("C13-overview-direct", "overview", None, "coverage", True),
+    ("C14-run-big", "run,run-big:echo hello", None, "coverage", True),
+    ("C15-sidebar-narrow", "overview,sidebar:280", None, "coverage", True),
+    ("C16-split-right", "session:forge/claude-7f3a,split-right", None, "coverage", True),
+    ("C17-split-down", "session:forge/claude-7f3a,split-down", None, "coverage", True),
+    ("C18-runner-logs", "logs:forge/forge-01", None, "coverage", True),
+    ("C19-desktop-window", "desktop-window:forge", None, "coverage", True),
+    ("C20-fix-session", "github,fix:acme/api#418", None, "coverage", True),
+    ("C21-fix-workspace", "github,fix-ws:acme/api#418", None, "coverage", True),
+    ("C22-fix-box", "github,fix-box:acme/api#418", None, "coverage", True),
+    ("C23-rename-session", "rename-session", None, "coverage", True),
+    ("C24-palette-places", "palette:", None, "coverage", True),
+    ("C25-palette-commands", "palette:>set", None, "coverage", True),
+    ("C26-favorite", "machine:forge,favorite:forge", None, "coverage", True),
+    ("C27-forward", "machine:forge,forward:forge:8080", None, "coverage", True),
+    ("C28-icons-style", "settings:appearance,icons:outline", None, "coverage", True),
+    ("C29-panes", "session:forge/claude-7f3a,panes:r(forge/claude-7f3a+forge/shell-checkout)", None, "coverage", True),
+    ("C30-schedule-machine", "schedule:forge", None, "coverage", True),
+    ("C31-power-arg", "power:forge", None, "coverage", True),
+    ("C32-monitor-password-arg", "monitor-password:forge", None, "coverage", True),
+    # Remaining MenuTarget variants, reached through the screenshot-only
+    # e2e-menu deep link (src/ui/root.rs).
+    ("C33-menu-machine-more", "e2e-menu:machine-more", None, "coverage", True),
+    ("C34-menu-session", "e2e-menu:session", None, "coverage", True),
+    ("C35-menu-repo", "e2e-menu:repo", None, "coverage", True),
+    ("C36-menu-item", "e2e-menu:item", None, "coverage", True),
+    ("C37-menu-github-accounts", "e2e-menu:github-accounts", None, "coverage", True),
+    ("C38-menu-workspace", "e2e-menu:workspace", None, "coverage", True),
+    ("C39-menu-display", "e2e-menu:display", None, "coverage", True),
+    ("C40-menu-apps", "e2e-menu:apps", None, "coverage", True),
+    ("C41-menu-runtime-resource", "e2e-menu:runtime-resource", None, "coverage", True),
+    ("C43-menu-runtime-images", "e2e-menu:runtime-images", None, "coverage", True),
+    ("C42-menu-runtime-sort", "e2e-menu:runtime-sort", None, "coverage", True),
 ]
+
+for _task, _page in [
+    ("net-create", "network"), ("net-connect", "network"), ("net-disconnect", "network"), ("net-rm", "network"),
+    ("vol-create", "volume"), ("vol-rm", "volume"),
+    ("snap-create", "snapshots"), ("snap-restore", "snapshots"), ("snap-rm", "snapshots"), ("snap-prune", "snapshots"),
+    ("pool-start", "pool"), ("pool-stop", "pool"),
+    ("compose-up", "compose"), ("compose-config", "compose"), ("compose-stop", "compose"),
+    ("compose-down", "compose"), ("compose-restart", "compose"), ("compose-logs", "compose"),
+]:
+    APP_VIEWS.append((f"70-task-{_task}", f"runtime-state:{_page}:task:{_task}", None, "runtime-ux", True))
+APP_VIEWS.append(("72-list-return", "runtime-state:volume:list-return", None, "runtime-ux", True))
+for _state in ["task-running", "task-failed", "task-success", "task-complete-modal"]:
+    APP_VIEWS.append((f"73-{_state}", f"runtime-state:network:{_state}", None, "runtime-ux", True))
+for _page in ["overview", "activity", "system"]:
+    for _state in ["loading", "empty", "error", "stale-error", "refreshing"]:
+        APP_VIEWS.append((f"74-{_page}-{_state}", f"runtime-state:{_page}:{_state}", None, "runtime-ux", True))
+for _tag, _view in [
+    ("75-events-error", "events:events-error"), ("75-events-no-match", "events:no-match"),
+    ("75-pool-empty-live", "pool:pool-empty-live"),
+    ("75-confirm-snapshot", "snapshots:confirm-snapshot"), ("75-confirm-compose", "compose:confirm-compose"),
+    ("75-confirm-network", "network:confirm-network"),
+    ("75-menu-running", "boxes:row-menu:running"), ("75-menu-stopped", "boxes:row-menu:stopped"),
+    ("75-menu-network", "network:row-menu:network"), ("75-menu-volume", "volume:row-menu:volume"),
+    ("75-menu-snapshot", "snapshots:row-menu:snapshot"),
+]:
+    APP_VIEWS.append((_tag, f"runtime-state:{_view}", None, "runtime-ux", True))
 
 VIEW_GROUPS = {
     "runtime": [(tag, view, hist, "runtime", False)
@@ -257,6 +336,7 @@ DEMO=$(cat {work}/current-demo 2>/dev/null || echo "")
 FROZEN=$(cat {work}/current-frozen 2>/dev/null || echo "")
 export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
 export KSTUDIO_HOME={work}/home
+export KSTUDIO_NO_RELAUNCH=1
 if [ -n "$FROZEN" ]; then
     export KSTUDIO_DEMO_FROZEN=1
 fi
@@ -271,6 +351,7 @@ PLIST = """<?xml version="1.0" encoding="UTF-8"?>
   <key>CFBundleIdentifier</key><string>{bundle_id}</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleName</key><string>KStudioE2E</string>
+  <key>CFBundleDisplayName</key><string>KStudio</string>
   <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
 </dict>
@@ -286,7 +367,7 @@ def run(*args, timeout=60):
         return ""
 
 
-def _fallback_windows(winid_bin):
+def _fallback_windows(winid_bin, pid):
     """Visible KStudio main windows reported by the read-only Swift `winid`.
 
     window_id.swift already restricts results to on-screen, layer-0 KStudio
@@ -296,13 +377,14 @@ def _fallback_windows(winid_bin):
     from the probe in capture_one and never fabricated here.
     """
     windows = []
-    for token in run(winid_bin).split():
+    for token in run(winid_bin, pid).split():
         try:
             wid = int(token)
         except ValueError:
             continue
         windows.append({
             "id": wid,
+            "pid": pid,
             "visible": True,
             "accessible": None,
             "is_focused": None,   # resolved from probe frontmost in capture_one
@@ -312,7 +394,11 @@ def _fallback_windows(winid_bin):
     return windows
 
 
-def main_windows(winid_bin):
+def main_windows(winid_bin, work):
+    try:
+        pid = int((work / "current-pid").read_text().strip())
+    except (ValueError, OSError):
+        return []
     if AGENT_DESKTOP:
         # Preferred capture provider: a machine with agent-desktop behaves as before.
         try:
@@ -320,9 +406,9 @@ def main_windows(winid_bin):
         except Exception:
             return []
         return [w for w in data.get("data", [])
-                if w.get("app_name") == "KStudio" and w.get("visible")
+                if w.get("pid") == pid and w.get("visible")
                 and w.get("bounds", {}).get("height", 0) > 500]
-    return _fallback_windows(winid_bin)
+    return _fallback_windows(winid_bin, pid)
 
 
 def stop_instance(work, winid_bin):
@@ -343,7 +429,7 @@ def stop_instance(work, winid_bin):
                 break
             time.sleep(0.15)
     for _ in range(16):
-        if not main_windows(winid_bin):
+        if not main_windows(winid_bin, work):
             return
         time.sleep(0.3)
 
@@ -450,7 +536,7 @@ def capture_one(work, app, hist, probe_bin, winid_bin, pixels_bin, tag, view,
     subprocess.run(["open", "-g", str(app)], capture_output=True, timeout=30)
     win = None
     for _ in range(30):
-        found = main_windows(winid_bin)
+        found = main_windows(winid_bin, work)
         if found:
             win = found[-1]
             break
@@ -501,7 +587,7 @@ def capture_one(work, app, hist, probe_bin, winid_bin, pixels_bin, tag, view,
                               win["id"], str(path)) or "{}")
         method = "agent-desktop"
         if not shot.get("ok"):
-            ids = run(winid_bin).split()
+            ids = run(winid_bin, (work / "current-pid").read_text().strip()).split()
             if ids and subprocess.run(
                 ["screencapture", "-x", "-l", ids[0], str(path)],
                 capture_output=True, timeout=60).returncode == 0:
@@ -526,6 +612,7 @@ def capture_one(work, app, hist, probe_bin, winid_bin, pixels_bin, tag, view,
         if result.returncode != 0:
             screencapture_error = (result.stderr or result.stdout or "").strip()
     after = read_probe(probe_bin)
+    foreground = after.get("frontmost_pid") == win["pid"]
     if AGENT_DESKTOP:
         window_focused = bool(win.get("is_focused"))
     else:
@@ -533,7 +620,7 @@ def capture_one(work, app, hist, probe_bin, winid_bin, pixels_bin, tag, view,
         # frontmost. Derive the "window not focused" assertion from real probe
         # data rather than a fabricated is_focused=False; this is conservative,
         # and a KStudio-frontmost launch already fails frontmost_to_kstudio.
-        win["is_focused"] = after.get("frontmost") == "KStudio"
+        win["is_focused"] = foreground
         window_focused = bool(win["is_focused"])
     blank_screen, pixel_stats = analyze_pixels(pixels_bin, path)
     size_ok = path.exists() and path.stat().st_size > 10000
@@ -544,6 +631,7 @@ def capture_one(work, app, hist, probe_bin, winid_bin, pixels_bin, tag, view,
         "tag": tag, "view": view, "group": group, "demo": bool(demo),
         "frozen": bool(frozen),
         "backend": "kbox", "window_id": win["id"],
+        "pid": win["pid"],
         "window": {k: win.get(k) for k in ("visible", "accessible", "is_focused", "bounds")},
         "capture": method,
         "stable": stable, "stability_rounds": stability_rounds,
@@ -555,9 +643,8 @@ def capture_one(work, app, hist, probe_bin, winid_bin, pixels_bin, tag, view,
         "ax_error": ax_error.get("code") if isinstance(ax_error, dict) else None,
         "ax_retries": ax_retries,
         "before": before, "after": after,
-        "kstudio_foreground": after.get("frontmost") == "KStudio",
-        "frontmost_to_kstudio": before.get("frontmost") != after.get("frontmost")
-                                and after.get("frontmost") == "KStudio",
+        "kstudio_foreground": foreground,
+        "frontmost_to_kstudio": foreground and before.get("frontmost_pid") != win["pid"],
         "window_focused": window_focused,
         "mouse_delta": (before.get("mouse_x"), before.get("mouse_y"))
                        != (after.get("mouse_x"), after.get("mouse_y")),

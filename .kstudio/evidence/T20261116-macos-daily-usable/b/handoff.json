@@ -1,0 +1,43 @@
+{
+  "seat": "B",
+  "machine": "mac-dev",
+  "branch": "main",
+  "did": [
+    "scripts/bundle-macos.sh --skip-agents → dist/KStudio.app 0.2.2",
+    "ditto install → /Applications/KStudio.app 0.2.2",
+    "open -g launch; status --json OK; quit",
+    "removed unused Route import in src/ui/workflow.rs (release warn)"
+  ],
+  "verified": {
+    "version_align": [
+      "cargo=0.2.2",
+      "app=0.2.2",
+      "installed=0.2.2",
+      "path=/Applications/KStudio.app"
+    ],
+    "status_keys": [
+      "attention",
+      "counts",
+      "demo",
+      "github",
+      "inventory",
+      "last_check_at",
+      "machines",
+      "summary"
+    ],
+    "attention_n": 0,
+    "smoke_at": "2026-11-15T19:31:25Z"
+  },
+  "artifacts": [
+    "dist/KStudio.app",
+    "/Applications/KStudio.app",
+    ".kstudio/evidence/T20261116-macos-daily-usable/b/version-align.txt",
+    ".kstudio/evidence/T20261116-macos-daily-usable/b/status.json",
+    ".kstudio/evidence/T20261116-macos-daily-usable/b/codesign.txt"
+  ],
+  "limits": [
+    "not notarized in this pass; GUI path e2e deferred to R; post-bundle unused-import fix not rebundled; ≠ product Pass"
+  ],
+  "cost_usd_tokens": "unknown",
+  "finished_at": "2026-11-15T19:31:48.405661+00:00"
+}

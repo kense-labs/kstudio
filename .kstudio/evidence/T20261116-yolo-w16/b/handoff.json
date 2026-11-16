@@ -1,0 +1,46 @@
+{
+  "task": "T20261116-yolo-w16",
+  "seat": "B",
+  "branch": "main",
+  "ok": true,
+  "summary": "§5.7 items 13+14: C04/C23 primary buttons now complete-in-place copy（添加此显示器 / 保存标题·保存名称, no →/…）. Machine metric meters use load warning/error at ≥75%/≥90%; overview summary says 「正在连接…」 instead of 「0 台在线」 while check/connecting. cargo build OK; e2e C04+C23 PASS (shots ok, front=iTerm2).",
+  "changes": [
+    {
+      "path": "src/ui/dialogs.rs",
+      "note": "C04 ad-add/ad-pass →「添加此显示器」; C23 rn-save →「保存标题」(session) /「保存名称」(machine·display)"
+    },
+    {
+      "path": "src/ui/kit.rs",
+      "note": "load_meter_color: accent / warning≥0.75 / error≥0.90"
+    },
+    {
+      "path": "src/ui/detail.rs",
+      "note": "60-entity-machine CPU/内存/磁盘/GPU meters use load_meter_color (disk_low still forces error)"
+    },
+    {
+      "path": "src/ui/overview.rs",
+      "note": "50-main-overview: connecting summary; machine-card mini_stat meters also warn at high load"
+    }
+  ],
+  "verify": {
+    "cargo_build": {
+      "cmd": "cargo build --locked -p kstudio --bin kstudio",
+      "ok": true,
+      "log": ".kstudio/evidence/T20261116-yolo-w16/b/cargo-build.log"
+    },
+    "e2e": {
+      "cmd": "python3 scripts/e2e/collect.py --only C04-dialog-add-display,C23-rename-session --settle 4 --out .kstudio/evidence/T20261116-yolo-w16/b/e2e",
+      "ok": true,
+      "shots": "2/2",
+      "note": "frontmost iTerm2 / focused=False (host GUI); collect PASS",
+      "log": ".kstudio/evidence/T20261116-yolo-w16/b/e2e-collect.log",
+      "out": ".kstudio/evidence/T20261116-yolo-w16/b/e2e"
+    }
+  },
+  "evidence": [
+    ".kstudio/evidence/T20261116-yolo-w16/b/handoff.json",
+    ".kstudio/evidence/T20261116-yolo-w16/b/cargo-build.log",
+    ".kstudio/evidence/T20261116-yolo-w16/b/e2e-collect.log",
+    ".kstudio/evidence/T20261116-yolo-w16/b/e2e"
+  ]
+}

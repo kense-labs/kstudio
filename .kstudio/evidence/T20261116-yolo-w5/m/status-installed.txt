@@ -1,0 +1,2 @@
+status_keys ['attention', 'counts', 'demo', 'github', 'inventory', 'last_check_at', 'machines', 'summary']
+machines ['roylins-macbook-pro-m5-max']

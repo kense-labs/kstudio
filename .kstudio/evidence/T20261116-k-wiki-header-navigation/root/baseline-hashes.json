@@ -1,0 +1,8 @@
+{
+  ".kstudio/workflow/wiki-site.py": "ee67086d75aba5807147cc4ec01441785e685cb66d2cd169308e46e238d6033a",
+  ".kstudio/workflow/wiki-assets/wiki.css": "3e0e53ac977ab88ce751555eb1f3cdb6878b0ef12baac50e06deae2cf58e81fd",
+  ".kstudio/workflow/wiki-assets/wiki-graph.js": "d941a018918c44fb9006c96dc8b6a6ba8324e340ae9831687c5d0d1d1b4deff3",
+  ".kstudio/workflow/wiki-assets/wiki-trajectory.js": "136af2d349ea9b4829de1d496b595abc62490c51d41575e5f4165e0221eae477",
+  "scripts/test_wiki_site.py": "491d0695d7e38a3b586e6ca2cf0ccdbb3761c8141e60bb35b3d3f8d882669f8a",
+  "scripts/test_wiki_workbenches.cjs": "481a2b85b2b5d205e6cb2f315fe7bfe473d23e6699873f5de30f041e0fc32254"
+}

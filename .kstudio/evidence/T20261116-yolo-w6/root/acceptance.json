@@ -1,0 +1,12 @@
+{
+  "task_id": "T20261116-yolo-w6",
+  "slice_ok": true,
+  "checks_passed": true,
+  "product_pass": false,
+  "overall_done": false,
+  "parked": [
+    "notarize",
+    "push"
+  ],
+  "next": "W7 runtime empty CTA + more mid UX toward daily console"
+}

@@ -1,6 +1,9 @@
 # Wiki — 衍进与决策
 
 - [Home](Home.md)
+- [架构与流程图](Architecture.md)（Kense OS 纸面风格）
+- [知识图谱](Graph.md)（Obsidian 式力导向）
+- [任务轨迹](Trajectories.md)（分析与回放）
 - [任务与产物](Tasks.md)
 - [Chronicle](Chronicle.md)
 - [Decisions](Decisions.md)

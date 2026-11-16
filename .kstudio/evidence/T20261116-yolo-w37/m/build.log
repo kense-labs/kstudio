@@ -1,0 +1,4 @@
+▸ build aarch64
+▸ build x86_64
+▸ bundle --release --skip-agents
+▸ dmg --no-notarize

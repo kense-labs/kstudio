@@ -16,7 +16,7 @@ use gpui::Context;
 use super::root::Root;
 use super::runtime::{
     BoxFilter, BuildDetailTab, DetailTab, ImageDetailTab, RuntimeDialog, RuntimeNotice,
-    RuntimeOp,
+    RuntimeOp, ResourceTask,
 };
 use crate::ops::action_contract::NoticeLevel;
 use crate::ops::kbox::{
@@ -30,7 +30,7 @@ fn table_key(value: &str) -> &'static str {
     match value {
         "network" => "网络",
         "volume" => "卷",
-        "snapshot" => "全部快照",
+        "snapshot" => "快照",
         "boxes-snapshot" => "快照",
         "disk" => "磁盘占用",
         _ => "网络",
@@ -46,12 +46,16 @@ fn rows<T>(count: usize, make: impl Fn(usize) -> T) -> Vec<T> {
 fn seed(root: &mut Root) {
     let d = &mut root.runtime.data;
     d.installed = true;
-    d.version = "kbox 0.9.0 (probe)".into();
+    d.version = "0.9.0 (probe)".into();
     d.home = "/Users/probe/.kbox".into();
     d.virtualization = "Apple Virtualization".into();
     d.platform = "macOS arm64".into();
     d.backend = "kbox".into();
-    d.stats = "CPU 12% · MEM 1.2 GiB".into();
+    d.stats = serde_json::json!([
+        {"name":"probe-box-0","cpu_percent":12.0,"memory_bytes":536870912,"network_rx_bytes":1048576,"network_tx_bytes":2097152,"block_read_bytes":4194304,"block_write_bytes":2097152},
+        {"name":"probe-box-2","cpu_percent":5.5,"memory_bytes":268435456,"network_rx_bytes":1048576,"network_tx_bytes":1048576,"block_read_bytes":1048576,"block_write_bytes":0}
+    ]).to_string();
+    d.pool_running = Some(true);
     d.core_at = "09:50:00".into();
     d.full_at = "09:50:01".into();
     d.errors.clear();
@@ -120,6 +124,12 @@ fn seed(root: &mut Root) {
     r.probe_frozen = true;
     r.loading = false;
     r.last_refresh = "09:50:01".into();
+    for key in ["boxes", "pool", "stats", "version", "info", "images", "snapshots", "networks", "volumes", "compose", "df"] {
+        r.updated_at.insert(key, "09:50:01".into());
+    }
+    r.events_connected = true;
+    r.events_connected_at = "09:45:00".into();
+    r.events_received_at = "09:50:00".into();
     r.events = VecDeque::from(
         (0..6)
             .map(|i| RuntimeEvent {
@@ -140,11 +150,16 @@ fn seed(root: &mut Root) {
             })
             .collect::<Vec<_>>(),
     );
+    if let Some(latest) = r.samples.back_mut() { *latest = crate::ops::kbox::sample_from_stats(&crate::ops::kbox::parse_stats(&r.data.stats)); }
     r.operations = vec![RuntimeOp {
+        id: 1,
+        argv: vec!["run".into(), "alpine:latest".into()],
         command: "kbox run alpine:latest".into(),
-        ok: true,
+        ok: Some(true),
         detail: "probe-box-0 created".into(),
         at: "09:49:58".into(),
+        started: std::time::Instant::now(),
+        duration_ms: Some(1200),
     }];
     r.log_lines = VecDeque::from(
         (0..12)
@@ -153,7 +168,7 @@ fn seed(root: &mut Root) {
     );
     r.detail_content = "{\"Id\":\"probe-box-0\",\"State\":\"running\"}".into();
     r.exec_output = "probe exec output: ok".into();
-    r.resource_detail = "{\"Name\":\"bridge\",\"Driver\":\"bridge\"}".into();
+    r.resource_detail = "{\"Name\":\"probe-net-0\",\"Driver\":\"bridge\"}".into();
     r.notice_generation = r.notice_generation.wrapping_add(1);
 }
 
@@ -206,16 +221,27 @@ fn notice(level: NoticeLevel, text: &str) -> RuntimeNotice {
 /// produces a usable, deterministic frame instead of a blank page.
 pub fn apply(root: &mut Root, mechanism: &str, value: &str, cx: &mut Context<Root>) {
     // Loading/error/empty states need the default (empty) data.
+    // `empty` stays disconnected (installed=false, blank identity) so overview
+    // shows「尚未连接」+ CTA instead of five blank key/value rows.
     if matches!(mechanism, "loading" | "error" | "empty") {
         root.runtime.probe_frozen = true;
         root.runtime.loading = false;
+        root.runtime.data.pool_running = Some(false);
         match mechanism {
             "loading" => {
                 root.runtime.loading = true;
+                root.runtime.data.installed = true;
                 root.runtime.data.version.clear();
                 root.runtime.last_refresh.clear();
             }
             "error" => {
+                root.runtime.data.installed = true;
+                root.runtime.data.version = "0.9.0 (probe)".into();
+                if let super::root::Route::Runtime(page) = root.route {
+                    if let Some(source) = page.sources().first() {
+                        root.runtime.data.errors.insert(format!("full:{source}"), "连接运行时失败（probe）".into());
+                    }
+                }
                 root.runtime.data.errors.insert(
                     "full:images".into(),
                     "kbox images: command failed (probe)".into(),
@@ -227,7 +253,21 @@ pub fn apply(root: &mut Root, mechanism: &str, value: &str, cx: &mut Context<Roo
                 root.runtime.last_refresh = "09:50:01".into();
             }
             _ => {
+                // Disconnected empty inventory for 63-m-empty.
+                root.runtime.data.installed = false;
+                root.runtime.data.version.clear();
+                root.runtime.data.home.clear();
+                root.runtime.data.virtualization.clear();
+                root.runtime.data.platform.clear();
+                root.runtime.data.backend.clear();
+                root.runtime.data.info.clear();
                 root.runtime.last_refresh = "09:50:01".into();
+                for key in [
+                    "boxes", "pool", "stats", "version", "info", "images", "snapshots",
+                    "networks", "volumes", "compose", "df",
+                ] {
+                    root.runtime.updated_at.insert(key, "09:50:01".into());
+                }
             }
         }
         return;
@@ -238,6 +278,86 @@ pub fn apply(root: &mut Root, mechanism: &str, value: &str, cx: &mut Context<Roo
         inject_build_history(root);
     }
     match mechanism {
+        "row-menu" => {
+            let (kind, name) = match value {
+                "stopped" => ("container", "probe-box-1"), "network" => ("network", "probe-net-0"),
+                "volume" => ("volume", "probe-volume-00"), "snapshot" => ("snapshot", "probe-snap-0"),
+                _ => ("container", "probe-box-0"),
+            };
+            root.open_menu(super::menu::MenuTarget::RuntimeResource { kind: kind.into(), name: name.into() }, gpui::point(gpui::px(840.), gpui::px(260.)), cx);
+        }
+        "confirm-snapshot" | "confirm-compose" | "confirm-network" => {
+            root.runtime.pending = Some(if mechanism == "confirm-snapshot" {
+                vec!["snapshot", "restore", "--name", "new-box", "probe-snap-0"]
+            } else if mechanism == "confirm-network" {
+                vec!["network", "disconnect", "probe-net-0", "probe-box-0"]
+            } else { vec!["compose", "-p", "probe-stack-0", "-f", "/tmp/shop/compose.yaml", "down"] }.into_iter().map(String::from).collect());
+            root.runtime.dialog = RuntimeDialog::Confirm;
+        }
+        "pool-empty-live" => { root.runtime.data.pool.clear(); root.runtime.data.pool_running = Some(true); }
+        "stale-error" => {
+            if let super::root::Route::Runtime(page) = root.route {
+                if let Some(source) = page.sources().first() {
+                    root.runtime.data.errors.insert(format!("core:{source}"), "本次读取超时；上次数据已保留（probe）".into());
+                }
+            }
+        }
+        "refreshing" => { root.runtime.refreshing = true; }
+        "events-error" => { root.runtime.events_connected = false; root.runtime.events_error = Some("事件连接已断开（probe）".into()); }
+        "task-running" | "task-failed" | "task-success" | "task-complete-modal" => {
+            root.runtime.begin_operation(2, vec!["pull".into(), "alpine:latest".into()]);
+            root.runtime.operations.last_mut().unwrap().started = std::time::Instant::now() - std::time::Duration::from_secs(12);
+            if mechanism == "task-failed" {
+                root.runtime.finish_operation(2, &Err("镜像仓库连接超时，请检查网络后重试。".into()));
+                root.runtime.operations_expanded = true;
+            } else if mechanism != "task-running" {
+                if mechanism == "task-complete-modal" {
+                    root.runtime.resource_task = ResourceTask::VolumeCreate;
+                    root.runtime.dialog = RuntimeDialog::VolumeActions;
+                    root.set_run_form_field("vol_name", "draft-volume", cx);
+                }
+                root.runtime.finish_operation(2, &Ok("alpine:latest\n镜像已下载到本机。".into()));
+                root.runtime.operations_expanded = true;
+            }
+        }
+        "list-return" => {
+            set_query(root, "probe-volume", cx);
+            root.runtime.search_expanded = true;
+            root.runtime.table_page.insert("卷", 1);
+            root.runtime.table_sort.insert("卷", (0, false));
+            root.show(super::root::Route::RuntimeDetail(super::runtime::RuntimeDetail::Volume("probe-volume-28".into())), cx);
+            root.show(super::root::Route::Runtime(super::runtime::RuntimePage::Volume), cx);
+        }
+        "task" => {
+            if let Some(task) = ResourceTask::ALL.iter().find(|t| t.action().1 == value).copied() {
+                root.runtime.resource_task = task;
+                root.runtime.dialog = task.dialog();
+                for (key, value) in [
+                    ("net_name", "probe-net-0"), ("net_subnet", "10.89.0.0/24"),
+                    ("net_driver", "bridge"), ("net_isolation", "none"), ("connect_box", "probe-box-0"),
+                    ("vol_name", "probe-volume-01"), ("snap_name", "probe-snap-0"),
+                    ("snap_box", "probe-box-1"), ("restore_name", "probe-restored"), ("snap_keep", "5"),
+                    ("pool_image", "alpine:latest"), ("compose_file", "/tmp/shop/compose.yaml"), ("compose_project", "shop"),
+                ] { root.set_run_form_field(key, value, cx); }
+                match task {
+                    ResourceTask::NetworkCreate => root.set_run_form_field("net_name", "new-probe-net", cx),
+                    ResourceTask::VolumeCreate => root.set_run_form_field("vol_name", "new-probe-volume", cx),
+                    ResourceTask::SnapshotCreate => root.set_run_form_field("snap_name", "new-probe-snapshot", cx),
+                    ResourceTask::PoolStart => {
+                        root.runtime.data.pool.clear(); root.runtime.data.pool_running = Some(false);
+                        root.open_resource_task(task, Some("alpine:latest"), cx);
+                    }
+                    ResourceTask::NetworkRemove => {
+                        root.runtime.data.networks[0].endpoints = "0".into();
+                        root.open_resource_task(task, Some("probe-net-0"), cx);
+                    }
+                    ResourceTask::VolumeRemove => root.open_resource_task(task, Some("probe-volume-01"), cx),
+                    ResourceTask::SnapshotRemove => root.open_resource_task(task, Some("probe-snap-0"), cx),
+                    ResourceTask::PoolStop => root.open_resource_task(task, None, cx),
+                    _ => {},
+                }
+            }
+        }
         "search" => {
             set_query(root, value, cx);
         }
@@ -388,8 +508,8 @@ pub fn apply(root: &mut Root, mechanism: &str, value: &str, cx: &mut Context<Roo
             ]);
         }
         "busy" => {
+            root.runtime.begin_operation(2, vec!["pull".into(), "alpine:latest".into()]);
             root.runtime.dialog = RuntimeDialog::Run;
-            root.runtime.busy = true;
         }
         "run-flags" => {
             root.runtime.dialog = RuntimeDialog::Run;

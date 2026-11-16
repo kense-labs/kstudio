@@ -2,10 +2,12 @@ import AppKit
 import CoreGraphics
 
 // Read-only: the frontmost app and the pointer location. Never moves or clicks.
-let name = NSWorkspace.shared.frontmostApplication?.localizedName ?? "unknown"
+let application = NSWorkspace.shared.frontmostApplication
+let name = application?.localizedName ?? "unknown"
 let location = CGEvent(source: nil)?.location ?? CGPoint.zero
 let payload: [String: Any] = [
     "frontmost": name,
+    "frontmost_pid": application?.processIdentifier ?? -1,
     "mouse_x": Int(location.x),
     "mouse_y": Int(location.y),
 ]

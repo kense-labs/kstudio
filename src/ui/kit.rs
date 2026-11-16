@@ -4,9 +4,9 @@
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt, AnyElement, AnyView, App, ClickEvent, Div, ElementId, FontWeight, Hsla,
-    IntoElement, ParentElement, Pixels, RenderOnce, SharedString, Styled, Svg, Transformation,
-    Window, div, img, percentage, prelude::*, px, svg,
+    Animation, AnimationExt, AnyElement, AnyView, App, ClickEvent, Div, ElementId, Font,
+    FontFallbacks, FontWeight, Hsla, IntoElement, ParentElement, Pixels, RenderOnce, SharedString,
+    Styled, Svg, Transformation, Window, div, img, percentage, prelude::*, px, svg,
 };
 
 use super::arc;
@@ -437,6 +437,26 @@ pub fn dot(color: Hsla, size: f32) -> Div {
     div().flex_none().size(px(size)).rounded_full().bg(color)
 }
 
+/// State is never conveyed by colour alone (WCAG 1.4.1). A failure gets a
+/// crossed circle, a stopped state a hollow ring, and a healthy one a solid
+/// dot, so the four service states stay distinguishable in greyscale and for
+/// colour-vision-deficient users. Callers still show the state as text too.
+pub fn status_glyph(theme: &Theme, state: &str, size: f32) -> AnyElement {
+    if matches!(state, "failed" | "error" | "unhealthy" | "restarting") {
+        return icon("circle-x", size, theme.error).into_any_element();
+    }
+    if matches!(state, "dead" | "exited" | "stopped" | "offline" | "paused") {
+        return div()
+            .flex_none()
+            .size(px(size * 0.82))
+            .rounded_full()
+            .border_1()
+            .border_color(theme.text_placeholder)
+            .into_any_element();
+    }
+    dot(theme.success, size * 0.82).into_any_element()
+}
+
 /// A runner as a small square: filled when connected, dashed outline when not.
 pub fn runner_glyph(theme: &Theme, state: &str, size: f32) -> Div {
     let base = div().flex_none().size(px(size)).rounded(corner(2.5));
@@ -525,6 +545,26 @@ pub fn keys(text: &str) -> String {
     }
 }
 
+/// Face for keycaps. Bundled Geist Mono lacks ⌃⌥⌘ (and its substitutes read as
+/// ^ / *); use the system UI face which ships the Mac modifier glyphs clearly.
+pub fn kbd_font() -> Font {
+    #[cfg(target_os = "macos")]
+    {
+        // `.SystemUIFont` is remapped by GPUI to the platform UI face (same as themes).
+        let mut font = gpui::font(".SystemUIFont");
+        font.fallbacks = Some(FontFallbacks::from_fonts(
+            ["SF Pro Text", "Helvetica Neue", "Apple Symbols", "SF Mono"]
+                .map(str::to_string)
+                .to_vec(),
+        ));
+        font
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        gpui::font(mono_font())
+    }
+}
+
 pub fn kbd(theme: &Theme, text: impl Into<SharedString>) -> Div {
     div()
         .flex_none()
@@ -539,7 +579,7 @@ pub fn kbd(theme: &Theme, text: impl Into<SharedString>) -> Div {
         .border_color(theme.border_variant)
         .text_color(theme.text_placeholder)
         .text_size(px(10.5))
-        .font_family(mono_font())
+        .font(kbd_font())
         .child(chip_text(keys(&text.into())))
 }
 
@@ -558,6 +598,19 @@ pub fn meter(theme: &Theme, fraction: f32, color: Hsla) -> Div {
                 .bg(color)
                 .w(gpui::relative(f.max(if f > 0.0 { 0.02 } else { 0.0 }))),
         )
+}
+
+/// Fill color for CPU/memory/GPU load meters: accent normally, warning at
+/// high load, error when nearly saturated.
+pub fn load_meter_color(theme: &Theme, fraction: f32) -> Hsla {
+    let f = fraction.clamp(0.0, 1.0);
+    if f >= 0.90 {
+        theme.error
+    } else if f >= 0.75 {
+        theme.warning
+    } else {
+        theme.accent
+    }
 }
 
 /// A bordered surface, the basic container for page sections.
@@ -637,6 +690,9 @@ pub fn label(theme: &Theme, text: impl Into<SharedString>) -> Div {
 }
 
 pub fn empty_state(theme: &Theme, icon_name: &str, text: impl Into<SharedString>) -> Div {
+    // Empty / sparse CTAs are primary guidance, not disabled chrome — use muted
+    // (readable ≥~4.5 intent) instead of placeholder so e2e contrast heuristics
+    // on runtime empty pages are not pinned by faint ink.
     div()
         .flex()
         .items_start()
@@ -644,7 +700,7 @@ pub fn empty_state(theme: &Theme, icon_name: &str, text: impl Into<SharedString>
         .px(px(12.))
         .py(px(14.))
         .text_size(px(12.5))
-        .text_color(theme.text_placeholder)
+        .text_color(theme.text_muted)
         // Icon box matches the first line's height so long text wraps under itself.
         .child(
             div()
@@ -652,7 +708,7 @@ pub fn empty_state(theme: &Theme, icon_name: &str, text: impl Into<SharedString>
                 .h(px(20.))
                 .flex()
                 .items_center()
-                .child(color_icon(theme, icon_name, 14., theme.text_placeholder)),
+                .child(color_icon(theme, icon_name, 14., theme.text_muted)),
         )
         .child(div().flex_1().min_w(px(0.)).child(text.into()))
 }
@@ -932,6 +988,9 @@ impl RenderOnce for Button {
         let hover_ink = self.hover_ink.unwrap_or(fg);
         let mut el = div()
             .id(self.id.clone())
+            .focusable()
+            .tab_stop(!disabled)
+            .focus(|s| s.border_2().border_color(theme.border_focused))
             .flex()
             .flex_none()
             .min_w(px(0.))

@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, Context, Entity, Focusable, SharedString, Subscription, Task, Window, div,
-    prelude::*, px,
+    AnyElement, App, Context, Entity, Focusable, FontWeight, SharedString, Subscription, Task,
+    Window, div, prelude::*, px,
 };
 
 mod cloud;
@@ -74,7 +74,7 @@ impl SettingsTab {
             SettingsTab::Ipads => "tablet",
             SettingsTab::Prompts => "message-square",
             SettingsTab::Keyboard => "keyboard",
-            SettingsTab::About => "info",
+            SettingsTab::About => "book-open",
         }
     }
 }
@@ -89,6 +89,8 @@ pub struct SettingsPage {
     poll: Entity<TextInput>,
     scan: Entity<TextInput>,
     interval: Entity<TextInput>,
+    /// Filters the keyboard shortcut list by action name or key label.
+    shortcut_filter: Entity<TextInput>,
     testing: bool,
     add_result: Option<(bool, String, Option<String>)>,
     save_error: Option<String>,
@@ -96,6 +98,8 @@ pub struct SettingsPage {
     /// The login in use: its permissions and organizations (to offer them).
     access: Option<crate::api::AccountsOut>,
     pub scroll: gpui::ScrollHandle,
+    /// One-shot after tab open/layout so the bottom scroll cue can read max_offset.
+    scroll_cue_pending: bool,
     tab: SettingsTab,
     cloud: cloud::CloudState,
     /// Pairing an iPad, and the ones paired.
@@ -134,6 +138,7 @@ impl SettingsPage {
                 .mono()
                 .with_text(s.check_interval_minutes.to_string())
         });
+        let shortcut_filter = cx.new(|cx| TextInput::new(cx, "筛选快捷键"));
         let mut subs =
             vec![
                 cx.subscribe_in(&add, window, |this, _, e: &InputEvent, _, cx| match e {
@@ -145,6 +150,7 @@ impl SettingsPage {
                     InputEvent::Cancel => {}
                 }),
             ];
+        subs.push(cx.observe_global::<super::updates::Updates>(|_,cx|cx.notify()));
         subs.push(cx.subscribe_in(
             &code_add,
             window,
@@ -169,6 +175,15 @@ impl SettingsPage {
                 }),
             );
         }
+        subs.push(cx.subscribe_in(
+            &shortcut_filter,
+            window,
+            |_, _, e: &InputEvent, _, cx| {
+                if matches!(e, InputEvent::Changed | InputEvent::Cancel) {
+                    cx.notify();
+                }
+            },
+        ));
 
         let mut rx = engine.subscribe();
         let snapshot = rx.borrow_and_update().clone();
@@ -198,12 +213,14 @@ impl SettingsPage {
             poll,
             scan,
             interval,
+            shortcut_filter,
             testing: false,
             add_result: None,
             save_error: None,
             saved_at: None,
             access: None,
             scroll: gpui::ScrollHandle::new(),
+            scroll_cue_pending: true,
             tab: SettingsTab::default(),
             cloud: cloud_state,
             ipad: ipads::IpadState::default(),
@@ -232,6 +249,7 @@ impl SettingsPage {
         if self.tab != tab {
             self.tab = tab;
             self.scroll.set_offset(gpui::point(px(0.), px(0.)));
+            self.scroll_cue_pending = true;
             if tab != SettingsTab::Keyboard {
                 self.stop_recording(cx);
             }
@@ -1587,7 +1605,7 @@ impl SettingsPage {
             )
     }
 
-    fn updates_section(&self, theme: &Theme) -> impl IntoElement {
+    fn updates_section(&self, theme: &Theme, cx:&App) -> impl IntoElement {
         let on = self.engine.settings().check_updates;
         let engine = self.engine.clone();
         div()
@@ -1603,11 +1621,15 @@ impl SettingsPage {
                     .child(kit::checkbox(theme, "check-updates", on, "有新版本时通知我", move |on, _, cx| {
                         let mut s = engine.settings();
                         s.check_updates = *on;
-                        let _ = engine.update_settings(s);
-                        cx.refresh_windows();
+                        if let Err(error) = engine.update_settings(s) {
+                            super::toast::toast(cx, &format!("无法保存更新设置：{error}"));
+                            return;
+                        }
+                        super::updates::settings_changed(*on, cx);
                     }))
                     .child(div().text_size(px(11.5)).text_color(theme.text_placeholder).child("KStudio 会在启动时及每天两次向 GitHub 查询最新版本，不会发送你的个人信息。")),
             )
+            .child(super::about::update_card(theme,self.engine.clone(),cx))
     }
 
     /// The editor machines' folders open in.
@@ -1806,7 +1828,7 @@ impl Render for SettingsPage {
                 .child(self.tray_section(&theme, cx))
                 .child(self.editor_section(&theme))
                 .child(self.code_folders_section(&theme, cx))
-                .child(self.updates_section(&theme))
+                .child(self.updates_section(&theme,cx))
                 .children(self.tailscale_section(&theme))
                 .child(self.checks_section(&theme, false, cx))
                 .child(self.inventory_section(&theme)),
@@ -1832,17 +1854,57 @@ impl Render for SettingsPage {
                 cx,
             )),
         };
+        // Soft bottom cue when the tab body overflows the dialog: without it,
+        // General / Appearance look truncated with no hint that more exists.
+        let max_y: f32 = self.scroll.max_offset().height.into();
+        let off_y: f32 = self.scroll.offset().y.into();
+        let more_below = max_y > 4.0 && (-off_y) < max_y - 12.0;
+        // First paint often still has max_offset=0; refresh once after layout.
+        if self.scroll_cue_pending {
+            self.scroll_cue_pending = false;
+            window.request_animation_frame();
+        }
+        let scroll_hint = more_below.then(|| {
+            div()
+                .id("settings-scroll-hint")
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom_0()
+                .h(px(28.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(4.))
+                .bg(theme.elevated.opacity(0.94))
+                .border_t_1()
+                .border_color(theme.border_variant)
+                .child(icon("chevron-down", 12., theme.text_muted))
+                .child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(theme.text_placeholder)
+                        .child("向下滚动查看更多"),
+                )
+        });
         div().size_full().flex().flex_col().child(bar).child(
             div()
-                .id("settings-page")
                 .flex_1()
                 .min_h(px(0.))
-                .overflow_y_scroll()
-                .track_scroll(&self.scroll)
-                .px(px(28.))
-                .pt(px(22.))
-                .pb(px(40.))
-                .child(body),
+                .relative()
+                .child(
+                    div()
+                        .id("settings-page")
+                        .size_full()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.scroll)
+                        .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+                        .px(px(28.))
+                        .pt(px(22.))
+                        .pb(px(40.))
+                        .child(body),
+                )
+                .children(scroll_hint),
         )
     }
 }
@@ -1859,7 +1921,24 @@ impl SettingsPage {
                 .gap(px(8.))
                 .min_h(px(34.))
                 .text_size(px(12.5))
-                .child(div().flex_1().text_color(theme.text_muted).child(label))
+                // Labels may embed ⌘1…; system face keeps those glyphs readable.
+                .child(
+                    div()
+                        .flex_1()
+                        .text_color(theme.text_muted)
+                        .font(kit::kbd_font())
+                        .child(label),
+                )
+        };
+        let group_label = |title: &'static str, first: bool| {
+            div()
+                .pt(px(if first { 2. } else { 10. }))
+                .pb(px(2.))
+                .text_size(px(11.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(theme.text_placeholder)
+                .child(title)
+                .into_any_element()
         };
 
         // ⌘1…⌘9: one modifier for all nine.
@@ -1889,7 +1968,7 @@ impl SettingsPage {
                         theme.element
                     })
                     .cursor_pointer()
-                    .font_family(mono_font())
+                    .font(kit::kbd_font())
                     .text_size(px(12.))
                     .text_color(if on { theme.text } else { theme.text_muted })
                     .child(*shown)
@@ -1901,17 +1980,63 @@ impl SettingsPage {
             Some(k) => format!("前往机器 1–9（{} …）", shortcuts::label(&k)),
             None => "前往机器 1–9".to_string(),
         };
-        let machines = row(machines_label.into()).child(div().flex().gap(px(4.)).children(options));
+        let machines = row(machines_label.clone().into())
+            .child(div().flex().gap(px(4.)).children(options));
 
-        let rows: Vec<AnyElement> = ALL
-            .iter()
-            .enumerate()
-            .map(|(i, sc)| {
+        let q = self
+            .shortcut_filter
+            .read(cx)
+            .text()
+            .trim()
+            .to_lowercase();
+        let matches = |label: &str, keys: &str| {
+            q.is_empty()
+                || label.to_lowercase().contains(&q)
+                || keys.to_lowercase().contains(&q)
+        };
+
+        // Light groups so 14+ flat rows scan as related clusters (ids match ALL).
+        const GROUPS: &[(&str, &[&str])] = &[
+            ("导航", &["quick-open", "commands"]),
+            (
+                "页面",
+                &[
+                    "overview",
+                    "jobs",
+                    "boxes",
+                    "github",
+                    "usage",
+                    "run",
+                    "schedules",
+                    "runtime",
+                    "workspaces",
+                ],
+            ),
+            ("界面", &["activity", "settings"]),
+            ("操作", &["check", "sync", "add-machine", "new-session"]),
+            (
+                "终端",
+                &["split-right", "split-down", "next-pane", "previous-pane"],
+            ),
+            ("浏览", &["filter", "sidebar", "back", "forward"]),
+        ];
+        let mut rows: Vec<AnyElement> = Vec::new();
+        let mut row_i = 0usize;
+        let mut first_group = true;
+        for (title, ids) in GROUPS {
+            let mut group_rows: Vec<AnyElement> = Vec::new();
+            for id in *ids {
+                let Some(sc) = ALL.iter().find(|s| s.id == *id) else {
+                    continue;
+                };
                 let recording = self.recording == Some(sc.id);
                 let keys = shortcuts::label_for(cx, sc.id);
-                let id = sc.id;
+                if !matches(sc.label, &keys) {
+                    continue;
+                }
+                let sid = sc.id;
                 let chip = div()
-                    .id(("sc-keys", i))
+                    .id(("sc-keys", row_i))
                     .h(px(24.))
                     .min_w(px(72.))
                     .px(px(8.))
@@ -1921,7 +2046,7 @@ impl SettingsPage {
                     .rounded(crate::ui::kit::corner(5.))
                     .border_1()
                     .cursor_pointer()
-                    .font_family(mono_font())
+                    .font(kit::kbd_font())
                     .text_size(px(12.))
                     .map(|d| match (recording, keys.is_empty()) {
                         (true, _) => d
@@ -1940,23 +2065,40 @@ impl SettingsPage {
                             .text_color(theme.text)
                             .child(keys.clone()),
                     })
-                    .on_click(cx.listener(move |this, _, _, cx| this.record(id, cx)));
+                    .on_click(cx.listener(move |this, _, _, cx| this.record(sid, cx)));
                 let reset = if shortcuts::changed(cx, sc.id) {
-                    Button::icon_only(("sc-reset", i), "rotate-ccw")
+                    Button::icon_only(("sc-reset", row_i), "rotate-ccw")
                         .tooltip("恢复默认")
-                        .on_click(cx.listener(move |this, _, _, cx| this.reset_shortcut(id, cx)))
+                        .on_click(cx.listener(move |this, _, _, cx| this.reset_shortcut(sid, cx)))
                         .into_any_element()
                 } else {
                     div().w(px(26.)).into_any_element()
                 };
-                row(sc.label.into())
-                    .child(chip)
-                    .child(reset)
-                    .into_any_element()
-            })
-            .collect();
+                group_rows.push(
+                    row(sc.label.into())
+                        .child(chip)
+                        .child(reset)
+                        .into_any_element(),
+                );
+                row_i += 1;
+            }
+            if group_rows.is_empty() {
+                continue;
+            }
+            rows.push(group_label(title, first_group));
+            first_group = false;
+            rows.extend(group_rows);
+        }
+        let machine_keys = match shortcuts::machine_keys(cx, 1) {
+            Some(k) => shortcuts::label(&k),
+            None => String::new(),
+        };
+        let show_machines = matches(&machines_label, &machine_keys);
+        let fixed_keys = "⌘+  ⌘−  ⌘0";
+        let show_fixed = matches("终端文字大小", fixed_keys);
+        let has_rows = !rows.is_empty();
         let fixed = row("终端文字大小".into())
-            .child(kit::kbd(theme, "⌘+  ⌘−  ⌘0"))
+            .child(kit::kbd(theme, fixed_keys))
             .child(div().w(px(26.)));
 
         div()
@@ -1969,25 +2111,39 @@ impl SettingsPage {
                     .items_center()
                     .child(section_title(theme, "快捷键", None))
                     .child(div().flex_1())
-                    .when(any_changed, |d| {
-                        d.child(
-                            Button::new("sc-reset-all", "全部重置")
-                                .style(ButtonStyle::Ghost)
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.reset_all_shortcuts(cx)),
-                                ),
-                        )
-                    }),
+                    // Always visible: discovery must not depend on having edited a binding.
+                    .child(
+                        Button::new("sc-reset-all", "恢复默认快捷键")
+                            .icon("rotate-ccw")
+                            .style(ButtonStyle::Ghost)
+                            .disabled(!any_changed)
+                            .tooltip(if any_changed {
+                                "将全部快捷键恢复为默认"
+                            } else {
+                                "当前已是默认"
+                            })
+                            .on_click(
+                                cx.listener(|this, _, _, cx| this.reset_all_shortcuts(cx)),
+                            ),
+                    ),
             )
             .child(
                 div()
                     .text_size(px(12.5))
                     .text_color(theme.text_placeholder)
+                    // System UI face so ⌘/⌃ don't fall back to caret/asterisk lookalikes.
+                    .font(kit::kbd_font())
                     .child(if cfg!(target_os = "macos") {
                         "在任意界面按住 ⌘ 或 ⌃ 即可查看。"
                     } else {
                         "在任意界面按住 Ctrl 即可查看。"
                     }),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .min_w(px(0.))
+                    .child(self.shortcut_filter.clone()),
             )
             .children(
                 self.shortcut_note
@@ -1998,10 +2154,28 @@ impl SettingsPage {
                 card(theme)
                     .px(px(14.))
                     .py(px(4.))
-                    .child(machines)
-                    .child(div().h(px(1.)).my(px(4.)).bg(theme.border_variant))
+                    .when(show_machines, |d| {
+                        d.child(machines).when(has_rows || show_fixed, |d| {
+                            d.child(
+                                div()
+                                    .h(px(1.))
+                                    .my(px(4.))
+                                    .bg(theme.border_variant),
+                            )
+                        })
+                    })
                     .children(rows)
-                    .child(fixed),
+                    .when(show_fixed, |d| {
+                        d.when(has_rows || show_machines, |d| {
+                            d.child(
+                                div()
+                                    .h(px(1.))
+                                    .my(px(4.))
+                                    .bg(theme.border_variant),
+                            )
+                        })
+                        .child(fixed)
+                    }),
             )
     }
 

@@ -1,0 +1,46 @@
+{
+  "ok": true,
+  "completed_turns": [
+    {
+      "task_id": "T20261116-k-wiki-aster-alignment",
+      "events": 332,
+      "kinds": {
+        "task": 2,
+        "tool": 259,
+        "prompt": 1,
+        "note": 17,
+        "subagent": 52,
+        "response": 1
+      },
+      "source_provenance_verified": true
+    },
+    {
+      "task_id": "T20261116-k-wiki-workbench-layout",
+      "events": 88,
+      "kinds": {
+        "task": 2,
+        "prompt": 1,
+        "note": 8,
+        "tool": 68,
+        "subagent": 8,
+        "response": 1
+      },
+      "source_provenance_verified": true
+    },
+    {
+      "task_id": "T20261116-k-wiki-header-navigation",
+      "events": 95,
+      "kinds": {
+        "task": 2,
+        "prompt": 1,
+        "note": 7,
+        "tool": 56,
+        "subagent": 28,
+        "response": 1
+      },
+      "source_provenance_verified": true
+    }
+  ],
+  "inventory_only_task_empty": "T20261116-yolo-w62",
+  "original_snapshot_prefix_verified": true
+}

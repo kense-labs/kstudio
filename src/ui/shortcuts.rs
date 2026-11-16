@@ -324,6 +324,12 @@ mod tests {
             assert_eq!(label("alt-secondary-1"), "⌥⌘1");
             assert_eq!(label("cmd-,"), "⌘,");
             assert_eq!(label("ctrl-escape"), "⌃Esc");
+            // Settings keycaps: Mac glyphs, not ASCII caret/asterisk lookalikes.
+            assert_eq!(label("secondary-p"), "⌘P");
+            assert_eq!(label("ctrl-1"), "⌃1");
+            assert_eq!(label("cmd-1"), "⌘1");
+            assert!(!label("secondary-p").contains('^'));
+            assert!(!label("cmd-1").contains('*'));
         } else {
             assert_eq!(label("secondary-shift-r"), "Ctrl+Shift+R");
         }

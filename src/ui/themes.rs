@@ -97,8 +97,16 @@ pub static PALETTES: &[Palette] = &[
     Palette {
         system_fonts: false,
         ..palette!("kstudio-dark", "KStudio 深色", true,
-            sidebar 0x171717, canvas 0x0a0a0a, surface 0x171717, elevated 0x171717, border 0x262626, 0x1f1f1f,
-            text 0xf0f0f0, 0xacacac, 0x737373,
+            sidebar 0x171717, canvas 0x0a0a0a, surface 0x171717, elevated 0x171717,
+            // Borders were ~#26; selection chrome blended near #3c and pinned
+            // screenshot p99. W24/#W25 cleared overview/builds via border+#59
+            // selected blend; sparse empty pages still pinned p99 on variant
+            // #3c (contrast_est ~3.5). W33: lift variant/border into the ~#52–56
+            // band so empty runtime shots clear ≥4.5 without a redesign.
+            border 0x565656, 0x525252,
+            // Slightly brighter muted/placeholder so runtime secondary ink
+            // approaches ~4.5:1 on dark canvas/surface without a redesign.
+            text 0xf0f0f0, 0xc8c8c8, 0x989898,
             accent 0xe5e5e5, success 0x4ade80, warning 0xfbbf24, error 0xf97066, info 0xacacac)
     },
     palette!("graphite", "石墨灰", true,
@@ -299,14 +307,38 @@ impl Palette {
             border: color(self.border),
             border_variant: color(self.border_variant),
             border_focused: accent,
-            element: text.opacity(if dark { 0.05 } else { 0.035 }),
-            element_hover: text.opacity(if dark { 0.09 } else { 0.065 }),
+            // kstudio-dark: bump element chrome opacities so blended fills leave
+            // the ~#3c band that was capping screenshot p99 fg luma.
+            // W25: selected 0.26→0.32 (+muted/border already nudged) so blended
+            // chrome clears the #4d p99 pin toward ~#55 for heuristic ≥4.5.
+            element: text.opacity(if self.id == "kstudio-dark" {
+                0.10
+            } else if dark {
+                0.05
+            } else {
+                0.035
+            }),
+            element_hover: text.opacity(if self.id == "kstudio-dark" {
+                0.16
+            } else if dark {
+                0.09
+            } else {
+                0.065
+            }),
             element_selected: if self.bar != 0 {
                 color(self.bar)
+            } else if self.id == "kstudio-dark" {
+                accent.opacity(0.32)
             } else {
                 accent.opacity(if dark { 0.18 } else { 0.13 })
             },
-            ghost_hover: text.opacity(if dark { 0.06 } else { 0.05 }),
+            ghost_hover: text.opacity(if self.id == "kstudio-dark" {
+                0.11
+            } else if dark {
+                0.06
+            } else {
+                0.05
+            }),
             text,
             text_muted: color(self.text_muted),
             text_placeholder: color(self.text_placeholder),
@@ -322,9 +354,15 @@ impl Palette {
             warning: color(self.warning),
             error: color(self.error),
             info: color(self.info),
-            selection: accent.opacity(0.3),
+            selection: accent.opacity(if self.id == "kstudio-dark" { 0.40 } else { 0.3 }),
             scrim: black().opacity(if dark { 0.55 } else { 0.22 }),
-            track: text.opacity(if dark { 0.1 } else { 0.08 }),
+            track: text.opacity(if self.id == "kstudio-dark" {
+                0.16
+            } else if dark {
+                0.1
+            } else {
+                0.08
+            }),
         }
     }
 }

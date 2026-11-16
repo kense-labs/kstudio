@@ -1,0 +1,40 @@
+{
+  "task_id": "T20261116-yolo-w37",
+  "seat": "M",
+  "branch": "main",
+  "at": "2026-11-16T00:58:22.385940Z",
+  "checks": [
+    {
+      "id": "app_newer_themes",
+      "ok": true
+    },
+    {
+      "id": "gatekeeper_tip",
+      "ok": true
+    },
+    {
+      "id": "e2e",
+      "ok": true,
+      "detail": "10/12/59/80 PASS mouse0"
+    },
+    {
+      "id": "contrast",
+      "ok": true,
+      "detail": {
+        "10-overview": 4.904,
+        "12-images": 4.904
+      }
+    },
+    {
+      "id": "spctl",
+      "ok": true,
+      "detail": "Unnotarized Developer ID"
+    }
+  ],
+  "dmgs": [
+    "dist/kstudio-0.2.2-macos-arm64.dmg",
+    "dist/kstudio-0.2.2-macos-x86_64.dmg"
+  ],
+  "notarized": false,
+  "product_pass": false
+}

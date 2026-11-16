@@ -1,0 +1,49 @@
+{
+  "task_id": "T20261116-yolo-w21",
+  "hard_goal": "macOS daily usable refresh",
+  "checks": [
+    {
+      "id": "version",
+      "ok": true,
+      "detail": "0.2.2"
+    },
+    {
+      "id": "installed",
+      "ok": true,
+      "detail": "/Applications/KStudio.app"
+    },
+    {
+      "id": "status_cli",
+      "ok": true,
+      "detail": "['attention', 'counts', 'demo', 'github', 'inventory', 'last_check_at', 'machines', 'summary']"
+    },
+    {
+      "id": "e2e_core",
+      "ok": true,
+      "detail": ".kstudio/evidence/T20261116-yolo-w20/m/e2e + W15/W18 shots"
+    },
+    {
+      "id": "dmg",
+      "ok": true,
+      "detail": [
+        "dist/kstudio-0.2.2-macos-arm64.dmg",
+        "dist/kstudio-0.2.2-macos-x86_64.dmg"
+      ]
+    },
+    {
+      "id": "l3",
+      "ok": true,
+      "necessary_not_sufficient": true,
+      "detail": "PASS (L3) kstudio HEAD=wave1-workflow-activity seats=O,B,R,M,I,S,D"
+    },
+    {
+      "id": "notarized",
+      "ok": false,
+      "detail": "--no-notarize; see RELEASING Gatekeeper tip"
+    }
+  ],
+  "near_term_hg1_local_evidence_ok": true,
+  "product_pass": false,
+  "overall_done": false,
+  "at": "2026-11-16T00:16:12.839721+00:00"
+}

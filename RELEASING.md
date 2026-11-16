@@ -1,8 +1,11 @@
 # Releasing KStudio
 
-A release is a version tag (`v1.2.3`). Pushing one runs the **release** workflow
-(`.github/workflows/release.yml`), which builds every platform and puts the
-files in a **draft** GitHub release on this repository to look over and publish.
+A source build uses a version tag (`v1.2.3`). The **release** workflow builds the
+platforms and prepares a reviewable **main-release-preparation** artifact. App
+distribution uses **kense-labs/kense**, tag `kstudio-v<version>`. A tag push does
+not create or publish a release. An explicitly requested draft uses
+`KENSE_RELEASE_TOKEN` with access to that repository and `--latest=false`, so
+kbox keeps its Latest assignment.
 
 | File | What it is |
 |---|---|
@@ -48,8 +51,10 @@ Then:
 
 ```sh
 gh run watch                                  # the build: about 30 minutes
-gh release view v0.2.0                        # the draft and its files
-gh release edit v0.2.0 --draft=false          # publish it
+gh run download <run-id> -n main-release-preparation  # review readiness and source identity
+# Only after formal trust/readiness checks and separate publication authorization:
+gh release view kstudio-v<version> --repo kense-labs/kense
+gh release edit kstudio-v<version> --repo kense-labs/kense --draft=false --latest=false
 scripts/homebrew.sh 0.2.0 --push              # then the Homebrew cask
 scripts/aur.sh 0.2.0 --push                   # and the AUR package
 ```
@@ -62,7 +67,8 @@ Mac for it ("The job was not acquired by Runner"). Run it again, or if that keep
 happening, set the two Mac jobs in `release.yml` to `macos-15-intel`, commit that,
 delete the tag here and on GitHub, and run `scripts/release.sh` again. The app stays
 universal. Intel takes longer: 0.9.0's run took about 85 minutes.
-The draft is made once every platform has built.
+The preparation record is made once every platform has built. Missing packages,
+stale checksums, absent source identity or unverified macOS trust block a draft.
 
 Published releases are public: anyone can download them from the repository's
 Releases page.
@@ -80,7 +86,62 @@ the in-app "update available" hint and its download link stop working.
 The check is cheap: results are cached with the response's ETag for twelve
 hours, and later requests send `If-None-Match` so an unchanged release returns
 304, which doesn't count against the unauthenticated API's 60 requests/hour.
-Failures fall back to that cache and retry with backoff.
+Failures show timestamped historical data as **unconfirmed**, never as proof
+that the app is current; automatic checks retry with backoff. Manual and
+scheduled checks share a request slot. Changing the setting wakes the scheduler.
+
+### Native installation (first implementation: macOS)
+
+Version **0.2.2 is the first installer bootstrap version** and requires manual
+installation. The published 0.2.1 has no installer and cannot install 0.2.2 by
+itself. Subsequent updates require a genuinely newer supported build.
+
+About and General settings share download, cancellation, verification and
+installation state. Downloads must match the exact version/architecture and
+SHA256 entry. The candidate DMG and app must pass Developer ID signing with the
+running app's Team, bundle ID, executable version/architecture and **spctl**
+trust checks. No quarantine or Gatekeeper bypass is provided. Missing packages
+and package-manager installations retain their manual/original-channel route.
+
+Installation uses a protected journal and same-volume `RENAME_SWAP`, after
+normal old-process exit. A signed copy of the old app runs only the restricted
+helper entry, before Engine initialization. New GUI processes are created
+suspended; their actual PID, path and birth identity are persisted before they
+run. The old app is retained until the new GUI has rendered two frames, returned
+through its UI event loop and confirmed its actual configuration/preferences.
+Timeout or launch failure restores the old app with bounded recovery. Journals
+never contain resource commands, credentials, drafts or selection state.
+
+Two-frame acknowledgments and filesystem/process tests do not replace native
+interaction evidence. Formal N→N+1 acceptance requires real notarized builds,
+actual window interaction and successful/fault recovery evidence. A missing
+notary profile or unavailable native tooling leaves that acceptance open.
+
+### Main-repository release preparation
+
+```sh
+python3 scripts/prepare-main-release.py --snapshot /path/to/source.json
+# Use the printed hash for every build; source.json includes dirty/untracked files.
+export KSTUDIO_SOURCE_SHA256=<printed-sha256>
+scripts/bundle-macos.sh --release --skip-agents
+# Apple upload requires the task owner's authorization and valid notary credentials.
+scripts/notarize-macos.sh
+dist/KStudio.app/Contents/MacOS/kstudio _update-contract > /path/to/contract.json
+# Place all six contracted platform packages, final trust reports and SHA256SUMS.txt in dist.
+python3 scripts/prepare-main-release.py --snapshot /path/to/source.json --contract /path/to/contract.json
+# Only when explicitly authorized and preparation.ready is true:
+python3 scripts/prepare-main-release.py --snapshot /path/to/source.json --contract /path/to/contract.json --draft
+```
+
+The default command writes `dist/main-release/preparation.json` and release
+notes without an upload. Its source manifest binds the actual compiled source,
+not only HEAD. Formal Mac reports bind final bytes after signing/stapling, Team,
+version, architecture and system assessment. `--no-notarize` outputs are marked
+unverified test builds and cannot pass formal preparation. Release notes call
+out the first manual bootstrap. The preparation and notary JSON parsers have
+positive/negative self-tests in CI. No script publishes a prepared draft.
+`--draft` also requires the reviewed `kstudio-v<version>` tag to exist in the
+main repository (`--verify-tag`); it never creates a tag on an unrelated HEAD.
 
 ### Testing the update check
 
@@ -99,6 +160,12 @@ cache. `--live` and `live_check` are opt-in because the unauthenticated GitHub
 API allows only 60 requests/hour per IP; CI runs the mock cases only. Debug
 builds accept `KSTUDIO_UPDATE_URL` (localhost only) and `KSTUDIO_UPDATE_CACHE`;
 release builds ignore both.
+
+
+## Local daily install without notarization
+
+`scripts/notarize-macos.sh --no-notarize` produces Developer ID–signed DMGs that are **not** notarized. Gatekeeper may block double-click open until the user allows the app (System Settings › Privacy & Security, or right-click › Open once). This path is for local daily-usable evidence on a machine that trusts the signing identity; it is **not** a notarized release Pass and must not be described as one.
+
 
 ## Homebrew
 
@@ -174,7 +241,9 @@ again.
 
 - **Windows code signing**: the installer isn't signed, so SmartScreen warns
   ("Windows protected your PC" › More info › Run anyway) until it is.
-- **Updates from inside the app.**
+- Windows/Linux native replacement and full AX/VoiceOver acceptance are not
+  covered by the first macOS installer. Native macOS N→N+1 acceptance remains
+  open until real notarized artifacts and actual GUI evidence are recorded.
 
 ## CI
 

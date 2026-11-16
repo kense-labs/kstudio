@@ -1,0 +1,9 @@
+50-main-overview       shot=True front=Electron focused=False
+59-main-workflows      retry 1: foreground taken, re-capturing
+59-main-workflows      retry 2: foreground taken, re-capturing
+59-main-workflows      shot=True front=Electron focused=False
+=== SUMMARY ===
+  main       2/2 shots
+views 2 shots 2 frontmost ['Electron']
+KStudio frontmost 0 launch-took-foreground 0 window focused 0 mouse deltas 1
+PASS

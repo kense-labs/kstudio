@@ -47,12 +47,15 @@ def current_version() -> str:
 
 
 CUR = current_version()
-NEW = "0.2.0"
+# Keep the offered release newer when Cargo.toml is bumped.
+major, minor, patch = map(int, CUR.split("."))
+NEW = f"{major}.{minor}.{patch + 1}"
 
 
 def asset(name: str) -> dict:
     return {
         "name": name,
+        "size": 1234,
         "browser_download_url": (
             "https://github.com/kense-labs/kense/releases/download/"
             f"kstudio-v{NEW}/{name}"
@@ -72,6 +75,7 @@ def release(tag: str, names=(), draft=False, prerelease=False) -> dict:
 
 def all_assets() -> list:
     return [
+        "SHA256SUMS.txt",
         f"kstudio-{NEW}-macos-arm64.dmg",
         f"kstudio-{NEW}-macos-x86_64.dmg",
         f"kstudio-{NEW}-windows-x64-setup.exe",
@@ -91,7 +95,7 @@ def mixed_releases() -> list:
     return [
         release("kbox-v9.9.9", ["kbox-9.9.9-linux-amd64.tar.gz"]),
         release(f"kstudio-v{NEW}", all_assets()),
-        release("kstudio-v0.1.9"),
+        release(f"kstudio-v{CUR}"),
         release("kstudio-v9.9.9", draft=True),
         release("kstudio-v8.8.8-rc.1", prerelease=True),
     ]
@@ -175,6 +179,8 @@ class Mock:
 
 def cli(binary: Path, url: str | None, cache: Path, as_json=True, timeout=45):
     env = os.environ.copy()
+    if cache:
+        env["KSTUDIO_HOME"] = str(cache.parent / "profile")
     env.pop("KSTUDIO_UPDATE_URL", None)
     env.pop("KSTUDIO_UPDATE_CACHE", None)
     if url:
@@ -290,7 +296,10 @@ def lifecycle(binary: Path):
             def http_error():
                 age_cache(cache, TTL + 60)
                 mock.set(mode="503")
-                data = ok_json(cli(binary, mock.url, cache))
+                proc = cli(binary, mock.url, cache)
+                assert proc.returncode == 1, proc.stdout
+                data = json.loads(proc.stdout)
+                assert data["stale"] and data["verdict"] == "unconfirmed" and data["source"] == "fallback", data
                 assert data["update"]["version"] == NEW, data
 
             case("503 + stale cache: falls back to the old result", http_error)
@@ -299,13 +308,16 @@ def lifecycle(binary: Path):
                 age_cache(cache, TTL + 60)
                 calls = len(mock.requests)
                 mock.stop()
-                data = ok_json(cli(binary, mock.url, cache))
+                proc = cli(binary, mock.url, cache)
+                assert proc.returncode == 1, proc.stdout
+                data = json.loads(proc.stdout)
+                assert data["stale"] and data["verdict"] == "unconfirmed", data
                 assert data["update"]["version"] == NEW, data
                 assert len(mock.requests) == calls, "server was stopped"
                 age_cache(cache, TTL + 60)
                 text = cli(binary, mock.url, cache, as_json=False)
-                assert text.returncode == 0, text.stderr
-                assert f"KStudio {NEW} 已发布" in text.stdout, text.stdout
+                assert text.returncode == 1, text.stderr
+                assert "尚无法核实" in text.stdout and "最新版本" not in text.stdout, text.stdout
                 assert "更新内容：" in text.stdout, text.stdout
 
             case("offline + stale cache: falls back, text output still shows the update", offline)
@@ -332,7 +344,7 @@ def no_update(binary: Path):
             assert data["update"] is None, data
             text = cli(binary, mock.url, cache, as_json=False)
             assert text.returncode == 0, text.stderr
-            assert f"KStudio {CUR} 已是最新版本" in text.stdout, text.stdout
+            assert f"已核实当前版本 {CUR} 无更新" in text.stdout, text.stdout
         finally:
             mock.stop()
 
@@ -364,6 +376,36 @@ def http_error_without_cache(binary: Path):
             mock.stop()
 
 
+def negative_metadata(binary: Path):
+    with tempfile.TemporaryDirectory(prefix="kstudio-update-negative-") as tmp:
+        mock = Mock([])
+        mock.start()
+        try:
+            scenarios = [
+                ("legacy tag", [release(f"v{NEW}")], "no_release"),
+                ("invalid semver", [release("kstudio-v01.9.9")], "no_release"),
+                ("missing arch", [release(f"kstudio-v{NEW}", ["other-architecture.dmg"])], "missing_asset"),
+                ("missing checksum", [release(f"kstudio-v{NEW}", all_assets()[1:])], "missing_checksum"),
+                ("same version offline", [release(f"kstudio-v{CUR}")], "current"),
+            ]
+            for index, (name, releases, verdict) in enumerate(scenarios):
+                mock.set(mode="200", releases=releases)
+                cache = Path(tmp) / str(index) / "update.json"
+                data = ok_json(cli(binary, mock.url, cache))
+                if expected_asset() is not None or verdict not in ("missing_asset", "missing_checksum"):
+                    assert data["verdict"] == verdict, (name, data)
+                if verdict == "current":
+                    age_cache(cache, TTL + 10)
+                    mock.set(mode="503")
+                    proc = cli(binary, mock.url, cache)
+                    data = json.loads(proc.stdout)
+                    assert proc.returncode == 1 and data["stale"] and data["verdict"] == "unconfirmed", data
+                    text = cli(binary, mock.url, cache, as_json=False)
+                    assert "已核实" not in text.stdout and "已是最新" not in text.stdout, text.stdout
+        finally:
+            mock.stop()
+
+
 def live(binary: Path):
     """Optional: one real request to kense-labs/kense, with a private cache."""
     with tempfile.TemporaryDirectory(prefix="kstudio-update-live-") as tmp:
@@ -388,7 +430,7 @@ def live(binary: Path):
             assert re.match(r"^\d+\.\d+", update["version"]), update
         saved = json.loads(cache.read_text())
         tag = (saved.get("release") or {}).get("tag_name", "")
-        assert tag.startswith("kstudio-v") or tag.startswith("v"), tag
+        assert not tag or tag.startswith("kstudio-v"), tag
         assert saved["etag"], "GitHub must send an ETag"
         print(f"      live release = {tag or '<none>'}")
 
@@ -414,6 +456,7 @@ def main() -> int:
     case("same version: no update, CLI says up to date", lambda: no_update(binary))
     case("only kbox releases: never offers a wrong update", lambda: only_other_products(binary))
     case("503 without a cache: reports the error and exits 1", lambda: http_error_without_cache(binary))
+    case("invalid versions, missing metadata and stale same-version never report latest", lambda: negative_metadata(binary))
     if args.live:
         case("live: real kense-labs/kense API", lambda: live(binary))
 

@@ -1,0 +1,483 @@
+{
+ "summary": {
+  "baseline": {
+   "frontmost": "Electron",
+   "frontmost_pid": 42824,
+   "mouse_x": 148,
+   "mouse_y": 376
+  },
+  "final": {
+   "mouse_x": 1091,
+   "frontmost_pid": 48902,
+   "frontmost": "Electron",
+   "mouse_y": 434
+  },
+  "views": 6,
+  "groups": [
+   "main"
+  ],
+  "by_group": {
+   "main": {
+    "views": 6,
+    "shots_ok": 6
+   }
+  },
+  "demo_views": 6,
+  "shots_ok": 6,
+  "blank_screens": 0,
+  "unstable_views": [],
+  "frontmost_values": [
+   "Electron",
+   "iTerm2"
+  ],
+  "kstudio_foreground_count": 0,
+  "frontmost_to_kstudio": [],
+  "window_focused_count": 0,
+  "mouse_delta_count": 1,
+  "tools": [
+   "agent-desktop list-windows",
+   "agent-desktop snapshot --window-id",
+   "agent-desktop screenshot --window-id",
+   "screencapture -x -l",
+   "swift probe (read-only)"
+  ],
+  "forbidden_used": [],
+  "launch": "open -g KStudioRunner.app (LSUIElement) + launcher script",
+  "cleanup": "kill the launcher PID from current-pid, never pkill by name",
+  "retry_policy": "a view whose launch takes the foreground is re-captured up to 3x"
+ },
+ "records": [
+  {
+   "tag": "50-main-overview",
+   "view": "display:builtin",
+   "group": "main",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-2412",
+   "pid": 45198,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 868.0,
+     "width": 1360.0,
+     "x": 280.0,
+     "y": 106.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "width": 1448,
+    "distinct": 187,
+    "luminance_spread": 0.9999999999999999,
+    "height": 948
+   },
+   "shot_ok": true,
+   "settle": 3.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "mouse_x": 148,
+    "mouse_y": 376,
+    "frontmost": "Electron",
+    "frontmost_pid": 42824
+   },
+   "after": {
+    "mouse_y": 435,
+    "mouse_x": 1091,
+    "frontmost": "iTerm2",
+    "frontmost_pid": 74671
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "mouse_x": 148,
+      "mouse_y": 376,
+      "frontmost": "Electron",
+      "frontmost_pid": 42824
+     },
+     "after": {
+      "mouse_y": 435,
+      "mouse_x": 1091,
+      "frontmost": "iTerm2",
+      "frontmost_pid": 74671
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "51-main-jobs",
+   "view": "jobs",
+   "group": "main",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-2418",
+   "pid": 45279,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 874.0,
+     "width": 1370.0,
+     "x": 275.0,
+     "y": 103.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "height": 948,
+    "luminance_spread": 0.9999999999999999,
+    "distinct": 168,
+    "width": 1448
+   },
+   "shot_ok": true,
+   "settle": 3.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "frontmost": "iTerm2",
+    "mouse_y": 434,
+    "mouse_x": 1091,
+    "frontmost_pid": 74671
+   },
+   "after": {
+    "frontmost": "iTerm2",
+    "mouse_y": 434,
+    "mouse_x": 1091,
+    "frontmost_pid": 74671
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": false,
+   "attempts": [
+    {
+     "before": {
+      "frontmost": "iTerm2",
+      "mouse_y": 434,
+      "mouse_x": 1091,
+      "frontmost_pid": 74671
+     },
+     "after": {
+      "frontmost": "iTerm2",
+      "mouse_y": 434,
+      "mouse_x": 1091,
+      "frontmost_pid": 74671
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "55-main-github",
+   "view": "github",
+   "group": "main",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-2421",
+   "pid": 45714,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 874.0,
+     "width": 1372.0,
+     "x": 274.0,
+     "y": 103.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "distinct": 109,
+    "luminance_spread": 0.9999999999999999,
+    "width": 1448,
+    "height": 948
+   },
+   "shot_ok": true,
+   "settle": 3.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "mouse_x": 1091,
+    "mouse_y": 434,
+    "frontmost": "iTerm2",
+    "frontmost_pid": 74671
+   },
+   "after": {
+    "frontmost_pid": 74671,
+    "mouse_x": 1091,
+    "frontmost": "iTerm2",
+    "mouse_y": 434
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": false,
+   "attempts": [
+    {
+     "before": {
+      "mouse_x": 1091,
+      "mouse_y": 434,
+      "frontmost": "iTerm2",
+      "frontmost_pid": 74671
+     },
+     "after": {
+      "frontmost_pid": 74671,
+      "mouse_x": 1091,
+      "frontmost": "iTerm2",
+      "mouse_y": 434
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "57-main-schedules",
+   "view": "schedules",
+   "group": "main",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-2423",
+   "pid": 46569,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 878.0,
+     "width": 1378.0,
+     "x": 271.0,
+     "y": 101.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "luminance_spread": 0.9999999999999999,
+    "width": 1448,
+    "distinct": 114,
+    "height": 948
+   },
+   "shot_ok": true,
+   "settle": 3.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "frontmost": "iTerm2",
+    "frontmost_pid": 74671,
+    "mouse_x": 1091,
+    "mouse_y": 434
+   },
+   "after": {
+    "frontmost": "iTerm2",
+    "frontmost_pid": 74671,
+    "mouse_y": 434,
+    "mouse_x": 1091
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": false,
+   "attempts": [
+    {
+     "before": {
+      "frontmost": "iTerm2",
+      "frontmost_pid": 74671,
+      "mouse_x": 1091,
+      "mouse_y": 434
+     },
+     "after": {
+      "frontmost": "iTerm2",
+      "frontmost_pid": 74671,
+      "mouse_y": 434,
+      "mouse_x": 1091
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "58-main-workspaces",
+   "view": "workspaces",
+   "group": "main",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-2425",
+   "pid": 47298,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 870.0,
+     "width": 1364.0,
+     "x": 278.0,
+     "y": 105.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "luminance_spread": 0.9999999999999999,
+    "width": 1448,
+    "height": 948,
+    "distinct": 180
+   },
+   "shot_ok": true,
+   "settle": 3.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "frontmost_pid": 74671,
+    "mouse_y": 434,
+    "frontmost": "iTerm2",
+    "mouse_x": 1091
+   },
+   "after": {
+    "mouse_y": 434,
+    "frontmost": "Electron",
+    "frontmost_pid": 48902,
+    "mouse_x": 1091
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": false,
+   "attempts": [
+    {
+     "before": {
+      "frontmost_pid": 74671,
+      "mouse_y": 434,
+      "frontmost": "iTerm2",
+      "mouse_x": 1091
+     },
+     "after": {
+      "mouse_y": 434,
+      "frontmost": "Electron",
+      "frontmost_pid": 48902,
+      "mouse_x": 1091
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "59-main-workflows",
+   "view": "workflows",
+   "group": "main",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-2441",
+   "pid": 49169,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 878.0,
+     "width": 1376.0,
+     "x": 272.0,
+     "y": 101.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "width": 1448,
+    "distinct": 60,
+    "height": 948,
+    "luminance_spread": 0.9999999999999999
+   },
+   "shot_ok": true,
+   "settle": 3.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "mouse_x": 1091,
+    "mouse_y": 434,
+    "frontmost_pid": 48902,
+    "frontmost": "Electron"
+   },
+   "after": {
+    "frontmost_pid": 48902,
+    "mouse_x": 1091,
+    "mouse_y": 434,
+    "frontmost": "Electron"
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": false,
+   "attempts": [
+    {
+     "before": {
+      "mouse_x": 1091,
+      "mouse_y": 434,
+      "frontmost_pid": 48902,
+      "frontmost": "Electron"
+     },
+     "after": {
+      "frontmost_pid": 48902,
+      "mouse_x": 1091,
+      "mouse_y": 434,
+      "frontmost": "Electron"
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  }
+ ]
+}

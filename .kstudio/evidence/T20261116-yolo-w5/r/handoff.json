@@ -1,0 +1,15 @@
+{
+  "task_id": "T20261116-yolo-w5",
+  "seat": "R",
+  "branch": "main",
+  "machine": "mac-dev",
+  "did": "After machine refresh, bound workflow_start launched B/cursor session; then stopped",
+  "ok": true,
+  "session_id": "roylins-macbook-pro-m5-max/cursor-83ff",
+  "evidence": [
+    "/Users/roylin/code/kense/kstudio/.kstudio/evidence/T20261116-yolo-w5/r/start-retry.json",
+    "/Users/roylin/code/kense/kstudio/.kstudio/evidence/T20261116-yolo-w5/r/status-refresh.json"
+  ],
+  "product_pass": false,
+  "cost_usd_tokens": "unknown"
+}

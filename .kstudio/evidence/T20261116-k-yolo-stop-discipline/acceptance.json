@@ -1,0 +1,52 @@
+{
+  "task_id": "T20261116-k-yolo-stop-discipline",
+  "at": "2026-11-15T19:58:43.690851+00:00",
+  "branch": "main",
+  "problem": "k-yolo idle-stopped before overall GOALS met (near-term green / single-slice notarize treated as campaign stop)",
+  "fix": {
+    "authoritative": ".kstudio/skills/k-yolo/SKILL.md",
+    "factory": "share/kstudio-skills/k-yolo/SKILL.md",
+    "docs": "docs/conductor-skills.md §4.6",
+    "rules": [
+      ".kstudio/agent-rules/k-skills.mdc",
+      "share/kstudio-agent-rules/k-skills.mdc"
+    ],
+    "gate": "verify-ai-eng L3 requires stop-discipline phrases in k-yolo/SKILL.md"
+  },
+  "sha256": {
+    "project": "a6a5b4958d1db44b0d0efde0f3d7c95bf8e292995e9d9f45ab63fd3246c2c914",
+    "share": "a6a5b4958d1db44b0d0efde0f3d7c95bf8e292995e9d9f45ab63fd3246c2c914",
+    "frontmatter_restored": true
+  },
+  "needles_present": true,
+  "missing_needles": [],
+  "l3": {
+    "ok": true,
+    "stdout": "PASS (L3) kstudio HEAD=wave1-workflow-activity seats=O,B,R,M,I,S,D",
+    "stderr": ""
+  },
+  "parked": [
+    "notarize: no keychain profile kstudio",
+    "push/main: needs user password"
+  ],
+  "product_pass": false,
+  "activate_check": {
+    "ok": true,
+    "stdout": "ers/roylin/.claude/skills/k-wiki\",\n      \"source\": \"/Users/roylin/code/kense/kstudio/share/kstudio-skills/k-wiki\",\n      \"status\": \"present\"\n    },\n    {\n      \"agent\": \"claude\",\n      \"skill\": \"k-yolo\",\n      \"path\": \"/Users/roylin/.claude/skills/k-yolo\",\n      \"source\": \"/Users/roylin/code/kense/kstudio/share/kstudio-skills/k-yolo\",\n      \"status\": \"present\"\n    }\n  ],\n  \"limits\": \"Local native discovery only; existing session menus and remote/cloud agents are not refreshed.\",\n  \"installations\": {\n    \"codex\": \"/Users/roylin/.local/bin/codex\",\n    \"cursor\": \"/Users/roylin/.local/bin/cursor-agent\",\n    \"opencode\": \"/Users/roylin/.opencode/bin/opencode\",\n    \"claude\": \"/Users/roylin/Library/Application Support/Claude/claude-code/2.1.308/a93ded4b1b47/claude.app/Contents/MacOS/claude\"\n  }\n}\n",
+    "stderr": ""
+  },
+  "downstream_l3": {
+    "inkstone": true,
+    "aster": true
+  },
+  "e2e_smoke": {
+    "out": ".kstudio/evidence/T20261116-k-yolo-stop-discipline/e2e-smoke",
+    "views": [
+      "10-overview",
+      "50-main-overview",
+      "59-main-workflows"
+    ],
+    "result": "PASS"
+  },
+  "sync_command_stop_discipline": true
+}

@@ -53,6 +53,13 @@ description: Load and run .kstudio/skills/{name} (P15 conductor skill). Immediat
 3. Do not write business/product source unless that skill explicitly allows orchestration-only `.kstudio` metadata.
 4. P17: do not privately create git branches/worktrees.
 """
+    if name == "k-yolo":
+        body += (
+            "5. **Stop discipline:** Done = `GOALS.md` **overall** (or named YOLO "
+            "scope) with evidence. Near-term-only or a single-slice hard block "
+            "(notarize/push/secret) is **not** campaign stop — park that slice "
+            "and continue other overall-goal work. %≠Pass.\n"
+        )
     (CURSOR_CMDS / f"{name}.md").write_text(body, encoding="utf-8")
 
 

@@ -1,0 +1,93 @@
+{
+  "task": "T20261116-yolo-w23",
+  "seat": "B",
+  "branch": "main",
+  "ok": true,
+  "summary": "Raised kstudio-dark text_muted 0xacacac→0xc4c4c4 and text_placeholder 0x737373→0x949494 only; light theme untouched. Pixel heuristic: 10-overview 3.51→3.51 WARN (unchanged); 15-builds 3.70→3.94 WARN. Still short of PASS (≥4.5); p99 capped by non-muted #3c chrome.",
+  "changes": [
+    {
+      "path": "src/ui/themes.rs",
+      "note": "kstudio-dark palette only: muted + placeholder luminance bump; other dark/light palettes unchanged; info left at 0xacacac"
+    }
+  ],
+  "verify": {
+    "cargo_build": {
+      "cmd": "cargo build --locked -p kstudio --bin kstudio",
+      "ok": true,
+      "log": ".kstudio/evidence/T20261116-yolo-w23/b/cargo-build.log"
+    },
+    "e2e_collect": {
+      "cmd": "python3 scripts/e2e/collect.py --only 10-overview,15-builds --settle 4 --out .kstudio/evidence/T20261116-yolo-w23/b/e2e",
+      "ok": true,
+      "shots": [
+        "10-overview",
+        "15-builds"
+      ],
+      "log": ".kstudio/evidence/T20261116-yolo-w23/b/e2e-collect.log"
+    },
+    "ux_contrast": {
+      "tool": "scripts/e2e/ux_pixels.swift → .kstudio/evidence/T20261116-yolo-w23/b/ux_pixels",
+      "results": {
+        "10-overview": {
+          "contrast_est": 3.51,
+          "verdict": "WARN",
+          "bg_luma": 0.031,
+          "fg_luma": 0.235,
+          "distinct_colors": 52,
+          "prior_w22_contrast_est": 3.51,
+          "prior_w22_verdict": "WARN",
+          "prior_w22_fg_luma": 0.235
+        },
+        "15-builds": {
+          "contrast_est": 3.94,
+          "verdict": "WARN",
+          "bg_luma": 0.031,
+          "fg_luma": 0.271,
+          "distinct_colors": 74,
+          "prior_w22_contrast_est": 3.7,
+          "prior_w22_verdict": "WARN",
+          "prior_w22_fg_luma": 0.251
+        }
+      },
+      "palette_wcag_note": {
+        "kstudio-dark_before": {
+          "text_muted": "0xacacac",
+          "text_placeholder": "0x737373",
+          "muted_on_canvas": 8.72,
+          "placeholder_on_surface": 3.78
+        },
+        "kstudio-dark_after": {
+          "text_muted": "0xc4c4c4",
+          "text_placeholder": "0x949494",
+          "muted_on_canvas": 11.35,
+          "placeholder_on_surface": 5.91
+        },
+        "light_unchanged": true
+      },
+      "honest_note": "ux_pixels contrast_est uses screenshot p99 luma, not pure theme tokens. Histogram confirms muted ink moved #ac→#c4 (p999 up), but p99 remains pinned by ~#3c chrome/AA (~900 samples), so 10-overview stayed 3.51; 15-builds 3.70→3.94. Neither reaches PASS (≥4.5). Do not claim Pass."
+    }
+  },
+  "before_after_contrast_est": {
+    "10-overview": {
+      "before": 3.51,
+      "after": 3.51,
+      "verdict": "WARN"
+    },
+    "15-builds": {
+      "before": 3.7,
+      "after": 3.94,
+      "verdict": "WARN"
+    }
+  },
+  "evidence": [
+    ".kstudio/evidence/T20261116-yolo-w23/b/handoff.json",
+    ".kstudio/evidence/T20261116-yolo-w23/b/ux-contrast.json",
+    ".kstudio/evidence/T20261116-yolo-w23/b/e2e/10-overview.png",
+    ".kstudio/evidence/T20261116-yolo-w23/b/e2e/15-builds.png"
+  ],
+  "honest_status": {
+    "contrast_pass": false,
+    "contrast_warn": true,
+    "detail": "Theme token WCAG for muted/placeholder improved; screenshot heuristic still WARN — do not claim Pass."
+  }
+}

@@ -1,0 +1,72 @@
+{
+ "tag": "63-m-empty",
+ "view": "runtime-state:overview:empty",
+ "group": "mechanisms",
+ "demo": false,
+ "frozen": false,
+ "backend": "kbox",
+ "window_id": "w-1744",
+ "pid": 92620,
+ "window": {
+  "visible": true,
+  "accessible": true,
+  "is_focused": false,
+  "bounds": {
+   "height": 880.0,
+   "width": 1380.0,
+   "x": 1030.0,
+   "y": 280.0
+  }
+ },
+ "capture": "agent-desktop",
+ "stable": null,
+ "stability_rounds": 0,
+ "stability_diff": null,
+ "blank_screen": false,
+ "pixel_stats": {
+  "width": 1448,
+  "distinct": 123,
+  "luminance_spread": 0.9411764705882353,
+  "height": 948
+ },
+ "shot_ok": true,
+ "settle": 5.0,
+ "ax_refs": 3,
+ "ax_available": true,
+ "ax_error": null,
+ "ax_retries": 0,
+ "before": {
+  "mouse_y": 614,
+  "frontmost_pid": 74671,
+  "mouse_x": 2451,
+  "frontmost": "iTerm2"
+ },
+ "after": {
+  "frontmost": "iTerm2",
+  "mouse_y": 977,
+  "frontmost_pid": 74671,
+  "mouse_x": 275
+ },
+ "kstudio_foreground": false,
+ "frontmost_to_kstudio": false,
+ "window_focused": false,
+ "mouse_delta": true,
+ "attempts": [
+  {
+   "before": {
+    "mouse_y": 614,
+    "frontmost_pid": 74671,
+    "mouse_x": 2451,
+    "frontmost": "iTerm2"
+   },
+   "after": {
+    "frontmost": "iTerm2",
+    "mouse_y": 977,
+    "frontmost_pid": 74671,
+    "mouse_x": 275
+   },
+   "frontmost_to_kstudio": false,
+   "window_focused": false
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+52-main-usage          shot=True front=iTerm2 focused=False
+=== SUMMARY ===
+  main       1/1 shots
+views 1 shots 1 frontmost ['iTerm2']
+KStudio frontmost 0 launch-took-foreground 0 window focused 0 mouse deltas 1
+PASS

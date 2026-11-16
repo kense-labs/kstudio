@@ -35,12 +35,20 @@
         },
         "duty": {
           "enum": [
+            "orchestrate",
             "implement",
             "implement_remote",
             "merge_verify",
             "hard_case",
+            "after_action_review",
             "docs_goals",
             "custom"
+          ]
+        },
+        "write_policy": {
+          "type": [
+            "string",
+            "null"
           ]
         },
         "prompt_path": {
@@ -81,6 +89,15 @@
             "string",
             "null"
           ]
+        },
+        "aliases": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "default": []
         }
       }
     },

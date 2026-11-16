@@ -1,0 +1,26 @@
+{
+  "recorded_at": "2026-11-15T17:35:36.464973+00:00",
+  "repo": "kstudio",
+  "argv": [
+    "git",
+    "push",
+    "origin",
+    "main"
+  ],
+  "exit_code": 0,
+  "archive_commit": "8ba431cbf3c218c7be128cf9f34250129b9749ca",
+  "force_used": false,
+  "log": "archive-push.log",
+  "remote_confirmation": {
+    "argv": [
+      "git",
+      "ls-remote",
+      "origin",
+      "refs/heads/main"
+    ],
+    "exit_code": 0,
+    "stdout": "8ba431cbf3c218c7be128cf9f34250129b9749ca\trefs/heads/main\n",
+    "matches_archive_commit": true
+  },
+  "confirmed_at": "2026-11-15T17:35:39.654817+00:00"
+}

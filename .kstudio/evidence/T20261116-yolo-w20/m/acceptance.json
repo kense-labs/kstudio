@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "e2e_4_4": true,
+  "clean_dry_run": true,
+  "clean_apply": false,
+  "review": "checks_passed",
+  "product_pass": false,
+  "clean_plan_note": "dry-run only; apply needs explicit delete authorization",
+  "plan_keys": [
+    "schema",
+    "root",
+    "delete",
+    "flag"
+  ]
+}

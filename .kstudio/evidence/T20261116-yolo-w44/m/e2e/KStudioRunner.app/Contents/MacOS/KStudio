@@ -1,0 +1,12 @@
+#!/bin/sh
+echo $$ > /Users/roylin/code/kense/kstudio/.kstudio/evidence/T20261116-yolo-w44/m/e2e/current-pid
+VIEW=$(cat /Users/roylin/code/kense/kstudio/.kstudio/evidence/T20261116-yolo-w44/m/e2e/current-view 2>/dev/null || echo "runtime:overview,display:builtin")
+DEMO=$(cat /Users/roylin/code/kense/kstudio/.kstudio/evidence/T20261116-yolo-w44/m/e2e/current-demo 2>/dev/null || echo "")
+FROZEN=$(cat /Users/roylin/code/kense/kstudio/.kstudio/evidence/T20261116-yolo-w44/m/e2e/current-frozen 2>/dev/null || echo "")
+export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+export KSTUDIO_HOME=/Users/roylin/code/kense/kstudio/.kstudio/evidence/T20261116-yolo-w44/m/e2e/home
+export KSTUDIO_NO_RELAUNCH=1
+if [ -n "$FROZEN" ]; then
+    export KSTUDIO_DEMO_FROZEN=1
+fi
+exec /Users/roylin/code/kense/kstudio/target/debug/kstudio $DEMO --view "$VIEW"

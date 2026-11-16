@@ -1,0 +1,10 @@
+12-images              shot=True front=iTerm2 focused=False
+13-volume              shot=True front=iTerm2 focused=False
+14-network             shot=True front=iTerm2 focused=False
+17-events              shot=True front=iTerm2 focused=False
+34-page-snapshots      shot=True front=iTerm2 focused=False
+=== SUMMARY ===
+  runtime    5/5 shots
+views 5 shots 5 frontmost ['iTerm2']
+KStudio frontmost 0 launch-took-foreground 0 window focused 0 mouse deltas 4
+PASS

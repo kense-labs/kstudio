@@ -1,0 +1,13 @@
+{
+  "name": "kstudio-0.2.2-macos-x86_64.dmg",
+  "version": "0.2.2",
+  "arch": "x86_64",
+  "bundle_id": "com.kense.kstudio",
+  "team": "5L9P7TS6DM",
+  "sha256": "0a771dbd3313190dbcf5a643c38c29f9c7ee9e2d76b1321c949544631922efd9",
+  "binary_sha256": "1a7818a82ad5076e00d2f7091cff6147702fdc9aeaadfa04243fc8a07f2aaa48",
+  "source_sha256": null,
+  "notarized": false,
+  "stapled": false,
+  "assessment": "unverified-test-build"
+}

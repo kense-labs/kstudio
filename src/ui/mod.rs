@@ -47,6 +47,7 @@ mod updates;
 mod usage;
 mod vm_dialog;
 mod workspaces;
+mod workflow;
 
 use std::sync::Arc;
 
@@ -69,6 +70,7 @@ pub fn run(
             command(match request {
                 crate::instance::Request::Show => AppCommand::Show,
                 crate::instance::Request::Quit => AppCommand::Quit,
+                crate::instance::Request::UpdateQuit{pid,nonce} => AppCommand::UpdateQuit{pid,nonce},
             })
         });
     }
@@ -121,6 +123,12 @@ fn run_app(engine: Arc<Engine>, initial_view: Option<String>) {
     // The Dock icon clicked, or KStudio opened again, with no window showing.
     app.on_reopen(show_main_window);
     app.run(move |cx: &mut App| {
+        #[cfg(target_os = "macos")]
+        if initial_view.as_deref().is_some_and(|v| v.split(',').any(|p| p.trim() == "display:builtin")) {
+            use cocoa::appkit::{NSApp, NSApplication, NSApplicationActivationPolicy::NSApplicationActivationPolicyAccessory};
+            // GPUI resets LSUIElement to Regular before this callback.
+            unsafe { NSApp().setActivationPolicy_(NSApplicationActivationPolicyAccessory); }
+        }
         assets::load_fonts(cx);
         assets::set_dock_icon();
         keep_from_napping();
@@ -146,6 +154,7 @@ fn run_app(engine: Arc<Engine>, initial_view: Option<String>) {
         root::bind_app_actions(cx);
         cx.set_menus(root::menus());
         updates::start(engine.clone(), cx);
+        if updates::blocking(cx).is_none(){engine.start_cloud_idle_watch();}
         // A test window (`--view display:builtin`) doesn't add an icon, unless
         // it's there to test the icon (`--view tray`).
         let has_token = |token: &str| {
@@ -433,7 +442,9 @@ fn show_main_window(cx: &mut App) {
     let shown = handle.update(cx, |root, window, cx| {
         order_in(window);
         root.window_shown(window, cx);
-        window.activate_window();
+        if takes_focus {
+            window.activate_window();
+        }
     });
     // It really closed, with another window of ours keeping the app going (on Linux).
     if shown.is_err() {
@@ -463,6 +474,7 @@ pub(crate) enum AppCommand {
     Show,
     OpenSession(String),
     Quit,
+    UpdateQuit{pid:u32,nonce:String},
 }
 
 /// They wait in a queue, because they can come with no app running to take them
@@ -498,6 +510,9 @@ fn run_command(next: AppCommand, cx: &mut App) {
             });
         }
         AppCommand::Quit => quit(cx),
+        AppCommand::UpdateQuit{pid,nonce} => {
+            if pid==std::process::id() && updates::pending_nonce(cx,&nonce) {quit(cx);}
+        },
     }
 }
 

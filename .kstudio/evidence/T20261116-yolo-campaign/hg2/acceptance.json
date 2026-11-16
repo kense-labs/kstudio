@@ -1,0 +1,8 @@
+{
+  "hard_goal": 2,
+  "kstudio_l3": "PASS (L3) kstudio HEAD=wave1-workflow-activity seats=O,B,R,M,I,S,D",
+  "inkstone_l3": "PASS (L3) inkstone HEAD=wave2-fix-combo seats=O,B,R,M,I,S,D",
+  "ok": true,
+  "product_pass": false,
+  "at": "2026-11-15T19:34:59.078775+00:00"
+}

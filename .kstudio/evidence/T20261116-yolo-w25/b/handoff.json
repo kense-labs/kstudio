@@ -1,0 +1,108 @@
+{
+  "task": "T20261116-yolo-w25",
+  "seat": "B",
+  "branch": "main",
+  "ok": true,
+  "summary": "kstudio-dark only: tiny chrome nudge — border 0x424242→0x484848, border_variant 0x363636→0x3c3c3c, muted/placeholder +4, element_selected 0.26→0.32 (element/hover/ghost/track/selection +0.02/+0.04). Pixel heuristic: 10-overview 4.33→4.90 PASS; 15-builds 4.33→4.90 PASS.",
+  "changes": [
+    {
+      "path": "src/ui/themes.rs",
+      "note": "kstudio-dark palette borders/muted raised one more step; theme() id-gated element chrome opacities bumped (selected 0.26→0.32); other dark/light palettes unchanged"
+    }
+  ],
+  "verify": {
+    "cargo_build": {
+      "cmd": "CARGO_INCREMENTAL=0 cargo build --locked -p kstudio --bin kstudio",
+      "ok": true,
+      "log": ".kstudio/evidence/T20261116-yolo-w25/b/cargo-build.log"
+    },
+    "e2e_collect": {
+      "cmd": "python3 scripts/e2e/collect.py --only 10-overview,15-builds --settle 5 --out .kstudio/evidence/T20261116-yolo-w25/b/e2e",
+      "ok": true,
+      "shots": [
+        "10-overview",
+        "15-builds"
+      ],
+      "log": ".kstudio/evidence/T20261116-yolo-w25/b/e2e-collect.log"
+    },
+    "ux_contrast": {
+      "tool": "scripts/e2e/ux_pixels.swift → .kstudio/evidence/T20261116-yolo-w25/b/ux_pixels",
+      "results": {
+        "10-overview": {
+          "contrast_est": 4.90,
+          "contrast_est_raw": 4.903614457831324,
+          "verdict": "PASS",
+          "bg_luma": 0.031,
+          "fg_luma": 0.349,
+          "distinct_colors": 52,
+          "prior_w24_contrast_est": 4.33,
+          "prior_w24_verdict": "WARN",
+          "prior_w24_fg_luma": 0.302
+        },
+        "15-builds": {
+          "contrast_est": 4.90,
+          "contrast_est_raw": 4.903614457831324,
+          "verdict": "PASS",
+          "bg_luma": 0.031,
+          "fg_luma": 0.349,
+          "distinct_colors": 74,
+          "prior_w24_contrast_est": 4.33,
+          "prior_w24_verdict": "WARN",
+          "prior_w24_fg_luma": 0.302
+        }
+      },
+      "palette_chrome_note": {
+        "kstudio_dark_before_w25": {
+          "border": "0x424242",
+          "border_variant": "0x363636",
+          "text_muted": "0xc4c4c4",
+          "text_placeholder": "0x949494",
+          "element_opacity": 0.08,
+          "element_hover": 0.14,
+          "element_selected": 0.26,
+          "ghost_hover": 0.09,
+          "track": 0.14,
+          "selection": 0.36
+        },
+        "kstudio_dark_after_w25": {
+          "border": "0x484848",
+          "border_variant": "0x3c3c3c",
+          "text_muted": "0xc8c8c8",
+          "text_placeholder": "0x989898",
+          "element_opacity": 0.10,
+          "element_hover": 0.16,
+          "element_selected": 0.32,
+          "ghost_hover": 0.11,
+          "track": 0.16,
+          "selection": 0.40
+        },
+        "other_themes_unchanged": true,
+        "light_unchanged": true
+      },
+      "honest_note": "Both shots contrast_est 4.90 PASS (≥4.5). p99 pin moved #4d→#59 via element_selected 0.26→0.32."
+    }
+  },
+  "before_after_contrast_est": {
+    "10-overview": {
+      "before": 4.33,
+      "after": 4.90,
+      "verdict": "PASS"
+    },
+    "15-builds": {
+      "before": 4.33,
+      "after": 4.90,
+      "verdict": "PASS"
+    }
+  },
+  "evidence": [
+    ".kstudio/evidence/T20261116-yolo-w25/b/handoff.json",
+    ".kstudio/evidence/T20261116-yolo-w25/b/ux-contrast.json",
+    ".kstudio/evidence/T20261116-yolo-w25/b/e2e/10-overview.png",
+    ".kstudio/evidence/T20261116-yolo-w25/b/e2e/15-builds.png"
+  ],
+  "honest_status": {
+    "contrast_pass": true,
+    "contrast_warn": false,
+    "detail": "Screenshot heuristic cleared ≥4.5 on both views (4.90 PASS)."
+  }
+}

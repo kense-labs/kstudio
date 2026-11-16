@@ -1,0 +1,647 @@
+{
+ "summary": {
+  "baseline": {
+   "frontmost": "夸克",
+   "frontmost_pid": 74678,
+   "mouse_y": 594,
+   "mouse_x": 1536
+  },
+  "final": {
+   "frontmost_pid": 74671,
+   "mouse_x": 1728,
+   "frontmost": "iTerm2",
+   "mouse_y": 1111
+  },
+  "views": 8,
+  "groups": [
+   "coverage",
+   "entity",
+   "main",
+   "mechanisms",
+   "settings"
+  ],
+  "by_group": {
+   "main": {
+    "views": 2,
+    "shots_ok": 2
+   },
+   "entity": {
+    "views": 1,
+    "shots_ok": 1
+   },
+   "settings": {
+    "views": 2,
+    "shots_ok": 2
+   },
+   "mechanisms": {
+    "views": 1,
+    "shots_ok": 1
+   },
+   "coverage": {
+    "views": 2,
+    "shots_ok": 2
+   }
+  },
+  "demo_views": 7,
+  "shots_ok": 8,
+  "blank_screens": 0,
+  "unstable_views": [],
+  "frontmost_values": [
+   "iTerm2",
+   "夸克"
+  ],
+  "kstudio_foreground_count": 0,
+  "frontmost_to_kstudio": [],
+  "window_focused_count": 0,
+  "mouse_delta_count": 8,
+  "tools": [
+   "agent-desktop list-windows",
+   "agent-desktop snapshot --window-id",
+   "agent-desktop screenshot --window-id",
+   "screencapture -x -l",
+   "swift probe (read-only)"
+  ],
+  "forbidden_used": [],
+  "launch": "open -g KStudioRunner.app (LSUIElement) + launcher script",
+  "cleanup": "kill the launcher PID from current-pid, never pkill by name",
+  "retry_policy": "a view whose launch takes the foreground is re-captured up to 3x"
+ },
+ "records": [
+  {
+   "tag": "50-main-overview",
+   "view": "display:builtin",
+   "group": "main",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-1713",
+   "pid": 89165,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 880.0,
+     "width": 1382.0,
+     "x": 1029.0,
+     "y": 280.0
+    }
+   },
+   "capture": "agent-desktop",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "distinct": 181,
+    "height": 948,
+    "luminance_spread": 0.9999999999999999,
+    "width": 1448
+   },
+   "shot_ok": true,
+   "settle": 5.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 1,
+   "before": {
+    "frontmost_pid": 74678,
+    "frontmost": "夸克",
+    "mouse_x": 1536,
+    "mouse_y": 594
+   },
+   "after": {
+    "mouse_y": 261,
+    "frontmost_pid": 74678,
+    "mouse_x": 1216,
+    "frontmost": "夸克"
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "frontmost_pid": 74678,
+      "frontmost": "夸克",
+      "mouse_x": 1536,
+      "mouse_y": 594
+     },
+     "after": {
+      "mouse_y": 261,
+      "frontmost_pid": 74678,
+      "mouse_x": 1216,
+      "frontmost": "夸克"
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "59-main-workflows",
+   "view": "workflows",
+   "group": "main",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-1719",
+   "pid": 89989,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 878.0,
+     "width": 1376.0,
+     "x": 1032.0,
+     "y": 281.0
+    }
+   },
+   "capture": "agent-desktop",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "distinct": 152,
+    "width": 1448,
+    "luminance_spread": 0.9999999999999999,
+    "height": 948
+   },
+   "shot_ok": true,
+   "settle": 5.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "mouse_x": 2046,
+    "frontmost": "夸克",
+    "frontmost_pid": 74678,
+    "mouse_y": 285
+   },
+   "after": {
+    "mouse_x": 2689,
+    "mouse_y": 927,
+    "frontmost": "iTerm2",
+    "frontmost_pid": 74671
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "mouse_x": 2046,
+      "frontmost": "夸克",
+      "frontmost_pid": 74678,
+      "mouse_y": 285
+     },
+     "after": {
+      "mouse_x": 2689,
+      "mouse_y": 927,
+      "frontmost": "iTerm2",
+      "frontmost_pid": 74671
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "62-entity-session",
+   "view": "session:forge/claude-7f3a",
+   "group": "entity",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-1731",
+   "pid": 91601,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 880.0,
+     "width": 1380.0,
+     "x": 1030.0,
+     "y": 280.0
+    }
+   },
+   "capture": "agent-desktop",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "width": 1448,
+    "luminance_spread": 0.9999999999999999,
+    "distinct": 155,
+    "height": 948
+   },
+   "shot_ok": true,
+   "settle": 5.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "frontmost": "iTerm2",
+    "frontmost_pid": 74671,
+    "mouse_x": 2437,
+    "mouse_y": 666
+   },
+   "after": {
+    "frontmost_pid": 74671,
+    "mouse_y": 548,
+    "mouse_x": 2501,
+    "frontmost": "iTerm2"
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "frontmost": "iTerm2",
+      "frontmost_pid": 74671,
+      "mouse_x": 2437,
+      "mouse_y": 666
+     },
+     "after": {
+      "frontmost_pid": 74671,
+      "mouse_y": 548,
+      "mouse_x": 2501,
+      "frontmost": "iTerm2"
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "90-settings-general",
+   "view": "settings:general",
+   "group": "settings",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-1736",
+   "pid": 91953,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 876.0,
+     "width": 1374.0,
+     "x": 1033.0,
+     "y": 282.0
+    }
+   },
+   "capture": "agent-desktop",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "height": 948,
+    "width": 1448,
+    "distinct": 155,
+    "luminance_spread": 0.9999999999999999
+   },
+   "shot_ok": true,
+   "settle": 5.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "mouse_y": 548,
+    "frontmost_pid": 74671,
+    "frontmost": "iTerm2",
+    "mouse_x": 2501
+   },
+   "after": {
+    "mouse_x": 2536,
+    "frontmost": "iTerm2",
+    "mouse_y": 570,
+    "frontmost_pid": 74671
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "mouse_y": 548,
+      "frontmost_pid": 74671,
+      "frontmost": "iTerm2",
+      "mouse_x": 2501
+     },
+     "after": {
+      "mouse_x": 2536,
+      "frontmost": "iTerm2",
+      "mouse_y": 570,
+      "frontmost_pid": 74671
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "97-settings-keyboard",
+   "view": "settings:keyboard",
+   "group": "settings",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-1740",
+   "pid": 92035,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 880.0,
+     "width": 1380.0,
+     "x": 1030.0,
+     "y": 280.0
+    }
+   },
+   "capture": "agent-desktop",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "luminance_spread": 0.9999999999999999,
+    "width": 1448,
+    "height": 948,
+    "distinct": 116
+   },
+   "shot_ok": true,
+   "settle": 5.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "frontmost_pid": 74671,
+    "mouse_x": 2536,
+    "mouse_y": 570,
+    "frontmost": "iTerm2"
+   },
+   "after": {
+    "mouse_y": 614,
+    "frontmost_pid": 74671,
+    "mouse_x": 2451,
+    "frontmost": "iTerm2"
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "frontmost_pid": 74671,
+      "mouse_x": 2536,
+      "mouse_y": 570,
+      "frontmost": "iTerm2"
+     },
+     "after": {
+      "mouse_y": 614,
+      "frontmost_pid": 74671,
+      "mouse_x": 2451,
+      "frontmost": "iTerm2"
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "63-m-empty",
+   "view": "runtime-state:overview:empty",
+   "group": "mechanisms",
+   "demo": false,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-1744",
+   "pid": 92620,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 880.0,
+     "width": 1380.0,
+     "x": 1030.0,
+     "y": 280.0
+    }
+   },
+   "capture": "agent-desktop",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "width": 1448,
+    "distinct": 123,
+    "luminance_spread": 0.9411764705882353,
+    "height": 948
+   },
+   "shot_ok": true,
+   "settle": 5.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "mouse_y": 614,
+    "frontmost_pid": 74671,
+    "mouse_x": 2451,
+    "frontmost": "iTerm2"
+   },
+   "after": {
+    "frontmost": "iTerm2",
+    "mouse_y": 977,
+    "frontmost_pid": 74671,
+    "mouse_x": 275
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "mouse_y": 614,
+      "frontmost_pid": 74671,
+      "mouse_x": 2451,
+      "frontmost": "iTerm2"
+     },
+     "after": {
+      "frontmost": "iTerm2",
+      "mouse_y": 977,
+      "frontmost_pid": 74671,
+      "mouse_x": 275
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "C02-dialog-copy",
+   "view": "copy:forge@~>forge-01:notes.txt",
+   "group": "coverage",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-1749",
+   "pid": 93938,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 880.0,
+     "width": 1382.0,
+     "x": 1029.0,
+     "y": 280.0
+    }
+   },
+   "capture": "agent-desktop",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "luminance_spread": 0.9411764705882353,
+    "distinct": 114,
+    "height": 948,
+    "width": 1448
+   },
+   "shot_ok": true,
+   "settle": 5.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "frontmost": "iTerm2",
+    "frontmost_pid": 74671,
+    "mouse_x": 248,
+    "mouse_y": 1068
+   },
+   "after": {
+    "frontmost": "iTerm2",
+    "mouse_x": 2247,
+    "frontmost_pid": 74671,
+    "mouse_y": 1226
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "frontmost": "iTerm2",
+      "frontmost_pid": 74671,
+      "mouse_x": 248,
+      "mouse_y": 1068
+     },
+     "after": {
+      "frontmost": "iTerm2",
+      "mouse_x": 2247,
+      "frontmost_pid": 74671,
+      "mouse_y": 1226
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "C10-menu-session-actions",
+   "view": "session-actions:forge/claude-7f3a",
+   "group": "coverage",
+   "demo": true,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-1753",
+   "pid": 94036,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 880.0,
+     "width": 1380.0,
+     "x": 1030.0,
+     "y": 280.0
+    }
+   },
+   "capture": "agent-desktop",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "distinct": 183,
+    "luminance_spread": 0.9999999999999999,
+    "width": 1448,
+    "height": 948
+   },
+   "shot_ok": true,
+   "settle": 5.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "mouse_y": 1246,
+    "frontmost": "iTerm2",
+    "mouse_x": 2310,
+    "frontmost_pid": 74671
+   },
+   "after": {
+    "frontmost_pid": 74671,
+    "mouse_x": 1728,
+    "mouse_y": 1111,
+    "frontmost": "iTerm2"
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "mouse_y": 1246,
+      "frontmost": "iTerm2",
+      "mouse_x": 2310,
+      "frontmost_pid": 74671
+     },
+     "after": {
+      "frontmost_pid": 74671,
+      "mouse_x": 1728,
+      "mouse_y": 1111,
+      "frontmost": "iTerm2"
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  }
+ ]
+}

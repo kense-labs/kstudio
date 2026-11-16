@@ -1,0 +1,2 @@
+not_run: /Users/roylin/code/kense/kstudio/.kstudio/evidence/k-review/20261115T201234Z-49e7cb2a/receipt.json
+review pending; not product Pass

@@ -1,230 +1,545 @@
-//! 检查 KStudio 是否有新版本：从 kense-labs/kense 的 release 列表里挑最新的
-//! `kstudio-v<version>`，与当前构建版本比较，并按安装方式给出更新方法
-//! （Homebrew / AUR，或本机对应的发布附件）。只访问 GitHub，不发送用户信息。
-//!
-//! 效率：复用 HTTP 客户端；结果连 ETag 一起缓存在用户缓存目录，12 小时内
-//! 直接读缓存、零请求；之后带 `If-None-Match`，未变更时 GitHub 返回 304
-//! （不计入未认证 API 的 60 次/小时限额）。HTTP 失败或断网时回退到较旧的缓存。
-//!
-//! 端到端测试：debug 构建可用 `KSTUDIO_UPDATE_URL`（只接受 127.0.0.1 /
-//! localhost）与 `KSTUDIO_UPDATE_CACHE` 把这条链路指向本地 mock；release 构建
-//! 忽略这两个变量，永远只访问 kense-labs/kense。见 scripts/e2e/update_e2e.py。
-
+//! Product-scoped update discovery. Network, cache provenance and installability stay distinct.
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+#[cfg(target_os = "macos")]
+pub mod install;
+#[cfg(target_os = "macos")]
+pub mod macos;
 
-/// kense-labs/kense 是发布仓库，里面同时放着 kbox 等其它产品的 release，
-/// 所以不能用 /releases/latest（那会返回最近发布的任意产品），要按前缀挑。
-/// 取满一页 100 条：kbox 发版比 kstudio 频繁，页太小会把 kstudio 的 release
-/// 挤出列表，让检查误以为没有新版本。
-const RELEASES: &str = "https://api.github.com/repos/kense-labs/kense/releases?per_page=100";
+pub mod download;
+
+pub const RELEASES: &str = "https://api.github.com/repos/kense-labs/kense/releases?per_page=100";
+/// Read-only build/release identity; runs before configuration or Engine initialization.
+pub fn contract() -> Value {
+    let version = env!("CARGO_PKG_VERSION");
+    let platforms = [
+        ("macos", "aarch64"),
+        ("macos", "x86_64"),
+        ("linux", "aarch64"),
+        ("linux", "x86_64"),
+        ("windows", "aarch64"),
+        ("windows", "x86_64"),
+    ];
+    serde_json::json!({"product":"kstudio","version":version,"build":option_env!("KSTUDIO_BUILD").unwrap_or(version),
+        "repository":"kense-labs/kense","tag":format!("kstudio-v{version}"),"releases":RELEASES,
+        "bundle_id":"com.kense.kstudio","platform":std::env::consts::OS,"arch":std::env::consts::ARCH,
+        "assets":platforms.iter().filter_map(|(os,arch)|asset_name(version,os,arch)).collect::<Vec<_>>(),
+        "source_sha256":option_env!("KSTUDIO_SOURCE_SHA256"),
+        "fixture_build":cfg!(debug_assertions) && option_env!("KSTUDIO_UPDATER_FIXTURE_ROOT").is_some(),
+        "install_protocols":[1],"native_updater":cfg!(all(target_os="macos",feature="gui"))})
+}
 const PAGE: &str = "https://github.com/kense-labs/kense/releases";
-/// 与 src/ui/updates.rs 的轮询周期一致。
-const TTL: u64 = 12 * 3600;
-/// 断网时缓存最多还能顶多久。
+pub const TTL: u64 = 12 * 3600;
 const STALE: u64 = 7 * 24 * 3600;
+const MAX_PAGES: usize = 4;
+const MAX_RESPONSE: usize = 8 * 1024 * 1024;
 
-/// 新版本及其获取方式。
-#[derive(Debug, Clone, Serialize, PartialEq)]
-pub struct Update {
-    /// 例如 "0.5.3"。
-    pub version: String,
-    /// 发布页面：包含更新说明和全部附件。
-    pub page: String,
-    /// 当没有包管理器负责更新且有匹配附件时，本机对应的下载地址。
-    pub download: Option<String>,
-    /// 当由包管理器负责更新时，对应的更新命令。
-    pub command: Option<String>,
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Asset {
+    pub name: String,
+    pub url: String,
+    pub size: u64,
 }
 
-/// 一次检查的目标与缓存位置。只有 `endpoint()` 读环境变量；`look_up_at`
-/// 直接接收它，测试可以构造本地 mock 端点而不改进程级环境变量。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Update {
+    pub version: String,
+    pub page: String,
+    pub download: Option<String>,
+    pub command: Option<String>,
+    pub asset: Option<Asset>,
+    pub checksum: Option<Asset>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    Available,
+    Current,
+    NoRelease,
+    MissingAsset,
+    MissingChecksum,
+    Unconfirmed,
+}
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Source {
+    Network,
+    NotModified,
+    Cache,
+    Fallback,
+}
+impl Source {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Network => "在线检查",
+            Self::NotModified => "在线确认缓存",
+            Self::Cache => "有效缓存",
+            Self::Fallback => "断网历史记录",
+        }
+    }
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CheckReport {
+    pub update: Option<Update>,
+    pub verdict: Verdict,
+    pub source: Source,
+    pub checked_at: u64,
+    pub attempted_at: u64,
+    pub stale: bool,
+    pub complete: bool,
+    pub warning: Option<String>,
+}
+impl CheckReport {
+    pub fn failed_attempt(&mut self, error: &str) {
+        self.verdict = Verdict::Unconfirmed;
+        self.source = Source::Fallback;
+        self.stale = true;
+        self.attempted_at = now_secs();
+        self.warning = Some(format!("最近检查失败，当前显示历史记录：{error}"));
+    }
+    pub fn message(&self) -> String {
+        let message = match self.verdict {
+            Verdict::Available => format!(
+                "KStudio {} 已发布",
+                self.update
+                    .as_ref()
+                    .map(|u| u.version.as_str())
+                    .unwrap_or("")
+            ),
+            Verdict::Current => format!("已核实当前版本 {} 无更新", env!("CARGO_PKG_VERSION")),
+            Verdict::NoRelease => "未找到正式发行版本，尚无法确认更新".into(),
+            Verdict::MissingAsset => "发现新版本，但没有适用于此系统和架构的安装包".into(),
+            Verdict::MissingChecksum => "发现新版本，但缺少可用校验文件，不能在应用内安装".into(),
+            Verdict::Unconfirmed => "尚无法核实当前是否有更新".into(),
+        };
+        match &self.warning {
+            Some(w) => format!("{message}；{w}"),
+            None => message,
+        }
+    }
+}
+
 struct Endpoint {
     url: String,
     cache: Option<PathBuf>,
 }
-
 fn endpoint() -> Endpoint {
     Endpoint {
         url: releases_url(),
         cache: cache_path(),
     }
 }
-
-/// 只允许本地 mock 覆盖端点，debug 构建也不会被指向任意主机。
 #[cfg(debug_assertions)]
 fn releases_url() -> String {
-    local_override(std::env::var("KSTUDIO_UPDATE_URL").ok()).unwrap_or_else(|| RELEASES.to_string())
+    local_override(std::env::var("KSTUDIO_UPDATE_URL").ok()).unwrap_or_else(|| RELEASES.into())
 }
-
-/// 只有本地明文 mock 能覆盖端点；其他值一律退回主仓地址。
 #[cfg(debug_assertions)]
 fn local_override(value: Option<String>) -> Option<String> {
     value.filter(|url| is_local(url))
 }
-
 #[cfg(not(debug_assertions))]
 fn releases_url() -> String {
-    RELEASES.to_string()
+    RELEASES.into()
 }
 
-/// 后台定时检查：TTL 内直接用缓存。
-pub async fn check() -> Result<Option<Update>, String> {
+pub async fn check() -> Result<CheckReport, String> {
     look_up_at(&endpoint(), false).await
 }
 
-/// 用户手动点「检查更新」：跳过 TTL，但仍带 ETag，没变化时依然是 304。
-pub async fn check_force() -> Result<Option<Update>, String> {
-    look_up_at(&endpoint(), true).await
-}
-
-#[derive(Serialize, Deserialize, Default)]
+#[derive(Clone, Serialize, Deserialize, Default)]
 struct Cache {
     etag: Option<String>,
-    /// 已挑出来的 kstudio release。
     release: Option<Value>,
     fetched_at: u64,
+    #[serde(default)]
+    complete: bool,
+    #[serde(default)]
+    last_error: Option<String>,
 }
-
 impl Cache {
     fn fresh(&self, now: u64) -> bool {
-        self.release.is_some() && now.saturating_sub(self.fetched_at) < TTL
+        self.complete
+            && self.last_error.is_none()
+            && self.fetched_at > 0
+            && self.fetched_at <= now
+            && now - self.fetched_at < TTL
     }
-
     fn usable(&self, now: u64) -> bool {
-        self.release.is_some() && now.saturating_sub(self.fetched_at) < STALE
+        self.release.is_some()
+            && self.fetched_at > 0
+            && self.fetched_at <= now
+            && now - self.fetched_at < STALE
     }
-
-    fn update(&self, current: &str, how: &Installed) -> Option<Update> {
-        self.release.as_ref().and_then(|r| read(r, current, how))
+    fn report(
+        &self,
+        current: &str,
+        how: &Installed,
+        source: Source,
+        warning: Option<String>,
+    ) -> CheckReport {
+        let update = self.release.as_ref().and_then(|r| read(r, current, how));
+        let stale = source == Source::Fallback;
+        let verdict = if stale || !self.complete {
+            Verdict::Unconfirmed
+        } else if let Some(u) = &update {
+            if u.command.is_some() {
+                Verdict::Available
+            } else if u.asset.is_none() {
+                Verdict::MissingAsset
+            } else if u.checksum.is_none() {
+                Verdict::MissingChecksum
+            } else {
+                Verdict::Available
+            }
+        } else if self.release.is_some() {
+            Verdict::Current
+        } else {
+            Verdict::NoRelease
+        };
+        CheckReport {
+            update,
+            verdict,
+            source,
+            checked_at: self.fetched_at,
+            attempted_at: now_secs(),
+            stale,
+            complete: self.complete,
+            warning,
+        }
     }
 }
 
-fn now_secs() -> u64 {
+pub(super) fn now_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs()
 }
-
 #[cfg(debug_assertions)]
 fn cache_path() -> Option<PathBuf> {
     std::env::var_os("KSTUDIO_UPDATE_CACHE")
         .map(PathBuf::from)
-        .or_else(|| Some(dirs::cache_dir()?.join("kstudio").join("update.json")))
+        .or_else(default_cache_path)
 }
-
 #[cfg(not(debug_assertions))]
 fn cache_path() -> Option<PathBuf> {
-    Some(dirs::cache_dir()?.join("kstudio").join("update.json"))
+    default_cache_path()
 }
-
+fn default_cache_path() -> Option<PathBuf> {
+    std::env::var_os("KSTUDIO_HOME")
+        .map(|p| PathBuf::from(p).join("cache/update.json"))
+        .or_else(|| Some(dirs::cache_dir()?.join("kstudio/update.json")))
+}
+pub fn profile_cache(profile: &Path) -> PathBuf {
+    if profile == crate::config::dir_from_env() {
+        cache_path().unwrap_or_else(|| profile.join("cache/update.json"))
+    } else {
+        profile.join("cache/update.json")
+    }
+}
+pub async fn check_profile(profile: &Path, force: bool) -> Result<CheckReport, String> {
+    look_up_at(
+        &Endpoint {
+            url: releases_url(),
+            cache: Some(profile_cache(profile)),
+        },
+        force,
+    )
+    .await
+}
 fn load_cache(path: &Path) -> Option<Cache> {
-    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+    use std::io::Read;
+    let file = std::fs::File::open(path).ok()?;
+    if file.metadata().ok()?.len() > MAX_RESPONSE as u64 {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_RESPONSE as u64 + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() > MAX_RESPONSE {
+        return None;
+    }
+    let cache: Cache = serde_json::from_slice(&bytes).ok()?;
+    if cache.release.as_ref().is_some_and(|r| {
+        version_of(r["tag_name"].as_str().unwrap_or("")).is_none()
+            || !r["assets"].is_array()
+            || r["draft"].as_bool() != Some(false)
+            || r["prerelease"].as_bool() != Some(false)
+    }) {
+        return None;
+    }
+    Some(cache)
 }
-
 fn save_cache(path: &Path, cache: &Cache) {
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
     if let Ok(bytes) = serde_json::to_vec(cache) {
-        let _ = std::fs::write(path, bytes);
+        let _ = crate::config::write_atomic(path, &bytes);
     }
 }
-
-/// 本地 mock 必须直连：系统代理会把 127.0.0.1 的请求也转走（甚至回 502），
-/// 让 E2E 误以为 GitHub 出错。真正的 GitHub 请求仍走用户的代理设置。
-fn is_local(url: &str) -> bool {
-    url.starts_with("http://127.0.0.1:") || url.starts_with("http://localhost:")
+pub(super) fn is_local(url: &str) -> bool {
+    reqwest::Url::parse(url).ok().is_some_and(|u| {
+        u.scheme() == "http"
+            && matches!(u.host_str(), Some("127.0.0.1" | "localhost"))
+            && u.port().is_some()
+            && u.username().is_empty()
+            && u.password().is_none()
+    })
 }
-
-fn client(local: bool) -> &'static reqwest::Client {
-    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    static LOCAL: OnceLock<reqwest::Client> = OnceLock::new();
+fn client(local: bool) -> Result<&'static reqwest::Client, String> {
+    static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+    static LOCAL: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
     let build = |no_proxy: bool| {
         let mut builder = reqwest::Client::builder()
             .timeout(Duration::from_secs(10))
+            .redirect(reqwest::redirect::Policy::none())
             .user_agent(concat!("kstudio/", env!("CARGO_PKG_VERSION")));
         if no_proxy {
             builder = builder.no_proxy();
         }
-        builder.build().unwrap_or_else(|_| reqwest::Client::new())
+        builder
+            .build()
+            .map_err(|e| format!("无法初始化更新HTTP客户端：{e}"))
     };
-    if local {
+    let value = if local {
         LOCAL.get_or_init(|| build(true))
     } else {
         CLIENT.get_or_init(|| build(false))
-    }
-}
-
-async fn look_up_at(ep: &Endpoint, force: bool) -> Result<Option<Update>, String> {
-    let cache = ep.cache.as_deref().and_then(load_cache).unwrap_or_default();
-    let now = now_secs();
-    let how = how_installed();
-    let current = env!("CARGO_PKG_VERSION");
-    if !force && cache.fresh(now) {
-        return Ok(cache.update(current, &how));
-    }
-
-    let mut req = client(is_local(&ep.url))
-        .get(ep.url.as_str())
-        .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28");
-    if let Some(etag) = cache.etag.as_deref() {
-        req = req.header("If-None-Match", etag);
-    }
-    let reply = match req.send().await {
-        Ok(reply) => reply,
-        Err(e) => {
-            // 断网与 HTTP 错误一样：还有可用缓存就先展示旧结果。
-            if cache.usable(now) {
-                return Ok(cache.update(current, &how));
-            }
-            return Err(format!("无法连接 GitHub：{e}"));
-        }
     };
-
-    // 304：内容没变，沿用缓存，只刷新时间戳，不消耗 API 限额。
-    if reply.status() == reqwest::StatusCode::NOT_MODIFIED {
-        let mut fresh = cache;
-        fresh.fetched_at = now;
-        if let Some(p) = ep.cache.as_deref() {
-            save_cache(p, &fresh);
-        }
-        return Ok(fresh.update(current, &how));
+    value.as_ref().map_err(Clone::clone)
+}
+async fn bounded_json(mut reply: reqwest::Response) -> Result<Value, String> {
+    if reply
+        .content_length()
+        .is_some_and(|n| n > MAX_RESPONSE as u64)
+    {
+        return Err("GitHub 响应过大".into());
     }
-    if !reply.status().is_success() {
-        if cache.usable(now) {
-            return Ok(cache.update(current, &how));
-        }
-        return Err(format!("GitHub 返回了 {}。", reply.status()));
-    }
-
-    let etag = reply
-        .headers()
-        .get("etag")
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_string);
-    let list: Value = reply
-        .json()
+    let mut bytes = Vec::new();
+    while let Some(chunk) = reply
+        .chunk()
         .await
-        .map_err(|e| format!("无法解析 GitHub 的响应：{e}"))?;
-    let updated = Cache {
-        etag,
-        release: pick(&list),
-        fetched_at: now,
-    };
-    if let Some(p) = ep.cache.as_deref() {
-        save_cache(p, &updated);
+        .map_err(|e| format!("读取 GitHub 响应失败：{e}"))?
+    {
+        if bytes.len() + chunk.len() > MAX_RESPONSE {
+            return Err("GitHub 响应超过限制".into());
+        }
+        bytes.extend_from_slice(&chunk);
     }
-    Ok(updated.update(current, &how))
+    let value: Value =
+        serde_json::from_slice(&bytes).map_err(|e| format!("无法解析 GitHub 的响应：{e}"))?;
+    if value.as_array().is_none_or(|rows| {
+        rows.iter().any(|r| {
+            !r.is_object()
+                || !r["tag_name"].is_string()
+                || !r["assets"].is_array()
+                || !r["draft"].is_boolean()
+                || !r["prerelease"].is_boolean()
+        })
+    }) {
+        return Err("GitHub 发行列表格式无效".into());
+    }
+    Ok(value)
 }
-
-/// 从 release 列表中挑版本号最大的 kstudio 正式发布。
+fn cooldowns() -> &'static std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>> {
+    static WAIT: OnceLock<std::sync::Mutex<std::collections::HashMap<String, std::time::Instant>>> =
+        OnceLock::new();
+    WAIT.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+fn network_wait(url: &str) -> Duration {
+    let Ok(url) = reqwest::Url::parse(url) else {
+        return Duration::ZERO;
+    };
+    cooldowns()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&url.origin().ascii_serialization())
+        .map(|at| at.saturating_duration_since(std::time::Instant::now()))
+        .unwrap_or_default()
+}
+pub fn network_retry_delay() -> Duration {
+    network_wait(&releases_url())
+}
+fn rate_delay(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
+    let retry = headers
+        .get("retry-after")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<u64>().ok());
+    let reset = (headers
+        .get("x-ratelimit-remaining")
+        .and_then(|v| v.to_str().ok())
+        == Some("0"))
+    .then(|| {
+        headers
+            .get("x-ratelimit-reset")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse::<u64>().ok())
+            .map(|at| at.saturating_sub(now_secs()).max(1))
+    })
+    .flatten();
+    retry
+        .or(reset)
+        .map(|n| Duration::from_secs(n.clamp(1, 21600)))
+}
+fn remember_cooldown(url: &str, delay: Duration) {
+    if let Ok(url) = reqwest::Url::parse(url) {
+        let now = std::time::Instant::now();
+        let mut map = cooldowns().lock().unwrap_or_else(|e| e.into_inner());
+        map.retain(|_, at| *at > now);
+        if map.len() < 128 {
+            map.insert(url.origin().ascii_serialization(), now + delay);
+        }
+    }
+}
+async fn fetch(ep: &Endpoint, cache: &Cache) -> Result<(Cache, Source), String> {
+    let wait = network_wait(&ep.url);
+    if !wait.is_zero() {
+        return Err(format!(
+            "GitHub暂时限制检查，请在约 {} 秒后重试",
+            wait.as_secs() + 1
+        ));
+    }
+    let mut chosen: Option<Value> = None;
+    let mut etag = None;
+    for page in 1..=MAX_PAGES {
+        let mut url = reqwest::Url::parse(&ep.url).map_err(|e| e.to_string())?;
+        if page > 1 {
+            let query: Vec<_> = url
+                .query_pairs()
+                .filter(|(k, _)| k != "page")
+                .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                .collect();
+            url.set_query(None);
+            url.query_pairs_mut()
+                .extend_pairs(query)
+                .append_pair("page", &page.to_string());
+        }
+        let mut request = client(is_local(&ep.url))?
+            .get(url)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28");
+        if page == 1 && cache.complete {
+            if let Some(e) = &cache.etag {
+                request = request.header("If-None-Match", e);
+            }
+        }
+        let reply = request
+            .send()
+            .await
+            .map_err(|e| format!("无法连接 GitHub：{e}"))?;
+        if reply.status() == reqwest::StatusCode::NOT_MODIFIED {
+            if page != 1 || !cache.complete || cache.fetched_at == 0 {
+                return Err("GitHub 返回304，但没有可验证的完整缓存".into());
+            }
+            return Ok((
+                Cache {
+                    etag: cache.etag.clone(),
+                    release: cache.release.clone(),
+                    fetched_at: now_secs(),
+                    complete: true,
+                    last_error: None,
+                },
+                Source::NotModified,
+            ));
+        }
+        if !reply.status().is_success() {
+            let retry = rate_delay(reply.headers());
+            if let Some(delay) = retry {
+                remember_cooldown(&ep.url, delay);
+            }
+            return Err(format!(
+                "GitHub 返回了 {}{}",
+                reply.status(),
+                retry
+                    .map(|d| format!("，请在 {} 秒后重试", d.as_secs()))
+                    .unwrap_or_default()
+            ));
+        }
+        if page == 1 {
+            etag = reply
+                .headers()
+                .get("etag")
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned);
+        }
+        let has_next = reply
+            .headers()
+            .get("link")
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|v| v.contains("rel=\"next\""));
+        let list = bounded_json(reply).await?;
+        if let Some(next) = pick(&list) {
+            if chosen.as_ref().is_none_or(|old| {
+                newer(
+                    version_of(next["tag_name"].as_str().unwrap()).unwrap(),
+                    version_of(old["tag_name"].as_str().unwrap()).unwrap(),
+                )
+            }) {
+                chosen = Some(next);
+            }
+        }
+        let more = has_next || list.as_array().is_some_and(|a| a.len() >= 100);
+        if !more {
+            return Ok((
+                Cache {
+                    etag: if page == 1 { etag } else { None },
+                    release: chosen,
+                    fetched_at: now_secs(),
+                    complete: true,
+                    last_error: None,
+                },
+                Source::Network,
+            ));
+        }
+    }
+    Ok((
+        Cache {
+            etag: None,
+            release: chosen,
+            fetched_at: now_secs(),
+            complete: false,
+            last_error: None,
+        },
+        Source::Network,
+    ))
+}
+async fn look_up_at(ep: &Endpoint, force: bool) -> Result<CheckReport, String> {
+    let mut cache = ep.cache.as_deref().and_then(load_cache).unwrap_or_default();
+    let (how, current) = (how_installed(), env!("CARGO_PKG_VERSION"));
+    if !force && cache.fresh(now_secs()) {
+        return Ok(cache.report(current, &how, Source::Cache, None));
+    }
+    match fetch(ep, &cache).await {
+        Ok((next, source)) => {
+            if let Some(path) = ep.cache.as_deref() {
+                save_cache(path, &next);
+            }
+            let warning = (!next.complete)
+                .then(|| format!("已达到 {MAX_PAGES} 页查询上限，无法确认最新版本"));
+            Ok(next.report(current, &how, source, warning))
+        }
+        Err(error) if cache.usable(now_secs()) => {
+            cache.last_error = Some(error.chars().take(512).collect());
+            if let Some(path) = ep.cache.as_deref() {
+                save_cache(path, &cache);
+            }
+            Ok(cache.report(
+                current,
+                &how,
+                Source::Fallback,
+                Some(format!(
+                    "最近检查失败，显示 {} 时的缓存：{error}",
+                    cache.fetched_at
+                )),
+            ))
+        }
+        Err(error) => Err(error),
+    }
+}
 fn pick(list: &Value) -> Option<Value> {
     list.as_array()?
         .iter()
@@ -233,103 +548,120 @@ fn pick(list: &Value) -> Option<Value> {
                 && r["prerelease"].as_bool() != Some(true)
                 && version_of(r["tag_name"].as_str().unwrap_or("")).is_some()
         })
-        .max_by(|a, b| {
-            let x = version_of(a["tag_name"].as_str().unwrap_or("")).unwrap_or("");
-            let y = version_of(b["tag_name"].as_str().unwrap_or("")).unwrap_or("");
-            if newer(x, y) {
-                std::cmp::Ordering::Greater
-            } else if newer(y, x) {
-                std::cmp::Ordering::Less
-            } else {
-                std::cmp::Ordering::Equal
-            }
+        .max_by_key(|r| {
+            semver::Version::parse(version_of(r["tag_name"].as_str().unwrap()).unwrap()).unwrap()
         })
         .cloned()
 }
-
-/// 主仓库的 tag 是 `kstudio-v0.1.0`；也兼容旧式的 `v0.1.0`。
 fn version_of(tag: &str) -> Option<&str> {
-    let v = tag
-        .strip_prefix("kstudio-v")
-        .or_else(|| tag.strip_prefix('v'))?;
-    v.starts_with(|c: char| c.is_ascii_digit()).then_some(v)
+    let raw = tag.strip_prefix("kstudio-v")?;
+    let parsed = semver::Version::parse(raw).ok()?;
+    (parsed.pre.is_empty() && parsed.build.is_empty()).then_some(raw)
 }
-
-/// 返回 release 中比 `current` 更新的版本及其获取方式。
+pub(super) fn newer(a: &str, b: &str) -> bool {
+    match (semver::Version::parse(a), semver::Version::parse(b)) {
+        (Ok(a), Ok(b)) => a > b && a.pre.is_empty(),
+        _ => false,
+    }
+}
+pub fn asset_name(version: &str, platform: &str, arch: &str) -> Option<String> {
+    semver::Version::parse(version).ok()?;
+    let suffix = match (platform, arch) {
+        ("macos", "aarch64" | "arm64") => "macos-arm64.dmg",
+        ("macos", "x86_64") => "macos-x86_64.dmg",
+        ("windows", "aarch64" | "arm64") => "windows-arm64-setup.exe",
+        ("windows", "x86_64") => "windows-x64-setup.exe",
+        ("linux", "aarch64" | "arm64") => "linux-aarch64.tar.gz",
+        ("linux", "x86_64") => "linux-x86_64.tar.gz",
+        _ => return None,
+    };
+    Some(format!("kstudio-{version}-{suffix}"))
+}
 fn read(release: &Value, current: &str, how: &Installed) -> Option<Update> {
-    let version = version_of(release["tag_name"].as_str()?)?.to_string();
+    let version = version_of(release["tag_name"].as_str()?)?.to_owned();
     if !newer(&version, current) {
         return None;
     }
-    let assets: Vec<(&str, &str)> = release["assets"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|a| Some((a["name"].as_str()?, a["browser_download_url"].as_str()?)))
-        .collect();
-    let file = |ending: &str| {
-        assets
+    let page = format!("{PAGE}/tag/kstudio-v{version}");
+    let os = if cfg!(target_os = "macos") {
+        "macos"
+    } else if cfg!(windows) {
+        "windows"
+    } else {
+        "linux"
+    };
+    let name = match how {
+        Installed::Package(ending) => asset_name(&version, "linux", std::env::consts::ARCH)
+            .map(|s| s.trim_end_matches("tar.gz").to_owned() + ending),
+        Installed::Tarball => asset_name(&version, "linux", std::env::consts::ARCH),
+        Installed::AppImage => asset_name(&version, "linux", std::env::consts::ARCH)
+            .map(|s| s.trim_end_matches("tar.gz").to_owned() + "AppImage"),
+        Installed::App if cfg!(target_os = "linux") => None,
+        _ => asset_name(&version, os, std::env::consts::ARCH),
+    };
+    let file = |name: &str| -> Option<Asset> {
+        let matches = release["assets"]
+            .as_array()?
             .iter()
-            .find(|(name, _)| name.ends_with(ending))
-            .map(|(_, url)| url.to_string())
-    };
-    // 三个平台在文件名里用的架构标签不一样，这是 RELEASING.md 定的。
-    let mac = if cfg!(target_arch = "aarch64") {
-        "arm64"
-    } else {
-        "x86_64"
-    };
-    let win = if cfg!(target_arch = "aarch64") {
-        "arm64"
-    } else {
-        "x64"
-    };
-    let lin = if cfg!(target_arch = "aarch64") {
-        "aarch64"
-    } else {
-        "x86_64"
-    };
-    let (download, command) = match how {
-        Installed::Homebrew => (None, Some("brew upgrade --cask kstudio".to_string())),
-        Installed::Aur => (None, Some("yay -S kstudio-bin".to_string())),
-        Installed::Package(ending) => (file(&format!("-linux-{lin}.{ending}")), None),
-        Installed::AppImage => (file(&format!("-linux-{lin}.AppImage")), None),
-        Installed::Tarball => (file(&format!("-linux-{lin}.tar.gz")), None),
-        Installed::App if cfg!(target_os = "macos") => {
-            (file(&format!("-macos-{mac}.dmg")), None)
+            .filter(|a| a["name"].as_str() == Some(name))
+            .collect::<Vec<_>>();
+        if matches.len() != 1 {
+            return None;
         }
-        Installed::App if cfg!(windows) => {
-            (file(&format!("-windows-{win}-setup.exe")), None)
+        let a = matches[0];
+        let url = a["browser_download_url"].as_str()?;
+        if !trusted_asset_url(url, &version, name) {
+            return None;
         }
-        Installed::App => (None, None),
+        Some(Asset {
+            name: name.to_owned(),
+            url: url.to_owned(),
+            size: a["size"]
+                .as_u64()
+                .filter(|n| *n > 0 && *n <= 1024 * 1024 * 1024)?,
+        })
+    };
+    let asset = name.as_deref().and_then(file);
+    let checksum = name
+        .as_ref()
+        .and_then(|name| file(&(name.clone() + ".sha256")))
+        .or_else(|| file("SHA256SUMS.txt"));
+    let command = match how {
+        Installed::Homebrew => Some("brew upgrade --cask kstudio".into()),
+        Installed::Aur => Some("yay -S kstudio-bin".into()),
+        _ => None,
+    };
+    let download = if command.is_some() {
+        None
+    } else {
+        asset.as_ref().map(|a| a.url.clone())
     };
     Some(Update {
         version,
-        page: release["html_url"].as_str().unwrap_or(PAGE).to_string(),
+        page,
         download,
         command,
+        asset,
+        checksum,
     })
 }
-
-/// `a` 是否晚于 `b`：按顺序比较数字（"0.10.0" 晚于 "0.9.2"）；
-/// 预发布版本（"0.6.0-rc.1"）只比较其数字部分。
-fn newer(a: &str, b: &str) -> bool {
-    let parts = |v: &str| -> Vec<u64> {
-        v.split(['-', '+'])
-            .next()
-            .unwrap_or("")
-            .split('.')
-            .map(|p| p.parse().unwrap_or(0))
-            .collect()
-    };
-    let (a, b) = (parts(a), parts(b));
-    for i in 0..a.len().max(b.len()) {
-        let (x, y) = (
-            a.get(i).copied().unwrap_or(0),
-            b.get(i).copied().unwrap_or(0),
-        );
-        if x != y {
-            return x > y;
+pub(super) fn trusted_asset_url(url: &str, version: &str, name: &str) -> bool {
+    if name.contains(['/', '\\']) || name.is_empty() {
+        return false;
+    }
+    let official =
+        format!("https://github.com/kense-labs/kense/releases/download/kstudio-v{version}/{name}");
+    if url == official {
+        return true;
+    }
+    #[cfg(debug_assertions)]
+    if let Ok(ep) = std::env::var("KSTUDIO_UPDATE_URL") {
+        if is_local(&ep) {
+            if let (Ok(base), Ok(test)) = (reqwest::Url::parse(&ep), reqwest::Url::parse(url)) {
+                return base.origin() == test.origin()
+                    && test.path() == format!("/releases/download/kstudio-v{version}/{name}")
+                    && test.query().is_none();
+            }
         }
     }
     false
@@ -358,13 +690,8 @@ fn how_installed() -> Installed {
         .ok()
         .and_then(|e| e.canonicalize().ok())
         .unwrap_or_default();
-    let homebrew = ["/opt/homebrew", "/usr/local", "/home/linuxbrew/.linuxbrew"]
-        .iter()
-        .any(|p| Path::new(p).join("Caskroom/kstudio").is_dir());
     let path = exe.to_string_lossy();
-    if path.contains("/Caskroom/kstudio/")
-        || (exe.starts_with("/Applications/KStudio.app") && homebrew)
-    {
+    if path.contains("/Caskroom/kstudio/") {
         return Installed::Homebrew;
     }
     if !cfg!(target_os = "linux") {
@@ -423,7 +750,7 @@ mod tests {
 
     #[test]
     fn compares_versions() {
-        assert!(newer("0.5.3", "0.5.2") && newer("0.10.0", "0.9.9") && newer("1.0", "0.99.99"));
+        assert!(newer("0.5.3", "0.5.2") && newer("0.10.0", "0.9.9") && newer("1.0.0", "0.99.99"));
         assert!(
             !newer("0.5.2", "0.5.2") && !newer("0.5.1", "0.5.2") && !newer("0.6.0-rc.1", "0.6.0")
         );
@@ -432,8 +759,8 @@ mod tests {
     #[test]
     fn parses_the_main_repo_tag() {
         assert_eq!(version_of("kstudio-v0.1.0"), Some("0.1.0"));
-        assert_eq!(version_of("kstudio-v0.10.2-rc.1"), Some("0.10.2-rc.1"));
-        assert_eq!(version_of("v0.5.3"), Some("0.5.3"));
+        assert_eq!(version_of("kstudio-v0.10.2-rc.1"), None);
+        assert_eq!(version_of("v0.5.3"), None);
         assert_eq!(version_of("kbox-v3.3.0"), None);
         assert_eq!(version_of("kstudio-v"), None);
     }
@@ -449,7 +776,10 @@ mod tests {
              "html_url": "https://github.com/kense-labs/kense/releases/tag/kstudio-v0.5.3"},
         ]);
         let picked = pick(&list).unwrap();
-        assert_eq!(version_of(picked["tag_name"].as_str().unwrap()), Some("0.5.3"));
+        assert_eq!(
+            version_of(picked["tag_name"].as_str().unwrap()),
+            Some("0.5.3")
+        );
     }
 
     fn release() -> Value {
@@ -460,16 +790,17 @@ mod tests {
         };
         json!({
             "tag_name": "kstudio-v0.5.3",
+            "draft":false,"prerelease":false,
             "html_url": "https://github.com/kense-labs/kense/releases/tag/kstudio-v0.5.3",
             "assets": [
                 {"name": format!("kstudio-0.5.3-macos-{mac}.dmg"),
-                 "browser_download_url": "https://x/macos.dmg"},
+                 "size":4096, "browser_download_url": format!("https://github.com/kense-labs/kense/releases/download/kstudio-v0.5.3/kstudio-0.5.3-macos-{mac}.dmg")},
                 {"name": format!("kstudio-0.5.3-windows-{win}-setup.exe"),
-                 "browser_download_url": "https://x/windows.exe"},
+                 "size":4096, "browser_download_url": format!("https://github.com/kense-labs/kense/releases/download/kstudio-v0.5.3/kstudio-0.5.3-windows-{win}-setup.exe")},
                 {"name": format!("kstudio-0.5.3-linux-{lin}.deb"),
-                 "browser_download_url": "https://x/linux.deb"},
+                 "size":4096, "browser_download_url": format!("https://github.com/kense-labs/kense/releases/download/kstudio-v0.5.3/kstudio-0.5.3-linux-{lin}.deb")},
                 {"name": format!("kstudio-0.5.3-linux-{lin}.tar.gz"),
-                 "browser_download_url": "https://x/linux.tgz"},
+                 "size":4096, "browser_download_url": format!("https://github.com/kense-labs/kense/releases/download/kstudio-v0.5.3/kstudio-0.5.3-linux-{lin}.tar.gz")},
             ],
         })
     }
@@ -480,11 +811,18 @@ mod tests {
         assert_eq!(read(&r, "0.5.3", &Installed::App), None, "同一版本不提示");
         let brew = read(&r, "0.5.2", &Installed::Homebrew).unwrap();
         assert_eq!(
-            (brew.version.as_str(), brew.command.as_deref(), brew.download),
+            (
+                brew.version.as_str(),
+                brew.command.as_deref(),
+                brew.download
+            ),
             ("0.5.3", Some("brew upgrade --cask kstudio"), None)
         );
         assert_eq!(
-            read(&r, "0.5.2", &Installed::Aur).unwrap().command.as_deref(),
+            read(&r, "0.5.2", &Installed::Aur)
+                .unwrap()
+                .command
+                .as_deref(),
             Some("yay -S kstudio-bin")
         );
         assert_eq!(
@@ -492,14 +830,14 @@ mod tests {
                 .unwrap()
                 .download
                 .as_deref(),
-            Some("https://x/linux.deb")
+            r["assets"][2]["browser_download_url"].as_str()
         );
         assert_eq!(
             read(&r, "0.5.2", &Installed::Tarball)
                 .unwrap()
                 .download
                 .as_deref(),
-            Some("https://x/linux.tgz")
+            r["assets"][3]["browser_download_url"].as_str()
         );
         if cfg!(target_os = "macos") {
             assert_eq!(
@@ -507,7 +845,7 @@ mod tests {
                     .unwrap()
                     .download
                     .as_deref(),
-                Some("https://x/macos.dmg")
+                r["assets"][0]["browser_download_url"].as_str()
             );
         }
         if cfg!(windows) {
@@ -516,7 +854,7 @@ mod tests {
                     .unwrap()
                     .download
                     .as_deref(),
-                Some("https://x/windows.exe")
+                r["assets"][1]["browser_download_url"].as_str()
             );
         }
     }
@@ -528,6 +866,8 @@ mod tests {
             etag: Some("\"abc\"".into()),
             release: Some(release()),
             fetched_at: now - 60,
+            complete: true,
+            last_error: None,
         };
         assert!(c.fresh(now) && c.usable(now));
         let old = Cache {
@@ -535,7 +875,13 @@ mod tests {
             ..c
         };
         assert!(!old.fresh(now) && old.usable(now), "过期但仍可回退");
-        assert!(!Cache { fetched_at: now - STALE - 1, ..old }.usable(now));
+        assert!(
+            !Cache {
+                fetched_at: now - STALE - 1,
+                ..old
+            }
+            .usable(now)
+        );
     }
 
     #[test]
@@ -561,7 +907,9 @@ mod tests {
     #[ignore = "hits the GitHub API"]
     fn live_check() {
         let rt = tokio::runtime::Runtime::new().unwrap();
-        let first = rt.block_on(check_force()).expect("第一次检查应成功");
+        let first = rt
+            .block_on(look_up_at(&endpoint(), true))
+            .expect("第一次检查应成功");
         let path = cache_path().expect("应有缓存目录");
         let cache = load_cache(&path).expect("应写出缓存");
         let rel = cache.release.as_ref().expect("应挑出 kstudio release");
@@ -576,15 +924,20 @@ mod tests {
         assert!(update.page.contains("kense-labs/kense"));
         if cfg!(target_os = "macos") {
             assert!(
-                update.download.as_deref().is_some_and(|u| u.ends_with(".dmg")),
+                update
+                    .download
+                    .as_deref()
+                    .is_some_and(|u| u.ends_with(".dmg")),
                 "应匹配到本机架构的 DMG"
             );
         }
 
         // 第二次带 ETag 请求，GitHub 返回 304，结果不变且缓存被刷新。
         let before = cache.fetched_at;
-        let second = rt.block_on(check_force()).expect("第二次检查应成功");
-        assert_eq!(first, second);
+        let second = rt
+            .block_on(look_up_at(&endpoint(), true))
+            .expect("第二次检查应成功");
+        assert_eq!(first.update, second.update);
         assert!(load_cache(&path).unwrap().fetched_at >= before);
     }
 
@@ -612,14 +965,20 @@ mod tests {
                 while !s.load(Ordering::SeqCst) && Instant::now() < deadline {
                     match listener.accept() {
                         Ok((mut stream, _)) => {
+                            // macOS accept inherits O_NONBLOCK from the listener.
+                            stream.set_nonblocking(false).unwrap();
+                            let mut complete = false;
                             if let Ok(clone) = stream.try_clone() {
-                                clone.set_read_timeout(Some(Duration::from_secs(2))).ok();
+                                clone.set_read_timeout(Some(Duration::from_secs(10))).ok();
                                 let mut reader = BufReader::new(clone);
                                 loop {
                                     let mut line = String::new();
                                     match reader.read_line(&mut line) {
                                         Ok(0) => break,
-                                        Ok(_) if line.trim().is_empty() => break,
+                                        Ok(_) if line.trim().is_empty() => {
+                                            complete = true;
+                                            break;
+                                        }
                                         Ok(_) => {
                                             if let Some((name, value)) = line.split_once(':') {
                                                 let name = name.trim();
@@ -638,6 +997,10 @@ mod tests {
                                         Err(_) => break,
                                     }
                                 }
+                            }
+                            // Never report a 304 for an incomplete request under test-runner load.
+                            if !complete {
+                                continue;
                             }
                             h.fetch_add(1, Ordering::SeqCst);
                             let _ = stream.write_all(
@@ -679,6 +1042,31 @@ mod tests {
     }
 
     #[test]
+    fn mock_update_server_waits_for_complete_request_headers() {
+        use std::io::Read;
+        let mock = Mock304::start();
+        let address = mock
+            .url
+            .strip_prefix("http://")
+            .unwrap()
+            .strip_suffix("/releases")
+            .unwrap();
+        let mut stream = std::net::TcpStream::connect(address).unwrap();
+        stream
+            .write_all(b"GET /releases HTTP/1.1\r\nHost: localhost\r\n")
+            .unwrap();
+        // A loaded test process can connect before its client writes the remaining headers.
+        std::thread::sleep(Duration::from_millis(2100));
+        stream
+            .write_all(b"If-None-Match: \"delayed\"\r\n\r\n")
+            .unwrap();
+        let mut response = String::new();
+        stream.read_to_string(&mut response).unwrap();
+        assert!(response.starts_with("HTTP/1.1 304"));
+        assert_eq!(*mock.etags.lock().unwrap(), vec!["\"delayed\"".to_string()]);
+    }
+
+    #[test]
     fn ttl_skips_the_network_and_force_sends_etag() {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let dir = test_dir("ttl");
@@ -690,6 +1078,8 @@ mod tests {
                 etag: Some("\"cached\"".into()),
                 release: Some(release()),
                 fetched_at: now,
+                complete: true,
+                last_error: None,
             },
         );
         let mock = Mock304::start();
@@ -699,11 +1089,11 @@ mod tests {
         };
 
         let first = rt.block_on(look_up_at(&ep, false)).unwrap();
-        assert!(first.is_some());
+        assert!(first.update.is_some());
         assert_eq!(mock.hits.load(Ordering::SeqCst), 0, "TTL 内不应发请求");
 
         let second = rt.block_on(look_up_at(&ep, true)).unwrap();
-        assert_eq!(first, second, "304 之后结果不变");
+        assert_eq!(first.update, second.update, "304 之后更新内容不变");
         assert_eq!(mock.hits.load(Ordering::SeqCst), 1, "手动检查应发一次请求");
         assert_eq!(*mock.etags.lock().unwrap(), vec!["\"cached\"".to_string()]);
         assert!(
@@ -724,6 +1114,8 @@ mod tests {
                 etag: None,
                 release: Some(release()),
                 fetched_at: now_secs() - TTL - 60,
+                complete: true,
+                last_error: None,
             },
         );
         // 端口 1 没有监听者：一次真实的连接失败，不是伪造的错误分支。
@@ -732,7 +1124,10 @@ mod tests {
             cache: Some(cache),
         };
         assert!(
-            rt.block_on(look_up_at(&ep, false)).unwrap().is_some(),
+            rt.block_on(look_up_at(&ep, false))
+                .unwrap()
+                .update
+                .is_some(),
             "断网时应回退到 7 天内的缓存"
         );
 
@@ -758,5 +1153,212 @@ mod tests {
         );
         assert_eq!(local_override(Some("https://evil.example/x".into())), None);
         assert_eq!(local_override(None), None);
+    }
+    #[test]
+    fn invalid_versions_and_ambiguous_platform_assets_are_not_installable() {
+        for tag in [
+            "v99.0.0",
+            "kstudio-v1",
+            "kstudio-v01.2.3",
+            "kstudio-v9.0.x",
+            "kstudio-v9999999999999999999999999.0.0",
+            "kstudio-v9.0.0-rc.1",
+            "kstudio-v9.0.0+other",
+        ] {
+            assert_eq!(version_of(tag), None, "{tag}");
+        }
+        assert!(!newer("garbage", "0.0.0"));
+        assert_eq!(
+            asset_name("0.5.3", "macos", "aarch64").as_deref(),
+            Some("kstudio-0.5.3-macos-arm64.dmg")
+        );
+        assert_eq!(
+            asset_name("0.5.3", "macos", "x86_64").as_deref(),
+            Some("kstudio-0.5.3-macos-x86_64.dmg")
+        );
+        assert!(asset_name("0.5.3", "macos", "riscv64").is_none());
+        if cfg!(target_os = "macos") {
+            let mut r = release();
+            let duplicate = r["assets"][0].clone();
+            r["assets"].as_array_mut().unwrap().push(duplicate);
+            assert!(read(&r, "0.0.0", &Installed::App).unwrap().asset.is_none());
+            let mut r = release();
+            r["assets"][0]["name"] = json!("wrong-0.5.3-macos-arm64.dmg");
+            assert!(read(&r, "0.0.0", &Installed::App).unwrap().asset.is_none());
+            let mut r = release();
+            r["assets"][0]["browser_download_url"] = json!("https://evil.example/package.dmg");
+            assert!(read(&r, "0.0.0", &Installed::App).unwrap().asset.is_none());
+        }
+    }
+    #[test]
+    fn stale_cache_never_claims_current_and_missing_integrity_has_a_distinct_verdict() {
+        let c = Cache {
+            etag: None,
+            release: Some(release()),
+            fetched_at: now_secs() - TTL - 1,
+            complete: true,
+            last_error: None,
+        };
+        let report = c.report(
+            "99.0.0",
+            &Installed::App,
+            Source::Fallback,
+            Some("断网".into()),
+        );
+        assert_eq!(report.verdict, Verdict::Unconfirmed);
+        assert!(report.stale);
+        assert!(!report.message().contains("已核实"));
+        assert_eq!(
+            c.report("99.0.0", &Installed::App, Source::Network, None)
+                .verdict,
+            Verdict::Current
+        );
+        if cfg!(target_os = "macos") {
+            assert_eq!(
+                c.report("0.0.0", &Installed::App, Source::Network, None)
+                    .verdict,
+                Verdict::MissingChecksum
+            );
+        }
+        assert!(
+            !Cache {
+                fetched_at: now_secs() + 3600,
+                ..c
+            }
+            .fresh(now_secs())
+        );
+    }
+    #[test]
+    fn failed_manual_check_cannot_turn_into_fresh_current_via_ttl_or_ui_history() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let dir = test_dir("failed-manual");
+        let path = dir.join("update.json");
+        let mut release = release();
+        release["tag_name"] = json!(format!("kstudio-v{}", env!("CARGO_PKG_VERSION")));
+        let cache = Cache {
+            etag: None,
+            release: Some(release),
+            fetched_at: now_secs(),
+            complete: true,
+            last_error: None,
+        };
+        save_cache(&path, &cache);
+        let ep = Endpoint {
+            url: "http://127.0.0.1:1/releases".into(),
+            cache: Some(path.clone()),
+        };
+        assert_eq!(
+            rt.block_on(look_up_at(&ep, false)).unwrap().verdict,
+            Verdict::Current
+        );
+        for force in [true, false] {
+            let r = rt.block_on(look_up_at(&ep, force)).unwrap();
+            assert!(r.stale);
+            assert_eq!(r.verdict, Verdict::Unconfirmed);
+        }
+        let mut report = cache.report(
+            env!("CARGO_PKG_VERSION"),
+            &Installed::App,
+            Source::Cache,
+            None,
+        );
+        report.failed_attempt("unreachable");
+        assert!(report.stale);
+        assert_eq!(report.verdict, Verdict::Unconfirmed);
+        assert!(!report.message().contains("已核实"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn retry_after_honors_a_real_rate_response_and_prevents_a_second_request() {
+        use std::io::Read;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let thread = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            let mut bytes = Vec::new();
+            let mut byte = [0u8];
+            while !bytes.ends_with(b"\r\n\r\n") {
+                socket.read_exact(&mut byte).unwrap();
+                bytes.push(byte[0]);
+            }
+            socket.write_all(b"HTTP/1.1 429 Too Many Requests\r\nRetry-After: 120\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+            listener.set_nonblocking(true).unwrap();
+            std::thread::sleep(Duration::from_millis(100));
+            assert!(listener.accept().is_err());
+        });
+        let ep = Endpoint {
+            url: format!("http://{addr}/releases"),
+            cache: None,
+        };
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        assert!(
+            rt.block_on(look_up_at(&ep, true))
+                .unwrap_err()
+                .contains("429")
+        );
+        assert!(network_wait(&ep.url).as_secs() >= 119);
+        assert!(
+            rt.block_on(look_up_at(&ep, true))
+                .unwrap_err()
+                .contains("限制检查")
+        );
+        thread.join().unwrap();
+    }
+    #[test]
+    fn a_304_without_a_complete_cache_is_not_a_success() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let mock = Mock304::start();
+        let ep = Endpoint {
+            url: mock.url.clone(),
+            cache: None,
+        };
+        assert!(
+            rt.block_on(look_up_at(&ep, true))
+                .unwrap_err()
+                .contains("304")
+        );
+    }
+    #[test]
+    fn product_pages_are_bounded_and_cannot_claim_latest_when_truncated() {
+        use std::io::Read;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let thread = std::thread::spawn(move || {
+            let mut paths = Vec::new();
+            for _ in 0..MAX_PAGES {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut bytes = Vec::new();
+                let mut byte = [0];
+                while !bytes.ends_with(b"\r\n\r\n") {
+                    stream.read_exact(&mut byte).unwrap();
+                    bytes.push(byte[0]);
+                }
+                paths.push(
+                    String::from_utf8(bytes)
+                        .unwrap()
+                        .lines()
+                        .next()
+                        .unwrap()
+                        .to_string(),
+                );
+                let body = "[]";
+                write!(stream,"HTTP/1.1 200 OK\r\nContent-Length: {}\r\nLink: <https://evil.example/steal>; rel=\"next\"\r\nConnection: close\r\n\r\n{}",body.len(),body).unwrap();
+            }
+            paths
+        });
+        let ep = Endpoint {
+            url: format!("http://{addr}/releases?per_page=100"),
+            cache: None,
+        };
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let report = rt.block_on(look_up_at(&ep, true)).unwrap();
+        assert!(!report.complete);
+        assert_eq!(report.verdict, Verdict::Unconfirmed);
+        let paths = thread.join().unwrap();
+        assert_eq!(paths.len(), MAX_PAGES);
+        assert!(paths[1].contains("page=2"));
     }
 }

@@ -1,0 +1,19 @@
+{
+  "task_id": "T20261116-yolo-w6",
+  "skill": "/k-yolo",
+  "branch": "main",
+  "at": "2026-11-15T20:14:30.260051+00:00",
+  "sense": "Overall still open; W5 raised cold-path currency; review gates red block trust of daily-usable console",
+  "lesson": "12 skills landed but activation tests still assert 10/40; share/wiki drift after DeepWiki maps",
+  "queue": [
+    "D",
+    "B",
+    "M",
+    "S"
+  ],
+  "hold": {
+    "R": "no remote matrix this slice",
+    "I": "not a hard case"
+  },
+  "slice": "fix-review-gates-wiki-share-and-12-skill-activation"
+}

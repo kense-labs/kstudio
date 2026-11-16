@@ -1,0 +1,42 @@
+{
+  "schema": "kstudio.review-receipt.v1",
+  "started_at": "2026-11-15T15:05:49.725939+00:00",
+  "finished_at": "2026-11-15T15:05:49.810293+00:00",
+  "root": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-x5db1oda",
+  "platform": {
+    "system": "darwin",
+    "machine": "arm64"
+  },
+  "snapshot": {
+    "head": "eaf532fff5486b3fd47893a68d224db995456ca5",
+    "branch": "main",
+    "index_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "dirty_files": {},
+    "excluded_paths": [
+      ".kstudio/evidence/",
+      ".kstudio/wiki/site/"
+    ]
+  },
+  "config_sha256": "d8d4b54749c0cc04f0ecc4b599caa72bd2fa24ebbaf2e08e73cdd403c5a1a3e1",
+  "config_errors": [],
+  "status": "checks_passed",
+  "review_status": "pending",
+  "checks": [
+    {
+      "id": "ok",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        "-c",
+        "print(\"ok\")"
+      ],
+      "cwd": ".",
+      "status": "passed",
+      "exit_code": 0,
+      "started_at": "2026-11-15T15:05:49.726127+00:00",
+      "finished_at": "2026-11-15T15:05:49.745206+00:00",
+      "log": "logs/ok.log",
+      "sha256": "dc51b8c96c2d745df3bd5590d990230a482fd247123599548e0632fdbf97fc22"
+    }
+  ]
+}

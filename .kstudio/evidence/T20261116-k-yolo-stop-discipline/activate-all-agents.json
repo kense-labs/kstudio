@@ -1,0 +1,85 @@
+{
+  "share_sha256": "a6a5b4958d1db44b0d0efde0f3d7c95bf8e292995e9d9f45ab63fd3246c2c914",
+  "activate_status": "ready",
+  "agents": [
+    "codex",
+    "cursor",
+    "opencode",
+    "claude"
+  ],
+  "k_yolo_entries": [
+    {
+      "agent": "codex",
+      "skill": "k-yolo",
+      "path": "/Users/roylin/.agents/skills/k-yolo",
+      "source": "/Users/roylin/code/kense/kstudio/share/kstudio-skills/k-yolo",
+      "status": "present"
+    },
+    {
+      "agent": "cursor",
+      "skill": "k-yolo",
+      "path": "/Users/roylin/.cursor/skills/k-yolo",
+      "source": "/Users/roylin/code/kense/kstudio/share/kstudio-skills/k-yolo",
+      "status": "present"
+    },
+    {
+      "agent": "opencode",
+      "skill": "k-yolo",
+      "path": "/Users/roylin/.config/opencode/skills/k-yolo",
+      "source": "/Users/roylin/code/kense/kstudio/share/kstudio-skills/k-yolo",
+      "status": "present"
+    },
+    {
+      "agent": "claude",
+      "skill": "k-yolo",
+      "path": "/Users/roylin/.claude/skills/k-yolo",
+      "source": "/Users/roylin/code/kense/kstudio/share/kstudio-skills/k-yolo",
+      "status": "present"
+    }
+  ],
+  "content_ok": [
+    {
+      "path": "/Users/roylin/code/kense/kstudio/.kstudio/skills/k-yolo/SKILL.md",
+      "resolved": "/Users/roylin/code/kense/kstudio/.kstudio/skills/k-yolo/SKILL.md",
+      "is_symlink": false,
+      "sha256_match": true,
+      "needles": true
+    },
+    {
+      "path": "/Users/roylin/code/kense/kstudio/.cursor/skills/k-yolo/SKILL.md",
+      "resolved": "/Users/roylin/code/kense/kstudio/.cursor/skills/k-yolo/SKILL.md",
+      "is_symlink": false,
+      "sha256_match": true,
+      "needles": true
+    },
+    {
+      "path": "/Users/roylin/.agents/skills/k-yolo/SKILL.md",
+      "resolved": "/Users/roylin/code/kense/kstudio/share/kstudio-skills/k-yolo/SKILL.md",
+      "is_symlink": false,
+      "sha256_match": true,
+      "needles": true
+    },
+    {
+      "path": "/Users/roylin/.cursor/skills/k-yolo/SKILL.md",
+      "resolved": "/Users/roylin/code/kense/kstudio/share/kstudio-skills/k-yolo/SKILL.md",
+      "is_symlink": false,
+      "sha256_match": true,
+      "needles": true
+    },
+    {
+      "path": "/Users/roylin/.config/opencode/skills/k-yolo/SKILL.md",
+      "resolved": "/Users/roylin/code/kense/kstudio/share/kstudio-skills/k-yolo/SKILL.md",
+      "is_symlink": false,
+      "sha256_match": true,
+      "needles": true
+    },
+    {
+      "path": "/Users/roylin/.claude/skills/k-yolo/SKILL.md",
+      "resolved": "/Users/roylin/code/kense/kstudio/share/kstudio-skills/k-yolo/SKILL.md",
+      "is_symlink": false,
+      "sha256_match": true,
+      "needles": true
+    }
+  ],
+  "all_match": true
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工作台返回按钮与头部对齐</title>
+<style>
+* { box-sizing:border-box; }
+body { margin:0; color:#171717; font:14px/1.6 system-ui,sans-serif; background:#fff; }
+main { max-width:1648px; margin:auto; padding:24px; }
+h1 { margin:0; font-size:24px; font-weight:600; }
+h2 { margin:32px 0 8px; font-size:18px; font-weight:500; }
+p { color:#737373; }
+img { display:block; max-width:100%; height:auto; border:1px solid #e5e5e5; border-radius:8px; }
+.narrow { display:flex; align-items:flex-start; flex-wrap:wrap; gap:24px; }
+.narrow img { width:390px; }
+@media(max-width:640px) { main { padding:16px; } }
+</style>
+<main>
+<h1>返回按钮与 header 对齐</h1>
+<p>实际站点截图：左上角返回文档；按钮、图标与现有工具处于同一行并垂直居中。</p>
+<h2>知识图谱</h2>
+<img src="graph-1600.png" alt="知识图谱左上角返回与工具栏">
+<h2>轨迹分析</h2>
+<img src="analysis-1600.png" alt="轨迹分析左上角返回与任务选择器">
+<h2>390px 窄屏</h2>
+<div class="narrow"><img src="graph-390.png" alt="窄屏图谱头部与设置浮层"><img src="analysis-390.png" alt="窄屏分析头部与内容"></div>
+<p>验证环境为 Linux Chromium 的 file:// 页面；未验宿主 Safari 或原生窗口。</p>
+</main>
+</html>

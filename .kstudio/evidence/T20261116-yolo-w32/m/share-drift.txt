@@ -1,0 +1,7 @@
+DIFF_COUNT 1
+DIFF kstudio-workflow-tools/README.md
+MISSING_IN_PROJECT 2
+MISSING kstudio-skills/GOALS.template.md
+MISSING kstudio-agent-rules/README.md
+FACTORY_SKILLS 12 k-clean,k-go,k-goal,k-init,k-loop,k-plan,k-progress,k-review,k-status,k-task,k-wiki,k-yolo
+PROJECT_SKILLS 12 k-clean,k-go,k-goal,k-init,k-loop,k-plan,k-progress,k-review,k-status,k-task,k-wiki,k-yolo

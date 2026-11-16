@@ -1,0 +1,9 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>真实任务执行过程</title>
+<style>*{box-sizing:border-box}body{margin:0;color:#171717;background:white;font:14px/1.6 system-ui,sans-serif}main{max-width:1648px;margin:auto;padding:24px}h1{margin:0;font-size:24px;font-weight:600}h2{margin:32px 0 8px;font-size:18px;font-weight:500}p{color:#737373}img{display:block;max-width:100%;height:auto;border:1px solid #e5e5e5;border-radius:8px}.narrow{width:390px}@media(max-width:640px){main{padding:16px}}</style><main>
+<h1>任务执行过程</h1><p>示例：工作台左上角返回与 header 居中。95 条公开执行事件，42 次工具调用；记录请求、返回、进展与最终回复。</p>
+<h2>真实工具请求</h2><img src="execution-call-1600.png" alt="执行步骤中的实际工具请求">
+<h2>对应返回结果</h2><img src="execution-result-1600.png" alt="对应调用返回的实际结果与来源">
+<h2>没有执行记录的任务</h2><p>仅保留产物的历史任务显示“暂无执行记录”，可切换其他任务。</p><img src="no-execution-records.png" alt="缺少执行记录时的明确空态">
+<h2>窄屏</h2><img class="narrow" src="execution-390.png" alt="390px 任务执行过程页面">
+<p>来源是精确绑定到任务的已完成主会话回合，不包含子智能体内部完整过程。Linux Chromium file:// 验证；未验宿主 Safari。</p>
+</main></html>

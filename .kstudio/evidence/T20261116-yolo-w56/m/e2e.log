@@ -1,0 +1,18 @@
+10-overview            shot=True front=iTerm2 focused=False
+12-images              shot=True front=iTerm2 focused=False
+15-builds              shot=True front=iTerm2 focused=False
+50-main-overview       shot=True front=iTerm2 focused=False
+51-main-jobs           shot=True front=iTerm2 focused=False
+55-main-github         shot=True front=iTerm2 focused=False
+59-main-workflows      shot=True front=iTerm2 focused=False
+80-dialog-about        shot=True front=iTerm2 focused=False
+90-settings-general    shot=True front=iTerm2 focused=False
+91-settings-appearance shot=True front=iTerm2 focused=False
+=== SUMMARY ===
+  dialog     1/1 shots
+  main       4/4 shots
+  runtime    3/3 shots
+  settings   2/2 shots
+views 10 shots 10 frontmost ['iTerm2']
+KStudio frontmost 0 launch-took-foreground 0 window focused 0 mouse deltas 0
+PASS

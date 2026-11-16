@@ -1,0 +1,72 @@
+{
+ "tag": "59-main-workflows",
+ "view": "workflows",
+ "group": "main",
+ "demo": true,
+ "frozen": false,
+ "backend": "kbox",
+ "window_id": "w-2595",
+ "pid": 34010,
+ "window": {
+  "visible": true,
+  "accessible": true,
+  "is_focused": false,
+  "bounds": {
+   "height": 868.0,
+   "width": 1362.0,
+   "x": 279.0,
+   "y": 106.0
+  }
+ },
+ "capture": "screencapture -l",
+ "stable": null,
+ "stability_rounds": 0,
+ "stability_diff": null,
+ "blank_screen": false,
+ "pixel_stats": {
+  "height": 948,
+  "luminance_spread": 0.9999999999999999,
+  "width": 1448,
+  "distinct": 77
+ },
+ "shot_ok": true,
+ "settle": 4.0,
+ "ax_refs": 3,
+ "ax_available": true,
+ "ax_error": null,
+ "ax_retries": 0,
+ "before": {
+  "frontmost_pid": 5349,
+  "frontmost": "终端",
+  "mouse_x": 1360,
+  "mouse_y": 882
+ },
+ "after": {
+  "frontmost": "终端",
+  "frontmost_pid": 5349,
+  "mouse_x": 1360,
+  "mouse_y": 882
+ },
+ "kstudio_foreground": false,
+ "frontmost_to_kstudio": false,
+ "window_focused": false,
+ "mouse_delta": false,
+ "attempts": [
+  {
+   "before": {
+    "frontmost_pid": 5349,
+    "frontmost": "终端",
+    "mouse_x": 1360,
+    "mouse_y": 882
+   },
+   "after": {
+    "frontmost": "终端",
+    "frontmost_pid": 5349,
+    "mouse_x": 1360,
+    "mouse_y": 882
+   },
+   "frontmost_to_kstudio": false,
+   "window_focused": false
+  }
+ ]
+}

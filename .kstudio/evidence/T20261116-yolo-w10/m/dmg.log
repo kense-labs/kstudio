@@ -1,0 +1,7 @@
+▸ packing dist/kstudio-0.2.2-macos-x86_64.dmg
+/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/tmp.eeP762X0Dg/kstudio-x86_64.app: replacing existing signature
+Built dist/kstudio-0.2.2-macos-x86_64.dmg ( 41M)
+▸ packing dist/kstudio-0.2.2-macos-arm64.dmg
+/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/tmp.eeP762X0Dg/kstudio-arm64.app: replacing existing signature
+Built dist/kstudio-0.2.2-macos-arm64.dmg ( 39M)
+./scripts/notarize-macos.sh --no-notarize  0.43s user 0.32s system 3% cpu 23.729 total

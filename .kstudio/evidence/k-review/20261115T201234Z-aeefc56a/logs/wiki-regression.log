@@ -1,0 +1,13 @@
+.....F.........
+======================================================================
+FAIL: test_factory_generator_matches_local (__main__.WikiSiteTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/roylin/code/kense/kstudio/scripts/test_wiki_site.py", line 206, in test_factory_generator_matches_local
+    self.assertEqual((ROOT / ".kstudio/workflow/wiki-site.py").read_bytes(), (ROOT / "share/kstudio-workflow-tools/wiki-site.py").read_bytes())
+AssertionError: b'#!/[33607 chars]\xa3" aria-label="\xe8\xbf\x94\xe5\x9b\x9e\xe6[36206 chars]))\n' != b'#!/[33607 chars]\xa3">\xe2\x86\x90</a>\n        <h1 id="{html.[35164 chars]))\n'
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.196s
+
+FAILED (failures=1)

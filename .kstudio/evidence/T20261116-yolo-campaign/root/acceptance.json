@@ -1,0 +1,8 @@
+{
+  "daily_usable_local_ok": true,
+  "workflow_create_ok": true,
+  "hg2_ok": true,
+  "hg3_ok": true,
+  "notarized": false,
+  "product_pass": false
+}

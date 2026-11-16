@@ -1,0 +1,1 @@
+PASS (L3) inkstone HEAD=wave2-fix-combo seats=O,B,R,M,I,S,D

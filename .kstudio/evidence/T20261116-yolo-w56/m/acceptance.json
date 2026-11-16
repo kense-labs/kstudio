@@ -1,0 +1,12 @@
+{
+  "task_id": "T20261116-yolo-w56",
+  "ok": true,
+  "e2e": "10/10",
+  "contrast_est": {
+    "contrast-12-images": 4.903614457831324,
+    "contrast-15-builds": 4.903614457831324,
+    "contrast-10-overview": 4.903614457831324
+  },
+  "product_pass": false,
+  "at": "2026-11-16T01:12:06.748806Z"
+}

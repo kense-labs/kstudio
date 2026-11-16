@@ -1,0 +1,57 @@
+{
+  "summary": "1 machine, 0 runners: 0 working, 0 idle, 0 offline. 0 queued jobs, 0 running. Nothing needs attention.",
+  "counts": {
+    "machines": 1,
+    "runners": 0,
+    "working": 0,
+    "idle": 0,
+    "offline": 0,
+    "unknown": 0,
+    "queued_jobs": 0,
+    "running_jobs": 0
+  },
+  "github": {
+    "configured": false,
+    "live": false,
+    "token": "gh",
+    "login": null,
+    "watching": [],
+    "detected": [],
+    "last_sync_at": null,
+    "hint": "Not watching GitHub yet: run `kstudio watch <org>` (or owner/repo)."
+  },
+  "last_check_at": "2026-11-15T20:07:16.426825Z",
+  "attention": [],
+  "machines": [
+    {
+      "id": "roylins-macbook-pro-m5-max",
+      "name": "RoyLins-MacBook-Pro-M5-Max",
+      "host": "local",
+      "status": "online",
+      "checking": false,
+      "platform": "darwin-arm64",
+      "runners": "no runners",
+      "runner_counts": {
+        "total": 0,
+        "working": 0,
+        "idle": 0,
+        "offline": 0,
+        "unknown": 0
+      },
+      "cpu_pct": 28.1,
+      "mem_pct": 55.9,
+      "disk_free": "842 GB",
+      "disk_free_bytes": 841579302912,
+      "uptime": "9 天 21 小时",
+      "docker": "29.8.2",
+      "problems": 0,
+      "worst": null,
+      "checked_at": "2026-11-15T20:07:16.426601Z",
+      "last_seen_at": "2026-11-15T20:07:16.426601Z"
+    }
+  ],
+  "inventory": {
+    "path": "~/code/kense/kstudio/.kstudio/evidence/T20261116-yolo-w5/r/home/config.toml"
+  },
+  "demo": false
+}

@@ -1,0 +1,21 @@
+{
+  "workspaceAnalysisPlayback.ts": "24ff6e216b694aeb2551c18e00c35178c9f04fd4ac83eb9e3b59e17685ef823f",
+  "workspaceAnalysisRadialLayout.ts": "af70709737f2335a4685ddc20e4299ac7f5eb64b409f4a63d718ac1e47c78d67",
+  "workspaceAnalysisTime.ts": "9d1da4382ef3f0d6840d6a85d8177229ebd26b8c8ca74eccbf6c5020be216bb9",
+  "workspaceAnalysisModel.ts": "b05a3fab4d225ac68884260889833ac47c3f7af5495ab493822c10b4245c8f94",
+  "workspaceAnalysisPalette.ts": "b24e7b9a538349a241c53fc9fe32b4c781037d7aa8e5c3a15cde08427aba5be8",
+  "KnowledgeGraphView.tsx": "1d155e13d77e92fc370d8315619e900e169aef533051541a1ef547870c77eba4",
+  "WorkspaceAnalysisMap.tsx": "58c341d6b5bfc9f9dfb4fa8b0e738d5d75db0d777e236329209ba69baf7cf61b",
+  "knowledgeGraph.ts": "27ff6e3350848ee283a782b179ee58d2483ca95b4816a82ac6516a49f498eb48",
+  "KnowledgeGraphLayer.tsx": "0e8bc769bb600c729aa042622178fddc3043c479c834d7454925cb604397e73a",
+  "WorkspaceAnalysisLoop.tsx": "351c236a36c1d29f66a9bdd5969ad97acaa41aaaf34c255072c97e9950c8dfa3",
+  "workspaceAnalysisProjection.ts": "903cf7e2d29fdd5734d9cddf0373a452e0144e62264ac0467eda823428251e18",
+  "WorkspaceAnalysisPlaybackControls.tsx": "f93cfe6ca58799cddc6103a09240acb2386e1165701e28344f4efe42155862a9",
+  "WorkspaceAnalysisPage.tsx": "82578dc28d1cf3f207b7482aee2ef275b4ee55a1cfc9913597a952bdaae18f6d",
+  "WorkspaceAnalysisInspector.tsx": "206a782e6411f3a517d964ebbf9f7c12a83ed52bdd484398e796fa504ddfcb2f",
+  "WorkspaceAnalysisTimeline.tsx": "3f9bc94c01bf333b192f37d68949da9d668ca00d1e9fb31d821fcce86450f77a",
+  "workspaceAnalysisResourceGraph.ts": "a91efd9edb88db2b8415fb6c04e1d382c970d864ddb388db09bebc8ed180daf4",
+  "workspaceAnalysisEvidence.ts": "94886eb001b52e14aec5124e5951b76aa4ba0a983c1a97281de5d4338f3731de",
+  "workspaceAnalysisLoopProjection.ts": "91b0e4d5452426fdaa75fd022077cb185062c1e6a3441156f826a06e9d5d5f50",
+  "KnowledgeGraphControls.tsx": "a18fc1ab8098cdfb4af89416e2c9df91a6443d36cb64ee9502fb7ad85b2c93b2"
+}

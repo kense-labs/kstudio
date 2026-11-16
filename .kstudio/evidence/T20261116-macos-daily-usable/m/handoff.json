@@ -1,0 +1,9 @@
+{
+  "seat": "M",
+  "machine": "mac-dev",
+  "did": "Independent verify of B/R evidence + L3",
+  "result": "daily_usable_evidence_ok",
+  "acceptance": ".kstudio/evidence/T20261116-macos-daily-usable/m/acceptance.json",
+  "product_pass": false,
+  "cost_usd_tokens": "unknown"
+}

@@ -8,7 +8,7 @@ use gpui::{
 };
 
 use super::dialogs::DialogEvent;
-use super::kit::{Button, ButtonStyle, card};
+use super::kit::{Button, card};
 use super::root::Root;
 use super::theme::{ActiveTheme, Theme};
 use crate::fleet::Engine;
@@ -23,86 +23,42 @@ fn version() -> String {
     format!("版本 {v}（{}）", option_env!("KSTUDIO_BUILD").unwrap_or(v))
 }
 
-/// What the last look at GitHub found: a newer version and how to get it, or
-/// that this is the latest. Nothing before the first look.
-fn update_card(theme: &Theme, updates: &super::updates::Updates) -> Option<AnyElement> {
-    let line = |text: String, color| div().text_size(px(13.)).text_color(color).child(text);
-    let body = match (&updates.latest, &updates.error) {
-        (Some(u), _) => {
-            let (page, download) = (u.page.clone(), u.download.clone());
-            let how = match (&u.command, &u.download) {
-                (Some(_), _) => "按原来的安装方式更新：",
-                (None, Some(_)) => "下载后覆盖安装，现有设置会保留。",
-                (None, None) => "前往发布页获取更新。",
-            };
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(10.))
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(theme.text)
-                        .child(format!("KStudio {} 已发布", u.version)),
-                )
-                .child(line(how.into(), theme.text_muted))
-                .children(u.command.clone().map(|command| {
-                    let copy = command.clone();
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(
-                            div()
-                                .px(px(10.))
-                                .py(px(6.))
-                                .rounded(crate::ui::kit::corner(6.))
-                                .bg(theme.element)
-                                .font_family(super::theme::mono_font())
-                                .text_size(px(12.5))
-                                .text_color(theme.text)
-                                .child(command),
-                        )
-                        .child(Button::new("update-copy", "复制").icon("copy").on_click(
-                            move |_, _, cx| {
-                                cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()));
-                                crate::ui::toast::toast(cx, "已复制更新命令");
-                            },
-                        ))
-                }))
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(8.))
-                        .children(download.map(|url| {
-                            Button::new("update-download", "下载")
-                                .style(ButtonStyle::Primary)
-                                .icon("arrow-down")
-                                .on_click(move |_, _, cx| cx.open_url(&url))
-                        }))
-                        .child(
-                            Button::new("update-notes", "更新内容")
-                                .on_click(move |_, _, cx| cx.open_url(&page)),
-                        ),
-                )
-                .into_any_element()
+/// One update card shared by About and General settings.
+pub(super) fn update_card(theme:&Theme,engine:Arc<Engine>,cx:&App)->AnyElement {
+    let updates=super::updates::get(cx);
+    let mut body=card(theme).px(px(18.)).py(px(16.)).min_w(px(0.)).gap(px(10.));
+    if let Some(report)=&updates.report {
+        let at=|seconds|chrono::DateTime::from_timestamp(seconds as i64,0)
+            .map(|at|at.with_timezone(&chrono::Local).format("%m-%d %H:%M:%S").to_string()).unwrap_or_else(||"未知".into());
+        body=body.child(div().text_size(px(14.)).text_color(theme.text).child(report.message()))
+            .child(div().text_size(px(12.)).text_color(theme.text_muted).child(format!("核实：{} · 最近尝试：{} · {}{}",at(report.checked_at),at(report.attempted_at),report.source.label(),if report.stale{"（历史结果）"}else{""})));
+    }else{body=body.child(div().text_color(theme.text_muted).child("尚未检查更新"));}
+    for error in [updates.error,updates.feedback].into_iter().flatten(){body=body.child(div().text_size(px(12.)).text_color(theme.error).child(error));}
+    if let Some(u)=updates.latest {
+        let page=u.page.clone();
+        let mut actions=div().flex().flex_wrap().items_center().gap(px(8.))
+            .child(Button::new("update-notes","更新内容").on_click(move|_,_,cx|cx.open_url(&page)));
+        if let Some(command)=u.command {
+            let copy=command.clone();
+            body=body.child(div().text_size(px(12.)).text_color(theme.text_muted).child("请通过原包管理器更新："))
+                .child(div().min_w(px(0.)).font_family(super::theme::mono_font()).text_size(px(12.)).child(command));
+            actions=actions.child(Button::new("update-copy","复制更新命令").icon("copy").on_click(move|_,_,cx|{
+                cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()));crate::ui::toast::toast(cx,"已复制更新命令");
+            }));
+        }else if let Some(url)=u.download {
+            #[cfg(target_os="macos")]
+            let external=!super::updates::installation::direct(cx);
+            #[cfg(not(target_os="macos"))]
+            let external=true;
+            if external{actions=actions.child(Button::new("update-download","手动下载安装包").icon("external-link").on_click(move|_,_,cx|cx.open_url(&url)));}
         }
-        (None, Some(e)) => line(e.clone(), theme.text_muted).into_any_element(),
-        (None, None) if updates.checked => line(
-            format!("当前已是最新版本 {}。", env!("CARGO_PKG_VERSION")),
-            theme.text_muted,
-        )
-        .into_any_element(),
-        (None, None) => return None,
-    };
-    Some(
-        card(theme)
-            .px(px(24.))
-            .py(px(18.))
-            .child(body)
-            .into_any_element(),
-    )
+        body=body.child(actions);
+    }
+    #[cfg(target_os="macos")]
+    {body=body.child(super::updates::installation::card(theme,engine,cx));}
+    #[cfg(not(target_os="macos"))]
+    {body=body.child(Button::new("update-check","检查更新…").loading(updates.checking).on_click(move|_,_,cx|super::updates::check_now(engine.clone(),cx)));}
+    body.into_any_element()
 }
 
 /// What KStudio includes from others, and under which license.
@@ -156,6 +112,7 @@ pub(super) fn about_content(theme: &Theme, engine: Arc<Engine>, cx: &mut App) ->
     };
     let header = card(theme)
         .flex_row()
+        .flex_wrap()
         .items_center()
         .gap(px(20.))
         .p(px(24.))
@@ -173,14 +130,20 @@ pub(super) fn about_content(theme: &Theme, engine: Arc<Engine>, cx: &mut App) ->
                         .text_size(px(14.))
                         .text_color(theme.text_muted)
                         .child(version()),
-                ),
+                )
+                .when(cfg!(target_os = "macos"), |el| {
+                    el.child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(theme.text_muted)
+                            .child(
+                                "若系统提示无法打开：系统设置 › 隐私与安全性，或右键 › 打开",
+                            ),
+                    )
+                }),
         )
-        .child({
-            Button::new("about-updates", "检查更新…")
-                .loading(super::updates::get(cx).checking)
-                .on_click(move |_, _, cx| super::updates::check_now(engine.clone(), cx))
-        });
-    let update = update_card(theme, &super::updates::get(cx));
+        ;
+    let update=Some(update_card(theme,engine,cx));
 
     let row = |i: usize, title: &'static str, detail: &'static str, action: AnyElement| {
         div()

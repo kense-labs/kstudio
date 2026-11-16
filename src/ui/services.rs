@@ -140,7 +140,8 @@ pub(super) fn memory(bytes: Option<u64>) -> String {
         Some(b) if b >= 1 << 30 => format!("{:.1} GB", b as f64 / (1u64 << 30) as f64),
         Some(b) if b >= 1 << 20 => format!("{} MB", b >> 20),
         Some(b) if b > 0 => format!("{} KB", (b >> 10).max(1)),
-        _ => String::new(),
+        // Keep the column readable when usage is unknown (headers stay, cells must not look broken).
+        _ => "—".into(),
     }
 }
 
@@ -149,7 +150,7 @@ pub(super) fn cpu(pct: Option<f64>) -> String {
         Some(p) if p >= 10. => format!("{p:.0}%"),
         Some(p) if p >= 0.05 => format!("{p:.1}%"),
         Some(_) => "0%".into(),
-        None => String::new(),
+        None => "—".into(),
     }
 }
 
@@ -1753,12 +1754,12 @@ impl ServicesView {
                     let k = key(&s);
                     let running = s.running();
                     let failed = matches!(s.state.as_str(), "failed" | "error");
-                    let dot = if failed {
-                        theme.error
+                    let state_key = if failed {
+                        "failed"
                     } else if running {
-                        theme.success
+                        "running"
                     } else {
-                        theme.text_placeholder
+                        "dead"
                     };
                     let container = s.kind == "docker";
                     let state = if container { s.status.clone() } else { s.state.clone() };
@@ -1868,7 +1869,7 @@ impl ServicesView {
                         .px(px(14.))
                         .border_b_1()
                         .border_color(theme.border_variant)
-                        .child(kit::dot(dot, 7.))
+                        .child(kit::status_glyph(&theme, state_key, 12.))
                         .child(
                             div()
                                 .flex_1()
@@ -2315,12 +2316,12 @@ impl ServicesView {
             let running = s.running();
             let health = s.health();
             let failed = health == "unhealthy" || s.containers.iter().any(|c| c.state == "restarting" || (c.state == "exited" && !c.status.starts_with("Exited (0)")));
-            let dot = if failed {
-                theme.error
+            let state_key = if failed {
+                "failed"
             } else if running {
-                theme.success
+                "running"
             } else {
-                theme.text_placeholder
+                "dead"
             };
             let (mut used_cpu, mut used_mem) = (None::<f64>, None::<u64>);
             for c in &s.containers {
@@ -2402,7 +2403,7 @@ impl ServicesView {
                 .px(px(14.))
                 .border_b_1()
                 .border_color(theme.border_variant)
-                .child(kit::dot(dot, 8.))
+                .child(kit::status_glyph(&theme, state_key, 12.))
                 .child(
                     div()
                         .flex_1()
@@ -2428,8 +2429,8 @@ impl ServicesView {
                         )
                         .child(clipped(format!("cmp-l-what-{n}"), what, 11.5, theme.text_placeholder, text_w)),
                 )
-                .child(div().flex_none().w(px(C_CPU)).flex().justify_end().text_size(px(12.)).text_color(theme.text_muted).child(if running { cpu(used_cpu) } else { String::new() }))
-                .child(div().flex_none().w(px(C_MEM)).flex().justify_end().text_size(px(12.)).text_color(theme.text_muted).child(if running { memory(used_mem) } else { String::new() }))
+                .child(div().flex_none().w(px(C_CPU)).flex().justify_end().text_size(px(12.)).text_color(theme.text_muted).child(if running { cpu(used_cpu) } else { "—".into() }))
+                .child(div().flex_none().w(px(C_MEM)).flex().justify_end().text_size(px(12.)).text_color(theme.text_muted).child(if running { memory(used_mem) } else { "—".into() }))
                 .child(div().flex_none().w(px(C_STATE)).pl(px(12.)).child(clipped(format!("cmp-l-state-{n}"), state, 12., if failed { theme.error } else { theme.text_muted }, C_STATE - 12.)))
                 .when(show_ports, |d| {
                     // Click: its first port, open here in the browser.
@@ -3228,7 +3229,11 @@ impl ServicesView {
                                 .justify_end()
                                 .text_size(px(12.))
                                 .text_color(theme.text_muted)
-                                .child(i.size.clone()),
+                                .child(if i.size.is_empty() {
+                                    "—".into()
+                                } else {
+                                    i.size.clone()
+                                }),
                         )
                         .when(c.created, |d| {
                             d.child(
@@ -3238,13 +3243,21 @@ impl ServicesView {
                                     .pl(px(12.))
                                     .text_size(px(12.))
                                     .text_color(theme.text_placeholder)
-                                    .child(i.created.clone()),
+                                    .child(if i.created.is_empty() {
+                                        "—".into()
+                                    } else {
+                                        i.created.clone()
+                                    }),
                             )
                         })
                         .when(c.used, |d| {
                             d.child(div().flex_none().w(px(W_USED)).child(clipped(
                                 format!("img-used-{n}"),
-                                used.clone(),
+                                if used.is_empty() {
+                                    "—".into()
+                                } else {
+                                    used.clone()
+                                },
                                 12.,
                                 if running {
                                     theme.text_muted

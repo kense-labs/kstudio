@@ -1,0 +1,72 @@
+{
+ "tag": "59-main-workflows",
+ "view": "workflows",
+ "group": "main",
+ "demo": true,
+ "frozen": false,
+ "backend": "kbox",
+ "window_id": "w-2441",
+ "pid": 49169,
+ "window": {
+  "visible": true,
+  "accessible": true,
+  "is_focused": false,
+  "bounds": {
+   "height": 878.0,
+   "width": 1376.0,
+   "x": 272.0,
+   "y": 101.0
+  }
+ },
+ "capture": "screencapture -l",
+ "stable": null,
+ "stability_rounds": 0,
+ "stability_diff": null,
+ "blank_screen": false,
+ "pixel_stats": {
+  "width": 1448,
+  "distinct": 60,
+  "height": 948,
+  "luminance_spread": 0.9999999999999999
+ },
+ "shot_ok": true,
+ "settle": 3.0,
+ "ax_refs": 3,
+ "ax_available": true,
+ "ax_error": null,
+ "ax_retries": 0,
+ "before": {
+  "mouse_x": 1091,
+  "mouse_y": 434,
+  "frontmost_pid": 48902,
+  "frontmost": "Electron"
+ },
+ "after": {
+  "frontmost_pid": 48902,
+  "mouse_x": 1091,
+  "mouse_y": 434,
+  "frontmost": "Electron"
+ },
+ "kstudio_foreground": false,
+ "frontmost_to_kstudio": false,
+ "window_focused": false,
+ "mouse_delta": false,
+ "attempts": [
+  {
+   "before": {
+    "mouse_x": 1091,
+    "mouse_y": 434,
+    "frontmost_pid": 48902,
+    "frontmost": "Electron"
+   },
+   "after": {
+    "frontmost_pid": 48902,
+    "mouse_x": 1091,
+    "mouse_y": 434,
+    "frontmost": "Electron"
+   },
+   "frontmost_to_kstudio": false,
+   "window_focused": false
+  }
+ ]
+}

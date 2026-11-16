@@ -18,7 +18,7 @@
 | --- | --- |
 | 目录名与 `name` 匹配 `^k-[a-z0-9-]+$` | 无 `k-` 前缀的指挥 skill |
 | 权威正文 = `.kstudio/skills/<name>/SKILL.md` | 只把正文放在应用仓或 IDE 私货目录 |
-| 斜杠名 = skill 名：`/k-init`、`/k-status`、`/k-progress`、`/k-plan`、`/k-task`、`/k-loop`、`/k-goal`、`/k-wiki`、`/k-clean`、`/k-review` | 斜杠名与 skill 名不一致；把 `k-progress` 误做成 `k-status` 别名 |
+| 斜杠名 = skill 名：`/k-init`、`/k-status`、`/k-progress`、`/k-plan`、`/k-go`、`/k-yolo`、`/k-task`、`/k-loop`、`/k-goal`、`/k-wiki`、`/k-clean`、`/k-review` | 斜杠名与 skill 名不一致；把 `k-progress` 误做成 `k-status` 别名 |
 | 提供 `workflow/sync-k-skills.py`（或等价）同步到 Agent 可见树 | 依赖人工复制且无闸门 |
 | 问真实进度 / 下一步规划 / 总体目标时自动加载对应 skill（描述可发现；勿默认 `disable-model-invocation: true`） | 把进度 % 写成 Pass；用 skill 授权写业务源码 |
 | `/k-goal` 以 **S** 澄清**既有产品边界内**的总体目标；海龟汤 yes/no；**一题一原生表单**；不扩产品面 | 把聊天 JSON/`json-render` 当表单；对用户说「北辰」；**扩大产品边界**；同回复甩一整串题 |
@@ -32,6 +32,8 @@
   k-status/SKILL.md      # /k-status    波次/席位/证据态势
   k-progress/SKILL.md    # /k-progress  整仓完成度%（GOALS×真实源码）
   k-plan/SKILL.md        # /k-plan      下一步规划
+  k-go/SKILL.md          # /k-go        规划后同会话按序做完所有发给任务
+  k-yolo/SKILL.md        # /k-yolo      总体目标无人值守；快赢；单切片硬阻换路；禁闲停
   k-task/SKILL.md    # /k-task  派工便签
   k-loop/SKILL.md        # /k-loop      当前任务持续执行；有限预算/持久检查点
   k-goal/SKILL.md        # /k-goal      总体目标（S · 海龟汤 · 野心）
@@ -66,10 +68,12 @@
 | **k-status** `/k-status` | 波次态势、sitrep、席位、dispatch/hold | 跑 `sitrep.py`；波次%≠Pass |
 | **k-progress** `/k-progress` | 完成度、百分比进度、整体进度、还差多少 | 对照 `GOALS.md` + **真实源码/测试** 估总体%与分项；总体%≠Pass；≠ sitrep |
 | **k-plan** `/k-plan` | 全项目、下一轮、全角色规划 | P14 → sitrep → **P19 读短报写教训** → P18 全席评估 → 冲突检查 → 贴发给 X（军事简报） |
+| **k-go** `/k-go` | 规划后自动做完、一口气干完、同会话执行整波 | 完整跑一次 `/k-plan` → 按 `发给` 顺序在**同一会话**做完；单任务持久循环仍用 `/k-loop`；禁递归、禁静默再规划扩 scope |
+| **k-yolo** `/k-yolo` | 全自动、无人值守、不完成不要停、YOLO | 以 `GOALS.md` **总体目标**为靶；优先快赢；自主重规划；自由组合其它 `/k-*`；总体未达标不得闲停；单切片硬阻先换路；禁递归 `/k-yolo`；不可逆操作仍服从底层确认 |
 | **k-task** `/k-task` | 当前任务、指定角色、局部派工 | 只选任务相关执行席并贴工单；机器、证据、冲突、代价齐全；不列无关席或其持守 |
 | **k-loop** `/k-loop` | 明确要求执行或恢复某项任务的持久循环；讨论/创建技能不启动任务 | `/k-task` 限范围 → 实际实现 → `/k-review` → 累计有限预算/进展保护；不止于计划，不作全局排兵 |
 | **k-goal** `/k-goal` | 总体目标、愿景、硬目标、定目标 | **S** 立场；海龟汤 yes/no · **一题一原生表单**；更新 `workflow/GOALS.md`；不扩产品边界 |
-| **k-wiki** `/k-wiki` | DeepWiki、文档站、整理 wiki、可打开 HTML | 刷新 `.kstudio/wiki` → `wiki-site.py` → 给出 `file://…/site/index.html`；wiki≠Pass |
+| **k-wiki** `/k-wiki` | DeepWiki、文档站、整理 wiki、可打开 HTML | 刷新 `.kstudio/wiki` → `wiki-site.py`（含 Kense OS 风格架构/流程/时序图、知识图谱与任务轨迹回放）→ 给出 `file://…/site/index.html`；wiki≠Pass |
 | **k-clean** `/k-clean` | 清理错误代码、重复实现、死代码、临时补丁、垃圾文件 | **M** 组织 `/k-review` 取证；默认 dry-run；执行席按已审范围修根因；安全垃圾按精确清单删除；重验 |
 | **k-review** `/k-review` | 审查改动、代码评审、AI 工程可信性审查 | 检查实际调用链与版本绑定证据；问题按影响排序；纠错优先沉淀为类型/API/检查/测试；不自动修复 |
 
@@ -83,18 +87,36 @@ helper 的全量默认保留给全局工作流，不承担局部任务选席。
 `/k-loop` 的循环、进展证据、停止条件及宿主能力边界见 [任务工程循环](task-engineering-loop.md)。
 它不改变 `/k-task` 仅选相关角色、`/k-plan` 全局评估的边界。
 
+### 4.6 `/k-yolo` 硬规矩（摘要）
+
+1. **靶心：** `.kstudio/workflow/GOALS.md` **总体目标**（用户点名的更窄 YOLO 范围除外）；近期硬目标是刀尖，**单独绿 ≠ 战役 Done**；不扩产品边界。  
+2. **自主：** 可反复 `/k-status` `/k-progress` `/k-plan` `/k-task` `/k-go` `/k-loop` `/k-review` `/k-clean` `/k-wiki` 等；**优先快赢**可验收切片；队列空/陈旧且总体未达标时允许重规划。  
+3. **不停：** 总体目标（或点名范围）未达标时，不得因客气、空队列、「等确认」、近期硬目标已绿、波次收工、「下一刀延后」、或**单切片**公证/推送/密钥硬阻而闲停；立即下一轮 sense→plan→act→verify。  
+4. **硬阻先局部：** 缺密钥/付费/不可逆意图 → 停放该切片并换下一条能抬总体完成度的路径；**战役 Hard block** 仅当总体/点名范围下已无剩余可生产替代。  
+5. **停止仅：** 有证据的**总体**完成（或点名范围）、用户取消、穷尽替代后的战役硬阻、或宿主无法继续（留检查点；不承诺关机后续跑）。  
+6. **禁止：** 递归 `/k-yolo`；削弱检查；私开 branch/worktree；把 % / L3 / 近期末刀当 Pass。讨论/创建本技能 ≠ 开战。
+
+### 4.5 `/k-go` 硬规矩（摘要）
+
+1. **组合：** 先完整执行 `/k-plan`（含 sitrep、P19、P18、冲突检查），再执行本回合真实 `### 发给 X` 队列。  
+2. **同会话：** 不得把队列停在「请用户粘贴到别的聊天」；按粘贴顺序在本会话（或本会话拉起的执行席子代理）做完。持守席不入队。  
+3. **单任务循环：** 某一发给项需要持久实现/验证时，对该项调用 `/k-loop`（有限预算）；该项终态后再开下一项。  
+4. **有限停：** 队空、用户取消、或缺用户新意图的硬阻塞即停；**禁止**递归 `/k-go`；**禁止**静默再跑 `/k-plan` 扩 scope。讨论/创建本技能 ≠ 授权开打产品战役。  
+5. **权限：** 不新增推送、机器或私开分支权利；P17/P13 仍生效。规划阶段不写业务 `src/`。
+
 ### 4.3 `/k-wiki` 硬规矩（摘要）
 
 1. **权威叙事：** `.kstudio/wiki`（Home / Tasks / Chronicle / Decisions）；不替代 lineage/evidence。  
 2. **整理：** 对齐 HEAD / GOALS / ADR 索引；可修坏链；Chronicle 只追加。  
 3. **站点：** 跑 `wiki-site.py` 生成本地静态站；**视觉 MUST 对齐 KRun 文档站**（复用 `styles.css` 与同一套 docs chrome），禁止另做一套皮肤。  
-4. **保留视觉：** 沿用原白色 KRun 三栏框架、基础字体、颜色与间距；使用原组件优化菜单和内容层级，不另造主题或附带新增搜索界面。菜单按用途分组，标签简洁且不改正文完整 H1；保留真实 `D####`，移除无意义的全站页码。分组用原生折叠，当前页所在组展开；明确当前页及面包屑。  
-5. **文档质量：** 每页一个 H1，H2/H3 页内目录层级清晰，标题锚点唯一且可跳转；不自动重复首段。来源与构建信息置于页脚；渲染和链接改写保留代码示例。保留跳到正文和可见焦点。  
-6. **项目引用：** 技术结论链接到实际项目文件或产物，路径相对原 Markdown 解析；源码行号用经核对的 `#Lx` / `#Lx-Ly`。文本文件可进入带行号的本地阅读页；仅将被引用的项目原件及必要 HTML/CSS/图片/脚本资源随站点保存，使原件在站内以 `file://` 打开，并保留真实仓库相对路径标识。每页仅列实际引用，缺失或越界不得伪造；不跟随仓外符号链接、不复制整仓。不得虚构证据或 Pass，历史报告与证据索引不代表新验收。无需服务端或远程集成。  
-7. **验收：** 检查 `file://` 首页与 `pages/` 的相对链接、锚点及源码/产物目标，包含真实 PNG 和带本地样式的 HTML 产物；生成器改动须有回归测试。以桌面、窄屏浏览器核验菜单、引用及键盘导航，并对照原 KRun 截图确认视觉风格保留。出厂复制完整 `wiki-assets/`；菜单和内容所需的少量 wiki 补充样式，在复用 runtime 基础样式时也须复制。  
-8. **收工登记：** 最终完成短报前，按 `.kstudio/wiki/Tasks.md` 格式记录任务与实际产物/验证。并行时由指定台账写入者汇总，避免多席同写；D/O 可据真实回执回填。任务证据分路径保存，保留旧验收；证据不足不列为完成。`/k-wiki` 刷新入口并随站打包引用，无需新任务引擎或数据仓。  
-9. **交付：** 回复里必须给出可直接打开的 **绝对 `file://` HTML 地址**（`…/wiki/site/index.html`），说明已验与未验项。  
-10. wiki / 站点 **≠ Pass**；不写业务 `src/`。
+4. **图解 / 图谱 / 轨迹：** 构建时生成 Kense OS 纸面风格架构·业务流程·时序 SVG（`.kstudio/wiki/diagrams/`）；知识图谱为浅色 Obsidian 式力导向交互；按 `Tasks.md` + `.kstudio/evidence/<id>/` 生成任务轨迹分析与回放。图解/图谱/轨迹 **≠ Pass**。  
+5. **保留视觉：** 沿用原白色 KRun 三栏框架、基础字体、颜色与间距；使用原组件优化菜单和内容层级，不另造主题或附带新增搜索界面。菜单按用途分组，标签简洁且不改正文完整 H1；保留真实 `D####`，移除无意义的全站页码。分组用原生折叠，当前页所在组展开；明确当前页及面包屑。  
+6. **文档质量：** 每页一个 H1，H2/H3 页内目录层级清晰，标题锚点唯一且可跳转；不自动重复首段。来源与构建信息置于页脚；渲染和链接改写保留代码示例。保留跳到正文和可见焦点。  
+7. **项目引用：** 技术结论链接到实际项目文件或产物，路径相对原 Markdown 解析；源码行号用经核对的 `#Lx` / `#Lx-Ly`。文本文件可进入带行号的本地阅读页；仅将被引用的项目原件及必要 HTML/CSS/图片/脚本资源随站点保存，使原件在站内以 `file://` 打开，并保留真实仓库相对路径标识。每页仅列实际引用，缺失或越界不得伪造；不跟随仓外符号链接、不复制整仓。不得虚构证据或 Pass，历史报告与证据索引不代表新验收。无需服务端或远程集成。  
+8. **验收：** 检查 `file://` 首页与 `pages/` 的相对链接、锚点及源码/产物目标，包含真实 PNG 和带本地样式的 HTML 产物；生成器改动须有回归测试。以桌面、窄屏浏览器核验菜单、引用及键盘导航，并对照原 KRun 截图确认视觉风格保留。出厂复制完整 `wiki-assets/`（含 `wiki-graph.js` / `wiki-trajectory.js`）；菜单和内容所需的少量 wiki 补充样式，在复用 runtime 基础样式时也须复制。  
+9. **收工登记：** 最终完成短报前，按 `.kstudio/wiki/Tasks.md` 格式记录任务与实际产物/验证。并行时由指定台账写入者汇总，避免多席同写；D/O 可据真实回执回填。任务证据分路径保存，保留旧验收；证据不足不列为完成。`/k-wiki` 刷新入口并随站打包引用，无需新任务引擎或数据仓。  
+10. **交付：** 回复里必须给出可直接打开的 **绝对 `file://` HTML 地址**（`…/wiki/site/index.html`），说明已验与未验项。  
+11. wiki / 站点 **≠ Pass**；不写业务 `src/`。
 
 
 ### 4.1 `/k-goal` 硬规矩（摘要）
@@ -139,10 +161,10 @@ helper 的全量默认保留给全局工作流，不承担局部任务选席。
    - 同步 `share/kstudio-agent-rules/*.mdc` → `.cursor/rules/`（alwaysApply）  
    - 写 `.kstudio/workflow/SYNC-SKILLS.stamp`  
 2. **AGENTS.md / 项目 always-apply 规则** MUST 写明：  
-   - 用户输入 `/k-init`|`/k-status`|`/k-progress`|`/k-plan`|`/k-task`|`/k-loop`|`/k-goal`|`/k-wiki`|`/k-clean`|`/k-review` → 立即 Read 并执行对应 `.kstudio/skills/.../SKILL.md`；空项目由全局 bootstrap 定位出厂技能  
-   - 自然语言：初始化项目 AI 工程/建立 `.kstudio` → `k-init`；完成度·百分比 → `k-progress`；波次态势·sitrep → `k-status`；DeepWiki·文档站·整理 wiki → `k-wiki`；全项目/下一轮规划 → `k-plan`；当前任务/指定角色派工 → `k-task`；明确要求持续执行当前任务 → `k-loop`；愿景 → `k-goal`；清理错误代码/垃圾 → `k-clean`；代码评审/验证可信性 → `k-review`  
+   - 用户输入 `/k-init`|`/k-status`|`/k-progress`|`/k-plan`|`/k-go`|`/k-yolo`|`/k-task`|`/k-loop`|`/k-goal`|`/k-wiki`|`/k-clean`|`/k-review` → 立即 Read 并执行对应 `.kstudio/skills/.../SKILL.md`；空项目由全局 bootstrap 定位出厂技能  
+   - 自然语言：初始化项目 AI 工程/建立 `.kstudio` → `k-init`；完成度·百分比 → `k-progress`；波次态势·sitrep → `k-status`；DeepWiki·文档站·整理 wiki → `k-wiki`；规划后自动做完/一口气干完 → `k-go`；全自动/无人值守/不完成不要停/YOLO → `k-yolo`；全项目/下一轮规划（只要计划） → `k-plan`；当前任务/指定角色派工 → `k-task`；明确要求持续执行当前任务 → `k-loop`；愿景 → `k-goal`；清理错误代码/垃圾 → `k-clean`；代码评审/验证可信性 → `k-review`  
    - 会话开始 SHOULD 跑一次 sync（或 verify 已证明同步）  
-3. **L3 verify** MUST 检查：`k-init`、`k-status`、`k-progress`、`k-plan`、`k-task`、`k-loop`、`k-goal`、`k-wiki`、`k-clean`、`k-review` 存在；sync 后 `.cursor/skills` 与权威一致（或命令可生成）。  
+3. **L3 verify** MUST 检查：`k-init`、`k-status`、`k-progress`、`k-plan`、`k-go`、`k-yolo`、`k-task`、`k-loop`、`k-goal`、`k-wiki`、`k-clean`、`k-review` 存在；sync 后 `.cursor/skills` 与权威一致（或命令可生成）。  
 4. Skill frontmatter：**不要**设 `disable-model-invocation: true`（以便描述触发自动选用）；斜杠仍可用 `/k-status` / `/k-progress` / `/k-wiki` 显式调用。
 
 ## 6. 稳定核脚本
@@ -180,3 +202,7 @@ helper 的全量默认保留给全局工作流，不承担局部任务选席。
 | 2026-11-15 | **`/k-goal` 海龟汤 UX：** 一题一原生表单（工具调用；禁聊天贴 JSON；禁扩产品边界；禁对用户说「北辰」） |
 | 2026-11-15 | **`/k-clean`：** M · 清理过时 AI 工程/项目 junk → dry-run→apply |
 | 2026-11-15 | **`/k-dispatch` 改名 `/k-task`：** 不保留旧 skill / 别名 |
+| 2026-11-16 | **`/k-go`：** 一次 `/k-plan` 后同会话按序完成所有 `发给`；禁递归、禁静默扩 scope |
+| 2026-11-16 | **`/k-yolo`：** GOALS 驱动无人值守；优先快赢；组合其它 `/k-*`；未完成不得闲停 |
+| 2026-11-16 | **`/k-yolo` 停机收紧：** 总体目标为 Done 靶；近期硬目标/单切片硬阻 ≠ 战役停；硬阻先局部换路 |
+| 2026-11-16 | **`/k-wiki` 图解扩展：** Kense OS 架构/流程/时序 SVG + 知识图谱与任务轨迹回放 |

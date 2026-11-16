@@ -1,0 +1,7 @@
+10-overview            shot=True front=iTerm2 focused=False
+15-builds              shot=True front=iTerm2 focused=False
+=== SUMMARY ===
+  runtime    2/2 shots
+views 2 shots 2 frontmost ['iTerm2']
+KStudio frontmost 0 launch-took-foreground 0 window focused 0 mouse deltas 2
+PASS

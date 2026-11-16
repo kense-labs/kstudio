@@ -35,7 +35,7 @@ python3 .kstudio/workflow/init-kstudio.py --root /path/to/another-project \
 `python3 scripts/test_k_init.py`，用真实临时项目验证，不重置既有项目。
 
 `/k-progress` → `progress-scan.py`（只吐 GOALS/refs，不发明%）。  
-`/k-wiki` → `wiki-site.py`（DeepWiki 风格静态站 → `wiki/site/index.html`）。  
+`/k-wiki` → `wiki-site.py` + `wiki_diagrams.py`（DeepWiki 静态站 → `wiki/site/index.html`；含 Kense OS 风格架构/流程/时序图、知识图谱、任务轨迹回放）。  
 `/k-clean` → `clean-kstudio.py`（默认 dry-run，导出精确计划；删除须用 `--apply --plan <已审计划.json>`）。  
 `/k-review` → `review.py`（默认只采集；`--run` 执行项目声明的检查；`--verify <receipt.json>` 核对回执）。  
 `/k-loop` → `loop-kstudio.py`（由技能驱动同一任务持续实现与验证；helper 不启动模型、Agent 或后台进程）。  

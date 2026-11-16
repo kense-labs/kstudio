@@ -1,0 +1,72 @@
+{
+ "tag": "12-images",
+ "view": "runtime:images",
+ "group": "runtime",
+ "demo": false,
+ "frozen": false,
+ "backend": "kbox",
+ "window_id": "w-2236",
+ "pid": 83129,
+ "window": {
+  "visible": true,
+  "accessible": true,
+  "is_focused": false,
+  "bounds": {
+   "height": 880.0,
+   "width": 1380.0,
+   "x": 270.0,
+   "y": 100.0
+  }
+ },
+ "capture": "screencapture -l",
+ "stable": null,
+ "stability_rounds": 0,
+ "stability_diff": null,
+ "blank_screen": false,
+ "pixel_stats": {
+  "luminance_spread": 0.9411764705882353,
+  "distinct": 96,
+  "width": 1448,
+  "height": 948
+ },
+ "shot_ok": true,
+ "settle": 3.0,
+ "ax_refs": 3,
+ "ax_available": true,
+ "ax_error": null,
+ "ax_retries": 0,
+ "before": {
+  "frontmost_pid": 74671,
+  "frontmost": "iTerm2",
+  "mouse_x": 1484,
+  "mouse_y": 374
+ },
+ "after": {
+  "frontmost_pid": 74671,
+  "frontmost": "iTerm2",
+  "mouse_y": 438,
+  "mouse_x": 1500
+ },
+ "kstudio_foreground": false,
+ "frontmost_to_kstudio": false,
+ "window_focused": false,
+ "mouse_delta": true,
+ "attempts": [
+  {
+   "before": {
+    "frontmost_pid": 74671,
+    "frontmost": "iTerm2",
+    "mouse_x": 1484,
+    "mouse_y": 374
+   },
+   "after": {
+    "frontmost_pid": 74671,
+    "frontmost": "iTerm2",
+    "mouse_y": 438,
+    "mouse_x": 1500
+   },
+   "frontmost_to_kstudio": false,
+   "window_focused": false
+  }
+ ]
+}

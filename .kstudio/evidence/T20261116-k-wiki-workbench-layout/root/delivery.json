@@ -1,0 +1,28 @@
+{
+  "task_id": "T20261116-k-wiki-workbench-layout",
+  "verified_at": "2026-11-16T00:15:06.685954+00:00",
+  "ok": true,
+  "source_hashes_match_frozen_handoff": true,
+  "packaged_artifact_sha256": {
+    "root/acceptance.json": "1071be027eb4c26d852d26d2c707479498da0ba732de2810a2679ce51ed5e85b",
+    "root/layout-preview.html": "e295140428fb7f2af73e423283c27c6d0caf520168b13d33206719a66ed32a5f",
+    "root/layout-preview.css": "ea0d77e47012e18983237d9b72e14be6f3041fa371fe2b7a53563393f5679812",
+    "root/analysis-1600.png": "b0921a14f2546756120b84f0128a38442c886396cc7a983372684f20f3c8d628",
+    "root/analysis-390.png": "323dabf55153f1504c27863440f7776918d1774595a9a13533138b456391758e",
+    "root/graph-1600.png": "d06111fe19c3f739f5722a8ea8bbff3ecd7c0d28a21c1053ec4364604008f719",
+    "root/task-picker-320.png": "c51312bf03697a045b078b351a04f6980b82c8edab07665ff19b4490d646a4b6",
+    "root/aster-project-1600.png": "3ef13534e967ec5a2e23ad18296079a0ae3205505d56c3474382045f5b1865f6",
+    "root/OUTCOME.md": "c1a1ee17f41776730511caa35011e1a45ff77053e0ad5d003336d54b07e6cbff",
+    "b/handoff.json": "50b238cdd150ede6db956c278842e72a6078fce5be7bf44d0d165ef22a7b20e2"
+  },
+  "first_published_task": "T20261116-k-wiki-workbench-layout",
+  "task_options": 51,
+  "final_site_links": {
+    "html_files": 227,
+    "local_urls_checked": 54277,
+    "payload_urls_checked": 3714,
+    "failures": []
+  },
+  "harness_note": "Initial inline integrity assertion assumed script attribute order; corrected to accept existing generated order. No product changes.",
+  "note": "Final static packaging after independent browser acceptance; site-links-final.txt records the final all-site crawl."
+}

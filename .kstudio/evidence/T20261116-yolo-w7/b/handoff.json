@@ -1,0 +1,36 @@
+{
+  "task": "T20261116-yolo-w7",
+  "seat": "B",
+  "branch": "main",
+  "head": "8ba431c",
+  "ok": true,
+  "summary": "Fixed 63-m-empty runtime overview empty/disconnected UX: no five blank identity rows; show「尚未连接」+ reason; CTAs 重试/打开设置; red title-bar status shows short「未安装」beside the dot.",
+  "changed_files": [
+    "src/ui/runtime.rs",
+    "src/ui/runtime_probe.rs"
+  ],
+  "details": {
+    "overview": "overview_runtime_status_card: disconnected (!installed or blank version/virtualization/platform/backend/home) → empty_state「尚未连接」+ Primary 重试 + Outlined 打开设置; connected keeps five identity rows.",
+    "kbox_status": "Error/warning now show short reason text next to the status dot (未安装 / 采集失败), not only tooltip.",
+    "probe": "runtime-state empty mechanism leaves installed=false and blank identity so e2e reproduces the disconnected empty state."
+  },
+  "verify": {
+    "cargo_build": {
+      "cmd": "cargo build --locked -p kstudio --bin kstudio",
+      "ok": true,
+      "note": "Finished with existing linker eh_frame warning only"
+    },
+    "e2e": {
+      "cmd": "python3 scripts/e2e/collect.py --only 63-m-empty --settle 4 --out .kstudio/evidence/T20261116-yolo-w7/b/e2e",
+      "ok": true,
+      "focus_safe": true,
+      "artifacts": [
+        ".kstudio/evidence/T20261116-yolo-w7/b/e2e/63-m-empty.png",
+        ".kstudio/evidence/T20261116-yolo-w7/b/e2e/63-m-empty.meta.json",
+        ".kstudio/evidence/T20261116-yolo-w7/b/e2e/63-m-empty.ax.json"
+      ]
+    }
+  },
+  "commit": false,
+  "push": false
+}

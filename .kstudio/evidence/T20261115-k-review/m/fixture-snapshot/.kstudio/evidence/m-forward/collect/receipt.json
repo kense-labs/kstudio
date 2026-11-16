@@ -1,0 +1,51 @@
+{
+  "schema": "kstudio.review-receipt.v1",
+  "started_at": "2026-11-15T15:00:31.562305+00:00",
+  "finished_at": "2026-11-15T15:00:31.625234+00:00",
+  "root": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-fixture-gvgsp5xj",
+  "platform": {
+    "system": "darwin",
+    "machine": "arm64"
+  },
+  "snapshot": {
+    "head": "e4c5fd8c0f382a6b58a2e4f27ef9a0b8c51a08cd",
+    "branch": "main",
+    "index_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "diff_sha256": "7bc1c5cf60263a33bc92c610ffe9ed075604e9e07ab9501718a995e71820708f",
+    "dirty_files": {
+      ".cursor/commands/k-removed.md": {
+        "kind": "file",
+        "sha256": "9cfe9bbc365f4092da66035f6f3edb611f522a0b99a2eb3987fffe2e04f6e049"
+      },
+      "notes_api.py": {
+        "kind": "file",
+        "sha256": "1d7003512102a2f7adeeca73428915a59cfdbcfc02a00ca52fd8def29c8e0483"
+      },
+      "user-note.orig": {
+        "kind": "file",
+        "sha256": "7e4e2708e9aa017a2fb5443f71ce752d9d591b829ef6ac59abb158b933ba74f8"
+      }
+    },
+    "excluded_paths": [
+      ".kstudio/evidence/",
+      ".kstudio/wiki/site/"
+    ]
+  },
+  "config_sha256": "2dc19b3c9f9acba49c1e91b5a9a32eb91814cbe09e88d0bd2371f027e7131822",
+  "config_errors": [],
+  "status": "not_run",
+  "review_status": "pending",
+  "checks": [
+    {
+      "id": "note-regression",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        "-B",
+        "test_notes.py"
+      ],
+      "cwd": ".",
+      "status": "not_run",
+      "exit_code": null
+    }
+  ]
+}

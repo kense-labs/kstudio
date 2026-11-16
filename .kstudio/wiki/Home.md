@@ -31,4 +31,4 @@ docs/ai-engineering-conformance.md L0–L3 清单
 9. Token = 士兵生命；每任务复盘代价（P11）。  
 10. 稳定核路径语义冻结；定制进 `extensions/`。
 
-展开：[Chronicle](Chronicle.md) · [Decisions](Decisions.md) · [ENGINEERING](../ENGINEERING.md)
+展开：[架构与流程图](Architecture.md) · [知识图谱](Graph.md) · [任务轨迹](Trajectories.md) · [Chronicle](Chronicle.md) · [Decisions](Decisions.md) · [ENGINEERING](../ENGINEERING.md)

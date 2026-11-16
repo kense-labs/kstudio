@@ -1,0 +1,35 @@
+{
+  "seat": "R",
+  "machine": "mac-dev",
+  "did": [
+    "cold-start /Applications/KStudio.app (pgrep evidence)",
+    "e2e collect --allow-stale --only 10-overview,50-main-overview → PASS (2/2 shots, no focus steal)",
+    "workflow list --json from installed app"
+  ],
+  "verified": {
+    "cold_start": "62564 /Applications/KStudio.app/Contents/MacOS/kstudio",
+    "e2e_pass": true,
+    "shots": [
+      "10-overview.png",
+      "50-main-overview.png"
+    ],
+    "blank_screen_10": false,
+    "blank_screen_50": false,
+    "shot_ok_10": true,
+    "shot_ok_50": true,
+    "workflow_list_ok": true,
+    "workflow_list_keys": [
+      "workflows"
+    ]
+  },
+  "artifacts": [
+    ".kstudio/evidence/T20261116-macos-daily-usable/r/e2e",
+    ".kstudio/evidence/T20261116-macos-daily-usable/r/cold-start-pgrep.txt",
+    ".kstudio/evidence/T20261116-macos-daily-usable/r/workflow-list.json"
+  ],
+  "limits": [
+    "used installed 0.2.2 binary via symlink to target/debug for collect; --allow-stale for unused-import mtime; workflow deep-link shot not in collect catalog; ≠ product Pass"
+  ],
+  "cost_usd_tokens": "unknown",
+  "finished_at": "2026-11-15T19:33:32.639473+00:00"
+}

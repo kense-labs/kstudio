@@ -1,0 +1,6 @@
+error: invalid value 'ls' for '<ACTION>'
+  [possible values: list, create, get, update, delete, archive, list-templates, set-default-template, save-as-template, import-template, set-role]
+
+  tip: a similar value exists: 'list'
+
+For more information, try '--help'.

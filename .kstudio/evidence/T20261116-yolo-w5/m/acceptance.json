@@ -1,0 +1,53 @@
+{
+  "task_id": "T20261116-yolo-w5",
+  "seat": "M",
+  "branch": "main",
+  "at": "2026-11-15T20:12:21.168088+00:00",
+  "checks": [
+    {
+      "id": "version_align",
+      "ok": true,
+      "detail": {
+        "CFBundleName": "KStudio",
+        "CFBundleDisplayName": "KStudio",
+        "CFBundleIdentifier": "com.kense.kstudio",
+        "CFBundleExecutable": "kstudio",
+        "CFBundleIconFile": "kstudio",
+        "CFBundlePackageType": "APPL",
+        "CFBundleShortVersionString": "0.2.2",
+        "CFBundleVersion": "0.2.2",
+        "LSMinimumSystemVersion": "12.0",
+        "LSApplicationCategoryType": "public.app-category.developer-tools",
+        "NSHighResolutionCapable": true,
+        "NSHumanReadableCopyright": "© Kense",
+        "NSLocalNetworkUsageDescription": "KStudio 需要直接连接局域网内你的机器，以提供比 ssh 或 VPN 更快的连接和流畅的桌面画面。"
+      }
+    },
+    {
+      "id": "dmg_0_2_2",
+      "ok": true,
+      "detail": [
+        "dist/kstudio-0.2.2-macos-arm64.dmg",
+        "dist/kstudio-0.2.2-macos-x86_64.dmg"
+      ]
+    },
+    {
+      "id": "installed",
+      "ok": true,
+      "detail": "/Applications/KStudio.app"
+    },
+    {
+      "id": "codesign",
+      "ok": true,
+      "detail": "Executable=/Applications/KStudio.app/Contents/MacOS/kstudio\nIdentifier=com.kense.kstudio\nFormat=app bundle with Mach-O universal (x86_64 arm64)\nCodeDirectory v=20500 size=95357 flags=0x10000(runtime) hashes=2973+3 location=embedded\nSignature size=8969\nAuthority=Developer ID Application: Lijin Zhu (5L9P7TS6DM)\nAuthority=Developer ID Certification Authority\nAuthority=Apple Root CA\nTimestamp=Nov 16, 2026 at 4:11:44 AM\nInfo.plist entries=13\nTeamIdentifier=5L9P7TS6DM\nRuntime Version=26.5.0\nSealed Res"
+    },
+    {
+      "id": "notarized",
+      "ok": false,
+      "detail": "--no-notarize; Gatekeeper may warn"
+    }
+  ],
+  "l3": "PASS (L3) kstudio HEAD=wave1-workflow-activity seats=O,B,R,M,I,S,D",
+  "product_pass": false,
+  "note": "Local currency DMG without Apple notarization; parked notary credentials"
+}

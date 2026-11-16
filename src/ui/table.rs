@@ -94,8 +94,11 @@ pub fn row_container(
     let mut line = div()
         .id(SharedString::from(format!("table-{}-row-{}", title, index)))
         .flex()
+        .items_center()
         .gap(px(10.))
-        .py(px(6.))
+        .px(px(6.))
+        .py(px(7.))
+        .rounded(kit::corner(6.))
         .border_b_1()
         .border_color(theme.border_variant);
     if navigable {
@@ -110,6 +113,7 @@ pub fn row_container(
 /// empty state so the two never disagree about what the table holds.
 pub fn table_icon(title: &str) -> &'static str {
     match title {
+        "镜像" | "本地镜像" => "layers",
         "快照" | "全部快照" => "clock",
         "网络" => "network",
         "卷" | "磁盘占用" => "hard-drive",
@@ -117,9 +121,9 @@ pub fn table_icon(title: &str) -> &'static str {
         "Compose 项目" | "Compose" => "workflow",
         "预热池" => "zap",
         "容器" | "全部容器" => "box",
-        "进程" => "cpu",
+        "进程" | "容器用量" => "activity",
         "事件" | "实时事件" => "scroll-text",
-        "操作日志" => "scroll-text",
+        "操作日志" => "book-open",
         _ => "list",
     }
 }

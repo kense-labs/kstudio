@@ -41,7 +41,7 @@ if [ -n "$universal" ]; then
         target/aarch64-apple-darwin/release/kstudio target/x86_64-apple-darwin/release/kstudio
     binary=target/universal/kstudio
 else
-    cargo build --release
+    cargo build --release --locked
     binary=target/release/kstudio
 fi
 # The agent builds the app installs on each machine it connects to.

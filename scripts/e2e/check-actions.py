@@ -22,6 +22,10 @@ MANIFEST = Path(__file__).with_name("action-contract.json")
 RUST_TABLE = ROOT / "src" / "ops" / "action_contract.rs"
 
 CONTRACTS = [
+    ("src/ui/mod.rs", "NSApp().setActivationPolicy_(NSApplicationActivationPolicyAccessory)",
+     "background test launches keep the LSUIElement activation policy after GPUI initialization"),
+    ("src/ui/mod.rs", "if takes_focus {\n            window.activate_window();\n        }",
+     "background reopen must respect the window focus policy"),
     ("src/ops/mod.rs", "pub(crate) mod action_contract;",
      "动作契约模块已接入编译"),
     ("src/ops/action_contract.rs", "pub const ACTIONS: &[ActionSpec]",

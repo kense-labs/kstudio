@@ -24,8 +24,11 @@ pub fn install(cx: &mut Context<Root>) {
     let weak = cx.entity().downgrade();
     cx.set_global(ToastSink {
         send: Rc::new(move |text: &str, error: bool, app: &mut App| {
-            let _ = weak.update(app, |this, cx| {
-                this.notify_user(text.to_string(), error, cx);
+            let weak = weak.clone();
+            let text = text.to_string();
+            // Copy callbacks can already be updating Root; release that borrow first.
+            app.defer(move |app| {
+                let _ = weak.update(app, |this, cx| this.notify_user(text, error, cx));
             });
         }),
     });

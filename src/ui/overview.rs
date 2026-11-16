@@ -78,16 +78,20 @@ impl Root {
             _ => "晚上好",
         };
         let online = s.machines.iter().filter(|m| m.status == "online").count();
+        // First check / reconnect: cards say 「正在连接…」— don't also claim 「0 台在线」.
+        let connecting = s.machines.iter().any(|m| m.checking);
         let working = s
             .sessions
             .iter()
             .filter(|x| x.busy && x.status == "running")
             .count();
         let waiting = s.sessions.iter().filter(|x| x.attention.is_some()).count();
-        let mut parts = vec![
-            format!("{} 台机器", s.machines.len()),
-            format!("{online} 台在线"),
-        ];
+        let mut parts = vec![format!("{} 台机器", s.machines.len())];
+        if online == 0 && (s.check.running || connecting) {
+            parts.push("正在连接…".into());
+        } else {
+            parts.push(format!("{online} 台在线"));
+        }
         if working > 0 {
             parts.push(format!("{working} 个智能体正在工作"));
         }
@@ -430,6 +434,7 @@ impl Root {
             Some(p) => {
                 let cpu = p.cpu_pct.map(|v| v as f32 / 100.);
                 let mem = format::mem_fraction(m);
+                let disk = format::disk_used_fraction(m);
                 let disk_free = p.disk_free.map(|f| format!("剩余 {}", format::bytes(f)));
                 div()
                     .flex()
@@ -439,24 +444,24 @@ impl Root {
                         "CPU",
                         cpu.map(|f| format!("{:.0}%", f * 100.)),
                         cpu,
-                        theme.accent,
+                        kit::load_meter_color(theme, cpu.unwrap_or(0.)),
                     ))
                     .child(mini_stat(
                         theme,
                         "内存",
                         mem.map(|f| format!("{:.0}%", f * 100.)),
                         mem,
-                        theme.accent,
+                        kit::load_meter_color(theme, mem.unwrap_or(0.)),
                     ))
                     .child(mini_stat(
                         theme,
                         "磁盘",
                         disk_free,
-                        format::disk_used_fraction(m),
+                        disk,
                         if format::disk_low(m) {
                             theme.error
                         } else {
-                            theme.accent
+                            kit::load_meter_color(theme, disk.unwrap_or(0.))
                         },
                     ))
                     .into_any_element()
@@ -781,7 +786,7 @@ impl Root {
                             .justify_between()
                             .text_size(px(11.))
                             .text_color(theme.text_placeholder)
-                            .child("最近几分钟")
+                            .child("忙碌 % · 最近几分钟")
                             .child("现在"),
                     ),
             )

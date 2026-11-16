@@ -1,0 +1,8 @@
+62-entity-session      NO WINDOW
+63-m-empty             NO WINDOW
+=== SUMMARY ===
+  entity     0/1 shots
+  mechanisms 0/1 shots
+views 2 shots 0 frontmost ['loginwindow']
+KStudio frontmost 0 launch-took-foreground 0 window focused 0 mouse deltas 0
+FAIL: screenshots 0/2

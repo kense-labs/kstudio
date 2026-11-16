@@ -3,7 +3,7 @@
  "counts": {
   "pages": 13,
   "dialogs": 10,
-  "actions": 27,
+  "actions": 30,
   "run_fields": 16,
   "tabs": 3,
   "toolbar": 5,
@@ -176,7 +176,7 @@
    "source": "RuntimeDialog::NetworkActions",
    "evidence": {
     "type": "shot",
-    "tag": "41-dialog-network"
+    "tag": "70-task-net-create"
    }
   },
   {
@@ -186,7 +186,7 @@
    "source": "RuntimeDialog::VolumeActions",
    "evidence": {
     "type": "shot",
-    "tag": "42-dialog-volume"
+    "tag": "70-task-vol-create"
    }
   },
   {
@@ -196,7 +196,7 @@
    "source": "RuntimeDialog::SnapshotActions",
    "evidence": {
     "type": "shot",
-    "tag": "43-dialog-snapshots"
+    "tag": "70-task-snap-create"
    }
   },
   {
@@ -206,7 +206,7 @@
    "source": "RuntimeDialog::PoolActions",
    "evidence": {
     "type": "shot",
-    "tag": "44-dialog-pool"
+    "tag": "70-task-pool-start"
    }
   },
   {
@@ -216,7 +216,7 @@
    "source": "RuntimeDialog::ComposeActions",
    "evidence": {
     "type": "shot",
-    "tag": "45-dialog-compose"
+    "tag": "70-task-compose-up"
    }
   },
   {
@@ -239,6 +239,160 @@
    }
   },
   {
+   "id": "action.image-pull",
+   "category": "action",
+   "label": "拉取镜像",
+   "template": [
+    "pull",
+    "@pull_image"
+   ],
+   "danger": false,
+   "source": "ImageTask::action(image-pull)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-build",
+   "category": "action",
+   "label": "构建镜像",
+   "template": [
+    "build",
+    "-t",
+    "@build_tag",
+    "@build_path"
+   ],
+   "danger": false,
+   "source": "ImageTask::action(image-build)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-push",
+   "category": "action",
+   "label": "推送镜像",
+   "template": [
+    "push",
+    "@pull_image"
+   ],
+   "danger": false,
+   "source": "ImageTask::action(image-push)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-tag",
+   "category": "action",
+   "label": "添加镜像标签",
+   "template": [
+    "tag",
+    "@pull_image",
+    "@image_tag"
+   ],
+   "danger": false,
+   "source": "ImageTask::action(image-tag)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-login",
+   "category": "action",
+   "label": "登录镜像仓库",
+   "template": [
+    "login",
+    "@registry"
+   ],
+   "danger": false,
+   "source": "ImageTask::action(image-login)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-logout",
+   "category": "action",
+   "label": "登出镜像仓库",
+   "template": [
+    "logout",
+    "@registry"
+   ],
+   "danger": false,
+   "source": "ImageTask::action(image-logout)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-prune",
+   "category": "action",
+   "label": "清理无标签镜像",
+   "template": [
+    "image-prune",
+    "--force"
+   ],
+   "danger": true,
+   "source": "ImageTask::action(image-prune)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-prune-all",
+   "category": "action",
+   "label": "清理未使用镜像",
+   "template": [
+    "image-prune",
+    "--all",
+    "--force"
+   ],
+   "danger": true,
+   "source": "ImageTask::action(image-prune-all)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.container-prune",
+   "category": "action",
+   "label": "清理已停止容器",
+   "template": [
+    "prune",
+    "--force"
+   ],
+   "danger": true,
+   "source": "ImageTask::action(container-prune)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
+   "id": "action.image-system-prune",
+   "category": "action",
+   "label": "系统清理",
+   "template": [
+    "system-prune",
+    "--force"
+   ],
+   "danger": true,
+   "source": "ImageTask::action(image-system-prune)",
+   "evidence": {
+    "type": "rust",
+    "test": "feature_action_templates_all"
+   }
+  },
+  {
    "id": "action.net-create",
    "category": "action",
    "label": "创建网络",
@@ -254,10 +408,10 @@
     "@net_name"
    ],
    "danger": false,
-   "source": "action_buttons(net-create)",
+   "source": "ResourceTask::action(net-create)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
@@ -270,16 +424,16 @@
     "@net_name"
    ],
    "danger": true,
-   "source": "action_buttons(net-rm)",
+   "source": "ResourceTask::action(net-rm)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
    "id": "action.net-connect",
    "category": "action",
-   "label": "连接",
+   "label": "连接容器",
    "template": [
     "network",
     "connect",
@@ -287,27 +441,27 @@
     "@connect_box"
    ],
    "danger": false,
-   "source": "action_buttons(net-connect)",
+   "source": "ResourceTask::action(net-connect)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
    "id": "action.net-disconnect",
    "category": "action",
-   "label": "断开",
+   "label": "断开容器",
    "template": [
     "network",
     "disconnect",
     "@net_name",
     "@connect_box"
    ],
-   "danger": false,
-   "source": "action_buttons(net-disconnect)",
+   "danger": true,
+   "source": "ResourceTask::action(net-disconnect)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
@@ -320,10 +474,10 @@
     "@vol_name"
    ],
    "danger": false,
-   "source": "action_buttons(vol-create)",
+   "source": "ResourceTask::action(vol-create)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
@@ -336,16 +490,16 @@
     "@vol_name"
    ],
    "danger": true,
-   "source": "action_buttons(vol-rm)",
+   "source": "ResourceTask::action(vol-rm)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
    "id": "action.snap-create",
    "category": "action",
-   "label": "创建",
+   "label": "创建快照",
    "template": [
     "snapshot",
     "create",
@@ -354,65 +508,67 @@
     "@snap_box"
    ],
    "danger": false,
-   "source": "action_buttons(snap-create)",
+   "source": "ResourceTask::action(snap-create)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
    "id": "action.snap-restore",
    "category": "action",
-   "label": "恢复",
+   "label": "恢复快照",
    "template": [
     "snapshot",
     "restore",
     "--name",
-    "@snap_box",
+    "@restore_name",
     "@snap_name"
    ],
    "danger": true,
-   "source": "action_buttons(snap-restore)",
+   "source": "ResourceTask::action(snap-restore)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
    "id": "action.snap-rm",
    "category": "action",
-   "label": "删除",
+   "label": "删除快照",
    "template": [
     "snapshot",
     "rm",
     "@snap_name"
    ],
    "danger": true,
-   "source": "action_buttons(snap-rm)",
+   "source": "ResourceTask::action(snap-rm)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
    "id": "action.snap-prune",
    "category": "action",
-   "label": "清理",
+   "label": "清理旧快照",
    "template": [
     "snapshot",
-    "prune"
+    "prune",
+    "--keep",
+    "@snap_keep"
    ],
    "danger": true,
-   "source": "action_buttons(snap-prune)",
+   "source": "ResourceTask::action(snap-prune)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
    "id": "action.pool-start",
    "category": "action",
-   "label": "启动",
+   "label": "启动预热池",
    "template": [
     "pool",
     "start",
@@ -426,41 +582,43 @@
     "@pool_ttl"
    ],
    "danger": false,
-   "source": "action_buttons(pool-start)",
+   "source": "ResourceTask::action(pool-start)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
    "id": "action.pool-stop",
    "category": "action",
-   "label": "停止",
+   "label": "停止预热池",
    "template": [
     "pool",
     "stop"
    ],
    "danger": true,
-   "source": "action_buttons(pool-stop)",
+   "source": "ResourceTask::action(pool-stop)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
-   "id": "action.pool-status",
+   "id": "action.compose-up",
    "category": "action",
-   "label": "校验配置",
+   "label": "启动项目",
    "template": [
-    "pool",
-    "status",
-    "--json"
+    "compose",
+    "-f",
+    "@compose_file",
+    "up",
+    "-d"
    ],
    "danger": false,
-   "source": "action_buttons(pool-status)",
+   "source": "ResourceTask::action(compose-up)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
@@ -469,44 +627,85 @@
    "label": "校验配置",
    "template": [
     "compose",
+    "-f",
+    "@compose_file",
     "config"
    ],
    "danger": false,
-   "source": "action_buttons(compose-config)",
+   "source": "ResourceTask::action(compose-config)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
-   "id": "action.compose-up",
+   "id": "action.compose-stop",
    "category": "action",
-   "label": "启动全部",
+   "label": "停止项目",
    "template": [
     "compose",
-    "up",
-    "-d"
+    "-f",
+    "@compose_file",
+    "stop"
    ],
-   "danger": false,
-   "source": "action_buttons(compose-up)",
+   "danger": true,
+   "source": "ResourceTask::action(compose-stop)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
    "id": "action.compose-down",
    "category": "action",
-   "label": "停止全部",
+   "label": "移除项目容器",
    "template": [
     "compose",
+    "-f",
+    "@compose_file",
     "down"
    ],
    "danger": true,
-   "source": "action_buttons(compose-down)",
+   "source": "ResourceTask::action(compose-down)",
    "evidence": {
     "type": "rust",
-    "test": "feature_action_templates_all"
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
+   }
+  },
+  {
+   "id": "action.compose-restart",
+   "category": "action",
+   "label": "重启项目",
+   "template": [
+    "compose",
+    "-f",
+    "@compose_file",
+    "restart"
+   ],
+   "danger": false,
+   "source": "ResourceTask::action(compose-restart)",
+   "evidence": {
+    "type": "rust",
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
+   }
+  },
+  {
+   "id": "action.compose-logs",
+   "category": "action",
+   "label": "读取项目日志",
+   "template": [
+    "compose",
+    "-f",
+    "@compose_file",
+    "logs",
+    "--tail",
+    "100"
+   ],
+   "danger": false,
+   "source": "ResourceTask::action(compose-logs)",
+   "evidence": {
+    "type": "rust",
+    "test": "resource_tasks_only_show_fields_used_by_their_command"
    }
   },
   {
@@ -542,141 +741,6 @@
    ],
    "danger": false,
    "source": "action_buttons(box-update-limits)",
-   "evidence": {
-    "type": "rust",
-    "test": "feature_action_templates_all"
-   }
-  },
-  {
-   "id": "action.image-pull",
-   "category": "action",
-   "label": "拉取",
-   "template": [
-    "pull",
-    "@pull_image"
-   ],
-   "danger": false,
-   "source": "image_actions_card(image-pull)",
-   "evidence": {
-    "type": "rust",
-    "test": "feature_action_templates_all"
-   }
-  },
-  {
-   "id": "action.image-push",
-   "category": "action",
-   "label": "推送",
-   "template": [
-    "push",
-    "@pull_image"
-   ],
-   "danger": false,
-   "source": "image_actions_card(image-push)",
-   "evidence": {
-    "type": "rust",
-    "test": "feature_action_templates_all"
-   }
-  },
-  {
-   "id": "action.image-build",
-   "category": "action",
-   "label": "构建",
-   "template": [
-    "build",
-    "-t",
-    "@build_tag",
-    "@build_path"
-   ],
-   "danger": false,
-   "source": "image_actions_card(image-build)",
-   "evidence": {
-    "type": "rust",
-    "test": "feature_action_templates_all"
-   }
-  },
-  {
-   "id": "action.image-prune",
-   "category": "action",
-   "label": "清理未使用",
-   "template": [
-    "image-prune"
-   ],
-   "danger": true,
-   "source": "image_actions_card(image-prune)",
-   "evidence": {
-    "type": "rust",
-    "test": "feature_action_templates_all"
-   }
-  },
-  {
-   "id": "action.image-login",
-   "category": "action",
-   "label": "登录",
-   "template": [
-    "login",
-    "@registry"
-   ],
-   "danger": false,
-   "source": "image_actions_card(image-login)",
-   "evidence": {
-    "type": "rust",
-    "test": "feature_action_templates_all"
-   }
-  },
-  {
-   "id": "action.image-logout",
-   "category": "action",
-   "label": "登出",
-   "template": [
-    "logout",
-    "@registry"
-   ],
-   "danger": false,
-   "source": "image_actions_card(image-logout)",
-   "evidence": {
-    "type": "rust",
-    "test": "feature_action_templates_all"
-   }
-  },
-  {
-   "id": "action.image-tag",
-   "category": "action",
-   "label": "打标签",
-   "template": [
-    "tag",
-    "@pull_image",
-    "@image_tag"
-   ],
-   "danger": false,
-   "source": "image_actions_card(image-tag)",
-   "evidence": {
-    "type": "rust",
-    "test": "feature_action_templates_all"
-   }
-  },
-  {
-   "id": "action.image-prune-all",
-   "category": "action",
-   "label": "清理全部未使用",
-   "template": [
-    "prune"
-   ],
-   "danger": true,
-   "source": "image_actions_card(image-prune-all)",
-   "evidence": {
-    "type": "rust",
-    "test": "feature_action_templates_all"
-   }
-  },
-  {
-   "id": "action.image-system-prune",
-   "category": "action",
-   "label": "系统清理",
-   "template": [
-    "system-prune"
-   ],
-   "danger": true,
-   "source": "image_actions_card(image-system-prune)",
    "evidence": {
     "type": "rust",
     "test": "feature_action_templates_all"

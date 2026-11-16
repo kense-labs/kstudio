@@ -1,0 +1,48 @@
+{
+  "task": "T20261116-yolo-w18",
+  "seat": "B",
+  "branch": "main",
+  "ok": true,
+  "summary": "§5.7 item 1 residual: confirmed 3 skeleton cards under spinner in usage.rs; added screenshot-only `--view usage:loading` + usage_probe_frozen (inert outside e2e/--view); collect 52-main-usage shows spinner+3 skeleton cards; audit §5.7/§12 annotated 已修 with evidence path. cargo build OK.",
+  "changes": [
+    {
+      "path": "src/ui/usage.rs",
+      "note": "load_usage respects usage_probe_frozen: stay on Loading/skeleton, ignore late poll results"
+    },
+    {
+      "path": "src/ui/root.rs",
+      "note": "usage_probe_frozen field; open_view usage:loading freezes skeleton branch (screenshot-only)"
+    },
+    {
+      "path": "scripts/e2e/collect.py",
+      "note": "52-main-usage deep link → usage:loading"
+    },
+    {
+      "path": "docs/full-function-ux-audit.md",
+      "note": "§5.7 item 1 + §12 row 1: 已修 with W18 evidence path; residual note through W18"
+    }
+  ],
+  "verify": {
+    "cargo_build": {
+      "cmd": "cargo build --locked -p kstudio --bin kstudio",
+      "ok": true,
+      "log": ".kstudio/evidence/T20261116-yolo-w18/b/cargo-build.log"
+    },
+    "e2e": {
+      "cmd": "python3 scripts/e2e/collect.py --only 52-main-usage --settle 4 --out .kstudio/evidence/T20261116-yolo-w18/b/e2e",
+      "ok": true,
+      "shots": "1/1",
+      "note": "shot shows spinner「正在读取各机器的智能体日志…」+ 3 skeleton cards (not loaded data); frontmost iTerm2 / focused=False",
+      "log": ".kstudio/evidence/T20261116-yolo-w18/b/e2e-collect.log",
+      "out": ".kstudio/evidence/T20261116-yolo-w18/b/e2e",
+      "shot": ".kstudio/evidence/T20261116-yolo-w18/b/e2e/52-main-usage.png"
+    }
+  },
+  "evidence": [
+    ".kstudio/evidence/T20261116-yolo-w18/b/handoff.json",
+    ".kstudio/evidence/T20261116-yolo-w18/b/cargo-build.log",
+    ".kstudio/evidence/T20261116-yolo-w18/b/e2e-collect.log",
+    ".kstudio/evidence/T20261116-yolo-w18/b/e2e/52-main-usage.png"
+  ],
+  "product_pass": false
+}

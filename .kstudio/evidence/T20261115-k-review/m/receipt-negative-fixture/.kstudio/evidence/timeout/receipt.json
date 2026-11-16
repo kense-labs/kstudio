@@ -1,0 +1,51 @@
+{
+  "schema": "kstudio.review-receipt.v1",
+  "started_at": "2026-11-15T15:02:40.748446+00:00",
+  "finished_at": "2026-11-15T15:02:41.019810+00:00",
+  "root": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-review-m-receipt-g2qgjz56",
+  "platform": {
+    "system": "darwin",
+    "machine": "arm64"
+  },
+  "snapshot": {
+    "head": "f0c75b7910bb63368e9dfee30ad1bc5bbb7ec211",
+    "branch": "main",
+    "index_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "diff_sha256": "0e9faa11434d0313b4def755ac3bdc414328a5916a4c79dd8c1245f5660bbc44",
+    "dirty_files": {
+      ".kstudio/workflow/review-checks.json": {
+        "kind": "file",
+        "sha256": "bd012100746dc2d58ac72605f49b47662e08320cdd82eeb2226078a5cf38ac27"
+      },
+      "worker.py": {
+        "kind": "file",
+        "sha256": "1c2329c3a34585b124de93a4588c09f32c551e5f4ef996dc5f71ca0262a5d409"
+      }
+    },
+    "excluded_paths": [
+      ".kstudio/evidence/",
+      ".kstudio/wiki/site/"
+    ]
+  },
+  "config_sha256": "bd012100746dc2d58ac72605f49b47662e08320cdd82eeb2226078a5cf38ac27",
+  "config_errors": [],
+  "status": "blocked",
+  "review_status": "pending",
+  "checks": [
+    {
+      "id": "worker",
+      "argv": [
+        "/Library/Developer/CommandLineTools/usr/bin/python3",
+        "-c",
+        "import subprocess,sys,time; subprocess.Popen([sys.executable,\"worker.py\"]); time.sleep(10)"
+      ],
+      "cwd": ".",
+      "status": "blocked",
+      "exit_code": null,
+      "started_at": "2026-11-15T15:02:40.748707+00:00",
+      "finished_at": "2026-11-15T15:02:40.951416+00:00",
+      "log": "logs/worker.log",
+      "sha256": "fbdbbc27fe32afb3beb55f0e49008f9740f909e0a8c547fdf6519508643772c8"
+    }
+  ]
+}

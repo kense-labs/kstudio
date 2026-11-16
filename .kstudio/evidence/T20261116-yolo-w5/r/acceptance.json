@@ -1,0 +1,22 @@
+{
+  "task_id": "T20261116-yolo-w5",
+  "seat": "R",
+  "at": "2026-11-15T20:07:36.907742+00:00",
+  "machine": "roylins-macbook-pro-m5-max",
+  "agent": "cursor",
+  "workflow_id": "wf-61912184f92e73d449bb8e35",
+  "started": [
+    {
+      "role_id": "B",
+      "session_id": "roylins-macbook-pro-m5-max/cursor-83ff",
+      "workspace_id": null,
+      "reused": false,
+      "message": "使用仓库根目录作为会话工作目录"
+    }
+  ],
+  "skipped": [],
+  "prerequisite": "status --refresh required before start when machine unchecked",
+  "ok": true,
+  "product_pass": false,
+  "session_stopped": true
+}

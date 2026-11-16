@@ -1,0 +1,2 @@
+failed: /Users/roylin/code/kense/kstudio/.kstudio/evidence/k-review/20261115T201234Z-aeefc56a/receipt.json
+review pending; not product Pass

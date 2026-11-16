@@ -54,6 +54,12 @@ impl Root {
     pub(super) fn load_usage(&mut self, cx: &mut Context<Self>) {
         self.usage_data = Some(Load::Loading);
         self.usage_at = Some(Instant::now());
+        // Screenshot-only freeze (`--view usage:loading`): stay on the
+        // skeleton branch. Inert outside e2e/`--view`.
+        if self.usage_probe_frozen {
+            cx.notify();
+            return;
+        }
         let (engine, days) = (self.engine.clone(), self.usage_days);
         let job = engine.runtime().spawn({
             let engine = engine.clone();
@@ -62,6 +68,9 @@ impl Root {
         let task = cx.spawn(async move |this, cx| {
             let result = job.await.map_err(|e| e.to_string());
             let _ = this.update(cx, |this, cx| {
+                if this.usage_probe_frozen {
+                    return;
+                }
                 this.usage_data = Some(match result {
                     Ok(v) => Load::Ready(v),
                     Err(e) => Load::Failed(e),
@@ -162,6 +171,16 @@ impl Root {
                     .into_any_element();
             }
             _ => {
+                // A skeleton instead of one lone spinner: the user can see
+                // the shape of the report while the machine logs are read.
+                let bar = |w: f32, h: f32| {
+                    div()
+                        .flex_none()
+                        .w(px(w))
+                        .h(px(h))
+                        .rounded(kit::corner(4.))
+                        .bg(theme.element_hover)
+                };
                 return body
                     .child(
                         card(&theme)
@@ -173,6 +192,25 @@ impl Root {
                             .text_color(theme.text_muted)
                             .child(spinner("usage-loading", 14., theme.text_muted))
                             .child("正在读取各机器的智能体日志…"),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(12.))
+                            .children((0..3).map(|_| {
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(12.))
+                                    .p(px(18.))
+                                    .rounded(kit::corner(8.))
+                                    .border_1()
+                                    .border_color(theme.border_variant)
+                                    .bg(theme.element)
+                                    .child(bar(90., 12.))
+                                    .child(bar(140., 26.))
+                                    .child(bar(210., 9.))
+                            })),
                     )
                     .into_any_element();
             }

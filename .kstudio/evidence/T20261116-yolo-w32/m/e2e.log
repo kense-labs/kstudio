@@ -1,0 +1,8 @@
+50-main-overview       shot=True front=iTerm2 focused=False
+80-dialog-about        shot=True front=iTerm2 focused=False
+=== SUMMARY ===
+  dialog     1/1 shots
+  main       1/1 shots
+views 2 shots 2 frontmost ['iTerm2']
+KStudio frontmost 0 launch-took-foreground 0 window focused 0 mouse deltas 0
+PASS

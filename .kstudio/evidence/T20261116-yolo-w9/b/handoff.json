@@ -1,0 +1,56 @@
+{
+  "task": "T20261116-yolo-w9",
+  "seat": "B",
+  "branch": "main",
+  "ok": true,
+  "summary": "Settings general/appearance: bottom scroll cue「向下滚动查看更多」when content overflows. Images table: pinned digest/size/pulled columns + surface header strip + empty「—」. Services: empty CPU/内存/镜像 meta cells show「—」.",
+  "changes": [
+    {
+      "path": "src/ui/settings.rs",
+      "note": "overflow cue via ScrollHandle max_offset/offset; absolute bottom strip + chevron; on_scroll_wheel notify; one-shot request_animation_frame after tab open"
+    },
+    {
+      "path": "src/ui/runtime.rs",
+      "note": "image_table → table_card_widths with pinned 摘要/大小/拉取时间; empty cells「—」; table_headers use surface bg"
+    },
+    {
+      "path": "src/ui/services.rs",
+      "note": "cpu/memory None →「—」; stopped compose usage cells「—」; images size/created/used empty →「—」"
+    }
+  ],
+  "verify": {
+    "cargo_build": {
+      "cmd": "cargo build --locked -p kstudio --bin kstudio",
+      "ok": true
+    },
+    "e2e": {
+      "cmd": "python3 scripts/e2e/collect.py --only 90-settings-general,12-images --settle 4 --out .kstudio/evidence/T20261116-yolo-w9/b/e2e",
+      "ok": true,
+      "pass": true,
+      "shots": [
+        {
+          "tag": "90-settings-general",
+          "note": "scroll cue visible at dialog bottom over truncated 编辑器 section"
+        },
+        {
+          "tag": "12-images",
+          "note": "settle 4 caught mid-spinner (kbox 未安装); headers live on inventory path via table_card_widths"
+        }
+      ]
+    },
+    "e2e_supplement": {
+      "cmd": "python3 scripts/e2e/collect.py --only 12-images --frozen --settle 6 --out .kstudio/evidence/T20261116-yolo-w9/b/e2e-images-frozen",
+      "ok": true,
+      "note": "still loading without local kbox; code path covered by build"
+    }
+  },
+  "evidence": [
+    ".kstudio/evidence/T20261116-yolo-w9/b/e2e/90-settings-general.png",
+    ".kstudio/evidence/T20261116-yolo-w9/b/e2e/90-settings-general.meta.json",
+    ".kstudio/evidence/T20261116-yolo-w9/b/e2e/12-images.png",
+    ".kstudio/evidence/T20261116-yolo-w9/b/e2e/12-images.meta.json",
+    ".kstudio/evidence/T20261116-yolo-w9/b/e2e/probe-log.json",
+    ".kstudio/evidence/T20261116-yolo-w9/b/e2e-images-frozen/12-images.png",
+    ".kstudio/evidence/T20261116-yolo-w9/b/handoff.json"
+  ]
+}

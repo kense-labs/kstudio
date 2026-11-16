@@ -97,7 +97,7 @@ CHECKS: list[tuple[str, list[str]]] = [
             "最后更新",
             "条命令 · kbox",
             "个镜像",
-            "let core = kbox::collect_core().await;",
+            "this.runtime.apply_refresh(version, patch)",
             "pub fn action_icon",
             "crate::runtime::BACKEND_LABEL",
             "kbox::parse_event(&line)",

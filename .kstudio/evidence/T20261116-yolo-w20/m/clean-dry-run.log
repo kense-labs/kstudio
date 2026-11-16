@@ -1,0 +1,3 @@
+dry-run: generated-file cleanup only; source changes require semantic review
+plan: /Users/roylin/code/kense/kstudio/.kstudio/evidence/T20261116-yolo-w20/m/clean-plan.json
+After reviewing the exact plan, use --apply --plan <this-file.json>.

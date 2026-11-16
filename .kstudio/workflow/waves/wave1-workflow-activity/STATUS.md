@@ -9,6 +9,6 @@ aril: O/B/R/M/I/S/D
 principles: P10e,P10f,P12,P13,P14
 conductor: O
 conformance: L3
-note: Workflow ActivityBar 实现波次；O 只编排；B∥R∥D 可并行；M 吃齐 sha；升级→H
+note: W0–W65 已落地；公证/推送待本轮用户授权合入；总体未达标；%≠Pass
 verify: workflow/verify-ai-eng.py
 verify_level: L3

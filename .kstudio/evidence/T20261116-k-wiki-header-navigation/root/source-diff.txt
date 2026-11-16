@@ -1,0 +1,270 @@
+--- baseline/.kstudio/workflow/wiki-site.py
++++ .kstudio/workflow/wiki-site.py
+@@ -744,11 +744,7 @@
+     body_class = "wiki-workbench" if immersive else ""
+     if immersive:
+         main_inner = f"""
+-      <div class="wiki-workbench-bar">
+-        <a class="wiki-workbench-back" href="{html.escape(home_href)}" title="返回文档" aria-label="返回文档">←</a>
+-        <h1 id="{html.escape(heading_id)}" class="wiki-workbench-title">{html.escape(title)}</h1>
+-        <span class="wiki-workbench-note">wiki ≠ Pass</span>
+-      </div>
++      <h1 id="{html.escape(heading_id)}" class="wiki-workbench-title">{html.escape(title)}</h1>
+       <div class="wiki-workbench-stage">
+         {interactive_html}
+       </div>"""
+@@ -998,11 +994,16 @@
+     return {"nodes": nodes, "edges": edges, "opened": root_id}
+ 
+ 
+-def graph_interactive_html(payload: dict) -> str:
++def workbench_back_html(href: str) -> str:
++    return f'''<a class="wiki-workbench-back" href="{html.escape(href, quote=True)}" title="返回文档" aria-label="返回文档"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7M5 12h14"/></svg></a>'''
++
++
++def graph_interactive_html(payload: dict, back_href: str = "../index.html") -> str:
+     data = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
+     return f"""
+ <section id="wiki-graph" class="wiki-graph" aria-label="知识图谱" data-graph-stage>
+   <header class="wiki-graph-header">
++    {workbench_back_html(back_href)}
+     <button type="button" class="wiki-icon-btn" data-settings-toggle aria-label="图谱设置" aria-expanded="true" title="图谱设置">
+       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>
+     </button>
+@@ -1190,7 +1191,7 @@
+     return events
+ 
+ 
+-def trajectory_interactive_html(task: dict, events: list[dict], task_options: list[dict] | None = None) -> str:
++def trajectory_interactive_html(task: dict, events: list[dict], task_options: list[dict] | None = None, back_href: str = "../index.html") -> str:
+     payload_events = []
+     for event in events:
+         item = {k: v for k, v in event.items() if not k.startswith("_")}
+@@ -1212,8 +1213,9 @@
+     selected_id = html.escape(task["id"], quote=True)
+     return f"""
+ <section id="wiki-trajectory" class="wiki-traj" aria-label="工作区分析">
+-  <header class="wiki-traj-task-header" data-traj-task-header{selector_hidden}>
+-    <div class="wiki-traj-task-select" data-task-select>
++  <header class="wiki-traj-task-header" data-traj-task-header>
++    {workbench_back_html(back_href)}
++    <div class="wiki-traj-task-select" data-task-select{selector_hidden}>
+       <button type="button" class="wiki-traj-task-trigger" id="analysis-task" data-task-trigger data-selected-value="{selected_id}" aria-label="选择要分析的任务" aria-haspopup="listbox" aria-expanded="false" aria-controls="wiki-traj-task-list" title="{selected_title}">
+         <span data-task-value>{selected_title}</span>
+         <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 9 6 6 6-6"/></svg>
+@@ -1332,7 +1334,7 @@
+         immersive = False
+         page_title = p["title"]
+         if p["path"].name == "Graph.md":
+-            interactive_html = graph_interactive_html(build_graph_payload(pages, p["id"], root_id))
++            interactive_html = graph_interactive_html(build_graph_payload(pages, p["id"], root_id), href_for(root_id, p["id"], root_id))
+             extra_scripts = ["wiki-graph.js"]
+             immersive = True
+         elif p["path"].name == "Trajectories.md" or p["path"].parent.name == "trajectories":
+@@ -1343,7 +1345,7 @@
+                 trajectory_paths.extend(event["_path"] for event in events if event.get("_path"))
+                 options = [{"id": item["id"], "title": item["title"], "href": href_for(task_pages[item["id"]], p["id"], root_id)}
+                            for item in tasks if item["id"] in task_pages]
+-                interactive_html = trajectory_interactive_html(task or {"id": "", "title": "轨迹分析"}, events, options)
++                interactive_html = trajectory_interactive_html(task or {"id": "", "title": "轨迹分析"}, events, options, href_for(root_id, p["id"], root_id))
+                 extra_scripts = ["wiki-trajectory.js"]
+                 immersive = True
+                 page_title = f"轨迹分析 — {task['title']}" if task else "轨迹分析"
+--- baseline/.kstudio/workflow/wiki-assets/wiki.css
++++ .kstudio/workflow/wiki-assets/wiki.css
+@@ -34,19 +34,13 @@
+   display: flex; flex-direction: column; min-height: 0; height: 100dvh;
+   padding: 0 !important; overflow: hidden; background: #fff;
+ }
+-.wiki-workbench-bar {
+-  position:absolute; bottom:8px; right:8px; z-index:4;
+-  display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+-  height: 36px; padding: 0 8px 0 6px; background: transparent; pointer-events: none;
+-}
+ .wiki-workbench-back {
+   pointer-events: auto;
+   display: inline-flex; align-items: center; justify-content: center;
+-  width: 28px; height: 28px; border-radius: 6px;
++  width:28px; height:28px; flex:none; border-radius:6px;
+   color: #6b7280; font-size: 16px; line-height: 1; text-decoration: none;
+ }
+ .wiki-workbench-back:hover { background: #f5f5f5; color: #171717; }
+-.wiki-workbench-note { display:none; }
+ .wiki-workbench-stage {
+   position: relative; flex: 1; min-height: 0; display: flex; background: #fff;
+ }
+@@ -71,7 +65,7 @@
+   z-index: 2; display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+   height: 44px; padding:0 12px; color: #8a8a8a; font-size: 12px;
+ }
+-.wiki-graph-count { color: #8a8a8a; }
++.wiki-graph-count { min-width:0; overflow:hidden; color:#8a8a8a; white-space:nowrap; text-overflow:ellipsis; }
+ .wiki-graph-settings {
+   position: absolute; top: 12px; right: 12px; z-index: 3;
+   width: 240px; max-width: calc(100% - 24px); max-height: calc(100% - 24px);
+@@ -288,6 +282,7 @@
+   .wiki-traj-main { flex:none; grid-template-columns:1fr; grid-template-rows:520px 280px; }
+   .wiki-traj-inspector { border-left:0; border-top:1px solid #e5e5e5; }
+   .wiki-graph.settings-open .wiki-graph-body { padding-right:12px; }
++  .wiki-graph-settings { top:52px; max-height:calc(100% - 64px); }
+   .wiki-traj-coverage { display:none; }
+   .wiki-traj-timeline-wrap { padding-right:24px; }
+   .wiki-traj-filter-popover { position:fixed; left:16px; bottom:16px; }
+@@ -345,7 +340,7 @@
+ 
+ /* Project-scope analysis keeps task navigation above the shared Aster workbench. */
+ .wiki-traj-content { display:flex; flex-direction:column; flex:1; min-height:0; }
+-.wiki-traj-task-header { display:flex; align-items:center; flex-shrink:0; padding:8px 20px; border-bottom:1px solid #e5e5e5; }
++.wiki-traj-task-header { display:flex; align-items:center; gap:8px; min-height:47px; flex-shrink:0; padding:8px 20px; border-bottom:1px solid #e5e5e5; }
+ .wiki-traj-task-select { position:relative; width:200px; max-width:100%; }
+ .wiki-traj-task-trigger { display:flex; align-items:center; justify-content:space-between; gap:6px; width:100%; min-width:120px; height:30px; padding:0 8px 0 10px; border:1px solid transparent; border-radius:8px; background:#f5f5f5; color:#171717; font-size:13px; font-weight:400; line-height:1; text-align:left; cursor:pointer; }
+ .wiki-traj-task-trigger > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+--- baseline/.kstudio/workflow/wiki-assets/wiki-trajectory.js
++++ .kstudio/workflow/wiki-assets/wiki-trajectory.js
+@@ -9,7 +9,8 @@
+   function initTaskSelector() {
+     const header = $("[data-traj-task-header]");
+     if (!header) return;
+-    header.hidden = taskOptions.length === 0;
++    header.hidden = false;
++    $("[data-task-select]").hidden = taskOptions.length === 0;
+     if (!taskOptions.length) return;
+     const host = $("[data-task-select]"), trigger = $("[data-task-trigger]"), popup = $("[data-task-popup]");
+     const input = $("[data-task-search]"), list = $("[data-task-options]");
+@@ -149,8 +150,6 @@
+   const map = $("[data-traj-map]");
+   const inspector = $("[data-traj-inspector]");
+   const timeline = $("[data-traj-timeline-wrap]");
+-  const back = document.querySelector(".wiki-workbench-back");
+-  if (back) $("[data-traj-playback]").append(back);
+ 
+   function icon(name, size = 14) {
+     const paths = {
+--- baseline/scripts/test_wiki_site.py
++++ scripts/test_wiki_site.py
+@@ -244,10 +244,17 @@
+             self.assertIn('id="wiki-graph"', graph_page)
+             self.assertIn("wiki-graph.js", graph_page)
+             self.assertIn('"edges"', graph_page)
++            graph_header = graph_page.split('<header class="wiki-graph-header">', 1)[1].split('</header>', 1)[0]
++            self.assertIn('class="wiki-workbench-back" href="../index.html"', graph_header)
++            self.assertEqual(graph_page.count('class="wiki-workbench-back"'), 1)
++            self.assertNotIn('class="wiki-workbench-bar"', graph_page)
+             traj = (out / "pages/trajectories--t2026-demo.html").read_text(encoding="utf-8")
+             self.assertIn('id="wiki-trajectory"', traj)
+             self.assertIn("wiki-trajectory.js", traj)
+             self.assertIn("acceptance.json", traj)
++            task_header = traj.split('data-traj-task-header>', 1)[1].split('</header>', 1)[0]
++            self.assertIn('class="wiki-workbench-back" href="../index.html"', task_header)
++            self.assertEqual(traj.count('class="wiki-workbench-back"'), 1)
+             self.assertTrue((out / "assets/wiki-graph.js").is_file())
+             self.assertTrue((out / "assets/wiki-trajectory.js").is_file())
+ 
+@@ -382,6 +389,10 @@
+             self.assertEqual(payload["events"], [])
+             self.assertTrue(payload["project_scope"])
+             self.assertIn('aria-label="返回文档"', entry)
++            header = entry.split('data-traj-task-header>', 1)[1].split('</header>', 1)[0]
++            self.assertIn('class="wiki-workbench-back" href="../index.html"', header)
++            self.assertIn('data-task-select hidden', header)
++            self.assertEqual(entry.count('class="wiki-workbench-back"'), 1)
+ 
+     def test_missing_task_ledger_does_not_invent_a_page_or_records(self):
+         with tempfile.TemporaryDirectory() as tmp:
+--- baseline/scripts/test_wiki_workbenches.cjs
++++ scripts/test_wiki_workbenches.cjs
+@@ -22,6 +22,61 @@
+     await check('graph: settings geometry and accessible article', async () => {
+       assert.equal((await page.locator('[data-graph-settings]').boundingBox()).width, 240)
+       assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1)
++    })
++    await check('workbench headers: top-left return, aligned controls, hit targets and native navigation', async () => {
++      const task = fs.readdirSync(path.join(site, 'pages')).find((name) => name.startsWith('trajectories--'))
++      assert.ok(task)
++      const home = pathToFileURL(path.join(site, 'index.html')).href
++      const routes = [
++        { file: 'graph.html', header: '.wiki-graph-header', height: 44, controls: ['[data-settings-toggle]', '[data-list-toggle]', '[data-graph-count]'] },
++        { file: 'trajectories.html', header: '.wiki-traj-task-header', height: 47, controls: ['[data-task-trigger]'] },
++        { file: task, header: '.wiki-traj-task-header', height: 47, controls: ['[data-task-trigger]'] }
++      ]
++      for (const route of routes) {
++        const url = pathToFileURL(path.join(site, 'pages', route.file)).href
++        await page.goto(url)
++        const back = page.getByRole('link', { name: '返回文档', exact: true })
++        assert.equal(await back.count(), 1)
++        assert.equal(new URL(await back.getAttribute('href'), page.url()).href, home)
++        for (const width of [1600, 900, 640, 390, 320]) {
++          await page.setViewportSize({ width, height: 800 })
++          const header = await page.locator(route.header).boundingBox()
++          assert.equal(header.y, 0)
++          assert.equal(header.height, route.height)
++          const center = header.y + header.height / 2
++          let right = 0
++          for (const selector of ['.wiki-workbench-back', ...route.controls]) {
++            const locator = page.locator(selector), rect = await locator.boundingBox()
++            assert.ok(Math.abs(rect.y + rect.height / 2 - center) <= 1, `${route.file} ${width} ${selector} center`)
++            assert.ok(rect.x >= right && rect.x + rect.width <= width)
++            assert.equal(await locator.evaluate((el) => {
++              const box = el.getBoundingClientRect()
++              return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
++            }), true, `${route.file} ${width} ${selector} hit target`)
++            right = rect.x + rect.width
++          }
++          const box = await back.boundingBox(), icon = await back.locator('svg').boundingBox()
++          assert.ok(box.x >= 8 && box.x <= 24)
++          assert.ok(Math.abs(icon.x + icon.width / 2 - box.x - box.width / 2) <= 1)
++          assert.ok(Math.abs(icon.y + icon.height / 2 - center) <= 1)
++          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
++        }
++        await back.focus()
++        await page.keyboard.press('Tab')
++        assert.equal(await page.locator(route.controls[0]).evaluate((el) => document.activeElement === el), true)
++        await back.focus()
++        await page.keyboard.press('Enter')
++        await page.waitForURL(home)
++        await page.goto(url)
++        await back.click()
++        await page.waitForURL(home)
++      }
++      await page.goto(pathToFileURL(path.join(site, 'pages/graph.html')).href)
++      await page.setViewportSize({ width: 320, height: 300 })
++      const panel = await page.locator('[data-graph-settings]').boundingBox()
++      assert.equal(panel.y, 52)
++      assert.ok(panel.y + panel.height <= 288)
++      await page.setViewportSize({ width: 1600, height: 1000 })
+     })
+     await check('graph: search and reset', async () => {
+       await page.locator('[data-graph-search]').fill('no-such-entry-847293')
+@@ -111,7 +166,7 @@
+       const header = await page.locator('[data-traj-task-header]').boundingBox()
+       const trigger = await page.locator('[data-task-trigger]').boundingBox()
+       assert.equal(header.height, 47)
+-      assert.deepEqual([trigger.x, trigger.y, trigger.width, trigger.height], [20, 8, 200, 30])
++      assert.deepEqual([trigger.x, trigger.y, trigger.width, trigger.height], [56, 8, 200, 30])
+       assert.ok((await page.title()).includes(entryPayload.task.title))
+     })
+     await check('analysis entry: search, empty results, Escape, keyboard switching and native history', async () => {
+@@ -151,7 +206,11 @@
+       assert.equal(await page.locator('[data-task-trigger]').getAttribute('data-selected-value'), target.id)
+       await page.goto(fixture('zero-project-tasks', { task: { id: '', title: '轨迹分析' }, events: [], task_options: [], project_scope: true }))
+       assert.equal(await page.locator('[data-traj-content] [role="status"]').textContent(), '没有可分析的任务')
+-      assert.equal(await page.locator('[data-traj-task-header]').isVisible(), false)
++      assert.equal(await page.locator('[data-traj-task-header]').isVisible(), true)
++      assert.equal((await page.locator('[data-traj-task-header]').boundingBox()).height, 47)
++      assert.equal(await page.locator('[data-task-select]').isVisible(), false)
++      assert.equal(await page.locator('.wiki-workbench-back').count(), 1)
++      assert.equal(await page.locator('.wiki-workbench-back').evaluate((el) => !!el.closest('header')), true)
+       assert.equal(await page.getByRole('link', { name: '返回文档', exact: true }).isVisible(), true)
+     })
+     await check('analysis entry: task selector and popup fit five viewport widths', async () => {
+--- baseline/.kstudio/skills/k-wiki/SKILL.md
++++ .kstudio/skills/k-wiki/SKILL.md
+@@ -27,7 +27,7 @@
+ 
+ ## Documentation acceptance (MUST)
+ 
+-- Preserve the original white KRun three-column chrome, base typography, colors, and spacing on ordinary articles. Refine menu and content hierarchy using the same components; do not introduce a new documentation search interface. Graph and analysis pages use the Aster workbench exception above, with a keyboard-accessible return link and a visually hidden, accessible H1.
++- Preserve the original white KRun three-column chrome, base typography, colors, and spacing on ordinary articles. Refine menu and content hierarchy using the same components; do not introduce a new documentation search interface. Graph and analysis pages use the Aster workbench exception above, with one visible, keyboard-accessible SVG return link at the top left of each existing workbench header and a visually hidden, accessible H1. Vertically center the return link and header controls on one row; keep it visible in empty states, and move the narrow-screen graph settings panel below the toolbar so it cannot cover navigation or counts.
+ - Graph acceptance: floating settings and list/canvas toggle; resolved-link graph, searchable color groups, filters, display/force controls, animated layout/reset, zoom/pan, node drag, adjacent-node focus/hover and keyboard movement. Exclude code examples and unresolved or ambiguous links.
+ - Analysis entry: `pages/trajectories.html` itself MUST render the project-scope workbench with the first ledger task selected, or a clear empty state when no tasks exist. Keep a 200px searchable task selector on generated analysis pages, including tasks without execution events; switching follows standalone local task URLs with correct selected task, title and keyboard focus. Retain `Trajectories.md` as narrative/index source and keep its existing URL usable. Never make the user traverse a document directory to reach analysis.
+ - Analysis acceptance: radial resource graph + context/action/verify loop; event inspector and original evidence; playback and 1/4/16 speed; Aster multi-select OR filters; real time/step coordinates, four tracks (tasks/events/tokens/context), hover/cluster selection, range zoom, task focus and collapse. Preserve camera, focus, reduced-motion behavior and all resources at dense sizes.

@@ -1,0 +1,410 @@
+{
+ "summary": {
+  "baseline": {
+   "mouse_y": 375,
+   "frontmost": "iTerm2",
+   "frontmost_pid": 74671,
+   "mouse_x": 1484
+  },
+  "final": {
+   "frontmost": "iTerm2",
+   "mouse_y": 453,
+   "mouse_x": 1378,
+   "frontmost_pid": 74671
+  },
+  "views": 5,
+  "groups": [
+   "runtime"
+  ],
+  "by_group": {
+   "runtime": {
+    "views": 5,
+    "shots_ok": 5
+   }
+  },
+  "demo_views": 0,
+  "shots_ok": 5,
+  "blank_screens": 0,
+  "unstable_views": [],
+  "frontmost_values": [
+   "iTerm2"
+  ],
+  "kstudio_foreground_count": 0,
+  "frontmost_to_kstudio": [],
+  "window_focused_count": 0,
+  "mouse_delta_count": 4,
+  "tools": [
+   "agent-desktop list-windows",
+   "agent-desktop snapshot --window-id",
+   "agent-desktop screenshot --window-id",
+   "screencapture -x -l",
+   "swift probe (read-only)"
+  ],
+  "forbidden_used": [],
+  "launch": "open -g KStudioRunner.app (LSUIElement) + launcher script",
+  "cleanup": "kill the launcher PID from current-pid, never pkill by name",
+  "retry_policy": "a view whose launch takes the foreground is re-captured up to 3x"
+ },
+ "records": [
+  {
+   "tag": "12-images",
+   "view": "runtime:images",
+   "group": "runtime",
+   "demo": false,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-2236",
+   "pid": 83129,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 880.0,
+     "width": 1380.0,
+     "x": 270.0,
+     "y": 100.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "luminance_spread": 0.9411764705882353,
+    "distinct": 96,
+    "width": 1448,
+    "height": 948
+   },
+   "shot_ok": true,
+   "settle": 3.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "frontmost_pid": 74671,
+    "frontmost": "iTerm2",
+    "mouse_x": 1484,
+    "mouse_y": 374
+   },
+   "after": {
+    "frontmost_pid": 74671,
+    "frontmost": "iTerm2",
+    "mouse_y": 438,
+    "mouse_x": 1500
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "frontmost_pid": 74671,
+      "frontmost": "iTerm2",
+      "mouse_x": 1484,
+      "mouse_y": 374
+     },
+     "after": {
+      "frontmost_pid": 74671,
+      "frontmost": "iTerm2",
+      "mouse_y": 438,
+      "mouse_x": 1500
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "13-volume",
+   "view": "runtime:volume",
+   "group": "runtime",
+   "demo": false,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-2243",
+   "pid": 86454,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 874.0,
+     "width": 1370.0,
+     "x": 275.0,
+     "y": 103.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "distinct": 86,
+    "luminance_spread": 0.9411764705882353,
+    "height": 948,
+    "width": 1448
+   },
+   "shot_ok": true,
+   "settle": 3.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "mouse_x": 1500,
+    "mouse_y": 438,
+    "frontmost_pid": 74671,
+    "frontmost": "iTerm2"
+   },
+   "after": {
+    "frontmost_pid": 74671,
+    "frontmost": "iTerm2",
+    "mouse_y": 438,
+    "mouse_x": 1500
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": false,
+   "attempts": [
+    {
+     "before": {
+      "mouse_x": 1500,
+      "mouse_y": 438,
+      "frontmost_pid": 74671,
+      "frontmost": "iTerm2"
+     },
+     "after": {
+      "frontmost_pid": 74671,
+      "frontmost": "iTerm2",
+      "mouse_y": 438,
+      "mouse_x": 1500
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "14-network",
+   "view": "runtime:network",
+   "group": "runtime",
+   "demo": false,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-2249",
+   "pid": 88200,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 878.0,
+     "width": 1378.0,
+     "x": 271.0,
+     "y": 101.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "distinct": 87,
+    "luminance_spread": 0.9411764705882353,
+    "height": 948,
+    "width": 1448
+   },
+   "shot_ok": true,
+   "settle": 3.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "frontmost_pid": 74671,
+    "mouse_y": 438,
+    "frontmost": "iTerm2",
+    "mouse_x": 1500
+   },
+   "after": {
+    "frontmost": "iTerm2",
+    "frontmost_pid": 74671,
+    "mouse_x": 764,
+    "mouse_y": 404
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "frontmost_pid": 74671,
+      "mouse_y": 438,
+      "frontmost": "iTerm2",
+      "mouse_x": 1500
+     },
+     "after": {
+      "frontmost": "iTerm2",
+      "frontmost_pid": 74671,
+      "mouse_x": 764,
+      "mouse_y": 404
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "17-events",
+   "view": "runtime:events",
+   "group": "runtime",
+   "demo": false,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-2251",
+   "pid": 90339,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 870.0,
+     "width": 1366.0,
+     "x": 277.0,
+     "y": 105.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "height": 948,
+    "luminance_spread": 0.9411764705882353,
+    "distinct": 99,
+    "width": 1448
+   },
+   "shot_ok": true,
+   "settle": 3.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "mouse_x": 530,
+    "frontmost": "iTerm2",
+    "frontmost_pid": 74671,
+    "mouse_y": 428
+   },
+   "after": {
+    "mouse_x": 1503,
+    "frontmost": "iTerm2",
+    "frontmost_pid": 74671,
+    "mouse_y": 688
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "mouse_x": 530,
+      "frontmost": "iTerm2",
+      "frontmost_pid": 74671,
+      "mouse_y": 428
+     },
+     "after": {
+      "mouse_x": 1503,
+      "frontmost": "iTerm2",
+      "frontmost_pid": 74671,
+      "mouse_y": 688
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  },
+  {
+   "tag": "34-page-snapshots",
+   "view": "runtime:snapshots",
+   "group": "runtime",
+   "demo": false,
+   "frozen": false,
+   "backend": "kbox",
+   "window_id": "w-2254",
+   "pid": 91847,
+   "window": {
+    "visible": true,
+    "accessible": true,
+    "is_focused": false,
+    "bounds": {
+     "height": 874.0,
+     "width": 1370.0,
+     "x": 275.0,
+     "y": 103.0
+    }
+   },
+   "capture": "screencapture -l",
+   "stable": null,
+   "stability_rounds": 0,
+   "stability_diff": null,
+   "blank_screen": false,
+   "pixel_stats": {
+    "luminance_spread": 0.9411764705882353,
+    "width": 1448,
+    "height": 948,
+    "distinct": 98
+   },
+   "shot_ok": true,
+   "settle": 3.0,
+   "ax_refs": 3,
+   "ax_available": true,
+   "ax_error": null,
+   "ax_retries": 0,
+   "before": {
+    "mouse_x": 1489,
+    "frontmost_pid": 74671,
+    "frontmost": "iTerm2",
+    "mouse_y": 654
+   },
+   "after": {
+    "mouse_x": 1375,
+    "mouse_y": 461,
+    "frontmost": "iTerm2",
+    "frontmost_pid": 74671
+   },
+   "kstudio_foreground": false,
+   "frontmost_to_kstudio": false,
+   "window_focused": false,
+   "mouse_delta": true,
+   "attempts": [
+    {
+     "before": {
+      "mouse_x": 1489,
+      "frontmost_pid": 74671,
+      "frontmost": "iTerm2",
+      "mouse_y": 654
+     },
+     "after": {
+      "mouse_x": 1375,
+      "mouse_y": 461,
+      "frontmost": "iTerm2",
+      "frontmost_pid": 74671
+     },
+     "frontmost_to_kstudio": false,
+     "window_focused": false
+    }
+   ]
+  }
+ ]
+}

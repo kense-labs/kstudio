@@ -1,0 +1,914 @@
+{
+  "nodes": [
+    {
+      "path": "/wiki/Architecture.md",
+      "title": "Architecture",
+      "x": 64.13,
+      "y": 57.51
+    },
+    {
+      "path": "/wiki/Trajectories.md",
+      "title": "Trajectories",
+      "x": 47.9,
+      "y": 52.6
+    },
+    {
+      "path": "/wiki/Chronicle.md",
+      "title": "Chronicle",
+      "x": 55.28,
+      "y": 43.1
+    },
+    {
+      "path": "/wiki/Home.md",
+      "title": "Home",
+      "x": 56.67,
+      "y": 62.7
+    },
+    {
+      "path": "/wiki/README.md",
+      "title": "README",
+      "x": 37.17,
+      "y": 45.56
+    },
+    {
+      "path": "/wiki/Tasks.md",
+      "title": "Tasks",
+      "x": 53.86,
+      "y": 50.21
+    },
+    {
+      "path": "/wiki/Graph.md",
+      "title": "Graph",
+      "x": 42.11,
+      "y": 58.14
+    },
+    {
+      "path": "/wiki/Decisions.md",
+      "title": "Decisions",
+      "x": 47.38,
+      "y": 45.45
+    },
+    {
+      "path": "/wiki/decisions/D0021-short-report-must-state-what-done.md",
+      "title": "D0021-short-report-must-state-what-done",
+      "x": 63.47,
+      "y": 49.12
+    },
+    {
+      "path": "/wiki/decisions/D0020-k-dispatch-renamed-k-task.md",
+      "title": "D0020-k-dispatch-renamed-k-task",
+      "x": 33.44,
+      "y": 53.31
+    },
+    {
+      "path": "/wiki/decisions/D0001-follow-product-design-plan.md",
+      "title": "D0001-follow-product-design-plan",
+      "x": 60.21,
+      "y": 26.04
+    },
+    {
+      "path": "/wiki/decisions/D0007-deliver-copy-blocks-in-reply.md",
+      "title": "D0007-deliver-copy-blocks-in-reply",
+      "x": 51.54,
+      "y": 67.75
+    },
+    {
+      "path": "/wiki/decisions/D0013-conductor-skills-sitrep.md",
+      "title": "D0013-conductor-skills-sitrep",
+      "x": 26.04,
+      "y": 38.77
+    },
+    {
+      "path": "/wiki/decisions/D0009-conductor-elevation-on-planning.md",
+      "title": "D0009-conductor-elevation-on-planning",
+      "x": 70.16,
+      "y": 42.11
+    },
+    {
+      "path": "/wiki/decisions/D0002-conductor-never-writes-code.md",
+      "title": "D0002-conductor-never-writes-code",
+      "x": 35.3,
+      "y": 63.28
+    },
+    {
+      "path": "/wiki/decisions/D0022-short-report-no-self-planning.md",
+      "title": "D0022-short-report-no-self-planning",
+      "x": 52.95,
+      "y": 30.53
+    },
+    {
+      "path": "/wiki/decisions/D0014-project-config-kcl.md",
+      "title": "D0014-project-config-kcl",
+      "x": 68.45,
+      "y": 65.39
+    },
+    {
+      "path": "/wiki/decisions/D0018-k-progress-completion-percent.md",
+      "title": "D0018-k-progress-completion-percent",
+      "x": 24.59,
+      "y": 51.64
+    },
+    {
+      "path": "/wiki/decisions/D0019-k-wiki-deepwiki-site.md",
+      "title": "D0019-k-wiki-deepwiki-site",
+      "x": 63.16,
+      "y": 35.2
+    },
+    {
+      "path": "/wiki/decisions/D0005-agent-report-copy-blocks.md",
+      "title": "D0005-agent-report-copy-blocks",
+      "x": 45.32,
+      "y": 74.99
+    },
+    {
+      "path": "/wiki/decisions/D0003-aril-role-ids.md",
+      "title": "D0003-aril-role-ids",
+      "x": 36.33,
+      "y": 36.32
+    },
+    {
+      "path": "/wiki/decisions/D0011-investigator-and-chief-of-staff.md",
+      "title": "D0011-investigator-and-chief-of-staff",
+      "x": 72,
+      "y": 52.72
+    },
+    {
+      "path": "/wiki/decisions/D0008-no-self-assign-conductor.md",
+      "title": "D0008-no-self-assign-conductor",
+      "x": 26.99,
+      "y": 58.98
+    },
+    {
+      "path": "/wiki/decisions/D0006-token-cost-after-action.md",
+      "title": "D0006-token-cost-after-action",
+      "x": 53.39,
+      "y": 19.79
+    },
+    {
+      "path": "/wiki/decisions/D0012-conductor-succession-and-first-principles.md",
+      "title": "D0012-conductor-succession-and-first-principles",
+      "x": 60.76,
+      "y": 70.82
+    },
+    {
+      "path": "/wiki/decisions/D0016-full-seat-utilization.md",
+      "title": "D0016-full-seat-utilization",
+      "x": 13.95,
+      "y": 32.92
+    },
+    {
+      "path": "/wiki/decisions/D0004-conductor-stc-tty-output.md",
+      "title": "D0004-conductor-stc-tty-output",
+      "x": 77.57,
+      "y": 37.71
+    },
+    {
+      "path": "/wiki/decisions/D0023-tty-task-report-board.md",
+      "title": "D0023-tty-task-report-board",
+      "x": 44.5,
+      "y": 64.86
+    },
+    {
+      "path": "/wiki/decisions/D0024-military-brief-usd-lessons.md",
+      "title": "D0024-military-brief-usd-lessons",
+      "x": 44.5,
+      "y": 35.47
+    },
+    {
+      "path": "/wiki/decisions/D0017-k-goal-turtle-soup-one-form.md",
+      "title": "D0017-k-goal-turtle-soup-one-form",
+      "x": 75.27,
+      "y": 61.87
+    },
+    {
+      "path": "/wiki/decisions/D0015-git-branch-discipline.md",
+      "title": "D0015-git-branch-discipline",
+      "x": 12,
+      "y": 60.75
+    },
+    {
+      "path": "/wiki/decisions/D0010-environment-prompt-on-assign.md",
+      "title": "D0010-environment-prompt-on-assign",
+      "x": 67.7,
+      "y": 23.17
+    },
+    {
+      "path": "/wiki/trajectories/T20261116-k-wiki-deepwiki-maps.md",
+      "title": "T20261116-k-wiki-deepwiki-maps",
+      "x": 55.48,
+      "y": 78.28
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-i-s-p13-landed.md",
+      "title": "T20261115-i-s-p13-landed",
+      "x": 30.1,
+      "y": 31.63
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-k-task-scoped.md",
+      "title": "T20261115-k-task-scoped",
+      "x": 78.42,
+      "y": 47.57
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-k-init.md",
+      "title": "T20261115-k-init",
+      "x": 36.14,
+      "y": 72.82
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-ai-eng-resync-short-report-ops.md",
+      "title": "T20261115-ai-eng-resync-short-report-ops",
+      "x": 45.99,
+      "y": 25.29
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-tty-task-report-board.md",
+      "title": "T20261115-tty-task-report-board",
+      "x": 69.05,
+      "y": 73.86
+    },
+    {
+      "path": "/wiki/trajectories/T20261116-macos-daily-usable.md",
+      "title": "T20261116-macos-daily-usable",
+      "x": 22.21,
+      "y": 44.98
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-p10f-p14-ai-eng.md",
+      "title": "T20261115-p10f-p14-ai-eng",
+      "x": 70.97,
+      "y": 32.1
+    },
+    {
+      "path": "/wiki/trajectories/T20261116-k-go.md",
+      "title": "T20261116-k-go",
+      "x": 46.3,
+      "y": 82.65
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-military-brief-usd-p19.md",
+      "title": "T20261115-military-brief-usd-p19",
+      "x": 37.84,
+      "y": 26.45
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-agent-skill-activation.md",
+      "title": "T20261115-agent-skill-activation",
+      "x": 81.85,
+      "y": 56.98
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-p15-p18-resync.md",
+      "title": "T20261115-p15-p18-resync",
+      "x": 27.35,
+      "y": 67.98
+    },
+    {
+      "path": "/wiki/trajectories/T20261116-yolo-w4.md",
+      "title": "T20261116-yolo-w4",
+      "x": 60.32,
+      "y": 15.44
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-k-wiki-menu-and-project-references.md",
+      "title": "T20261115-k-wiki-menu-and-project-references",
+      "x": 62.64,
+      "y": 84.01
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-ai-eng-l3-landed.md",
+      "title": "T20261115-ai-eng-l3-landed",
+      "x": 21.91,
+      "y": 28.3
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-k-review.md",
+      "title": "T20261115-k-review",
+      "x": 85.99,
+      "y": 41.67
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-ai-eng-bootstrap.md",
+      "title": "T20261115-ai-eng-bootstrap",
+      "x": 33.35,
+      "y": 80.86
+    },
+    {
+      "path": "/wiki/trajectories/T20261116-k-yolo.md",
+      "title": "T20261116-k-yolo",
+      "x": 43.04,
+      "y": 16.15
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-plain-work-order.md",
+      "title": "T20261115-plain-work-order",
+      "x": 78.28,
+      "y": 73.13
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-p15-p17-full-land.md",
+      "title": "T20261115-p15-p17-full-land",
+      "x": 15.5,
+      "y": 52.37
+    },
+    {
+      "path": "/wiki/trajectories/T20261116-yolo-w3.md",
+      "title": "T20261116-yolo-w3",
+      "x": 76.8,
+      "y": 24.35
+    },
+    {
+      "path": "/wiki/trajectories/T20261116-k-loop.md",
+      "title": "T20261116-k-loop",
+      "x": 53.48,
+      "y": 88
+    },
+    {
+      "path": "/wiki/trajectories/T20261116-ai-eng-main-publish.md",
+      "title": "T20261116-ai-eng-main-publish",
+      "x": 28.18,
+      "y": 22.27
+    },
+    {
+      "path": "/wiki/trajectories/T20261116-k-yolo-stop-discipline.md",
+      "title": "T20261116-k-yolo-stop-discipline",
+      "x": 88,
+      "y": 51.36
+    },
+    {
+      "path": "/wiki/trajectories/T20261116-twelve-skill-land.md",
+      "title": "T20261116-twelve-skill-land",
+      "x": 25.13,
+      "y": 77
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-p15-p16-ai-eng-landed.md",
+      "title": "T20261115-p15-p16-ai-eng-landed",
+      "x": 50.81,
+      "y": 12
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-k-wiki-main-publish.md",
+      "title": "T20261115-k-wiki-main-publish",
+      "x": 71.65,
+      "y": 81.88
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-compact-short-report.md",
+      "title": "T20261115-compact-short-report",
+      "x": 14.21,
+      "y": 42.89
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-k-goal-native-form-no-boundary-expand.md",
+      "title": "T20261115-k-goal-native-form-no-boundary-expand",
+      "x": 82.96,
+      "y": 31.56
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-completed-task-ledger.md",
+      "title": "T20261115-completed-task-ledger",
+      "x": 39.49,
+      "y": 87.22
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-p10e-p12-landed.md",
+      "title": "T20261115-p10e-p12-landed",
+      "x": 34.81,
+      "y": 16.89
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-p15-p18-resync-2.md",
+      "title": "T20261115-p15-p18-resync-2",
+      "x": 84.45,
+      "y": 65.9
+    },
+    {
+      "path": "/wiki/trajectories/T20261115-l3-conformance.md",
+      "title": "T20261115-l3-conformance",
+      "x": 18.95,
+      "y": 67.99
+    },
+    {
+      "path": "/wiki/trajectories/T20261116-yolo-campaign.md",
+      "title": "T20261116-yolo-campaign",
+      "x": 69.45,
+      "y": 15.7
+    }
+  ],
+  "edges": [
+    {
+      "from": "/wiki/Architecture.md",
+      "to": "/wiki/Graph.md"
+    },
+    {
+      "from": "/wiki/Architecture.md",
+      "to": "/wiki/Trajectories.md"
+    },
+    {
+      "from": "/wiki/Architecture.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261116-k-yolo-stop-discipline.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261116-yolo-w4.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261116-k-wiki-deepwiki-maps.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261116-yolo-w3.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261116-yolo-campaign.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261116-macos-daily-usable.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261116-twelve-skill-land.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261116-k-yolo.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261116-k-go.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261116-k-loop.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261116-ai-eng-main-publish.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-agent-skill-activation.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-k-init.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-k-task-scoped.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-k-review.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-k-wiki-main-publish.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-completed-task-ledger.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-k-wiki-menu-and-project-references.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-k-goal-native-form-no-boundary-expand.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-compact-short-report.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-plain-work-order.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-military-brief-usd-p19.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-tty-task-report-board.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-ai-eng-resync-short-report-ops.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-p15-p18-resync-2.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-p15-p18-resync.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-p15-p17-full-land.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-p15-p16-ai-eng-landed.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-p10f-p14-ai-eng.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-i-s-p13-landed.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-p10e-p12-landed.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-ai-eng-l3-landed.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-l3-conformance.md"
+    },
+    {
+      "from": "/wiki/Trajectories.md",
+      "to": "/wiki/trajectories/T20261115-ai-eng-bootstrap.md"
+    },
+    {
+      "from": "/wiki/Chronicle.md",
+      "to": "/wiki/decisions/D0001-follow-product-design-plan.md"
+    },
+    {
+      "from": "/wiki/Chronicle.md",
+      "to": "/wiki/decisions/D0002-conductor-never-writes-code.md"
+    },
+    {
+      "from": "/wiki/Chronicle.md",
+      "to": "/wiki/decisions/D0003-aril-role-ids.md"
+    },
+    {
+      "from": "/wiki/Chronicle.md",
+      "to": "/wiki/decisions/D0004-conductor-stc-tty-output.md"
+    },
+    {
+      "from": "/wiki/Chronicle.md",
+      "to": "/wiki/decisions/D0007-deliver-copy-blocks-in-reply.md"
+    },
+    {
+      "from": "/wiki/Chronicle.md",
+      "to": "/wiki/decisions/D0008-no-self-assign-conductor.md"
+    },
+    {
+      "from": "/wiki/Chronicle.md",
+      "to": "/wiki/decisions/D0009-conductor-elevation-on-planning.md"
+    },
+    {
+      "from": "/wiki/Chronicle.md",
+      "to": "/wiki/decisions/D0010-environment-prompt-on-assign.md"
+    },
+    {
+      "from": "/wiki/Chronicle.md",
+      "to": "/wiki/decisions/D0011-investigator-and-chief-of-staff.md"
+    },
+    {
+      "from": "/wiki/Chronicle.md",
+      "to": "/wiki/decisions/D0006-token-cost-after-action.md"
+    },
+    {
+      "from": "/wiki/Chronicle.md",
+      "to": "/wiki/decisions/D0012-conductor-succession-and-first-principles.md"
+    },
+    {
+      "from": "/wiki/Home.md",
+      "to": "/wiki/Architecture.md"
+    },
+    {
+      "from": "/wiki/Home.md",
+      "to": "/wiki/Graph.md"
+    },
+    {
+      "from": "/wiki/Home.md",
+      "to": "/wiki/Trajectories.md"
+    },
+    {
+      "from": "/wiki/Home.md",
+      "to": "/wiki/Chronicle.md"
+    },
+    {
+      "from": "/wiki/Home.md",
+      "to": "/wiki/Decisions.md"
+    },
+    {
+      "from": "/wiki/README.md",
+      "to": "/wiki/Home.md"
+    },
+    {
+      "from": "/wiki/README.md",
+      "to": "/wiki/Architecture.md"
+    },
+    {
+      "from": "/wiki/README.md",
+      "to": "/wiki/Graph.md"
+    },
+    {
+      "from": "/wiki/README.md",
+      "to": "/wiki/Trajectories.md"
+    },
+    {
+      "from": "/wiki/README.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/README.md",
+      "to": "/wiki/Chronicle.md"
+    },
+    {
+      "from": "/wiki/README.md",
+      "to": "/wiki/Decisions.md"
+    },
+    {
+      "from": "/wiki/Tasks.md",
+      "to": "/wiki/Architecture.md"
+    },
+    {
+      "from": "/wiki/Tasks.md",
+      "to": "/wiki/Graph.md"
+    },
+    {
+      "from": "/wiki/Tasks.md",
+      "to": "/wiki/Trajectories.md"
+    },
+    {
+      "from": "/wiki/Tasks.md",
+      "to": "/wiki/README.md"
+    },
+    {
+      "from": "/wiki/Tasks.md",
+      "to": "/wiki/decisions/D0017-k-goal-turtle-soup-one-form.md"
+    },
+    {
+      "from": "/wiki/Tasks.md",
+      "to": "/wiki/decisions/D0023-tty-task-report-board.md"
+    },
+    {
+      "from": "/wiki/Tasks.md",
+      "to": "/wiki/decisions/D0011-investigator-and-chief-of-staff.md"
+    },
+    {
+      "from": "/wiki/Tasks.md",
+      "to": "/wiki/decisions/D0003-aril-role-ids.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0001-follow-product-design-plan.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0002-conductor-never-writes-code.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0003-aril-role-ids.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0004-conductor-stc-tty-output.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0005-agent-report-copy-blocks.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0006-token-cost-after-action.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0007-deliver-copy-blocks-in-reply.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0008-no-self-assign-conductor.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0009-conductor-elevation-on-planning.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0010-environment-prompt-on-assign.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0011-investigator-and-chief-of-staff.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0012-conductor-succession-and-first-principles.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0013-conductor-skills-sitrep.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0014-project-config-kcl.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0015-git-branch-discipline.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0016-full-seat-utilization.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0017-k-goal-turtle-soup-one-form.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0018-k-progress-completion-percent.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0019-k-wiki-deepwiki-site.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0020-k-dispatch-renamed-k-task.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0021-short-report-must-state-what-done.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0022-short-report-no-self-planning.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0023-tty-task-report-board.md"
+    },
+    {
+      "from": "/wiki/Decisions.md",
+      "to": "/wiki/decisions/D0024-military-brief-usd-lessons.md"
+    },
+    {
+      "from": "/wiki/decisions/D0023-tty-task-report-board.md",
+      "to": "/wiki/decisions/D0024-military-brief-usd-lessons.md"
+    },
+    {
+      "from": "/wiki/decisions/D0023-tty-task-report-board.md",
+      "to": "/wiki/decisions/D0021-short-report-must-state-what-done.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261116-k-wiki-deepwiki-maps.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-i-s-p13-landed.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-k-task-scoped.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-k-init.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-ai-eng-resync-short-report-ops.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-tty-task-report-board.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261116-macos-daily-usable.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-p10f-p14-ai-eng.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261116-k-go.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-military-brief-usd-p19.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-agent-skill-activation.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-p15-p18-resync.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261116-yolo-w4.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-k-wiki-menu-and-project-references.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-ai-eng-l3-landed.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-k-review.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-ai-eng-bootstrap.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261116-k-yolo.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-plain-work-order.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-p15-p17-full-land.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261116-yolo-w3.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261116-k-loop.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261116-ai-eng-main-publish.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261116-k-yolo-stop-discipline.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261116-twelve-skill-land.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-p15-p16-ai-eng-landed.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-k-wiki-main-publish.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-compact-short-report.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-k-goal-native-form-no-boundary-expand.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-completed-task-ledger.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-p10e-p12-landed.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-p15-p18-resync-2.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261115-l3-conformance.md",
+      "to": "/wiki/Tasks.md"
+    },
+    {
+      "from": "/wiki/trajectories/T20261116-yolo-campaign.md",
+      "to": "/wiki/Tasks.md"
+    }
+  ]
+}

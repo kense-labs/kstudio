@@ -1,0 +1,17 @@
+{
+  "temporary_root": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-ai-eng-publish-export-960fpowq",
+  "repositories": {
+    "kstudio": {
+      "tree": "4fa9cfda5685935563859132781342c543d5e9bb",
+      "export": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-ai-eng-publish-export-960fpowq/kstudio",
+      "head": "ed4ef3a1244f47dbe4489a89e01e2b04462ec394",
+      "file_count": 1151
+    },
+    "inkstone": {
+      "tree": "4d59ae7781db37ed6a0e8f9d847a84b0183066eb",
+      "export": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-ai-eng-publish-export-960fpowq/inkstone",
+      "head": "bdae7032fb93f5c77b4cca0dadc9fa0d0321d5a7",
+      "file_count": 7453
+    }
+  }
+}

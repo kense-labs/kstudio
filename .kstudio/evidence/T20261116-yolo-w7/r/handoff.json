@@ -1,0 +1,32 @@
+{
+  "task": "T20261116-yolo-w7",
+  "seat": "R",
+  "branch": "main",
+  "item": "docs/full-function-ux-audit.md §5.7 item 6 — 97-settings-keyboard keycap glyphs",
+  "summary": "Keycap labels already emit ⌃⌥⌘⇧ via shortcuts::label/one(); bundled Geist Mono lacks those glyphs so chips looked like ^P/*1. Added kit::kbd_font() (.SystemUIFont + Mac symbol fallbacks) and applied it to kit::kbd, settings keyboard chips, machine-modifier buttons, help line, and rows that embed ⌘1…",
+  "files_changed": [
+    "src/ui/kit.rs",
+    "src/ui/settings.rs",
+    "src/ui/shortcuts.rs"
+  ],
+  "not_touched": ["src/ui/runtime.rs"],
+  "verify": {
+    "cargo_build": {
+      "cmd": "cargo build --locked -p kstudio --bin kstudio",
+      "result": "ok"
+    },
+    "unit_test": {
+      "cmd": "cargo test --locked -p kstudio --bin kstudio shortcuts_read_like_the_platform_writes_them",
+      "result": "ok",
+      "asserts": ["secondary-p→⌘P", "ctrl-1→⌃1", "cmd-1→⌘1", "no ASCII ^/* in labels"]
+    },
+    "e2e": {
+      "cmd": "python3 scripts/e2e/collect.py --only 97-settings-keyboard --settle 4 --out .kstudio/evidence/T20261116-yolo-w7/r/e2e",
+      "result": "PASS",
+      "shot": ".kstudio/evidence/T20261116-yolo-w7/r/e2e/97-settings-keyboard.png",
+      "meta": ".kstudio/evidence/T20261116-yolo-w7/r/e2e/97-settings-keyboard.meta.json"
+    }
+  },
+  "commit": false,
+  "push": false
+}

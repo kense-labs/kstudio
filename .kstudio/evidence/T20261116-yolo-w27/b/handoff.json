@@ -1,0 +1,42 @@
+{
+  "task": "T20261116-yolo-w27",
+  "seat": "B",
+  "branch": "main",
+  "ok": true,
+  "summary": "About header: always-on macOS Gatekeeper tip under version (conditional wording「若系统提示…」). Does not claim notarized. ≠Pass.",
+  "changes": [
+    {
+      "path": "src/ui/about.rs",
+      "note": "macOS-only discreet tip under version in about_content: 若系统提示无法打开：系统设置 › 隐私与安全性，或右键 › 打开"
+    }
+  ],
+  "verify": {
+    "cargo_build": {
+      "cmd": "cargo build --locked -p kstudio --bin kstudio",
+      "ok": true,
+      "log": ".kstudio/evidence/T20261116-yolo-w27/b/cargo-build.log"
+    },
+    "e2e_collect": {
+      "cmd": "python3 scripts/e2e/collect.py --only 80-dialog-about --settle 4 --out .kstudio/evidence/T20261116-yolo-w27/b/e2e",
+      "ok": true,
+      "shots": ["80-dialog-about"],
+      "log": ".kstudio/evidence/T20261116-yolo-w27/b/e2e-collect.log",
+      "tip_visible_in_png": true
+    }
+  },
+  "detection": {
+    "strategy": "always-on macOS tip with conditional Chinese copy (若系统提示…); skipped cheap spctl/stapler gating to keep UI minimal and avoid false hide",
+    "local_spctl_note": "/Applications/KStudio.app and dist/KStudio.app → rejected source=Unnotarized Developer ID (not claimed Pass)"
+  },
+  "evidence": [
+    ".kstudio/evidence/T20261116-yolo-w27/b/handoff.json",
+    ".kstudio/evidence/T20261116-yolo-w27/b/e2e/80-dialog-about.png",
+    ".kstudio/evidence/T20261116-yolo-w27/b/cargo-build.log",
+    ".kstudio/evidence/T20261116-yolo-w27/b/e2e-collect.log"
+  ],
+  "honest_status": {
+    "notarized_claim": false,
+    "pass_claim": false,
+    "detail": "In-app tip only; RELEASING.md already documents --no-notarize Gatekeeper. ≠产品 Pass."
+  }
+}

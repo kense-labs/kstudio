@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "about_gatekeeper_tip": true,
+  "e2e": "80-dialog-about",
+  "w26_contrast_10_overview": 4.9,
+  "note": "W26 e2e 10-overview heuristic crossed 4.5 after theme rebundle",
+  "product_pass": false
+}

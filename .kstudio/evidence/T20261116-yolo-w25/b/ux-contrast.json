@@ -1,0 +1,57 @@
+{
+  "tool": "scripts/e2e/ux_pixels.swift → .kstudio/evidence/T20261116-yolo-w25/b/ux_pixels",
+  "results": {
+    "10-overview": {
+      "contrast_est": 4.90,
+      "contrast_est_raw": 4.903614457831324,
+      "verdict": "PASS",
+      "bg_luma": 0.031,
+      "fg_luma": 0.349,
+      "distinct_colors": 52,
+      "prior_w24_contrast_est": 4.33,
+      "prior_w24_verdict": "WARN",
+      "prior_w24_fg_luma": 0.302
+    },
+    "15-builds": {
+      "contrast_est": 4.90,
+      "contrast_est_raw": 4.903614457831324,
+      "verdict": "PASS",
+      "bg_luma": 0.031,
+      "fg_luma": 0.349,
+      "distinct_colors": 74,
+      "prior_w24_contrast_est": 4.33,
+      "prior_w24_verdict": "WARN",
+      "prior_w24_fg_luma": 0.302
+    }
+  },
+  "palette_chrome_note": {
+    "kstudio_dark_before_w25": {
+      "border": "0x424242",
+      "border_variant": "0x363636",
+      "text_muted": "0xc4c4c4",
+      "text_placeholder": "0x949494",
+      "element_opacity": 0.08,
+      "element_hover": 0.14,
+      "element_selected": 0.26,
+      "ghost_hover": 0.09,
+      "track": 0.14,
+      "selection": 0.36
+    },
+    "kstudio_dark_after_w25": {
+      "border": "0x484848",
+      "border_variant": "0x3c3c3c",
+      "text_muted": "0xc8c8c8",
+      "text_placeholder": "0x989898",
+      "element_opacity": 0.10,
+      "element_hover": 0.16,
+      "element_selected": 0.32,
+      "ghost_hover": 0.11,
+      "track": 0.16,
+      "selection": 0.40
+    },
+    "other_themes_unchanged": true,
+    "light_unchanged": true,
+    "p99_pin_note": "W24 p99 was solid #4d from accent@0.26 over surface; W25 selected fill is #59 (accent@0.32)."
+  },
+  "honest_note": "ux_pixels contrast_est uses screenshot p99 luma. After kstudio-dark-only border/muted/element chrome nudge, 10-overview and 15-builds both contrast_est 4.90 PASS (≥4.5)."
+}

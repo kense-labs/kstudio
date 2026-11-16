@@ -1,0 +1,26 @@
+{
+  "slice": "workflows-deeplink-rebundle",
+  "source_review": [
+    {
+      "file": "src/ui/root.rs",
+      "change": "open_view accepts workflows|workflow → Route::Workflows",
+      "risk": "low; mirrors other routes"
+    },
+    {
+      "file": "scripts/e2e/collect.py",
+      "change": "59-main-workflows APP_VIEWS row",
+      "risk": "low; demo group"
+    }
+  ],
+  "checks": {
+    "e2e_59": true,
+    "blank_screen": false,
+    "shot_ok": true,
+    "rebundle_version": "cargo_app=kstudio 0.2.2",
+    "no_allow_stale": true
+  },
+  "findings": [],
+  "review_status": "accepted_for_slice",
+  "product_pass": false,
+  "at": "2026-11-15T19:36:49.833903+00:00"
+}

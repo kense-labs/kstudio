@@ -1,0 +1,7 @@
+C04-dialog-add-display shot=True front=iTerm2 focused=False
+C23-rename-session     shot=True front=iTerm2 focused=False
+=== SUMMARY ===
+  coverage   2/2 shots
+views 2 shots 2 frontmost ['iTerm2']
+KStudio frontmost 0 launch-took-foreground 0 window focused 0 mouse deltas 0
+PASS

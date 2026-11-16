@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "checks": [
+    "artifact-only task has no execution steps or fake playback",
+    "searching a specific task opens its actual completed execution",
+    "tool requests and returned output are visible as distinct real steps",
+    "execution metrics count each tool call once and keep missing usage unknown",
+    "playback, result filtering and five responsive widths preserve process navigation"
+  ],
+  "task": "T20261116-k-wiki-header-navigation",
+  "eventCount": 95,
+  "toolCalls": 42,
+  "pageErrors": []
+}

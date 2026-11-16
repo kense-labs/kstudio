@@ -1,0 +1,107 @@
+{
+  "task_id": "T20261116-k-wiki-header-navigation",
+  "role": "B",
+  "reported_at": "2026-11-16T00:50:12.511837+00:00",
+  "result": "implementation complete; production source frozen for root acceptance",
+  "host": "macOS local; browser checks use owned isolated Linux Chromium container",
+  "changes": [
+    "One SVG return link is the first item in each existing graph/analysis header; shared corner bar and playback relocation were removed",
+    "Graph remains a single 44px toolbar; analysis stays a single vertically aligned 47px header including task/event empty states",
+    "Narrow graph settings start 8px below the toolbar and retain 12px bottom clearance; no header controls are covered",
+    "Standalone file URLs, keyboard Tab/Enter and click return retain the existing document destination; factory/skill mirrors agree"
+  ],
+  "checks": [
+    {
+      "name": "generator-regression",
+      "command": [
+        "python3",
+        "scripts/test_wiki_site.py"
+      ],
+      "exit_code": 0,
+      "observed_output_summary": "21 tests, OK",
+      "observation": "Live exec session 5819, before this receipt; no source edits since that successful run."
+    },
+    {
+      "name": "site-build",
+      "command": [
+        "python3",
+        ".kstudio/workflow/wiki-site.py"
+      ],
+      "exit_code": 0,
+      "observed_output_summary": "97 pages, 63 trajectories, 1293 packaged files",
+      "observation": "Live exec session 5819."
+    },
+    {
+      "name": "workbench-browser",
+      "command": [
+        "docker",
+        "exec",
+        "-e",
+        "PLAYWRIGHT_MODULE=/work/aster/apps/studio/node_modules/@playwright/test",
+        "-e",
+        "CHROMIUM_PATH=/usr/bin/chromium",
+        "kstudio-wiki-header-20261116",
+        "node",
+        "/work/kense/kstudio/scripts/test_wiki_workbenches.cjs"
+      ],
+      "exit_code": 0,
+      "observed_output_summary": "23 browser groups PASS, zero page errors",
+      "observation": "Live exec session 5819, after the min-height:47px empty-header fix."
+    },
+    {
+      "name": "skill-sync",
+      "command": [
+        "python3",
+        ".kstudio/workflow/sync-k-skills.py",
+        "--check"
+      ],
+      "exit_code": 0,
+      "output": ".kstudio/evidence/T20261116-k-wiki-header-navigation/b/final-checks/skill-sync.txt"
+    },
+    {
+      "name": "ai-eng-l3",
+      "command": [
+        "python3",
+        ".kstudio/workflow/verify-ai-eng.py",
+        "--level",
+        "L3"
+      ],
+      "exit_code": 0,
+      "output": ".kstudio/evidence/T20261116-k-wiki-header-navigation/b/final-checks/ai-eng-l3.txt"
+    }
+  ],
+  "source_sha256": {
+    ".kstudio/workflow/wiki-site.py": "2fa500e41fcde5c79c8eedcb71ea077299099c7584c50201633150ed21e2e7c0",
+    ".kstudio/workflow/wiki-assets/wiki-trajectory.js": "07df4bafb6fc81f6073e0a9edc37507acedd4e6ef6659228549e1dda3e672fb3",
+    ".kstudio/workflow/wiki-assets/wiki.css": "eb68a9866912be930529da1cc7bfbaab6d0c7e7c63d804b37af75430770a4da3",
+    "share/kstudio-workflow-tools/wiki-site.py": "2fa500e41fcde5c79c8eedcb71ea077299099c7584c50201633150ed21e2e7c0",
+    "share/kstudio-workflow-tools/wiki-assets/wiki-trajectory.js": "07df4bafb6fc81f6073e0a9edc37507acedd4e6ef6659228549e1dda3e672fb3",
+    "share/kstudio-workflow-tools/wiki-assets/wiki.css": "eb68a9866912be930529da1cc7bfbaab6d0c7e7c63d804b37af75430770a4da3",
+    "scripts/test_wiki_site.py": "013dd1ef14cb49d4e7c4bc32a04aef8dec1f4fc1307e4883a69e7cf8ae96fcc3",
+    "scripts/test_wiki_workbenches.cjs": "2feb83d92d3004bba92ee59daa1d0d6196fe216f065afc76f729168fabb4737f",
+    ".kstudio/skills/k-wiki/SKILL.md": "d5da45d2030e6bc508c4708d93dc585409fa2bf8d42b58b4092a3751423e31a3",
+    "share/kstudio-skills/k-wiki/SKILL.md": "d5da45d2030e6bc508c4708d93dc585409fa2bf8d42b58b4092a3751423e31a3",
+    ".cursor/skills/k-wiki/SKILL.md": "d5da45d2030e6bc508c4708d93dc585409fa2bf8d42b58b4092a3751423e31a3"
+  },
+  "unchanged_graph_logic_sha256": {
+    ".kstudio/workflow/wiki-assets/wiki-graph.js": "d941a018918c44fb9006c96dc8b6a6ba8324e340ae9831687c5d0d1d1b4deff3",
+    "share/kstudio-workflow-tools/wiki-assets/wiki-graph.js": "d941a018918c44fb9006c96dc8b6a6ba8324e340ae9831687c5d0d1d1b4deff3"
+  },
+  "baseline": ".kstudio/evidence/T20261116-k-wiki-header-navigation/b/baseline",
+  "artifacts": [
+    ".kstudio/wiki/site/pages/graph.html",
+    ".kstudio/wiki/site/pages/trajectories.html",
+    ".kstudio/evidence/T20261116-k-wiki-header-navigation/root/independent-headers.json",
+    ".kstudio/evidence/T20261116-k-wiki-header-navigation/root/analysis-1600.png",
+    ".kstudio/evidence/T20261116-k-wiki-header-navigation/root/analysis-390.png",
+    ".kstudio/evidence/T20261116-k-wiki-header-navigation/root/graph-1600.png",
+    ".kstudio/evidence/T20261116-k-wiki-header-navigation/root/graph-390.png",
+    ".kstudio/evidence/T20261116-k-wiki-header-navigation/root/task-1600.png",
+    ".kstudio/evidence/T20261116-k-wiki-header-navigation/root/task-390.png"
+  ],
+  "limitations": [
+    "Native macOS/Safari rendering was not checked; browser evidence uses Linux Chromium.",
+    "No commit/push; this wiki UI verification is not whole-product Pass."
+  ],
+  "cost": "约 $1 USD tokens（粗估、待确认单价；分席精确token/计费仪表未知）"
+}

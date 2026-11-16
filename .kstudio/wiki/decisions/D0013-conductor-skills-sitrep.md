@@ -10,7 +10,9 @@
 2. 斜杠名 = skill 名。  
 3. `sync-k-skills.py` 同步到 Agent 可见目录；L3 校验。  
 4. `sitrep.py` 只读态势；%≠Pass。  
-5. `/k-goal` 海龟汤 UX 见 **D0017**（一题一原生表单；不扩产品边界；`conductor-skills.md` §4.1）。
+5. `/k-goal` 海龟汤 UX 见 **D0017**（一题一原生表单；不扩产品边界；`conductor-skills.md` §4.1）。  
+6. `/k-go`：一次 `/k-plan` 后同会话按序完成真实 `发给` 队列（`conductor-skills.md` §4.5）；禁递归、禁静默扩 scope。  
+7. `/k-yolo`：以 GOALS 驱动无人值守；优先快赢；组合其它 `/k-*`；授权目标未完成不得闲停（`conductor-skills.md` §4.6）。
 
 ## 否决
 

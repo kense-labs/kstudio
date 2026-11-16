@@ -20,9 +20,11 @@
 | [conductor-output-profile.md](conductor-output-profile.md) | **指挥席：** stc-answer × 终端友好简报 |
 | [conductor-elevation.md](conductor-elevation.md) | **P10e：向谁要规划，谁升为指挥** · **P10f：指挥接替** |
 | [conductor-first-principles.md](conductor-first-principles.md) | **P14 + P19：** 第一性原理；真相=lineage+证据；规划前读短报吸取教训 |
-| [conductor-skills.md](conductor-skills.md) | **P15：** `/k-status` `/k-plan` + sync |
+| [conductor-skills.md](conductor-skills.md) | **P15：** 十二技能 `/k-*`（含 `/k-go` `/k-yolo`）+ sync + 本机激活 |
 | [project-initialization.md](project-initialization.md) | **`/k-init`：** 从项目事实或空目录补建工程根；保留既有状态 |
 | [task-engineering-loop.md](task-engineering-loop.md) | **`/k-loop`：** 当前任务的有限、持久执行与验证循环 |
+| [conductor-skills.md](conductor-skills.md) §4.5 | **`/k-go`：** 一次 `/k-plan` 后同会话按序完成所有 `发给` |
+| [conductor-skills.md](conductor-skills.md) §4.6 | **`/k-yolo`：** 总体目标驱动无人值守；优先快赢；单切片硬阻换路；组合其它 `/k-*` 直到总体完成 |
 | [project-config-kcl.md](project-config-kcl.md) | **P16：** `.kstudio/config.kcl` 机队/模型/偏好 |
 | [git-branch-discipline.md](git-branch-discipline.md) | **P17：** 禁私自 git branch / worktree |
 | [full-seat-utilization.md](full-seat-utilization.md) | **P18：** 规划尽量全席有活 |
@@ -48,23 +50,28 @@
 
 | 仓 | 合规 | 现行 HEAD | 指挥席 |
 | --- | --- | --- | --- |
-| **本仓 kstudio** | **L3**（P15–P18） | `wave1-workflow-activity` | O · P10…P18 · ARIL O/B/R/M/I/S/D |
-| **inkstone**（实践参考） | **L3**（P15–P18） | `wave2-fix-combo` | 同上（本地 ADR 外链本仓专文） |
+| **本仓 kstudio** | **L3**（P15–P20） | `wave1-workflow-activity` | O · P10…P20 · ARIL O/B/R/M/I/S/D |
+| **inkstone**（实践参考） | **L3**（P15–P20） | 以该仓 `.kstudio/workflow/HEAD` 为准 | 同上（本地 ADR 外链本仓专文） |
+| **aster**（实践参考） | **L3**（P15–P20） | 以该仓 `.kstudio/workflow/HEAD` 为准 | 同上（本地 ADR 外链本仓专文） |
 
-两仓均（**skill 立即生效 = 先 sync**）：
+三仓均（**项目内立即生效 = sync**；**本机各智能体 = activate**）：
 
 ```bash
-python3 .kstudio/workflow/sync-k-skills.py  # → /k-status /k-progress /k-plan /k-task /k-goal /k-wiki /k-clean
+python3 .kstudio/workflow/sync-k-skills.py  # → 十二技能含 /k-go /k-yolo
 python3 .kstudio/workflow/sitrep.py
 python3 .kstudio/workflow/load-config.py [--machine <id>|--role X]
 .kstudio/workflow/print-paste.sh            # 普通人话派工/短报 + 短机器 id
 .kstudio/workflow/tty-fmt.py                # 进度条 / 工单字段
 python3 .kstudio/workflow/clean-kstudio.py  # /k-clean dry-run
 python3 .kstudio/workflow/verify-ai-eng.py --level L3
-# /k-plan 须含席位利用率（P18）
+# 本机四类 Agent 全局入口（出厂 share；不覆盖自定义）：
+python3 .kstudio/workflow/activate-k-skills.py --factory <kstudio>/share --apply
+python3 .kstudio/workflow/activate-k-skills.py --factory <kstudio>/share --check
+# /k-plan 须含席位利用率（P18）；/k-go 一波做完
+# /k-yolo：总体目标未达标不得闲停；近期硬目标绿 / 单切片硬阻 ≠ 战役停（§4.6）
 ```
 
-原则速查：P10e/P10f · P11（`$ USD tokens`）· P12 · P13 · P14 · **P15** [conductor-skills.md](conductor-skills.md)（含 `/k-goal` `/k-clean`）· **P16** [project-config-kcl.md](project-config-kcl.md)（`connect`/`use`）· **P17** [git-branch-discipline.md](git-branch-discipline.md) · **P18** [full-seat-utilization.md](full-seat-utilization.md) · **P19** 规划前读短报。  
+原则速查：P10e/P10f · P11（`$ USD tokens`）· P12 · P13 · P14 · **P15** [conductor-skills.md](conductor-skills.md)（十二技能：含 `/k-go` `/k-yolo` 停机纪律 `/k-goal` `/k-clean`）· **P16** [project-config-kcl.md](project-config-kcl.md)（`connect`/`use`）· **P17** [git-branch-discipline.md](git-branch-discipline.md) · **P18** [full-seat-utilization.md](full-seat-utilization.md) · **P19** 规划前读短报 · **P20** 验证优先。  
 合规细则：[ai-engineering-conformance.md](ai-engineering-conformance.md)。
 
 ---
@@ -110,7 +117,7 @@ python3 .kstudio/workflow/verify-ai-eng.py --level L3
 | P13 | **派工尽量避冲突** | 指挥分配须检查写域/分支/机器/时间窗；能拆则拆，不能则串行；结论写冲突检查。见 [assignment-conflict-avoidance.md](assignment-conflict-avoidance.md) |
 | P14 | **第一性原理规划** | 先钉硬目标与最小因果链，再派工；真相优先级 lineage+证据 > 短报教训 > STATUS > 聊天。见 [conductor-first-principles.md](conductor-first-principles.md) |
 | P19 | **规划前读短报吸取教训** | `/k-plan` / 新令前 MUST 检查近期短报（代价/浪费/省法/限制）；结论写「教训：…」；同一浪费二次出现必须改派法。见同文 |
-| P15 | **指挥席 Skill 包（`k-*` + 斜杠）** | `.kstudio/skills/k-*`；`/k-status` `/k-plan`；`sync-k-skills` 同步到 Agent 可见目录；任意会话自动加载。见 [conductor-skills.md](conductor-skills.md) |
+| P15 | **指挥席 Skill 包（`k-*` + 斜杠）** | `.kstudio/skills/k-*` 十二技能（含 `/k-go` 同会话做完、`/k-yolo` **总体目标**无人值守：近期硬目标/单切片硬阻 ≠ 战役停，硬阻先换路）；`sync-k-skills` → 项目 Agent 树；`activate-k-skills` → 本机各智能体；任意会话自动加载。见 [conductor-skills.md](conductor-skills.md) §4.6 |
 | P16 | **项目 `config.kcl`** | `.kstudio/config.kcl`（Kense KCL）配置机队/模型/席位偏好；密钥用 `env()`；晚绑定不静默。见 [project-config-kcl.md](project-config-kcl.md) |
 | P17 | **禁私自 git 分支 / worktree** | O 与全体执行席 MUST NOT 私开 branch/worktree；只用用户/指挥指定或 lineage 已绑分支。见 [git-branch-discipline.md](git-branch-discipline.md) |
 | P18 | **规划尽量全席有活** | `/k-plan` 时尽量让 B/R/M/I/S/D 都有真贡献或写明持守；禁假活与冲突填席。见 [full-seat-utilization.md](full-seat-utilization.md) |
@@ -138,7 +145,7 @@ python3 .kstudio/workflow/verify-ai-eng.py --level L3
 **P12：** 任务需机器环境时，**必须提示用户**选哪类/哪台机再开执行会话。细则见 [environment-prompt.md](environment-prompt.md)。  
 **P13：** 派工前做冲突检查；尽量避免写域/分支/机器互踩。细则见 [assignment-conflict-avoidance.md](assignment-conflict-avoidance.md)。  
 **P14 / P19：** 规划前先做第一性原理分析；以 lineage+证据为真相；**必须先读近期短报并写教训**。细则见 [conductor-first-principles.md](conductor-first-principles.md)。  
-**P15：** `.kstudio/skills/k-*`；斜杠 `/k-status` `/k-plan`；任意智能体自动同步加载。细则见 [conductor-skills.md](conductor-skills.md)。  
+**P15：** `.kstudio/skills/k-*` 十二技能（`/k-init`…`/k-go` `/k-yolo`…）；`/k-yolo` 以总体目标为 Done 靶，单切片硬阻先换路（§4.6）；项目 `sync` + 本机 `activate`；任意智能体自动加载。细则见 [conductor-skills.md](conductor-skills.md)。  
 **P16：** 用户用 `config.kcl` 声明机队与模型偏好；细则见 [project-config-kcl.md](project-config-kcl.md)。  
 **P17：** 全体席位禁止私自开 git 分支 / worktree；细则见 [git-branch-discipline.md](git-branch-discipline.md)。  
 **P18：** `/k-plan` 全项目/下一轮规划评估全席；`/k-task` 只规划当前任务相关席，不为无关席派工或写持守。细则见 [full-seat-utilization.md](full-seat-utilization.md)。
@@ -218,7 +225,7 @@ Adapters: UI · CLI · MCP
 | 路径 | BC 投影 | 职责 |
 | --- | --- | --- |
 | `MANIFEST.json` | Project Control | `schema_version`、`conductor`、`ai_engineering`、extensions |
-| `skills/` | Conductor Skills | `k-init` / `k-status` / `k-progress` / `k-plan` / `k-task` / `k-loop` / `k-goal` / `k-wiki` / `k-review` / `k-clean`（P15） |
+| `skills/` | Conductor Skills | `k-init` / `k-status` / `k-progress` / `k-plan` / `k-go` / `k-yolo` / `k-task` / `k-loop` / `k-goal` / `k-wiki` / `k-review` / `k-clean`（P15） |
 | `workflow/GOALS.md` | Goals | `/k-goal` 总体目标与硬目标（S · 海龟汤 · 一题一原生表单 · 不扩产品边界） |
 | `workflow/clean-kstudio.py` | Clean | `/k-clean` dry-run→apply（M） |
 | `workflow/init-kstudio.py` | Project Control | `/k-init` 预览/安全补缺；不覆盖既有文件 |
@@ -271,7 +278,7 @@ KStudio **既是产品，也是示范项目**。本仓与下游 MUST 按同一�
 
 **L3 另须（P15 / P16）：**
 
-9. `.kstudio/skills/k-init` · `k-status` · `k-progress` · `k-plan` · `k-task` · `k-loop` · `k-goal` · `k-wiki` · `k-review` · `k-clean`（斜杠同名）；初始化、同步和检查工具见合规清单  
+9. `.kstudio/skills/k-init` · `k-status` · `k-progress` · `k-plan` · `k-go` · `k-yolo` · `k-task` · `k-loop` · `k-goal` · `k-wiki` · `k-review` · `k-clean`（斜杠同名）；初始化、同步和检查工具见合规清单  
 10. `config.kcl.example` + 可解析的 `config.kcl`（或仅 example）+ `load-config.py`  
 11. `sitrep.py` 可读 HEAD / lineage / HOLD / config fleet  
 
@@ -397,6 +404,8 @@ ActivityBar
 - [x] P15：`k-*` skill + sync + sitrep（本仓 + inkstone 落地）  
 - [x] P16：`config.kcl` + load-config + `connect`/`use`（本仓 + inkstone 落地）  
 - [x] P15 扩展：`/k-goal` `/k-clean` + sync 立即生效  
+- [x] P15 扩展：`/k-go` `/k-yolo`；三仓（kstudio/inkstone/aster）落地；本机 Agent 激活  
+- [x] P15 `/k-yolo` 停机纪律：总体目标为 Done；近期/单切片硬阻 ≠ 战役停；本机 `activate` 四 Agent  
 - [x] P17：禁私自 git branch/worktree（本仓 + inkstone 落地）  
 - [x] P18：规划尽量全席有活（`/k-plan` + 专文）  
 - [x] P20：验证优先与可执行纠错成文；运行验收以独立任务回执为准  
@@ -445,3 +454,5 @@ ActivityBar
 | 2026-11-15 | **可读工单：** 去线框/`diff`/「刀·禁」；字段「做/不要」；产品 docs + share + 双仓落地 |
 | 2026-11-15 | **军事简报 + P19：** BLUF；代价=`$… USD tokens`；规划前强制读短报吸取教训 |
 | 2026-11-15 | **短报压缩（P10b/P11）：** 无值整行省略；MUST 席位+机器；首行聚合；重点 `**加粗**`；禁「浪费：无」；产品 docs + share + 双仓落地 |
+| 2026-11-16 | **`/k-go` `/k-yolo`：** 同会话做完 + GOALS 无人值守；产品设计更新；kstudio/inkstone/aster 十二技能落地；本机 Agent `activate` |
+| 2026-11-16 | **`/k-yolo` 停机纪律：** 总体目标为 Done 靶；近期硬目标/单切片硬阻 ≠ 战役停；§4.6 + 产品总控 + 本机四 Agent `activate` 生效 |

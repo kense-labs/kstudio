@@ -68,6 +68,8 @@ enum Command {
     Open(OpenArgs),
     /// 查看本地运行时清单（容器 / 镜像 / 卷 / 网络）
     Runtime(RuntimeArgs),
+    /// 工作流：多实例、角色职责、绑定和默认模板（与 MCP workflow_* 同形）
+    Workflow(WorkflowArgs),
     /// 概览机器、GitHub 状态和待处理事项
     Status(StatusArgs),
     /// 列出机器、资源和 Runner 概况
@@ -191,6 +193,27 @@ struct UpdatesArgs {
 }
 
 #[derive(Args)]
+struct WorkflowArgs {
+    #[command(flatten)] agent:AgentArgs,
+    #[arg(value_enum)] action:WorkflowAction,
+    /// API 请求 JSON；字段与同名 MCP workflow_* 工具一致
+    #[arg(long,conflicts_with="input_file")] input:Option<String>,
+    /// 从文件读取 API 请求 JSON
+    #[arg(long,value_name="FILE")] input_file:Option<PathBuf>,
+}
+#[derive(Clone,Copy,clap::ValueEnum)]
+enum WorkflowAction {List,Create,Get,Update,Delete,Archive,ListTemplates,SetDefaultTemplate,SaveAsTemplate,ImportTemplate,SetRole,Start,Verify}
+impl WorkflowAction {
+    fn method(self)->&'static str {match self {
+        Self::List=>"workflow_list",Self::Create=>"workflow_create",Self::Get=>"workflow_get",Self::Update=>"workflow_update",
+        Self::Delete=>"workflow_delete",Self::Archive=>"workflow_archive",Self::ListTemplates=>"workflow_list_templates",
+        Self::SetDefaultTemplate=>"workflow_set_default_template",Self::SaveAsTemplate=>"workflow_save_as_template",
+        Self::ImportTemplate=>"workflow_import_template",Self::SetRole=>"workflow_set_role",
+        Self::Start=>"workflow_start",Self::Verify=>"workflow_verify",
+    }}
+}
+
+#[derive(Args)]
 struct ShellCommandArgs {
     /// status（默认）、install 或 remove
     #[arg(value_enum, default_value = "status")]
@@ -240,6 +263,8 @@ struct OpenArgs {
     /// "sidebar:<width>"、"activity-filter:<failed|operations|agents>"；以逗号分隔
     #[arg(long, hide = true, value_name = "VIEW")]
     view: Option<String>,
+    #[arg(long, hide = true)]
+    update_nonce: Option<String>,
 }
 
 /// 所有面向智能体命令的通用参数。
@@ -1645,6 +1670,16 @@ fn localize_help(mut command: clap::Command) -> clap::Command {
 }
 
 fn main() -> ExitCode {
+    #[cfg(target_os="macos")]
+    if let Some(code)=update::install::helper_entry(&std::env::args_os().collect::<Vec<_>>()) {return ExitCode::from(code as u8);}
+    #[cfg(all(target_os="macos",debug_assertions))]
+    if let Err(error)=update::macos::fixture_guard(&std::env::args_os().collect::<Vec<_>>()) {eprintln!("隔离预览拒绝启动：{error}");return ExitCode::FAILURE;}
+    #[cfg(target_os="macos")]
+    if let Err(error)=update::install::child_entry(&std::env::args_os().collect::<Vec<_>>()) {eprintln!("更新启动已停止：{error}");return ExitCode::FAILURE;}
+    if std::env::args().nth(1).as_deref()==Some("_update-contract") {
+        println!("{}",update::contract());return ExitCode::SUCCESS;
+    }
+
     #[cfg(unix)]
     probe::find_ssh_agent();
     crash::install(
@@ -1675,6 +1710,23 @@ fn main() -> ExitCode {
     let code = match cli.command {
         None => open(cli.open, &runtime),
         Some(Command::Open(args)) => open(args, &runtime),
+        Some(Command::Workflow(a)) => {
+            let method=a.action.method();
+            run(&runtime,&a.agent,async move |engine| {
+                let text=if let Some(path)=a.input_file {
+                    let meta=std::fs::metadata(&path).map_err(|e|ApiError::invalid(e.to_string()))?;
+                    if meta.len()>1024*1024{return Err(ApiError::invalid("工作流请求文件不能超过 1 MB"));}
+                    std::fs::read_to_string(path).map_err(|e|ApiError::invalid(e.to_string()))?
+                }else{a.input.unwrap_or_else(||"{}".into())};
+                let input=serde_json::from_str(&text).map_err(|e|ApiError::invalid(format!("请求 JSON 无效：{e}")))?;
+                if method=="workflow_start" {
+                    let req:api::WorkflowStartRequest=serde_json::from_value(input).map_err(|e|ApiError::invalid(e.to_string()))?;
+                    let out=api::workflow_start(&engine,req,"cli",api::Surface::Cli).await?;
+                    return serde_json::to_value(out).map_err(|e|ApiError::operation_failed(e.to_string()));
+                }
+                api::workflow_call(&engine,method,input)
+            },|value|format!("{}\n",serde_json::to_string_pretty(value).unwrap_or_default()))
+        }
         Some(Command::Runtime(a)) => {
             let inventory = runtime.block_on(crate::runtime::collect_inventory());
             let caps = crate::runtime::Capabilities::kbox();
@@ -2367,41 +2419,27 @@ fn main() -> ExitCode {
             }
         }
         Some(Command::Updates(args)) => {
-            let current = env!("CARGO_PKG_VERSION");
-            match (runtime.block_on(update::check()), args.json) {
-                (Ok(latest), true) => {
-                    println!(
-                        "{}",
-                        serde_json::to_string_pretty(
-                            &serde_json::json!({ "current": current, "update": latest })
-                        )
-                        .unwrap_or_default()
-                    );
-                    0
-                }
-                (Ok(None), false) => {
-                    println!("KStudio {current} 已是最新版本。");
-                    0
-                }
-                (Ok(Some(u)), false) => {
-                    println!("KStudio {} 已发布（当前版本 {current}）。", u.version);
-                    match (&u.command, &u.download) {
-                        (Some(command), _) => println!("更新命令：{command}"),
-                        (None, Some(url)) => println!("下载地址：{url}"),
-                        (None, None) => {}
+            match runtime.block_on(update::check()) {
+                Ok(report) => {
+                    let verified = !report.stale && report.complete;
+                    if args.json {
+                        let mut value = serde_json::to_value(&report).unwrap_or_default();
+                        value["current"] = serde_json::json!(env!("CARGO_PKG_VERSION"));
+                        println!("{}", serde_json::to_string_pretty(&value).unwrap_or_default());
+                    } else {
+                        println!("{}", report.message());
+                        println!("检查时间：{}；来源：{}", report.checked_at, report.source.label());
+                        if let Some(u) = report.update {
+                            if let Some(command) = u.command { println!("更新命令：{command}"); }
+                            if let Some(url) = u.download { println!("下载地址：{url}"); }
+                            println!("更新内容：{}", u.page);
+                        }
                     }
-                    println!("更新内容：{}", u.page);
-                    0
+                    if verified { 0 } else { 1 }
                 }
-                (Err(e), true) => {
-                    println!(
-                        "{}",
-                        serde_json::json!({ "error": { "code": "unreachable", "message": e } })
-                    );
-                    1
-                }
-                (Err(e), false) => {
-                    eprintln!("错误：{e}");
+                Err(error) => {
+                    if args.json { println!("{}",serde_json::json!({"error":{"code":"unreachable","message":error}})); }
+                    else { eprintln!("检查更新失败：{error}"); }
                     1
                 }
             }
@@ -2526,8 +2564,6 @@ fn open(args: OpenArgs, runtime: &tokio::runtime::Runtime) -> u8 {
     }
     #[cfg(feature = "gui")]
     {
-        // The window is the one process that watches cloud machines for idleness.
-        engine.start_cloud_idle_watch();
         ui::run(engine, args.view, listener);
         0
     }
