@@ -227,6 +227,7 @@ class WikiSiteTests(unittest.TestCase):
             evidence = ks / "evidence" / "T2026-demo"
             evidence.mkdir(parents=True)
             (evidence / "acceptance.json").write_text('{"ok": true}\n', encoding="utf-8")
+            (evidence / "timeline.jsonl").write_text(json.dumps({"id":"verify-step", "task_id":"T2026-demo", "kind":"verify", "title":"执行验证", "detail":"真实执行记录示例", "status":"success", "paths":[".kstudio/evidence/T2026-demo/acceptance.json"]}) + "\n")
             (ks / "workflow").mkdir(parents=True)
             (ks / "workflow" / "HEAD").write_text("wave-demo\n", encoding="utf-8")
             (ks / "skills" / "k-wiki").mkdir(parents=True)
@@ -277,7 +278,7 @@ class WikiSiteTests(unittest.TestCase):
                 graph = wiki.build_graph_payload(pages, "0", "0")
             self.assertEqual(graph["edges"], [{"from": "0", "to": "1"}])
 
-    def test_trajectory_inventory_is_complete_and_never_invents_execution(self):
+    def test_inventory_and_ledger_are_not_execution_records(self):
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
             root = Path(tmp).resolve()
             ks = root / ".kstudio"
@@ -288,22 +289,75 @@ class WikiSiteTests(unittest.TestCase):
             secret = Path(outside) / "not-project.json"
             secret.write_text('{"secret": true}')
             (evidence / "external.json").symlink_to(secret)
-            rows = [
-                {"kind":"verify", "at":"2026-11-16T10:00:00Z", "status":"error", "command":"pytest", "paths":["src/app.py"]},
-                {"kind":"edit", "at":"2026-11-16T10:00:01", "status":["malformed"]},
-                ["not an event"],
-            ]
-            (evidence / "timeline.jsonl").write_text("\n".join(json.dumps(row) for row in rows))
             task = {"id":"T2026-demo", "title":"示例", "date":"记录日期：2026-11-16。"}
             with patch.multiple(wiki, ROOT=root, KS=ks, WIKI=ks / "wiki", OUT=ks / "wiki/site"):
+                self.assertEqual(wiki.collect_task_events(task), [])
+                rows = [
+                    {"id":"start", "task_id":task["id"], "kind":"task", "stage":"started", "at":"2026-11-16T10:00:00", "detail":"开始"},
+                    {"id":"call", "task_id":task["id"], "kind":"tool", "stage":"call", "call_id":"actual-call", "tool_name":"exec", "role":"B", "at":"2026-11-16T10:00:01Z", "status":"running", "detail":"实际请求"},
+                    {"id":"result", "task_id":task["id"], "kind":"tool", "stage":"result", "call_id":"actual-call", "tool_name":"exec", "at":"2026-11-16T10:00:02Z", "status":"error", "detail":"实际返回 exit_code=2"},
+                    {"id":"other", "task_id":task["id"] + "-other", "kind":"response", "detail":"不属于该任务"},
+                    {"id":"summary", "task_id":task["id"], "kind":"k_yolo_slice", "stage":"verified"},
+                    {"kind":[]}, ["not an event"],
+                ]
+                (evidence / "timeline.jsonl").write_text("\n".join(json.dumps(row) for row in rows))
                 events = wiki.collect_task_events(task)
-            self.assertEqual(len(events), 103)
-            artifacts = [event for event in events if "_path" in event]
-            self.assertTrue(all(event["kind"] == "artifact" and event["status"] == "unknown" for event in artifacts))
-            self.assertTrue(all("非执行时间" in event["time_source"] for event in artifacts))
-            self.assertFalse(any(event["title"] == "external.json" for event in events))
-            self.assertIsNone(next(event for event in events if event["kind"] == "note")["t"])
-            self.assertIsNone(next(event for event in events if event["kind"] == "edit")["t"])
+            self.assertEqual([event["id"] for event in events], ["start", "call", "result"])
+            self.assertIsNone(events[0]["t"])
+            self.assertEqual(events[1]["detail"], "实际请求")
+            self.assertEqual(events[1]["call_id"], "actual-call")
+            self.assertEqual(events[1]["tool_name"], "exec")
+            self.assertEqual(events[1]["role"], "B")
+            self.assertEqual(events[2]["status"], "error")
+            self.assertEqual(events[2]["stage"], "result")
+            self.assertTrue(all(event["paths"] == [] and "_path" not in event for event in events))
+
+    def test_wave_execution_requires_exact_explicit_task_binding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ks = root / ".kstudio"
+            wave = ks / "workflow/waves/demo"
+            wave.mkdir(parents=True)
+            task = {"id":"T2026-target", "title":"目标"}
+            rows = [
+                {"id":"exact", "task_id":task["id"], "kind":"tool", "stage":"call", "detail":"request"},
+                {"id":"suffix", "task_id":task["id"] + "-other", "kind":"tool"},
+                {"id":"substring", "kind":"tool", "note":task["id"], "refs":{"evidence":".kstudio/evidence/" + task["id"]}},
+                {"id":"refs-exact", "kind":"response", "refs":{"task_id":task["id"]}, "detail":"response"},
+                {"id":"conflict", "task_id":task["id"], "kind":"tool", "refs":{"task_id":"T-other"}},
+                {"id":"milestone", "kind":"accepted", "refs":{"task_id":task["id"]}},
+                {"id":"inventory", "task_id":task["id"], "kind":"artifact", "time_source":"文件修改时间（非执行时间）"},
+            ]
+            (wave / "timeline.jsonl").write_text("\n".join(json.dumps(row) for row in rows))
+            with patch.multiple(wiki, ROOT=root, KS=ks, OUT=ks / "wiki/site"):
+                actual = wiki.collect_task_events(task)
+            self.assertEqual([event["id"] for event in actual], ["exact", "refs-exact"])
+            self.assertTrue(all(event["status"] == "unknown" for event in actual))
+
+    def test_execution_source_links_preserve_provenance_without_file_activity(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            root = Path(tmp).resolve()
+            ks = root / ".kstudio"
+            source = ks / "evidence/task/execution-source.jsonl"
+            source.parent.mkdir(parents=True)
+            source.write_text('{"record":"' + 'a' * 30 + '"}\n{"record":"line2"}\n')
+            external = Path(outside) / "outside.txt"
+            external.write_text("secret")
+            link = source.parent / "external.txt"
+            link.symlink_to(external)
+            origin = {"path":source.relative_to(root).as_posix(), "line":2, "session_id":"session", "turn_id":"turn", "original_line":99}
+            event = {"kind":"tool", "source":dict(origin), "paths":[link.relative_to(root).as_posix()]}
+            out = ks / "wiki/site"
+            with patch.multiple(wiki, ROOT=root, KS=ks, OUT=out, PAGES=out / "pages", MAX_SOURCE_BYTES=50):
+                resources = {}
+                self.assertEqual(wiki.project_resource(source, resources)["kind"], "artifact")
+                wiki.execution_event_resources(event, resources, "task-page", "home")
+                self.assertEqual(resources[source]["kind"], "source")
+                self.assertEqual(wiki.project_resource(source, {})["kind"], "artifact")
+            self.assertEqual(event["source"], origin)
+            self.assertRegex(event["source_href"], r"file-[a-f0-9]+\.html#L2$")
+            self.assertNotIn("files", event)
+            self.assertEqual(event["paths"], [link.relative_to(root).as_posix()])
 
     def test_script_payload_preserves_text_without_script_injection(self):
         title = 'A & B </script><img src=x onerror=alert(1)>'
@@ -325,12 +379,15 @@ class WikiSiteTests(unittest.TestCase):
                 evidence.mkdir(parents=True)
                 (evidence / "report.html").write_text('<!doctype html><html><head><link rel="stylesheet" href="report.css"></head><body>report</body></html>')
                 (evidence / "report.css").write_text('body { color: black; }')
+                (evidence / "timeline.jsonl").write_text(json.dumps({"id":task + "-generated-report", "task_id":task, "kind":"artifact", "detail":"记录的报告生成步骤", "paths":[(evidence / "report.html").relative_to(root).as_posix()]}) + "\n")
             out = source / "site"
             with patch.multiple(wiki, ROOT=root, KS=ks, WIKI=source, OUT=out, PAGES=out / "pages", ASSETS=out / "assets"), patch("sys.argv", ["wiki-site.py"]), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(wiki.main(), 0)
             for page in (out / "pages").glob("trajectories--*.html"):
                 payload = json.loads(page.read_text().split('id="wiki-trajectory-data">', 1)[1].split('</script>', 1)[0])
+                self.assertEqual(len(payload["events"]), 1)
                 for event in payload["events"]:
+                    self.assertIn("#L1", event["source_href"])
                     if event.get("href"):
                         target = page.parent / unquote(event["href"])
                         self.assertTrue(target.is_file(), target)
@@ -344,10 +401,11 @@ class WikiSiteTests(unittest.TestCase):
             source.mkdir(parents=True)
             (source / "Home.md").write_text("# Home\n")
             (source / "Tasks.md").write_text("# Tasks\n\n## T2026-first — First & selected\n\n## T2026-second — Second task\n")
-            for task, marker in (("T2026-first", "FIRST-PREVIEW-ONLY"), ("T2026-second", "SECOND-PREVIEW-ONLY")):
+            for task, marker in (("T2026-first", "FIRST-EXECUTION-CONTENT"), ("T2026-second", "SECOND-EXECUTION-CONTENT")):
                 evidence = ks / "evidence" / task
                 evidence.mkdir(parents=True)
-                (evidence / "note.txt").write_text(marker)
+                (evidence / "note.txt").write_text("此独立产物不是执行步骤")
+                (evidence / "timeline.jsonl").write_text(json.dumps({"id":task + "-prompt", "task_id":task, "kind":"prompt", "title":"用户指令", "detail":marker}) + "\n")
             out = source / "site"
             with patch.multiple(wiki, ROOT=root, KS=ks, WIKI=source, OUT=out, PAGES=out / "pages", ASSETS=out / "assets"), patch("sys.argv", ["wiki-site.py"]), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(wiki.main(), 0)
@@ -360,8 +418,8 @@ class WikiSiteTests(unittest.TestCase):
             self.assertEqual(payload["task"], {"id":"T2026-first", "title":"First & selected"})
             self.assertEqual([task["id"] for task in payload["task_options"]], ["T2026-first", "T2026-second"])
             self.assertEqual(payload["task_options"][1]["href"], "trajectories--t2026-second.html")
-            self.assertIn("FIRST-PREVIEW-ONLY", entry)
-            self.assertNotIn("SECOND-PREVIEW-ONLY", entry)
+            self.assertIn("FIRST-EXECUTION-CONTENT", entry)
+            self.assertNotIn("SECOND-EXECUTION-CONTENT", entry)
             direct = (out / "pages/trajectories--t2026-second.html").read_text()
             selected = json.loads(direct.split('id="wiki-trajectory-data">', 1)[1].split('</script>', 1)[0])
             self.assertEqual(selected["task"]["id"], "T2026-second")

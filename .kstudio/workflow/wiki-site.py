@@ -1133,7 +1133,7 @@ def collect_task_events(task: dict) -> list[dict]:
                 row = json.loads(line, parse_constant=reject_constant)
             except ValueError:
                 continue
-            if not isinstance(row, dict) or row.get("kind") not in kinds:
+            if not isinstance(row, dict) or not isinstance(row.get("kind"), str) or row["kind"] not in kinds:
                 continue
             if str(row.get("time_source", "")).startswith(("文件修改时间", "任务台账")):
                 continue

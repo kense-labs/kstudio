@@ -58,7 +58,8 @@ def observed_status(output):
                 visit(json.loads(line))
             except (ValueError, TypeError):
                 pass
-    return 'error' if rejected or any(c != 0 for c in codes) else 'success' if codes else 'unknown'
+    # A nonzero diff/rg result is not necessarily a failed execution.
+    return 'error' if rejected else 'success' if codes and all(c == 0 for c in codes) else 'unknown'
 
 
 records = {turn: [] for turn in BINDINGS}

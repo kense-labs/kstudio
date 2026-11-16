@@ -341,7 +341,7 @@ body.wiki-workbench { --mono:WikiFiraCode,ui-monospace,SFMono-Regular,Consolas,m
 /* Project-scope analysis keeps task navigation above the shared Aster workbench. */
 .wiki-traj-content { display:flex; flex-direction:column; flex:1; min-height:0; }
 .wiki-traj-task-header { display:flex; align-items:center; gap:8px; min-height:47px; flex-shrink:0; padding:8px 20px; border-bottom:1px solid #e5e5e5; }
-.wiki-traj-task-select { position:relative; width:200px; max-width:100%; }
+.wiki-traj-task-select { position:relative; flex:none; width:200px; max-width:100%; }
 .wiki-traj-task-trigger { display:flex; align-items:center; justify-content:space-between; gap:6px; width:100%; min-width:120px; height:30px; padding:0 8px 0 10px; border:1px solid transparent; border-radius:8px; background:#f5f5f5; color:#171717; font-size:13px; font-weight:400; line-height:1; text-align:left; cursor:pointer; }
 .wiki-traj-task-trigger > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .wiki-traj-task-trigger > svg { flex-shrink:0; color:#8a8a8a; }
@@ -358,3 +358,7 @@ body.wiki-workbench { --mono:WikiFiraCode,ui-monospace,SFMono-Regular,Consolas,m
 .wiki-traj-task-popup li.is-active { background:#f5f5f5; }
 .wiki-traj-task-popup li[aria-selected="true"] { background:#efefef; }
 .wiki-traj-task-empty { padding:8px; color:#8a8a8a; font-size:13px; }
+
+.wiki-traj-process-label { min-width:0; overflow:hidden; color:#737373; font-size:12px; white-space:nowrap; text-overflow:ellipsis; }
+
+.wiki-traj-evidence + .wiki-traj-inspector-grid { margin-top:20px; }

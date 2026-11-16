@@ -20,7 +20,7 @@
       "source": ".kstudio/evidence/T20261116-k-wiki-aster-alignment/execution-source.jsonl",
       "source_sha256": "58faceecb7706292cf104a2ab30e868a8fed4b1fa2262d049f31e2bf0fcdea06",
       "timeline": ".kstudio/evidence/T20261116-k-wiki-aster-alignment/timeline.jsonl",
-      "timeline_sha256": "b3752aa5ae8f467d765b5c5383d143f3f40132c3d99c88cfdffc2c1752de5edf"
+      "timeline_sha256": "7df064c2878ad5048ce121214ddc1fe277465bf348eda71595059ae3377fa34d"
     },
     {
       "task_id": "T20261116-k-wiki-workbench-layout",
@@ -37,7 +37,7 @@
       "source": ".kstudio/evidence/T20261116-k-wiki-workbench-layout/execution-source.jsonl",
       "source_sha256": "9c5d44838da5c50d2fe21db179835c00552dbe324fbb56fc7c56c1576ffc4b97",
       "timeline": ".kstudio/evidence/T20261116-k-wiki-workbench-layout/timeline.jsonl",
-      "timeline_sha256": "97dd560717ef15cdcdf5d1ff3d0eb7403b676ecdbeaf0a8671181b100a2e7c88"
+      "timeline_sha256": "fd6b9d6bdbe6938b02b77fa1d4fa03f2f296ad65457a1b0381d262d459335360"
     },
     {
       "task_id": "T20261116-k-wiki-header-navigation",
@@ -54,8 +54,9 @@
       "source": ".kstudio/evidence/T20261116-k-wiki-header-navigation/execution-source.jsonl",
       "source_sha256": "3e62472854782fed5a37e614e502fabd51054b1dbff62689b558ea002335984c",
       "timeline": ".kstudio/evidence/T20261116-k-wiki-header-navigation/timeline.jsonl",
-      "timeline_sha256": "bddaf5f7768391ecec988174fbe32be237de4e77de06bfe3a5cb5fb25268c766"
+      "timeline_sha256": "717fc58cf2d4a0dd7f95f4a7908dd685df3e6f39158cffe5d53630f99c5bbaa9"
     }
   ],
-  "source_snapshot_bytes": 12940614
+  "source_snapshot_bytes": 12940614,
+  "status_review": "Only explicit rejected/isError metadata proves a tool error. Nonzero diff/no-match/other CLI outputs keep their real exit codes in detail and unknown semantic outcome."
 }

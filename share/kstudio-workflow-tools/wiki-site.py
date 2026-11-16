@@ -318,18 +318,20 @@ def project_path(path: Path) -> Path:
         return path
 
 
-def project_resource(path: Path, resources: dict[Path, dict]) -> dict | None:
+def project_resource(path: Path, resources: dict[Path, dict], *, max_source_bytes: int | None = None) -> dict | None:
     root = ROOT.resolve()
     resolved = path.resolve()
     if not path.is_relative_to(root) or not resolved.is_relative_to(root) or resolved.is_relative_to(OUT.resolve()):
         return None
-    if path in resources:
-        return resources[path]
+    resource = resources.get(path)
+    if resource is not None and (max_source_bytes is None or resource["kind"] != "artifact" or resource["note"] != "文件较大，打开原文件"):
+        return resource
     relative = path.relative_to(root).as_posix()
-    resource = {"path": path, "rel": relative, "title": relative, "nav_title": relative,
-                "id": "file-" + hashlib.sha256(relative.encode()).hexdigest()[:16],
-                "group": "Files", "kind": "artifact", "anchors": {}, "note": ""}
-    resources[path] = resource
+    if resource is None:
+        resource = {"path": path, "rel": relative, "title": relative, "nav_title": relative,
+                    "id": "file-" + hashlib.sha256(relative.encode()).hexdigest()[:16],
+                    "group": "Files", "kind": "artifact", "anchors": {}, "note": ""}
+        resources[path] = resource
     if path.is_dir():
         resource["note"] = "项目目录"
         return resource
@@ -342,12 +344,12 @@ def project_resource(path: Path, resources: dict[Path, dict]) -> dict | None:
         return resource
     try:
         # shortcut: large text stays at its original URL; raise the cap if large-source browsing is needed.
-        if path.stat().st_size > MAX_SOURCE_BYTES:
+        if path.stat().st_size > (MAX_SOURCE_BYTES if max_source_bytes is None else max_source_bytes):
             resource["note"] = "文件较大，打开原文件"
             return resource
         content = path.read_bytes().decode("utf-8")
         if "\0" not in content:
-            resource.update(kind="source", content=content)
+            resource.update(kind="source", content=content, line_count=len(content.splitlines()), note="")
     except (OSError, UnicodeDecodeError):
         resource["note"] = "打开原文件"
     return resource
@@ -909,17 +911,18 @@ Kense OS 纸面风格图解（`#F8F6F0` / `#141413` / `#4E60FF`）。由 `/k-wik
 
 任务：{task['title']}
 
-来源：[任务与产物](../Tasks.md) · 证据目录 `.kstudio/evidence/{task['id']}/`
+任务索引：[任务与产物](../Tasks.md)；实际执行记录：`.kstudio/evidence/{task['id']}/timeline.jsonl`。
 
-下方为静态可回放轨迹（可回放时间线）。**轨迹 ≠ Pass**。
+仅回放明确绑定本任务的实际执行步骤；未记录的过程显示「暂无执行记录」。关联产物在事件详情或任务台账查看，不把文件库存当执行。**轨迹 ≠ Pass**。
 """,
             encoding="utf-8",
         )
         links.append(f"- [{task['id']} — {task['title']}](trajectories/{task['id']}.md)")
     (WIKI / "Trajectories.md").write_text(
         "# 任务轨迹\n\n"
-        "按 `Tasks.md` 与 `.kstudio/evidence/<task-id>/` 汇总的事件轨迹；"
-        "回放控件支持播放 / 步进 / 倍速 / 筛选。"
+        "`Tasks.md` 仅用于选择任务；轨迹来自明确绑定该任务的 `timeline.jsonl` 实际执行记录。"
+        "无执行记录时显示「暂无执行记录」；独立文件、修改时间和验收报告不构成执行步骤。"
+        "回放控件支持播放 / 步进 / 倍速 / 筛选，关联产物在事件详情或任务台账查看。"
         "**轨迹 ≠ 新验收 / ≠ Pass**。\n\n"
         + ("\n".join(links) + "\n" if links else "暂无任务入账。\n"),
         encoding="utf-8",
@@ -1107,58 +1110,62 @@ def parse_task_entries(tasks_md: Path) -> list[dict]:
 
 
 def collect_task_events(task: dict) -> list[dict]:
+    """Read task-bound execution records; ledgers and evidence inventories are not events."""
     events: list[dict] = []
-    evidence = KS / "evidence" / task["id"]
-    if task.get("date"):
-        events.append({
-            "id": f"{task['id']}-ledger", "kind": "note", "title": "Tasks.md 入账",
-            "detail": task.get("result") or task["title"], "role": "D", "status": "unknown",
-            "at": task["date"], "t": None, "time_source": "任务台账（仅日期）", "paths": [],
-        })
-    timeline = evidence / "timeline.jsonl"
-    sources = [timeline] if project_file(timeline) else sorted((KS / "workflow" / "waves").glob("*/timeline.jsonl"))
+    timeline = KS / "evidence" / task["id"] / "timeline.jsonl"
+    local = project_file(timeline)
+    sources = [timeline] if local else sorted((KS / "workflow" / "waves").glob("*/timeline.jsonl"))
+    kinds = {"prompt", "note", "read", "search", "edit", "exec", "tool", "mcp", "skill", "subagent",
+             "task", "verify", "response", "llm", "model_switch", "compaction", "delay", "error", "retry", "artifact"}
+
+    def reject_constant(value):
+        raise ValueError("non-finite JSON number: " + value)
+
+    def valid_number(value):
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
+
     for source in sources:
         if not project_file(source):
             continue
+        source_id = hashlib.sha256(source.relative_to(ROOT).as_posix().encode()).hexdigest()[:8]
         for index, line in enumerate(source.read_text(encoding="utf-8").splitlines()):
             try:
-                row = json.loads(line)
-            except json.JSONDecodeError:
+                row = json.loads(line, parse_constant=reject_constant)
+            except ValueError:
                 continue
-            if not isinstance(row, dict):
+            if not isinstance(row, dict) or not isinstance(row.get("kind"), str) or row["kind"] not in kinds:
+                continue
+            if str(row.get("time_source", "")).startswith(("文件修改时间", "任务台账")):
                 continue
             refs = row.get("refs") if isinstance(row.get("refs"), dict) else {}
-            note = str(row.get("note") or row.get("title") or "")
-            if source != timeline and task["id"] not in json.dumps(refs, ensure_ascii=False) and task["id"] not in note:
+            bindings = [value for value in (row.get("task_id"), refs.get("task_id")) if value is not None]
+            if any(value != task["id"] for value in bindings) or (not local and not bindings):
                 continue
-            at = str(row.get("at") or row.get("timestamp") or "")
+            at = row.get("at", row.get("timestamp", ""))
             try:
-                parsed = datetime.fromisoformat(at.replace("Z", "+00:00"))
+                parsed = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
                 ts = parsed.timestamp() * 1000 if parsed.tzinfo is not None else None
             except ValueError:
                 ts = None
-            kind = str(row.get("kind") or row.get("stage") or "note")
-            kind = {"wave_opened": "plan", "planned": "plan", "verified": "verify", "accepted": "verify",
-                    "docs_update": "note", "k_go_campaign": "implement", "k_yolo_slice": "implement", "bound": "role"}.get(kind, kind)
-            if "error" in kind:
-                kind = "error"
-            status = row.get("status", "error" if kind == "error" else "unknown")
+            status = row.get("status", "unknown")
             if not isinstance(status, str) or status not in {"success", "error", "running", "unknown"}:
                 status = "unknown"
-            paths = row.get("paths") if isinstance(row.get("paths"), list) else []
-            paths = [path for path in paths if isinstance(path, str)]
+            origin = row.get("source")
+            if not isinstance(origin, dict):
+                origin = {"path": source.relative_to(ROOT).as_posix(), "line": index + 1}
             item = {
-                "id": f"{task['id']}-tl-{hashlib.sha256(source.relative_to(ROOT).as_posix().encode()).hexdigest()[:8]}-{index}",
-                "kind": kind, "title": note or kind, "detail": json.dumps(row, ensure_ascii=False, indent=2),
-                "role": str(row.get("role_id") or row.get("agent_id") or ""), "at": at, "t": ts,
-                "time_source": "时间线记录" if ts is not None else "时间线记录（时间缺失或无时区）",
-                "paths": paths, "status": status,
+                "id": row.get("id") if isinstance(row.get("id"), str) and row["id"] else f"{task['id']}-tl-{source_id}-{index}",
+                "task_id": task["id"], "kind": row["kind"],
+                "title": row.get("title") or row.get("note") or row["kind"],
+                "detail": row["detail"] if "detail" in row else json.dumps(row, ensure_ascii=False, indent=2),
+                "role": str(row.get("role") or row.get("role_id") or row.get("agent_id") or ""),
+                "status": status, "at": at, "t": ts, "source": origin,
+                "time_source": "执行记录时间" if ts is not None else "执行记录（时间缺失或无时区）",
+                "paths": [path for path in row.get("paths", []) if isinstance(path, str)] if isinstance(row.get("paths"), list) else [],
             }
-            for key in ("model", "command", "taskId"):
-                if isinstance(row.get(key), str):
+            for key in ("model", "command", "taskId", "call_id", "tool_name", "stage", "seq"):
+                if key in row:
                     item[key] = row[key]
-            def valid_number(value):
-                return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
             if valid_number(row.get("durationMs")):
                 item["durationMs"] = row["durationMs"]
             if isinstance(row.get("tokenUsage"), dict):
@@ -1175,44 +1182,50 @@ def collect_task_events(task: dict) -> list[dict]:
                         signals.append({"kind": "model_switch", "from": signal["from"], "to": signal["to"]})
                 item["signals"] = signals
             events.append(item)
-    if evidence.is_dir():
-        for index, path in enumerate(sorted(evidence.rglob("*"))):
-            if not project_file(path) or path.suffix.lower() not in {".json", ".md", ".txt", ".png", ".html", ".log", ".svg", ".pdf", ".webp", ".jpg"}:
-                continue
-            rel = path.relative_to(ROOT).as_posix()
-            events.append({
-                "id": f"{task['id']}-file-{index}", "kind": "artifact", "title": path.name,
-                "detail": rel, "role": path.parent.name.upper() if path.parent.name in {"b", "r", "m", "d", "s", "i", "o"} else "",
-                "status": "unknown", "at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(),
-                "t": path.stat().st_mtime * 1000, "time_source": "文件修改时间（非执行时间）",
-                "paths": [rel], "href_label": rel, "_path": path,
-            })
-    events.sort(key=lambda event: (event["t"] is None, event["t"] or 0, event["id"]))
+    # JSONL order is the recorded step order; missing timestamps never move steps to the end.
+    if not local and events and all(event["t"] is not None for event in events):
+        events.sort(key=lambda event: event["t"])
     return events
 
 
+def execution_event_resources(event: dict, resources: dict[Path, dict], current_id: str, root_id: str) -> None:
+    output = OUT if current_id == root_id else PAGES
+
+    def href(resource: dict) -> str:
+        if resource["kind"] == "source":
+            return href_for(resource["id"], current_id, root_id)
+        return quote(os.path.relpath(artifact_path(resource["path"]), output).replace(os.sep, "/"), safe="/.-_")
+
+    origin = event.get("source") or {}
+    if isinstance(origin.get("path"), str):
+        path = project_path(ROOT / origin["path"])
+        resource = project_resource(path, resources, max_source_bytes=2 * MAX_SOURCE_BYTES)
+        if resource and resource["kind"] != "missing" and project_file(path):
+            event["source_href"] = href(resource)
+            line = origin.get("line")
+            if resource["kind"] == "source" and isinstance(line, int) and not isinstance(line, bool) and 1 <= line <= resource.get("line_count", 0):
+                event["source_href"] += f"#L{line}"
+    files = []
+    for name in event.get("paths", []):
+        path = project_path(ROOT / name)
+        resource = project_resource(path, resources)
+        if resource and resource["kind"] != "missing" and project_file(path):
+            files.append({"path": name, "href": href(resource)})
+    if files:
+        event["files"] = files
+        if event["kind"] == "artifact":
+            event["href"] = files[0]["href"]
+
+
 def trajectory_interactive_html(task: dict, events: list[dict], task_options: list[dict] | None = None, back_href: str = "../index.html") -> str:
-    payload_events = []
-    for event in events:
-        item = {k: v for k, v in event.items() if not k.startswith("_")}
-        path = event.get("_path")
-        if path is not None and project_file(path):
-            item["href"] = quote(os.path.relpath(artifact_path(path), PAGES).replace(os.sep, "/"), safe="/.-_")
-            if path.suffix.lower() in {".json", ".md", ".txt", ".log"}:
-                try:
-                    with path.open(encoding="utf-8") as source:
-                        preview = source.read(50_001)
-                    item["preview"] = preview[:50_000] + ("\n…（预览截断；打开原文件查看全部）" if len(preview) > 50_000 else "")
-                except (OSError, UnicodeDecodeError):
-                    pass
-        payload_events.append(item)
+    payload_events = [{key: value for key, value in event.items() if not key.startswith("_")} for event in events]
     payload = {"task": {"id": task["id"], "title": task["title"]}, "events": payload_events, "tasks": task.get("tasks", []), "metrics": task.get("metrics"), "task_options": task_options or [], "project_scope": task_options is not None}
     data = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
     selector_hidden = "" if task_options else " hidden"
     selected_title = html.escape(task["title"], quote=True)
     selected_id = html.escape(task["id"], quote=True)
     return f"""
-<section id="wiki-trajectory" class="wiki-traj" aria-label="工作区分析">
+<section id="wiki-trajectory" class="wiki-traj" aria-label="任务执行过程">
   <header class="wiki-traj-task-header" data-traj-task-header>
     {workbench_back_html(back_href)}
     <div class="wiki-traj-task-select" data-task-select{selector_hidden}>
@@ -1225,6 +1238,7 @@ def trajectory_interactive_html(task: dict, events: list[dict], task_options: li
         <ul id="wiki-traj-task-list" data-task-options role="listbox" aria-label="选择要分析的任务"></ul>
       </div>
     </div>
+    <span class="wiki-traj-process-label" title="任务执行过程">任务执行过程</span>
   </header>
   <div class="wiki-traj-content" data-traj-content>
   <div class="wiki-traj-metrics" data-traj-metrics></div>
@@ -1316,7 +1330,6 @@ def main() -> int:
     task_by_id = {task["id"]: task for task in tasks}
     task_pages = {page["path"].stem: page["id"] for page in pages if page["path"].parent.name == "trajectories"}
     resources: dict[Path, dict] = {}
-    trajectory_paths: list[Path] = []
     for idx, p in enumerate(pages):
         references: list[dict] = []
         raw = rewrite_md_links(p["_raw"], pages, p["path"], idx == 0, resources, references)
@@ -1342,7 +1355,8 @@ def main() -> int:
             task = (tasks[0] if tasks else None) if is_index else task_by_id.get(p["path"].stem)
             if task or is_index:
                 events = collect_task_events(task) if task else []
-                trajectory_paths.extend(event["_path"] for event in events if event.get("_path"))
+                for event in events:
+                    execution_event_resources(event, resources, p["id"], root_id)
                 options = [{"id": item["id"], "title": item["title"], "href": href_for(task_pages[item["id"]], p["id"], root_id)}
                            for item in tasks if item["id"] in task_pages]
                 interactive_html = trajectory_interactive_html(task or {"id": "", "title": "轨迹分析"}, events, options, href_for(root_id, p["id"], root_id))
@@ -1393,7 +1407,6 @@ def main() -> int:
         [p["path"] for p in pages]
         + [resource["path"] for resource in resources.values()]
         + diagram_paths
-        + trajectory_paths
     )
 
     index = (OUT / "index.html").resolve()

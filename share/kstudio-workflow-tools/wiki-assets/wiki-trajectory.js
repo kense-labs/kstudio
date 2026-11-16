@@ -102,25 +102,24 @@
     if (location.hash === "#analysis-task") trigger.focus({ preventScroll:true });
   }
   initTaskSelector();
-  const events = (data.events || []).map((e, index) => ({ ...e, seq: index, paths: Array.isArray(e.paths) ? e.paths : [] }));
+  const events = (data.events || []).filter((e) => !String(e.time_source || "").startsWith("文件修改时间") && !String(e.time_source || "").startsWith("任务台账")).map((e, index) => ({ ...e, seq: index, paths: Array.isArray(e.paths) ? e.paths : [] }));
   const byId = new Map(events.map((e) => [e.id, e]));
   if (!events.length) {
-    const message = data.project_scope && !taskOptions.length ? "没有可分析的任务" : "暂无执行事件记录";
+    const message = data.project_scope && !taskOptions.length ? "没有可分析的任务" : "暂无执行记录";
     ($("[data-traj-content]") || root).innerHTML = `<div class="wiki-traj-empty" role="status">${message}</div>`;
     return;
   }
   const number = (value) => Number.isFinite(value) ? value.toLocaleString("zh-CN") : "—";
-  const labels = { all:"全部", prompt:"用户指令", plan:"规划", implement:"实施", verify:"验证", artifact:"产物", evidence:"证据", error:"错误", note:"记录", role:"席位", read:"探索", search:"搜索", edit:"文件编辑", tool:"工具调用", exec:"命令", llm:"模型", mcp:"MCP", skill:"技能", subagent:"子智能体", task:"任务", model_switch:"模型切换", compaction:"上下文压缩", delay:"等待", response:"回复" };
-  const resourceLabels = { files:"文件", shell:"Shell", mcp:"MCP", models:"模型", outputs:"产物", subagents:"子 Agent", errors:"错误" };
-  const colors = { files:"#4c6fff", shell:"#8a8a8a", mcp:"#5b35d4", models:"#3f6b45", outputs:"#3f6b45", subagents:"#5b35d4", errors:"#b42318" };
+  const labels = { all:"全部", prompt:"用户指令", plan:"规划", implement:"实施", verify:"验证", artifact:"产物", evidence:"证据", error:"错误", note:"记录", role:"席位", read:"探索", search:"搜索", edit:"文件编辑", tool:"工具事件", exec:"命令", llm:"模型", mcp:"MCP", skill:"技能", subagent:"子智能体", task:"任务", model_switch:"模型切换", compaction:"上下文压缩", delay:"等待", response:"回复" };
+  const resourceLabels = { files:"文件", shell:"Shell", tools:"工具", mcp:"MCP", models:"模型", outputs:"产物", subagents:"子 Agent", errors:"错误" };
+  const colors = { files:"#4c6fff", shell:"#8a8a8a", tools:"#8a8a8a", mcp:"#5b35d4", models:"#3f6b45", outputs:"#3f6b45", subagents:"#5b35d4", errors:"#b42318" };
   const statusLabels = { unknown:"未知", success:"已完成", error:"失败", running:"进行中" };
   const toolKinds = new Set(["read", "search", "edit", "exec", "tool", "mcp", "skill", "subagent", "verify"]);
   const phases = ["context", "action", "verify"];
   const phaseLabels = { context:"上下文", action:"行动", verify:"验证" };
   const phasePorts = { context:{x:0,y:-94}, action:{x:81,y:47}, verify:{x:-81,y:47} };
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const inventory = (e) => String(e.time_source || "").startsWith("文件修改时间");
-  const timed = events.length > 0 && events.every((e) => Number.isFinite(e.t) && !inventory(e));
+  const timed = events.length > 0 && events.every((e) => Number.isFinite(e.t));
   const firstTime = timed ? Math.min(...events.map((e) => e.t)) : null;
   const span = timed ? Math.max(...events.map((e) => e.t)) - firstTime : null;
   const timeAvailable = timed;
@@ -192,7 +191,7 @@
   }
   function matches(e, filter) {
     if (filter === "error") return e.status === "error" || e.kind === "error";
-    if (filter === "tool") return !inventory(e) && toolKinds.has(e.kind);
+    if (filter === "tool") return toolKinds.has(e.kind);
     if (filter === "read") return ["read", "search"].includes(e.kind);
     if (filter === "llm") return e.kind === "llm" || e.kind === "model_switch" || (e.kind === "response" && Boolean(e.model));
     if (["model_switch", "delay"].includes(filter)) return e.kind === filter || e.signals?.some((s) => s.kind === filter);
@@ -205,7 +204,7 @@
   function progress(e) { return axis === "time" && timeAvailable ? (e.t - firstTime) / Math.max(1,span) : e.seq / Math.max(1, events.length - 1); }
   function selectedProgress() { return byId.has(selected) ? progress(byId.get(selected)) : 0; }
   function phaseFor(e) {
-    if (inventory(e)) return null;
+    if (e.kind === "task" && ["started", "completed"].includes(e.stage)) return null;
     if (["prompt", "read", "search", "compaction", "plan", "note"].includes(e.kind)) return "context";
     if (e.kind === "verify") return "verify";
     return ["edit", "exec", "tool", "mcp", "skill", "subagent", "task", "artifact", "implement", "role"].includes(e.kind) ? "action" : null;
@@ -233,6 +232,7 @@
     if (resources.get(id).eventIds.at(-1) !== e.id) resources.get(id).eventIds.push(e.id);
   }
   for (const e of events) {
+    if (typeof e.tool_name === "string" && e.tool_name) addResource("tools", e.tool_name, e);
     e.paths.forEach((path) => addResource("files", path, e));
     if (["exec", "verify"].includes(e.kind) && typeof e.command === "string") {
       const words = e.command.trim().split(/\s+/);
@@ -241,7 +241,7 @@
     if (e.kind === "mcp") addResource("mcp", e.title?.split("__")[1] || "MCP", e);
     if (typeof e.model === "string") addResource("models", e.model, e);
     if (e.kind === "artifact") addResource("outputs", e.paths[0] || e.title || "artifact", e);
-    if (["subagent", "task", "role"].includes(e.kind)) addResource("subagents", e.title || e.role || e.agentId, e, e.role || e.agentId || "unknown");
+    if (e.kind === "subagent" || (e.kind === "task" && !["started", "completed"].includes(e.stage))) addResource("subagents", e.title || e.role || e.agentId, e, e.role || e.agentId || "unknown");
     if (e.status === "error" || e.kind === "error") addResource("errors", e.title || "error", e);
   }
   const categories = Object.keys(resourceLabels).filter((category) => [...resources.values()].some((r) => r.category === category));
@@ -381,15 +381,15 @@
   }
 
   function renderMetrics() {
-    const runtime = events.filter((e) => !inventory(e) && e.kind !== "note");
+    const runtime = events.filter((e) => e.kind !== "note");
     const tokens = runtime.filter((e) => Number.isFinite(e.tokenUsage?.total));
     const responseIds = new Set(runtime.filter((e) => ["response","llm"].includes(e.kind)).map((e) => /^message:(.*?):part:\d+$/.exec(e.id)?.[1] || e.messageId || e.id));
     const metric = (name, fallback) => data.metrics && Object.hasOwn(data.metrics,name) ? (Number.isFinite(data.metrics[name]) ? data.metrics[name] : null) : fallback;
     const runtimeDuration = metric("durationMs",null);
     const rows = [
       ["执行轮次", metric("turns",responseIds.size || null)],
-      ["工具调用", metric("toolCalls",runtime.length ? runtime.filter((e) => toolKinds.has(e.kind)).length : null)],
-      ["文件", metric("files",new Set(events.flatMap((e) => e.paths)).size)],
+      ["工具调用", metric("toolCalls",runtime.length ? runtime.filter((e) => toolKinds.has(e.kind) && e.stage !== "result").length : null)],
+      ["文件", metric("files",new Set(events.flatMap((e) => e.paths)).size || null)],
       ["错误", metric("errors",runtime.length ? runtime.filter((e) => e.status === "error" || e.kind === "error").length : null)],
       ["词元", metric("totalTokens",tokens.length ? tokens.reduce((sum, e) => sum + e.tokenUsage.total, 0) : null)],
       ["累计执行时长", duration(runtimeDuration)],
@@ -407,7 +407,7 @@
   function renderFilters() {
     const focused = document.activeElement?.dataset.filter;
     const moreFocus = document.activeElement?.hasAttribute("data-more-filters");
-    $("[data-traj-filters]").innerHTML = `<div class="wiki-traj-primary-filters">${primary.map(filterButton).join("")}<div class="wiki-traj-more"><button type="button" class="wiki-traj-filter" data-more-filters aria-expanded="${moreOpen}" aria-haspopup="dialog">更多筛选</button><div class="wiki-traj-filter-popover" role="dialog" aria-label="更多筛选" ${moreOpen ? "" : "hidden"}>${filterKinds.filter((kind) => !primary.includes(kind)).map(filterButton).join("")}</div></div></div>${events.some(inventory) ? '<span class="wiki-traj-coverage" title="产物来自证据目录快照，文件修改时间不代表执行时间；未提供的运行指标保持未知。">含证据快照 · 非执行记录</span>' : ""}`;
+    $("[data-traj-filters]").innerHTML = `<div class="wiki-traj-primary-filters">${primary.map(filterButton).join("")}<div class="wiki-traj-more"><button type="button" class="wiki-traj-filter" data-more-filters aria-expanded="${moreOpen}" aria-haspopup="dialog">更多筛选</button><div class="wiki-traj-filter-popover" role="dialog" aria-label="更多筛选" ${moreOpen ? "" : "hidden"}>${filterKinds.filter((kind) => !primary.includes(kind)).map(filterButton).join("")}</div></div></div>`;
     if (focused) $("[data-traj-filters]").querySelector(`[data-filter="${focused}"]`)?.focus({preventScroll:true});
     else if (moreFocus) $("[data-more-filters]")?.focus({preventScroll:true});
   }
@@ -417,8 +417,11 @@
     const observed = events.filter((event) => event.seq <= e.seq);
     const elapsed = timeAvailable ? ` · ${timeLabel(e.t - firstTime)} / ${timeLabel(span)}` : "";
     const fields = [["状态", statusLabels[e.status] || "未知"], ["智能体",e.role || "—"], ["任务",taskFor(e)?.title || data.task.title], ["上下文",number(e.tokenUsage?.context)], ["耗时",duration(e.durationMs)]];
-    const provenance = inventory(e) || e.t == null ? `<details class="wiki-traj-provenance"><summary>记录来源</summary><p>${esc(e.time_source || "时间缺失")}<br>${esc(e.at || "—")}</p></details>` : "";
-    inspector.innerHTML = `<div class="wiki-traj-inspector-content"><header class="wiki-traj-inspector-header"><p class="wiki-traj-mono">第 ${e.seq + 1} / ${events.length} 步${elapsed}</p><h3><span class="wiki-traj-status-dot" style="background:${e.status === "success" ? colors.models : e.status === "error" ? colors.errors : e.status === "running" ? colors.files : "#c5c5c5"}"></span>${esc(e.title || labels[e.kind] || e.kind)}</h3>${e.model ? `<p class="wiki-traj-model">${esc(e.model)}</p>` : ""}${e.command ? `<p class="wiki-traj-command" title="${esc(e.command)}">${esc(e.command)}</p>` : ""}</header><dl class="wiki-traj-inspector-grid">${fields.map(([label,value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join("")}</dl>${provenance}${e.paths.length ? `<section class="wiki-traj-files"><h4>文件</h4><ul>${e.paths.map((path) => `<li><span>${esc(path)}</span>${e.href ? `<a class="wiki-icon-btn" href="${esc(e.href)}" aria-label="打开文件" title="打开文件">${icon("file",13)}</a>` : ""}</li>`).join("")}</ul></section>` : ""}<section class="wiki-traj-evidence"><button type="button" class="wiki-traj-filter" data-evidence-toggle aria-expanded="false" aria-controls="traj-evidence">证据</button><div id="traj-evidence" class="wiki-traj-evidence-panel" role="region" aria-label="原始证据" hidden><div class="wiki-traj-evidence-actions"><button type="button" class="wiki-icon-btn" data-evidence-copy aria-label="复制证据">${icon("copy",13)}</button>${e.href ? `<a href="${esc(e.href)}">打开原文件</a>` : ""}</div><pre>${esc(e.preview ?? e.detail ?? "未提供原始内容")}</pre></div></section></div><dl class="wiki-traj-inspector-counts">${["read","edit","error","artifact"].map((kind) => `<div><dd>${observed.filter((event) => matches(event, kind)).length}</dd><dt>${({read:"文件读取",error:"执行错误"})[kind] || labels[kind]}</dt></div>`).join("")}</dl>`;
+    const detail = typeof e.detail === "string" ? e.detail : e.detail == null ? e.preview || "未提供该步骤的公开详情" : JSON.stringify(e.detail,null,2);
+    const sourceLink = e.source_href ? `<a href="${esc(e.source_href)}">原始记录${Number.isInteger(e.source?.line) ? ` · ${e.source.line} 行` : ""}</a>` : "";
+    const meta = [["工具",e.tool_name],["阶段",({call:"请求",result:"返回",started:"开始",completed:"结束"})[e.stage] || e.stage],["调用 ID",e.call_id],["记录时间",e.at]].filter(([,value]) => value);
+    const provenance = meta.length || e.t == null ? `<details class="wiki-traj-provenance"><summary>记录信息</summary><p>${meta.map(([label,value])=>`${esc(label)}：${esc(value)}`).join("<br>")}${e.t==null?`<br>${esc(e.time_source || "时间缺失")}`:""}</p></details>` : "";
+    inspector.innerHTML = `<div class="wiki-traj-inspector-content"><header class="wiki-traj-inspector-header"><p class="wiki-traj-mono">第 ${e.seq + 1} / ${events.length} 步${elapsed}</p><h3><span class="wiki-traj-status-dot" style="background:${e.status === "success" ? colors.models : e.status === "error" ? colors.errors : e.status === "running" ? colors.files : "#c5c5c5"}"></span>${esc(e.title || labels[e.kind] || e.kind)}</h3>${e.model ? `<p class="wiki-traj-model">${esc(e.model)}</p>` : ""}${e.command ? `<p class="wiki-traj-command" title="${esc(e.command)}">${esc(e.command)}</p>` : ""}</header><section class="wiki-traj-evidence"><button type="button" class="wiki-traj-filter" data-evidence-toggle aria-expanded="true" aria-controls="traj-evidence">步骤详情</button><div id="traj-evidence" class="wiki-traj-evidence-panel" role="region" aria-label="步骤详情"><div class="wiki-traj-evidence-actions"><button type="button" class="wiki-icon-btn" data-evidence-copy aria-label="复制证据">${icon("copy",13)}</button>${sourceLink}${e.href ? `<a href="${esc(e.href)}">关联产物</a>` : ""}</div><pre>${esc(detail)}</pre></div></section><dl class="wiki-traj-inspector-grid">${fields.map(([label,value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join("")}</dl>${provenance}${e.paths.length ? `<section class="wiki-traj-files"><h4>文件</h4><ul>${e.paths.map((path) => { const href=e.files?.find((file)=>file.path===path)?.href || (e.paths.length===1?e.href:null); return `<li><span>${esc(path)}</span>${href ? `<a class="wiki-icon-btn" href="${esc(href)}" aria-label="打开文件" title="打开文件">${icon("file",13)}</a>` : ""}</li>`; }).join("")}</ul></section>` : ""}</div><dl class="wiki-traj-inspector-counts">${["read","edit","error","artifact"].map((kind) => `<div><dd>${observed.filter((event) => matches(event, kind)).length}</dd><dt>${({read:"文件读取",error:"执行错误"})[kind] || labels[kind]}</dt></div>`).join("")}</dl>`;
   }
   function renderPlayback() {
     const list = visible(), index = list.findIndex((e) => e.id === selected), e = byId.get(selected);
@@ -428,7 +431,7 @@
     play.setAttribute("aria-pressed", String(playing)); play.classList.toggle("is-playing", playing); play.disabled = list.length < 2;
     $("[data-traj-prev]").disabled = index <= 0;
     $("[data-traj-next]").disabled = index < 0 || index >= list.length - 1;
-    root.querySelectorAll("[data-axis]").forEach((button) => { button.setAttribute("aria-checked", String(button.dataset.axis === axis)); button.disabled = button.dataset.axis === "time" && !timeAvailable; button.title = button.disabled ? "需要全部事件具有可信执行时间；证据文件时间不用于会话耗时" : ""; });
+    root.querySelectorAll("[data-axis]").forEach((button) => { button.setAttribute("aria-checked", String(button.dataset.axis === axis)); button.disabled = button.dataset.axis === "time" && !timeAvailable; button.title = button.disabled ? "需要全部步骤具有已记录的执行时间" : ""; });
     root.querySelectorAll("[data-speed]").forEach((button) => { button.setAttribute("aria-checked", String(Number(button.dataset.speed) === speed)); button.textContent = axis === "time" ? `${button.dataset.speed}×` : `${button.dataset.speed} 步/秒`; });
     $("[data-traj-step]").textContent = `第 ${e ? e.seq + 1 : 0} / ${events.length} 步`;
     $("[data-traj-time]").textContent = timeAvailable && e ? `${timeLabel(e.t - firstTime)} / ${timeLabel(span)}` : "—";

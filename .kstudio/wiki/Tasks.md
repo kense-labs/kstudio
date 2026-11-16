@@ -5,7 +5,8 @@
 ## T20261116-yolo-w65 — YOLO：工作流真实 prompt_path（完成切片）
 
 - 记录日期：2026-11-16。
-- 结果：见 [handoff](../evidence/T20261116-yolo-w65/b/handoff.json)。**≠Pass**。
+- 结果：主路径「设置提示词路径」→ `workflow_set_role` 写 `prompt_path`；支持短 `inline:`；「清除提示词」；演示填词降为次要。W62/W64 保留。e2e 59 PASS。已合入 `e173236`。**≠Pass**。
+- 产物：[handoff](../evidence/T20261116-yolo-w65/b/handoff.json)。
 
 ## T20261116-yolo-w64 — YOLO：工作流智能体/环境芯片选择（完成切片）
 
