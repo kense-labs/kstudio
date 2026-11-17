@@ -945,7 +945,7 @@ impl Root {
             .child(
                 Button::icon_only(("running-job-open", i), "external-link")
                     .tooltip("在 GitHub 上打开")
-                    .on_click(move |_, _, cx| cx.open_url(&url)),
+                    .on_click(move |_, _, _cx| crate::ops::browser::open_prefer_companion(&url)),
             )
             .child(
                 Button::icon_only(("running-job-more", i), "ellipsis")
@@ -1215,7 +1215,7 @@ fn queued_row(
                 "external-link",
             )
             .tooltip("在 GitHub 上打开")
-            .on_click(move |_, _, cx| cx.open_url(&url)),
+            .on_click(move |_, _, _cx| crate::ops::browser::open_prefer_companion(&url)),
         )
         .child(
             Button::icon_only(SharedString::from(format!("{prefix}-more-{i}")), "ellipsis")

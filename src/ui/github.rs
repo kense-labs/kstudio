@@ -1586,7 +1586,7 @@ impl Root {
                 .child(
                     Button::new("gh-repo-open", "在 GitHub 上打开")
                         .icon("external-link")
-                        .on_click(move |_, _, cx| cx.open_url(&url)),
+                        .on_click(move |_, _, _cx| crate::ops::browser::open_prefer_companion(&url)),
                 );
 
         let tab = self.gh.tab;
@@ -1944,7 +1944,7 @@ impl Root {
             .child(
                 Button::new("gh-open", "在 GitHub 上打开")
                     .icon("external-link")
-                    .on_click(move |_, _, cx| cx.open_url(&url)),
+                    .on_click(move |_, _, _cx| crate::ops::browser::open_prefer_companion(&url)),
             )
             .child(
                 Button::new("gh-copy", "复制链接")
@@ -2191,7 +2191,7 @@ fn runs_list(theme: &Theme, runs: &[Run]) -> AnyElement {
                     12.,
                     theme.text_placeholder,
                 ))
-                .on_click(move |_, _, cx| cx.open_url(&url))
+                .on_click(move |_, _, _cx| crate::ops::browser::open_prefer_companion(&url))
                 .into_any_element()
         })
         .collect();

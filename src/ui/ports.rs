@@ -268,7 +268,9 @@ impl Root {
                             })
                             .child(format!("localhost:{}", f.local_port))
                             .child(icon("external-link", 11., theme.text_accent))
-                            .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&url))),
+                            .on_click(cx.listener(move |_, _, _, _cx| {
+                                crate::ops::browser::open_prefer_companion(&url)
+                            })),
                     )
                     .child(
                         Button::new(SharedString::from(format!("m-port-close-{n}")), "关闭")
@@ -282,7 +284,7 @@ impl Root {
             }
             None if site => Button::new(SharedString::from(format!("m-port-open-{n}")), "打开")
                 .icon("external-link")
-                .tooltip("在本机浏览器中通过 localhost 打开")
+                .tooltip("在 KStudio 浏览器（若已安装）或本机浏览器中打开")
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.open_port(&mid, port, Some(host.clone()), true, cx)
                 }))
@@ -404,7 +406,7 @@ impl Root {
                             a.forwards.push(entry);
                         });
                         if browse {
-                            cx.open_url(&f.url());
+                            crate::ops::browser::open_prefer_companion(&f.url());
                         }
                     }
                     Err(e) => this.notify_user(e, true, cx),
@@ -600,7 +602,7 @@ impl Root {
                         this.close_port(&mid, port, cx)
                     })),
             )
-            .on_click(move |_, _, cx| cx.open_url(&url))
+            .on_click(move |_, _, _cx| crate::ops::browser::open_prefer_companion(&url))
             .into_any_element()
     }
 }

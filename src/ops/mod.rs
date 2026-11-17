@@ -10,6 +10,7 @@
 //! PUBLIC API — the UI depends on these signatures.
 
 pub(crate) mod action_contract;
+pub(crate) mod browser;
 pub(crate) mod cloud;
 mod docker;
 pub(crate) mod kbox;

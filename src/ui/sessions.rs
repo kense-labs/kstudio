@@ -2912,7 +2912,7 @@ pub(super) fn git_line(
                             d.child(div().text_size(px(11.)).text_color(color).child(text))
                         })
                 }))
-                .on_click(move |_, _, cx| cx.open_url(&url)),
+                .on_click(move |_, _, _cx| crate::ops::browser::open_prefer_companion(&url)),
         );
     }
     row

@@ -8,8 +8,9 @@
 #   --release      --universal, signed for notarization: hardened runtime and a
 #                  secure timestamp. Needs the Developer ID certificate.
 #                  scripts/notarize-macos.sh then notarizes it and makes per-arch DMGs.
-#   --skip-agents  use the agent builds already in dist/agents (CI builds them
-#                  in a job of their own).
+#   --skip-agents   use the agent builds already in dist/agents (CI builds them
+#                   in a job of their own).
+#   --skip-browser  use browser/build already present (skip Hutch rebuild).
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -22,12 +23,14 @@ python3 scripts/check-brand-icons.py >/dev/null
 release=
 universal=
 skip_agents=
+skip_browser=
 for arg in "$@"; do
     case $arg in
         --release) release=1 universal=1 ;;
         --universal) universal=1 ;;
         --skip-agents) skip_agents=1 ;;
-        *) echo "usage: $0 [--universal | --release] [--skip-agents]" >&2; exit 2 ;;
+        --skip-browser) skip_browser=1 ;;
+        *) echo "usage: $0 [--universal | --release] [--skip-agents] [--skip-browser]" >&2; exit 2 ;;
     esac
 done
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
@@ -49,11 +52,39 @@ if [ -z "$skip_agents" ]; then
     KSTUDIO_RELEASE=$release ./scripts/build-agents.sh >/dev/null
 fi
 ls dist/agents/kstudio-agent-* >/dev/null 2>&1 || { echo "error: no agent builds in dist/agents" >&2; exit 1; }
+
+# Companion Electrobun browser (ActivityBar「浏览器」). Soft-skip when Hutch is
+# missing so CI/release without Hutch still packs the console; local builds with
+# Hutch (or a prior browser/build + --skip-browser) ship the nested .app.
+if [ -z "$skip_browser" ]; then
+    if [ -n "$release" ]; then
+        KSTUDIO_BROWSER_ENV=stable ./scripts/build-browser.sh >/dev/null 2>&1 || \
+            echo "warning: browser companion build skipped (install Hutch or pass --skip-browser)" >&2
+    else
+        ./scripts/build-browser.sh >/dev/null 2>&1 || \
+            echo "warning: browser companion build skipped (install Hutch or pass --skip-browser)" >&2
+    fi
+fi
+# Prefer stable `KStudio Browser.app` over `KStudio Browser-dev.app`
+# (lexicographic sort wrongly picks *-dev first: '-' < '.').
+browser_app=$(find browser/build -maxdepth 2 -type d -name 'KStudio Browser.app' 2>/dev/null | sort | head -n1 || true)
+if [ -z "$browser_app" ]; then
+    browser_app=$(find browser/build -maxdepth 2 -type d -name 'KStudio Browser*.app' 2>/dev/null | sort | head -n1 || true)
+fi
+
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/agents"
 cp "$binary" "$app/Contents/MacOS/kstudio"
 cp assets/brand/kstudio.icns "$app/Contents/Resources/kstudio.icns"
 cp dist/agents/kstudio-agent-* "$app/Contents/Resources/agents/"
+if [ -n "$browser_app" ]; then
+    mkdir -p "$app/Contents/Resources/browser"
+    # Nested companion .app (own identity; not codesign --deep).
+    rm -rf "$app/Contents/Resources/browser/"*
+    cp -R "$browser_app" "$app/Contents/Resources/browser/"
+else
+    echo "warning: no KStudio Browser*.app under browser/build; App ships without companion" >&2
+fi
 # Its license, and the third-party ones that must ship with every copy.
 cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"
 

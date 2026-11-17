@@ -2,6 +2,284 @@
 
 按任务查看已交付结果、产物与验证；最新完成记录在前。
 
+## T20261117-yolo-w110-kui-find — YOLO：KUI Find 按钮开 HTML 查找栏
+
+- 记录日期：2026-11-17。
+- 结果：KUI `Find` → `openFind`；查找仍 HTML。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w110-kui-find/NOTE.md)。
+
+## T20261117-yolo-w109-kui-searchfield — YOLO：KUI SearchField 地址栏
+
+- 记录日期：2026-11-17。
+- 结果：WASM chrome 用原生 `SearchField`；提交/Go 走桥。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w109-kui-searchfield/NOTE.md)。
+
+## T20261117-yolo-w108-universal-signed-dmg — YOLO：双架构签名 DMG（未公证）
+
+- 记录日期：2026-11-17。
+- 结果：`--release` 通用二进制；arm64 + x86_64 Developer ID DMG；嵌套 stable Browser。**未公证 ≠ Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w108-universal-signed-dmg/NOTE.md)。
+
+## T20261117-yolo-w107-stable-browser-pick — YOLO：打包优先稳定版 Browser.app
+
+- 记录日期：2026-11-17。
+- 结果：`bundle-macos.sh` 优先嵌套 `KStudio Browser.app`（非 -dev）；stable 构建 + 签名 DMG 刷新。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w107-stable-browser-pick/NOTE.md)。
+
+## T20261117-yolo-w106-signed-dmg-no-notarize — YOLO：Developer ID 签名 DMG（未公证）
+
+- 记录日期：2026-11-17。
+- 结果：`notarize-macos.sh --no-notarize` 产出 `dist/kstudio-0.2.2-macos-arm64.dmg`；含 KUI companion；**未公证 ≠ Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w106-signed-dmg-no-notarize/NOTE.md)、`dist/kstudio-0.2.2-macos-arm64.dmg`。
+
+## T20261117-yolo-w105-omnibox-cmd-l — YOLO：⌘L 在 KUI live 露出地址栏
+
+- 记录日期：2026-11-17。
+- 结果：⌘L 加 `kui-edit-url`；README 浏览器段对齐 KUI/`build-browser.sh`。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w105-omnibox-cmd-l/NOTE.md)。
+
+## T20261117-yolo-w104-wiki-kui — YOLO：wiki 记 KUI 近况
+
+- 记录日期：2026-11-17。
+- 结果：Home/Chronicle 更新；站点重建；find-bar 在 KUI live 时可见。**wiki≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w104-wiki-kui/NOTE.md)、`.kstudio/wiki/site/index.html`。
+
+## T20261117-yolo-w103-dist-kui-repack — YOLO：dist 重打含 KUI companion
+
+- 记录日期：2026-11-17。
+- 结果：`bundle-macos.sh --skip-browser` 刷新 `dist/KStudio.app`；嵌套 kui-pkg 在位；冒烟启动过。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w103-dist-kui-repack/NOTE.md)。
+
+## T20261117-yolo-w102-omnibox-focus — YOLO：KUI 地址栏点击编辑
+
+- 记录日期：2026-11-17。
+- 结果：KUI URL chip → `focusOmnibox`；`kui-edit-url` 临时露出 HTML 地址栏。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w102-omnibox-focus/NOTE.md)。
+
+## T20261117-yolo-w101-kui-bookmarks — YOLO：KUI 书签条
+
+- 记录日期：2026-11-17。
+- 结果：书签迁入 KUI chrome；HTML 书签栏 live 时隐藏。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w101-kui-bookmarks/NOTE.md)。
+
+## T20261117-yolo-w100-kui-tabs — YOLO：KUI 标签条
+
+- 记录日期：2026-11-17。
+- 结果：标签迁入 KUI chrome；`setChromeState` 同步；HTML tabs 在 live 时隐藏。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w100-kui-tabs/NOTE.md)、`browser/kui-chrome/src/lib.rs`。
+
+## T20261117-yolo-w99-kui-d2-iframe — YOLO：KUI chrome iframe 进主窗
+
+- 记录日期：2026-11-17。
+- 结果：主窗 iframe 挂 `startBrowserChrome`；ready 后隐藏 HTML 工具栏。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w99-kui-d2-iframe/NOTE.md)。
+
+## T20261117-yolo-w98-kui-bridge — YOLO：KUI→webview 导航桥
+
+- 记录日期：2026-11-17。
+- 结果：`ChromeActions` + `__kstudioBrowser` 桥；host 测通过。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w98-kui-bridge/NOTE.md)。
+
+## T20261117-yolo-w97-kui-chrome-html — YOLO：KUI chrome 预览页
+
+- 记录日期：2026-11-17。
+- 结果：`kui-chrome.html` 启动 `startBrowserChrome`；已打进 companion 资源。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w97-kui-chrome-html/NOTE.md)。
+
+## T20261117-yolo-w96-kui-chrome-host — YOLO：KUI GPUI BrowserChrome + startBrowserChrome
+
+- 记录日期：2026-11-17。
+- 结果：`BrowserChrome` 渲染 KUI 工具栏；WASM 导出 `startBrowserChrome`。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w96-kui-chrome-host/NOTE.md)、`browser/kui-chrome/src/lib.rs`。
+
+## T20261117-yolo-w95-kui-wasm-probe — YOLO：KUI WASM 探测进 companion
+
+- 记录日期：2026-11-17。
+- 结果：`build-browser-kui.sh` + mainview 探测 `kuiChromeVersion`；Electrobun 打包 kui-pkg。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w95-kui-wasm-probe/NOTE.md)、`scripts/build-browser-kui.sh`。
+
+## T20261117-yolo-w94-kui-chrome-crate — YOLO：kense-kui chrome crate
+
+- 记录日期：2026-11-17。
+- 结果：`browser/kui-chrome` 用 KUI Button 编 toolbar；host 测 + wasm32 check 过。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w94-kui-chrome-crate/NOTE.md)、`browser/kui-chrome/`。
+
+## T20261117-yolo-w93-kui-token-shell — YOLO：HTML 壳对齐 KUI DESIGN
+
+- 记录日期：2026-11-17。
+- 结果：mainview CSS/HTML 对齐 KUI 黑白/8px/无 emoji。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w93-kui-token-shell/NOTE.md)、`docs/browser-kui-chrome.md`。
+
+## T20261117-yolo-w92-spa-navigate — YOLO：页内导航同步地址栏
+
+- 记录日期：2026-11-17。
+- 结果：`did-navigate-in-page` 同步 omnibox。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w92-spa-navigate/NOTE.md)。
+
+## T20261117-yolo-w91-load-events — YOLO：load-started/finished 同步加载态
+
+- 记录日期：2026-11-17。
+- 结果：webview load 事件驱动停止/刷新按钮。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w91-load-events/NOTE.md)。
+
+## T20261117-yolo-w90-wiki-refresh — YOLO：wiki 刷新 Browser 近况
+
+- 记录日期：2026-11-17。
+- 结果：Home/Chronicle 更新；站点重建。**wiki≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w90-wiki-refresh/NOTE.md)、`.kstudio/wiki/site/index.html`。
+
+## T20261117-yolo-w89-bundle-soft-skip — YOLO：打包缺 Hutch 软跳过
+
+- 记录日期：2026-11-17。
+- 结果：`bundle-macos.sh` 无 companion 时警告继续；`release.yml` 加 `--skip-browser`。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w89-bundle-soft-skip/NOTE.md)、`scripts/bundle-macos.sh`、`.github/workflows/release.yml`。
+
+## T20261117-yolo-w88-browser-readme — YOLO：browser 构建说明
+
+- 记录日期：2026-11-17。
+- 结果：`browser/README.md` 写清 build/bundle/resolve。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w88-browser-readme/NOTE.md)、`browser/README.md`。
+
+## T20261117-yolo-w87-new-window-tab — YOLO：target=_blank 开新标签
+
+- 记录日期：2026-11-17。
+- 结果：`new-window-open` 打开新标签；DevTools 优先 `toggleDevTools`。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w87-new-window-tab/NOTE.md)、`browser/src/mainview/index.ts`。
+
+## T20261117-yolo-w86-browser-view-menu — YOLO：companion View/Window 菜单
+
+- 记录日期：2026-11-17。
+- 结果：ApplicationMenu 增加 View（reload/DevTools/zoom）与 Window。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w86-browser-view-menu/NOTE.md)、`browser/src/bun/index.ts`。
+
+## T20261117-yolo-w85-browser-icon — YOLO：companion macOS iconset
+
+- 记录日期：2026-11-17。
+- 结果：`browser/icon.iconset` 来自 brand；构建无缺图标警告。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w85-browser-icon/NOTE.md)、`browser/icon.iconset/`。
+
+## T20261117-yolo-w84-local-daily-checklist — YOLO：HG1 本机日常路径清单
+
+- 记录日期：2026-11-17。
+- 结果：本地 App/companion/CLI 路径清单落证；公证仍停放。**≠Pass**。
+- 产物：[CHECKLIST](../evidence/T20261117-yolo-w84-local-daily-checklist/CHECKLIST.md)。
+
+## T20261117-yolo-w83-scheme-lock — YOLO：omnibox 协议指示
+
+- 记录日期：2026-11-17。
+- 结果：HTTPS=`L` / HTTP=`!` 显示在地址栏侧。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w83-scheme-lock/NOTE.md)、`browser/src/mainview/*`。
+
+## T20261117-yolo-w82-menu-release-app — YOLO：菜单深链 + 本机 release App 刷新
+
+- 记录日期：2026-11-17。
+- 结果：右键 `OpenUrl` 走 companion；`target/release/kstudio` 写入 `dist/KStudio.app`（含 browser Resources）。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w82-menu-release-app/NOTE.md)。
+
+## T20261117-yolo-w81-local-bundle-layout — YOLO：本机 App 包布局盘点
+
+- 记录日期：2026-11-17。
+- 结果：`dist/KStudio.app` 已含 `Resources/browser`；DMG 仍在；公证停放。**≠Pass**。
+- 产物：[inventory](../evidence/T20261117-yolo-w81-local-bundle-layout/inventory.json)。
+
+## T20261117-yolo-w80-deep-link-console — YOLO：控制台 GitHub/作业深链 companion
+
+- 记录日期：2026-11-17。
+- 结果：GitHub / overview / sessions / detail 的 http(s)「打开」优先 companion。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w80-deep-link-console/NOTE.md)。
+
+## T20261117-yolo-w79-deep-link-companion — YOLO：深链优先 companion
+
+- 记录日期：2026-11-17。
+- 结果：帮助菜单与端口转发优先 `open_prefer_companion`；HG3 skills 哈希对齐。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w79-deep-link-companion/NOTE.md)、[HG3](../evidence/T20261117-yolo-w79-share-hg3/NOTE.md)、`src/ops/browser.rs`、`src/ui/root.rs`、`src/ui/ports.rs`。
+
+## T20261117-yolo-w78-context-devtools — YOLO：标签右键菜单 / DevTools
+
+- 记录日期：2026-11-17。
+- 结果：标签右键关闭/关其他/复制 URL/隐私打开；下载行点按复制路径；⌥⌘I 尝试 DevTools。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w78-context-devtools/NOTE.md)、`browser/src/mainview/*`。
+
+## T20261117-yolo-w77-bundle-browser — YOLO：companion 打进 KStudio.app
+
+- 记录日期：2026-11-17。
+- 结果：`build-browser.sh` + `bundle-macos.sh` 写入 `Contents/Resources/browser/`；`resolve_binary` 优先包内路径；单测 6/6。**≠Pass**；公证仍停放。
+- 产物：[NOTE](../evidence/T20261117-yolo-w77-bundle-browser/NOTE.md)、`scripts/build-browser.sh`、`scripts/bundle-macos.sh`、`src/ops/browser.rs`。
+
+## T20261117-yolo-w76-ntp — YOLO：新标签页 NTP
+
+- 记录日期：2026-11-17。
+- 结果：`about:blank` 显示书签/最近快捷 NTP。**≠Pass**。
+- 产物：`browser/src/mainview/*`。
+
+## T20261117-yolo-w75-download-shelf — YOLO：下载架（简版）
+
+- 记录日期：2026-11-17。
+- 结果：下载事件写入简版下载架面板；P1 下载面基本可演示。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w75-download-shelf/NOTE.md)。
+
+## T20261117-yolo-w74-session-private — YOLO：会话恢复 + 隐私标签
+
+- 记录日期：2026-11-17。
+- 结果：标签会话 localStorage 恢复；⌘⇧T 隐私 partition 标签。重建通过。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w74-session-private/NOTE.md)。
+
+## T20261117-yolo-w73-downloads-hook — YOLO：下载事件状态钩子
+
+- 记录日期：2026-11-17。
+- 结果：webview 下载开始/完成/失败写入状态栏；完整下载架仍 P1 未完。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w73-downloads-hook/NOTE.md)。
+
+## T20261117-yolo-w72-history — YOLO：Browser P1 历史入口
+
+- 记录日期：2026-11-17。
+- 结果：工具栏历史钮展开最近访问并可清除；dev 重建通过。**≠Pass**；下载管理仍未做。
+- 产物：[NOTE](../evidence/T20261117-yolo-w72-history/NOTE.md)。
+
+## T20261117-yolo-w71-local-install — YOLO：HG1 本机可装证据盘点（公证停放）
+
+- 记录日期：2026-11-17。
+- 结果：盘点 `dist/` 双架构 DMG + verification.json + KStudio.app；确认日常可装路径仍走未公证 + Gatekeeper；公证切片继续停放。**≠Pass**。
+- 产物：[inventory.json](../evidence/T20261117-yolo-w71-local-install/inventory.json)。
+
+## T20261117-yolo-w70-bookmarks — YOLO：Browser P1 本地书签栏
+
+- 记录日期：2026-11-17。
+- 结果：companion 书签栏 + ★/☆ + ⌘D；右键移除；localStorage。重建 dev 包通过。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w70-bookmarks/NOTE.md)、`browser/src/mainview/*`。
+
+## T20261117-yolo-w69-browser-shortcut — YOLO：浏览器 ⌃9 / 视图菜单
+
+- 记录日期：2026-11-17。
+- 结果：`ShowBrowser` 动作 + 快捷键 ⌃9（Alt-9）+ 视图菜单「浏览器」；`cargo check` 通过。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w69-browser-shortcut/NOTE.md)、`src/ui/root.rs`、`src/ui/shortcuts.rs`。
+
+## T20261117-yolo-w68-browser-recent — YOLO：启动器最近网址持久化
+
+- 记录日期：2026-11-17。
+- 结果：`ops/browser` 最近打开写入 `~/.config/kstudio/browser-recent.json`；`KSTUDIO_BROWSER_BIN` 解析单测通过（5/5）。**≠Pass**。
+- 产物：[NOTE](../evidence/T20261117-yolo-w68-browser-recent/NOTE.md)、`src/ops/browser.rs`。
+
+## T20261117-yolo-w67-park-notarize — YOLO：公证切片停放（续跑）
+
+- 记录日期：2026-11-17。
+- 结果：公证/正式发布仍缺用户凭证与推送口令；**已停放并留 RESUME**，不停止总体战役。L3 仍绿。**≠Pass**。
+- 产物：[RESUME](../evidence/T20261117-yolo-w67-park-notarize/RESUME.md)。
+
+## T20261117-yolo-w66-browser-p0 — YOLO：Browser P0 可用日常浏览壳
+
+- 记录日期：2026-11-17。
+- 结果：companion 壳补齐停止/加载态、omnibox 最近建议、标签拖拽排序、查找、缩放、核心快捷键；`hutch` dev 构建与 `cargo check`/`ops::browser` 测通过。**≠Pass**；公证仍停放。
+- 产物：[CHECKLIST](../evidence/T20261117-yolo-w66-browser-p0/CHECKLIST.md)、`browser/src/mainview/*`。
+- 验证与限制：未做真人 GUI 全点验；find/zoom/stop 依赖运行时 API；未 commit/push。
+
+## T20261117-browser-ux-align — 主流浏览器 UI/UX → KStudio Browser 对齐目标
+
+- 记录日期：2026-11-17。
+- 结果：完成主流功能矩阵与分期对齐文档；P0=导航/标签/查找缩放/快捷键；P1=书签历史下载；扩展/同步/AI 面板为非目标。M 已核对与 `browser/`、AGENTS spawn-not-embed 一致。**≠Pass**；P0 实现未开工。
+- 产物：[对齐目标](../../docs/browser-ux-alignment.md)、[矩阵](../evidence/T20261117-browser-ux-align/MATRIX.md)、[VERIFY](../evidence/T20261117-browser-ux-align/VERIFY.md)。
+- 验证与限制：研究+文档波；未改 `browser/` 实现；未 commit/push。
+
 ## T20261116-yolo-w65 — YOLO：工作流真实 prompt_path（完成切片）
 
 - 记录日期：2026-11-16。

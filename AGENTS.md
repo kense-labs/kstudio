@@ -236,6 +236,7 @@ The CLI equivalents are `kstudio schedule ls|add|rm|run|log`.
 - `kstudio updates` (`--json`) says whether a newer KStudio is out and how to update this copy: a command (Homebrew, the AUR) or the file to download. Read-only; installing is the user's call.
 - `kstudio quit` quits the running app, whose window may be closed (it keeps running with an icon in the menu bar or tray). Sessions keep running on their machines. Only when asked. Opening `kstudio` while it runs only brings its window forward.
 - External plugin UIs run in the system browser, never inside the KStudio window. The **打开外部插件…** palette command starts a `127.0.0.1`-only host (`src/plugin_host.rs`) with a fresh one-shot token. Don't try to embed a WebView (Tauri 2 / Electrobun / `wry`) in the GPUI main process; extend `plugin_host.rs` for real plugin RPC instead. `[settings.plugins]` controls it — see [External plugins](README.md#external-plugins).
+- The ActivityBar **浏览器** container may **spawn** the companion Electrobun app under [`browser/`](browser/) (`src/ops/browser.rs`, `KSTUDIO_BROWSER_BIN`, or the copy at `KStudio.app/Contents/Resources/browser/` from `scripts/bundle-macos.sh`) as a separate process for general-purpose browsing. That is allowed. Embedding Electrobun/WebView into the GPUI window is still forbidden. Console http(s) deep links prefer the companion via `open_prefer_companion` when it resolves; system browser remains the fallback.
 
 ## Brand icons (don't improvise)
 

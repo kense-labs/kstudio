@@ -36,7 +36,7 @@ Agents can also **borrow a machine as a work environment**: an [agent workspace]
 
 ## Contents
 
-**Get started** · [Install](#install) · [Quick start](#quick-start) · [The app](#the-app) · [The runtime container](#the-runtime-container) · [External plugins](#external-plugins) · [Your settings](#your-settings-configtoml)
+**Get started** · [Install](#install) · [Quick start](#quick-start) · [The app](#the-app) · [The browser](#the-browser) · [The runtime container](#the-runtime-container) · [External plugins](#external-plugins) · [Your settings](#your-settings-configtoml)
 
 **Work with agents** · [Agent sessions](#agent-sessions) · [Boxes](#boxes) · [Agent workspaces](#agent-workspaces) · [Use it from AI agents](#use-it-from-ai-agents)
 
@@ -98,7 +98,7 @@ To run `kstudio` from a terminal, use **Settings › General › Command line �
 
 To get a real app with the KStudio icon:
 
-- **macOS:** `./scripts/bundle-macos.sh` builds `dist/KStudio.app`, signed with the Developer ID when it's in your keychain. Drag it to Applications. Agents can still use the binary inside it: `KStudio.app/Contents/MacOS/kstudio mcp`.
+- **macOS:** `./scripts/bundle-macos.sh` builds `dist/KStudio.app`, signed with the Developer ID when it's in your keychain. Drag it to Applications. Agents can still use the binary inside it: `KStudio.app/Contents/MacOS/kstudio mcp`. The ActivityBar browser companion is built with `scripts/build-browser.sh` (needs Hutch) and shipped at `Contents/Resources/browser/`; pass `--skip-browser` when reusing an existing `browser/build`.
 - **Linux:** `./scripts/package-linux.sh` makes a tarball; its `install.sh` puts KStudio in `~/.local` with an entry in your app menu.
 - **Windows:** `scripts\package-windows.ps1` makes the installer.
 
@@ -119,7 +119,7 @@ kstudio status
 
 ## The app
 
-The window has two ActivityBar containers: **开发** (below) for your machines, sessions, boxes and everything else, and **运行时** for kbox MicroVMs — see [The runtime container](#the-runtime-container). Both share the same sidebar width and drag-to-resize behaviour. The 开发 sidebar groups its eight pages into three sections (总览, 工作负载, 执行), using the same grouping pattern as the runtime container; the machine tree below the search box has its own heading.
+The window’s ActivityBar containers are **开发** (machines, sessions, boxes and coding work), **运行时** (kbox MicroVMs — see [The runtime container](#the-runtime-container)), **工作流**, and **浏览器** (launches the companion Electrobun browser — see [The browser](#the-browser)). They share the same sidebar width and drag-to-resize behaviour. The 开发 sidebar groups its eight pages into three sections (总览, 工作负载, 执行), using the same grouping pattern as the runtime container; the machine tree below the search box has its own heading.
 
 - **Overview:** the day in one line (machines online, agents working, runners busy), a few notices for what needs a look (each with a button that fixes or explains it), a card per machine with what's running on it (its agents, desktop and runners) and live CPU, memory and disk, and every agent session across your machines. The Jobs page shows how busy your runners have been over the last few minutes.
 - **Machines and runners:** install runners on a machine, and start, stop, restart, show logs for or remove each one. A machine that's off or out of reach says so in plain words (offline, Remote Login off, ssh key not accepted, Tailscale off on this Mac, …), with when it was last seen and what to do; KStudio picks it back up by itself when it returns.
@@ -140,11 +140,21 @@ The window has two ActivityBar containers: **开发** (below) for your machines,
 
   The macOS themes also switch to the system fonts (SF Pro, and SF Mono when it's installed). The Terminal themes make KStudio look like a TUI in a terminal: one monospace font, square corners, `[ Buttons ]` and `── Headings ──`. The choice is saved in `config.toml` (`[ui]`).
 
-Keyboard: ⌘P goes to any machine, session or desktop by name, and ⇧⌘P (or ⌘P then `>`) runs any command, including **Theme: Choose…**, which previews each theme as you move through the list · ⌘1…⌘9 go to your machines · ⌃1…⌃8 overview, jobs, boxes, GitHub, usage, run, schedules and the runtime container (Alt on Linux and Windows) · ⌘J activity · ⌘R check machines · ⇧⌘R sync GitHub · ⌘N add machine · ⌘T new session · ⌘F or `/` search your machines and sessions · ⌘B sidebar · ⌘[ / ⌘] back / forward · ⌘, settings. Hold ⌘ to see them in the app, and change them in Settings › Keyboard. On Linux and Windows, use Ctrl instead of ⌘. The ActivityBar switches between the **开发** and **运行时** containers; ⌃8 jumps straight to the latter.
+Keyboard: ⌘P goes to any machine, session or desktop by name, and ⇧⌘P (or ⌘P then `>`) runs any command, including **Theme: Choose…**, which previews each theme as you move through the list · ⌘1…⌘9 go to your machines · ⌃1…⌃8 overview, jobs, boxes, GitHub, usage, run, schedules and the runtime container · ⌃9 浏览器 (Alt on Linux and Windows) · ⌘J activity · ⌘R check machines · ⇧⌘R sync GitHub · ⌘N add machine · ⌘T new session · ⌘F or `/` search your machines and sessions · ⌘B sidebar · ⌘[ / ⌘] back / forward · ⌘, settings. Hold ⌘ to see them in the app, and change them in Settings › Keyboard. On Linux and Windows, use Ctrl instead of ⌘. The ActivityBar switches between **开发**, **运行时**, **工作流** and **浏览器**; ⌃8 → 运行时, ⌃9 → 浏览器.
+
+## The browser
+
+The **浏览器** rail opens a GPUI page that starts [KStudio Browser](browser/README.md) — a separate Electrobun process with its own window (KUI chrome + sandboxed webview). Web pages are **not** embedded in the KStudio GPUI window. Chrome design: [KUI](https://github.com/kense-labs/KUI) (`docs/browser-kui-chrome.md`).
+
+1. Build the companion: `./scripts/build-browser.sh` (needs [Hutch](https://docs.electrobun.dev/electrobun/guides/quick-start/); soft-builds KUI WASM when the Rust/wasm toolchain is present).
+2. In KStudio, open **浏览器**, enter a URL, and choose **在浏览器中打开**.
+3. Override the binary with `KSTUDIO_BROWSER_BIN` if the default `browser/build/…` or `/Applications/KStudio Browser.app` path is wrong.
+
+`javascript:`, `data:`, `vbscript:` and `file:` URLs are rejected. External plugins still use the system browser via `plugin_host` — unchanged.
 
 ## The runtime container
 
-The ActivityBar has two containers: **开发** (the first button — your machines, sessions, boxes and coding work) and **运行时** (the second button — kbox). Switch with the rail buttons, **⌃8** (Alt-8 on Linux and Windows), or **前往运行时** in the command palette. The sidebar title band always names the container you are in.
+The ActivityBar includes **开发** (machines, sessions, boxes and coding work) and **运行时** (kbox). Switch with the rail buttons, **⌃8** (Alt-8 on Linux and Windows), or **前往运行时** in the command palette. The sidebar title band always names the container you are in.
 
 **运行时** is a lightweight management console over kbox: the inventory is a live projection of CLI output, while management commands go back through a narrow, whitelisted channel. KStudio never writes kbox's state file and keeps no second execution state machine. Every command runs `kbox` with an argument array (never a shell string); destructive operations ask first in the app-wide confirm dialog, and `-e` values are masked in the operation log. KStudio manages only kbox — there is no runtime backend switch.
 

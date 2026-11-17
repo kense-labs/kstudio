@@ -9,6 +9,6 @@ aril: O/B/R/M/I/S/D
 principles: P10e,P10f,P12,P13,P14
 conductor: O
 conformance: L3
-note: W0–W65 已落地并推 origin/main@e173236；公证/正式发布仍停放；总体未达标；%≠Pass
+note: W0–W65 已推 origin/main@e173236；YOLO W66–W110 本地未提交（Browser+KUI+签名DMG未公证）；公证/正式发布仍停放；总体未达标；%≠Pass
 verify: workflow/verify-ai-eng.py
 verify_level: L3

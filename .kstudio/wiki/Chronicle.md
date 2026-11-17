@@ -2,6 +2,30 @@
 
 ---
 
+## 2026-11-17 · YOLO 签名 DMG + KUI SearchField
+
+**变更：** Developer ID 双架构 DMG（`--no-notarize`）；打包优先 stable Browser；KUI 原生 SearchField 地址栏。  
+**范围：** `scripts/bundle-macos.sh` · `browser/kui-chrome` · `dist/kstudio-0.2.2-macos-*.dmg` · 证据 W106–W109。  
+**声明：** 签名≠公证；总体仍 unmet。
+
+---
+
+## 2026-11-17 · YOLO Browser × KUI chrome
+
+**变更：** companion 默认窗挂 `kense-kui` WASM iframe（工具栏/标签/书签）；URL chip → HTML omnibox 编辑；`build-browser.sh` 软编 kui；`dist/KStudio.app` 重打含 kui-pkg。  
+**范围：** `browser/kui-chrome/` · `browser/src/mainview/` · `docs/browser-kui-chrome.md` · 证据 `T20261117-yolo-w93`…`w103`。  
+**声明：** KUI 壳近完成 ≠ 总体 Pass；公证仍停放。
+
+---
+
+## 2026-11-17 · YOLO Browser companion → App
+
+**变更：** ActivityBar 浏览器 companion（Electrobun）P0/P1 壳落地；打进 `Contents/Resources/browser/`；控制台深链 `open_prefer_companion`；CI `--skip-browser` 防无 Hutch 红灯。公证/push 停放。  
+**范围：** `browser/` · `src/ops/browser.rs` · `scripts/bundle-macos.sh` · `.github/workflows/release.yml` · 证据 `T20261117-yolo-w66`…`w89`。  
+**声明：** 本地工程可试 ≠ 日常默认可装 Pass；总体仍 unmet。
+
+---
+
 ## 2026-11-16 · `/k-yolo` 停机纪律
 
 **变更：** Done 靶改为 `GOALS.md` **总体目标**；近期硬目标绿 / 单切片公证·推送硬阻 ≠ 战役停；硬阻先局部换路。L3 闸门锁停机短语；`/k-yolo` 命令条写入 Stop discipline。  

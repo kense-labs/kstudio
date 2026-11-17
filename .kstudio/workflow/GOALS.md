@@ -17,7 +17,8 @@ KStudio 成为用户机队上的 **默认 AI 工程控制台**：席位 · 证�
 1. **本机 macOS：真实用户日常可装可用**（安装、启动、核心控制台路径可用；有证据可复跑）。  
 2. 本仓 + 示范下游 inkstone：`verify-ai-eng.py --level L3` 持续绿（必要，不单独算总体达标）。  
 3. 出厂 `share/kstudio-skills` / `share/kstudio-workflow-tools` 与产品 docs §4.1 一致。  
-4. %≠Pass；77≠Pass；无口令不推。
+4. %≠Pass；77≠Pass；无口令不推。  
+5. **Companion 浏览器对齐：** 按 [docs/browser-ux-alignment.md](../../docs/browser-ux-alignment.md) + **[KUI](https://github.com/kense-labs/KUI)** 壳（[docs/browser-kui-chrome.md](../../docs/browser-kui-chrome.md)）。spawn-only；≠整产品 Pass；不嵌 GPUI。**P0/P1 功能壳已落**；**W93–W110：KUI iframe chrome + chip/⌘L 编辑；Developer ID 签名 DMG（未公证）**。仍≠总体 Pass；公证停放。
 
 ## Non-goals
 

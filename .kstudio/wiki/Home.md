@@ -18,6 +18,11 @@ docs/ai-engineering-conformance.md L0–L3 清单
 .kstudio/extensions             扩展带
 ```
 
+## 近况（YOLO · 2026-11-17）
+
+- Companion **浏览器** + **KUI**（W93–W109：iframe chrome + 原生 SearchField）；stable `KStudio Browser.app` 嵌套；**双架构 Developer ID DMG**（未公证）。  
+- **总体目标仍 unmet**（Gatekeeper 干净默认安装仍需公证意图）。L3 绿 ≠ Pass。证据：`.kstudio/evidence/T20261117-yolo-*`。
+
 ## 原则（压缩）
 
 1. 角色 ≠ 机器 ≠ 智能体；绑定在 lineage `binding`。  

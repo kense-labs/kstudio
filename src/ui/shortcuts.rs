@@ -8,8 +8,9 @@ use super::root::{
     AddMachine, CheckNow, CommandPalette, FocusFilter, GoBack, GoForward, GoToMachine1,
     GoToMachine2, GoToMachine3, GoToMachine4, GoToMachine5, GoToMachine6, GoToMachine7,
     GoToMachine8, GoToMachine9, NewSession, NextPane, OpenSettings, PreviousPane, QuickOpen,
-    ShowBoxes, ShowGithub, ShowJobs, ShowOverview, ShowRun, ShowRuntime, ShowSchedules, ShowUsage,
-    ShowWorkspaces, SplitDown, SplitRight, SyncGitHub, ToggleActivity, ToggleSidebar,
+    ShowBoxes, ShowBrowser, ShowGithub, ShowJobs, ShowOverview, ShowRun, ShowRuntime,
+    ShowSchedules, ShowUsage, ShowWorkspaces, SplitDown, SplitRight, SyncGitHub, ToggleActivity,
+    ToggleSidebar,
 };
 use super::root::labels;
 use super::theme::Appearance;
@@ -66,6 +67,7 @@ pub const ALL: &[Shortcut] = &[
         ShowSchedules
     ),
     shortcut!("runtime", labels::RUNTIME, page("ctrl-8", "alt-8"), ShowRuntime),
+    shortcut!("browser", labels::BROWSER, page("ctrl-9", "alt-9"), ShowBrowser),
     shortcut!("workspaces", labels::WORKSPACES, "", ShowWorkspaces),
     shortcut!("activity", labels::ACTIVITY, "secondary-j", ToggleActivity),
     shortcut!("settings", labels::SETTINGS, "secondary-,", OpenSettings),

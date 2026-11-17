@@ -1025,7 +1025,7 @@ impl Root {
                     .child(
                         Button::new("runner-job-open", "打开")
                             .icon("external-link")
-                            .on_click(move |_, _, cx| cx.open_url(&url)),
+                            .on_click(move |_, _, _cx| crate::ops::browser::open_prefer_companion(&url)),
                     ),
             );
         }

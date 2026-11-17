@@ -124,6 +124,7 @@ python3 scripts/prepare-main-release.py --snapshot /path/to/source.json
 # Use the printed hash for every build; source.json includes dirty/untracked files.
 export KSTUDIO_SOURCE_SHA256=<printed-sha256>
 scripts/bundle-macos.sh --release --skip-agents
+# Companion browser builds by default (needs Hutch). Reuse browser/build with --skip-browser.
 # Apple upload requires the task owner's authorization and valid notary credentials.
 scripts/notarize-macos.sh
 dist/KStudio.app/Contents/MacOS/kstudio _update-contract > /path/to/contract.json
@@ -231,8 +232,8 @@ again.
 
 | Platform | Command | Output |
 |---|---|---|
-| macOS | `scripts/bundle-macos.sh` | `dist/KStudio.app`, for this Mac (what you use day to day) |
-| macOS release | `scripts/bundle-macos.sh --release && scripts/notarize-macos.sh` | notarized `dist/kstudio-<version>-macos-arm64.dmg` and `…-x86_64.dmg` |
+| macOS | `scripts/bundle-macos.sh` | `dist/KStudio.app`, for this Mac (what you use day to day); includes `Contents/Resources/browser/` when Hutch/`browser/build` available |
+| macOS release | `scripts/bundle-macos.sh --release && scripts/notarize-macos.sh` | notarized `dist/kstudio-<version>-macos-arm64.dmg` and `…-x86_64.dmg` (CI uses `--skip-browser` until Hutch is on the runner; local Hutch builds can omit that flag) |
 | Agents | `scripts/build-agents.sh` | `dist/agents/`, every platform (needs zig and cargo-zigbuild) |
 | Linux | `scripts/package-linux.sh` | `dist/kstudio-<version>-linux-<arch>.tar.gz` |
 | Windows | `scripts\package-windows.ps1` | the installer and zip (agents from a Mac or Linux first) |

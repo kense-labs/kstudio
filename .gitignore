@@ -4,6 +4,17 @@ dist/
 __pycache__/
 *.py[cod]
 
+# Local Hutch install + Electrobun build outputs (browser/)
+.tools/
+browser/build/
+browser/dist/
+browser/artifacts/
+browser/.cottontail-tmp/
+browser/kui-chrome/target/
+browser/kui-chrome/Cargo.lock
+browser/kui-chrome/www/pkg/
+browser/src/mainview/kui-pkg/
+
 # .kstudio: commit stable core; ignore local overlays
 .kstudio/local/
 .kstudio/config.local.kcl

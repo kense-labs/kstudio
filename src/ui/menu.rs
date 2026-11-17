@@ -1396,7 +1396,7 @@ impl Root {
             Action::ItemToAgent(repo, number, how) => {
                 self.gh_item_to_agent(repo, number, how, window, cx)
             }
-            Action::OpenUrl(url) => cx.open_url(&url),
+            Action::OpenUrl(url) => crate::ops::browser::open_prefer_companion(&url),
             Action::WorkspaceSession(id) => {
                 if let Some(w) = self
                     .snapshot
