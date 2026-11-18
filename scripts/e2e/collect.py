@@ -115,7 +115,6 @@ APP_VIEWS = [
     ("56-main-run", "run", None, "main", True),
     ("57-main-schedules", "schedules", None, "main", True),
     ("58-main-workspaces", "workspaces", None, "main", True),
-    ("59-main-workflows", "workflows", None, "main", True),
     ("60-entity-machine", "machine:forge", None, "entity", True),
     ("61-entity-runner", "runner:forge/forge-01", None, "entity", True),
     ("62-entity-session", "session:forge/claude-7f3a", None, "entity", True),

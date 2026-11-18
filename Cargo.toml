@@ -1,6 +1,6 @@
 [package]
 name = "kstudio"
-version = "0.2.2"
+version = "0.3.0"
 edition = "2024"
 description = "KStudio 机器与智能体控制台"
 license = "Apache-2.0"

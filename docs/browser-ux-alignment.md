@@ -1,7 +1,7 @@
 # KStudio Browser · UI/UX alignment goals
 
 **Status:** active · **Date:** 2026-11-17 · **Evidence:** `.kstudio/evidence/T20261117-browser-ux-align/`  
-**Product:** companion Electrobun app under [`browser/`](../browser/) · ActivityBar **浏览器** launcher · chrome design **[KUI](https://github.com/kense-labs/KUI)** ([plan](browser-kui-chrome.md))  
+**Product:** companion Electrobun app under [`browser/`](../browser/) · console documentation, GitHub and server deep links · chrome design **[KUI](https://github.com/kense-labs/KUI)** ([plan](browser-kui-chrome.md))
 **Norm:** [AGENTS.md](../AGENTS.md) — may **spawn** Electrobun; must **not** embed WebView in GPUI
 
 This document is the alignment target for KStudio Browser. It is **not** whole-product Pass. Overall goals remain [GOALS.md](../.kstudio/workflow/GOALS.md) (日常可装可用).

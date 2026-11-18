@@ -1,9 +1,11 @@
 # KStudio 产品设计 — DDD 融汇
 
+**2026-11-18：产品工作流 UI、CLI 与 MCP 已移除；本文相关章节保留为历史设计，不代表现行产品能力。`.kstudio/workflow` 工程波次系统与 `.kstudio/workflows` 稳定布局不变。**
+
 日期：2026-11-15。  
 仓：`kense/kstudio`（产品计划只在本仓）。  
 **总控：** [product-design-plan.md](product-design-plan.md)。  
-配套：工作流 [workflow-activity-bar-work-plan.md](workflow-activity-bar-work-plan.md)；布局 [../contracts/kstudio-project-layout.v1.json](../contracts/kstudio-project-layout.v1.json)；扩展包 [../contracts/kstudio-extension-pack.v1.json](../contracts/kstudio-extension-pack.v1.json)。
+配套：布局 [../contracts/kstudio-project-layout.v1.json](../contracts/kstudio-project-layout.v1.json)；扩展包 [../contracts/kstudio-extension-pack.v1.json](../contracts/kstudio-extension-pack.v1.json)。
 
 **目标：** 用领域驱动设计把 KStudio 从「工具堆叠」收成 **边界清晰的产品模型**；UI/API/MCP 只是适配器。
 
@@ -146,7 +148,6 @@ CLI/MCP/`timeline.jsonl` 均可订阅或投影这些事件，避免 UI 私有状
 | Machines API | Fleet | 下拉数据源 |
 | `AGENTS` 注册表 | Agent Catalog | 下拉数据源 |
 | workspaces / sessions | Workspace & Session | 执行面 |
-| ActivityBar「工作流」 | 适配器 → Workflow | 不把编排逻辑写进控件 |
 | MCP≡CLI | 适配器 | 同一应用服务 |
 
 ---
@@ -226,7 +227,7 @@ KStudio 只识别 **已文档化的贡献点**；未识别键忽略。禁止扩�
 
 ---
 
-## 6. 实施顺序（产品）
+## 6. 实施顺序（历史产品计划）
 
 | 序 | 项 | 说明 |
 | --- | --- | --- |
@@ -252,6 +253,5 @@ KStudio 只识别 **已文档化的贡献点**；未识别键忽略。禁止扩�
 
 - [product-design-plan.md](product-design-plan.md)（总控）  
 - [ai-engineering-review.md](ai-engineering-review.md)（P20：验证优先、可执行纠错与评审）  
-- [workflow-activity-bar-work-plan.md](workflow-activity-bar-work-plan.md)  
 - [../share/kstudio-project-skeleton/](../share/kstudio-project-skeleton/)（空仓骨架）  
 - 下游示例布局仅作实践参考，**非**产品类型来源  

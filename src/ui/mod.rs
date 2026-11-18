@@ -5,7 +5,6 @@ mod activity;
 mod arc;
 mod activity_bar;
 mod assets;
-mod browser;
 mod box_dialog;
 mod boxes;
 mod cloud_dialog;
@@ -48,7 +47,6 @@ mod updates;
 mod usage;
 mod vm_dialog;
 mod workspaces;
-mod workflow;
 
 use std::sync::Arc;
 

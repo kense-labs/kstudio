@@ -731,12 +731,6 @@ impl Root {
                 Run::Go(Route::Runtime(super::runtime::RuntimePage::Overview)),
             ),
             item(
-                "前往浏览器",
-                "external-link",
-                Some("browser"),
-                Run::Go(Route::Browser),
-            ),
-            item(
                 "前往工作区",
                 "layers",
                 Some("workspaces"),

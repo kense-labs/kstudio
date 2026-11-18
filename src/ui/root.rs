@@ -44,7 +44,6 @@ actions!(
         ShowUsage,
         ShowRun,
         ShowRuntime,
-        ShowBrowser,
         ShowSchedules,
         FocusRuntimeSearch,
         RuntimeNextPage,
@@ -204,7 +203,6 @@ pub fn menus() -> Vec<Menu> {
                 MenuItem::action(labels::RUN, ShowRun),
                 MenuItem::action(labels::SCHEDULES, ShowSchedules),
                 MenuItem::action(labels::RUNTIME, ShowRuntime),
-                MenuItem::action(labels::BROWSER, ShowBrowser),
                 MenuItem::action(labels::ACTIVITY, ToggleActivity),
                 MenuItem::separator(),
                 MenuItem::action("后退", GoBack),
@@ -326,9 +324,6 @@ pub enum Route {
     Runtime(RuntimePage),
     /// A full-window detail sub-page reached from a runtime table row.
     RuntimeDetail(RuntimeDetail),
-    Workflows,
-    /// Companion Electrobun general-purpose browser launcher page.
-    Browser,
     Settings,
     About,
 }
@@ -378,8 +373,6 @@ pub(super) mod labels {
     pub const RUN: &str = "批量执行";
     pub const SCHEDULES: &str = "定时任务";
     pub const RUNTIME: &str = "运行时";
-    pub const WORKFLOW: &str = "工作流";
-    pub const BROWSER: &str = "浏览器";
     pub const ACTIVITY: &str = "操作记录";
     pub const SETTINGS: &str = "设置";
 }
@@ -548,9 +541,6 @@ struct ClipboardSeen {
 }
 
 pub struct Root {
-    pub(super) workflow: Entity<super::workflow::WorkflowPage>,
-    pub(super) browser_ui: super::browser::BrowserUi,
-    pub(super) browser_url: Entity<TextInput>,
     pub(super) engine: Arc<Engine>,
     pub(super) snapshot: Arc<Snapshot>,
     pub(super) focus: FocusHandle,
@@ -960,14 +950,6 @@ impl Root {
         runtime.streams_suspended=super::updates::blocking(cx).is_some();
         runtime.modal_scroll = runtime_modal_scroll;
         let mut ws = Root {
-            workflow: cx.new(|cx| super::workflow::WorkflowPage::new(engine.clone(), cx)),
-            browser_ui: super::browser::BrowserUi::default(),
-            browser_url: {
-                let input = cx.new(|cx| TextInput::new(cx, "https://example.com"));
-                input.update(cx, |field, cx| field.set_text("https://example.com", cx));
-                super::browser::wire_browser_url_input(&input, window, cx);
-                input
-            },
             engine,
             snapshot,
             focus: cx.focus_handle(),
@@ -1273,11 +1255,7 @@ impl Root {
             }
             _ => {}
         }
-        self.active_container = if route == Route::Workflows {
-            RailContainer::Workflow
-        } else if route == Route::Browser {
-            RailContainer::Browser
-        } else if matches!(route, Route::Runtime(_) | Route::RuntimeDetail(_)) {
+        self.active_container = if matches!(route, Route::Runtime(_) | Route::RuntimeDetail(_)) {
             RailContainer::Runtime
         } else {
             RailContainer::Main
@@ -1309,17 +1287,9 @@ impl Root {
 
     pub(super) fn on_route_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.active_container = match &self.route {
-            Route::Workflows => RailContainer::Workflow,
-            Route::Browser => RailContainer::Browser,
             Route::Runtime(_) | Route::RuntimeDetail(_) => RailContainer::Runtime,
             _ => RailContainer::Main,
         };
-        if self.route == Route::Workflows {
-            window.focus(&self.workflow.focus_handle(cx));
-        }
-        if self.route == Route::Browser {
-            window.focus(&self.browser_url.focus_handle(cx));
-        }
         // The Settings page lives in the floating dialog; it's created when the
         // dialog opens and stops recording shortcuts when it closes.
         // A machine's page: what's listening there, fresh (keeping what was shown meanwhile).
@@ -1519,8 +1489,6 @@ impl Root {
                 self.navigate(Route::RuntimeDetail(RuntimeDetail::Build(id)), window, cx);
             }
             "jobs" => self.navigate(Route::Jobs, window, cx),
-            "workflows" | "workflow" => self.navigate(Route::Workflows, window, cx),
-            "browser" => self.navigate(Route::Browser, window, cx),
             // "usage" or screenshot-only "usage:loading" (skeleton freeze).
             // The loading preset is inert outside e2e/`--view`.
             "usage" => {
@@ -3765,12 +3733,6 @@ impl Root {
     // Sidebar
 
     fn render_sidebar(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        if self.active_container == RailContainer::Workflow {
-            return self.render_workflow_sidebar(cx);
-        }
-        if self.active_container == RailContainer::Browser {
-            return self.render_browser_sidebar(cx);
-        }
         if self.active_container == RailContainer::Runtime {
             return self.render_runtime_sidebar(cx);
         }
@@ -5966,8 +5928,6 @@ impl Root {
         // below is never Settings/About.
         match self.route.clone() {
             Route::Overview => self.render_overview(window, cx).into_any_element(),
-            Route::Workflows => self.workflow.clone().into_any_element(),
-            Route::Browser => self.render_browser_page(window, cx),
             Route::Jobs => self.render_jobs(cx).into_any_element(),
             Route::Workspaces => self.render_workspaces(cx).into_any_element(),
             Route::Boxes => self.render_boxes(cx).into_any_element(),
@@ -6104,9 +6064,6 @@ impl Render for Root {
             }))
             .on_action(cx.listener(|this, _: &ShowRuntime, window, cx| {
                 this.navigate(Route::Runtime(this.runtime.last_page), window, cx)
-            }))
-            .on_action(cx.listener(|this, _: &ShowBrowser, window, cx| {
-                this.navigate(Route::Browser, window, cx)
             }))
             .on_action(cx.listener(|this, _: &RuntimeNextFocus, window, cx| this.step_runtime_focus(false, window, cx)))
             .on_action(cx.listener(|this, _: &RuntimePrevFocus, window, cx| this.step_runtime_focus(true, window, cx)))
@@ -6327,8 +6284,6 @@ fn route_title(s: &Snapshot, route: &Route) -> (Option<&'static str>, String) {
         Route::Overview => (None, labels::OVERVIEW.into()),
         Route::Jobs => (None, labels::JOBS.into()),
         Route::Workspaces => (Some(labels::BOXES), labels::WORKSPACES.into()),
-        Route::Workflows => (None, labels::WORKFLOW.into()),
-        Route::Browser => (None, labels::BROWSER.into()),
         Route::Boxes => (None, labels::BOXES.into()),
         Route::Activity => (None, labels::ACTIVITY.into()),
         Route::Usage => (None, labels::USAGE.into()),

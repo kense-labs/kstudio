@@ -2,6 +2,27 @@
 
 按任务查看已交付结果、产物与验证；最新完成记录在前。
 
+## T20261118-release-cleanup — 清理代码文档并准备 KStudio 0.3.0 候选包
+
+- 完成日期：2026-11-18。
+- 完成结果：清除失效产品工作流实现及 5 份实施文档与引用；版本升为 0.3.0；现行波次、文档语义和证据卫生完成清理；默认 kbox 3.4.5。
+- 产物：`dist/kstudio-0.3.0-macos-arm64.dmg`、`dist/kstudio-0.3.0-macos-x86_64.dmg`、`dist/main-release/preparation.json`、[验证记录](../evidence/T20261118-release-cleanup/review.md)。
+- 验证与限制：全工作区测试通过；更新 E2E 10/10；官方 kbox E2E 61/61；双架构签名、DMG 完整性、更新合约及最终 UI 通过。准备报告因缺四个其他平台包及未公证保持 ready=false；未推送、未公证，不等于全产品 Pass。
+
+## T20261118-integrate-kbox-3.4.5 — 集成 kbox v3.4.5 并完成端到端验证
+
+- 完成日期：2026-11-18。
+- 完成结果：校验并安装官方 macOS arm64 v3.4.5，通过既有 `KBOX_BIN` 完成隔离集成验证后，将默认 `~/.kbox` 从 3.4.3 升级为 3.4.5；适配层无需源码修改。
+- 产物：[验证记录](../evidence/T20261118-integrate-kbox-3.4.5/review.md)。
+- 验证与限制：官方 Sandbox E2E 61/61；真实资源下 KStudio CLI、MCP 和 6 个 UI 页面通过；无 `KBOX_BIN` 时默认 CLI/UI 均显示 3.4.5，原有 3 个镜像可读。退出阶段存在 kbox 诊断上报 panic；未验证 MicroVM 或其他平台，不等于全产品 Pass。
+
+## T20261118-remove-product-workflow-browser-page — 移除产品工作流与浏览器启动页
+
+- 完成日期：2026-11-18。
+- 完成结果：浏览器仅删除 ActivityBar 页面及页面专用状态，保留 companion 与网页深链接；产品工作流 UI、CLI、MCP、API、Store 和专用合同完整移除；`.kstudio/workflow` 工程波次系统保留。
+- 产物：[审查记录](../evidence/T20261118-remove-product-workflow-browser-page/review.md)。
+- 验证与限制：主程序 492 项通过、14 项忽略；9 项工程检查及回执完整性通过；主界面 smoke 通过。未重打发布包、未跑忽略测试或其他平台，不等于全产品 Pass。
+
 ## T20261117-yolo-w110-kui-find — YOLO：KUI Find 按钮开 HTML 查找栏
 
 - 记录日期：2026-11-17。

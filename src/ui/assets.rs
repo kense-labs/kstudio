@@ -71,7 +71,6 @@ icons!(
     "gauge",
     "radio",
     "workflow",
-    "workflow-board",
     "bot",
     "square-terminal",
     "power",

@@ -119,7 +119,7 @@ kstudio status
 
 ## The app
 
-The window’s ActivityBar containers are **开发** (machines, sessions, boxes and coding work), **运行时** (kbox MicroVMs — see [The runtime container](#the-runtime-container)), **工作流**, and **浏览器** (launches the companion Electrobun browser — see [The browser](#the-browser)). They share the same sidebar width and drag-to-resize behaviour. The 开发 sidebar groups its eight pages into three sections (总览, 工作负载, 执行), using the same grouping pattern as the runtime container; the machine tree below the search box has its own heading.
+The window’s ActivityBar containers are **开发** (machines, sessions, boxes and coding work) and **运行时** (kbox MicroVMs — see [The runtime container](#the-runtime-container)). They share the same sidebar width and drag-to-resize behaviour. The 开发 sidebar groups its eight pages into three sections (总览, 工作负载, 执行), using the same grouping pattern as the runtime container; the machine tree below the search box has its own heading.
 
 - **Overview:** the day in one line (machines online, agents working, runners busy), a few notices for what needs a look (each with a button that fixes or explains it), a card per machine with what's running on it (its agents, desktop and runners) and live CPU, memory and disk, and every agent session across your machines. The Jobs page shows how busy your runners have been over the last few minutes.
 - **Machines and runners:** install runners on a machine, and start, stop, restart, show logs for or remove each one. A machine that's off or out of reach says so in plain words (offline, Remote Login off, ssh key not accepted, Tailscale off on this Mac, …), with when it was last seen and what to do; KStudio picks it back up by itself when it returns.
@@ -140,17 +140,17 @@ The window’s ActivityBar containers are **开发** (machines, sessions, boxes 
 
   The macOS themes also switch to the system fonts (SF Pro, and SF Mono when it's installed). The Terminal themes make KStudio look like a TUI in a terminal: one monospace font, square corners, `[ Buttons ]` and `── Headings ──`. The choice is saved in `config.toml` (`[ui]`).
 
-Keyboard: ⌘P goes to any machine, session or desktop by name, and ⇧⌘P (or ⌘P then `>`) runs any command, including **Theme: Choose…**, which previews each theme as you move through the list · ⌘1…⌘9 go to your machines · ⌃1…⌃8 overview, jobs, boxes, GitHub, usage, run, schedules and the runtime container · ⌃9 浏览器 (Alt on Linux and Windows) · ⌘J activity · ⌘R check machines · ⇧⌘R sync GitHub · ⌘N add machine · ⌘T new session · ⌘F or `/` search your machines and sessions · ⌘B sidebar · ⌘[ / ⌘] back / forward · ⌘, settings. Hold ⌘ to see them in the app, and change them in Settings › Keyboard. On Linux and Windows, use Ctrl instead of ⌘. The ActivityBar switches between **开发**, **运行时**, **工作流** and **浏览器**; ⌃8 → 运行时, ⌃9 → 浏览器.
+Keyboard: ⌘P goes to any machine, session or desktop by name, and ⇧⌘P (or ⌘P then `>`) runs any command, including **Theme: Choose…**, which previews each theme as you move through the list · ⌘1…⌘9 go to your machines · ⌃1…⌃8 overview, jobs, boxes, GitHub, usage, run, schedules and the runtime container · ⌘J activity · ⌘R check machines · ⇧⌘R sync GitHub · ⌘N add machine · ⌘T new session · ⌘F or `/` search your machines and sessions · ⌘B sidebar · ⌘[ / ⌘] back / forward · ⌘, settings. Hold ⌘ to see them in the app, and change them in Settings › Keyboard. On Linux and Windows, use Ctrl instead of ⌘. The ActivityBar switches between **开发** and **运行时**; ⌃8 → 运行时.
 
 ## The browser
 
-The **浏览器** rail opens a GPUI page that starts [KStudio Browser](browser/README.md) — a separate Electrobun process with its own window (KUI chrome + sandboxed webview). Web pages are **not** embedded in the KStudio GPUI window. Chrome design: [KUI](https://github.com/kense-labs/KUI) (`docs/browser-kui-chrome.md`).
+Console documentation, GitHub and server links can start [KStudio Browser](browser/README.md) — a separate Electrobun process with its own window (KUI chrome + sandboxed webview). Web pages are **not** embedded in the KStudio GPUI window. Chrome design: [KUI](https://github.com/kense-labs/KUI) (`docs/browser-kui-chrome.md`).
 
 1. Build the companion: `./scripts/build-browser.sh` (needs [Hutch](https://docs.electrobun.dev/electrobun/guides/quick-start/); soft-builds KUI WASM when the Rust/wasm toolchain is present).
-2. In KStudio, open **浏览器**, enter a URL, and choose **在浏览器中打开**.
+2. Open a documentation, GitHub or server link in KStudio. The companion is preferred when it resolves; otherwise the system browser opens the link.
 3. Override the binary with `KSTUDIO_BROWSER_BIN` if the default `browser/build/…` or `/Applications/KStudio Browser.app` path is wrong.
 
-`javascript:`, `data:`, `vbscript:` and `file:` URLs are rejected. External plugins still use the system browser via `plugin_host` — unchanged.
+External plugins still use the system browser via `plugin_host` — unchanged.
 
 ## The runtime container
 

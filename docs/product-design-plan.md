@@ -1,5 +1,7 @@
 # KStudio 产品设计规划（总控）
 
+**2026-11-18：产品工作流 UI、CLI、MCP、API 与 Store 已移除；本文相关模型和 W0–W4 路线仅作历史设计。`.kstudio/workflow` 工程波次、`.kstudio/workflows` 稳定布局与初始化模板继续保留。**
+
 日期：2026-11-15。  
 **权威仓：** `kense/kstudio`（本文件只在本仓维护；下游仓仅外链）。  
 **%≠Pass。无口令不 commit/push。**
@@ -34,8 +36,6 @@
 | [assignment-conflict-avoidance.md](assignment-conflict-avoidance.md) | **P13：指挥派工尽量避冲突** |
 | [ai-engineering-conformance.md](ai-engineering-conformance.md) | **AI 工程合规** L0–L3（本仓 + 下游同一套） |
 | [ai-engineering-review.md](ai-engineering-review.md) | **P20：** 验证优先、可执行纠错；`/k-review` 与证据绑定 |
-| [workflow-activity-bar-work-plan.md](workflow-activity-bar-work-plan.md) | 「工作流」ActivityBar 功能与 W0–W4 |
-| [implementation-prompt-workflow-activity.md](implementation-prompt-workflow-activity.md) | 实现总提示词（→ W1/W2/W3） |
 | [../contracts/kstudio-project-layout.v1.json](../contracts/kstudio-project-layout.v1.json) | `<repo>/.kstudio` 布局 / MANIFEST 合同 |
 | [../contracts/kstudio-extension-pack.v1.json](../contracts/kstudio-extension-pack.v1.json) | 扩展包贡献点合同 |
 | [../share/workflow-templates/](../share/workflow-templates/) | 出厂无绑定模板（ARIL 席位） |
@@ -170,7 +170,7 @@ python3 .kstudio/workflow/activate-k-skills.py --factory <kstudio>/share --check
 | 只在指定/已绑分支上干活；要新支先问用户 | 私自 `switch -c` / `worktree add` 导致合流回退（P17） |
 | `/k-plan` 全局评估真活或持守；`/k-task` 仅选任务相关席 | 局部任务扩成全角色规划，或为填席造假活（P18） |
 
-产品实现：Conductor 默认 `write_policy=orchestrate_only`；工具面写前硬拒（可测，待落地）。用户不能关掉本约束（可另开执行席）。规划意图检测后会话徽章升为「指挥」。派工 UI 在复制前若缺环境，弹提示选机（阶段 B）。派工前跑写域冲突提示（阶段 B）。
+产品实现：Conductor 默认 `write_policy=orchestrate_only`；工具面写前硬拒（可测，待落地）。用户不能关掉本约束（可另开执行席）。规划意图检测后会话徽章升为「指挥」。
 
 对外说话（顺序固定）：
 
@@ -189,8 +189,6 @@ python3 .kstudio/workflow/activate-k-skills.py --factory <kstudio>/share --check
 - [token-cost-after-action.md](token-cost-after-action.md)
 
 执行席收工：必有压缩「短报」（首行 **席位·机器·结果·代价**；做了/验了/产物/限制等有值才写；重点加粗；**禁止自拟下一步**——下一步归指挥）。见 [agent-report-copy-format.md](agent-report-copy-format.md)。
-
-UI 目标（阶段 B）：角色板「复制发给 X」生成与上同形的便签（P10c 产品面）。
 
 ---
 
@@ -291,17 +289,11 @@ KStudio **既是产品，也是示范项目**。本仓与下游 MUST 按同一�
 
 ```text
 ActivityBar
-  ├─ 开发 / 会话（既有）
-  ├─ 运行时（既有）
-  └─ 工作流（新增）
-        列表（多实例）→ 打开
-          总览 | 角色板 | 运行 | 证据 | 项目知识(wiki只读)
-        模板（默认模板 / 导入 / 另存）
-        项目（检测到 .kstudio：MANIFEST · 席位表 · 扩展）
+  ├─ 开发 / 会话
+  └─ 运行时
 ```
 
-角色板展示：**职称主显，字母作徽章**（P1a）。  
-运行/派工面预留：一键复制「发给 X」便签（P10b；实现待办）。
+产品工作流 ActivityBar、CLI 与 MCP 已于 2026-11-18 移除；`.kstudio/workflow` 工程波次和既有席位、证据规范继续保留。
 
 ---
 
@@ -309,31 +301,19 @@ ActivityBar
 
 ### 阶段 A — 合同与读路径
 
-- [ ] 落地 `contracts/workflow-board.v1.json`（实例/模板字段）  
 - [x] `kstudio-project-layout.v1.json`（含 `conductor` / `ai_engineering`）  
 - [x] `kstudio-extension-pack.v1.json`  
 - [x] ARIL · 指挥输出 · 人话汇报便签 · AI 工程合规清单  
 - [x] 本仓与 inkstone `.kstudio` 自举至 L3（文档/元数据）  
 - [ ] App：打开仓根发现 `MANIFEST`（无则空态引导）  
-- [ ] App：校验 `billets.json`、RoleID `^[A-Z]$`、O=`orchestrate_only`  
-- [ ] App：角色板「复制发给 X」生成人话便签（对齐全席汇报规范）
+- [ ] App：校验 `billets.json`、RoleID `^[A-Z]$`、O=`orchestrate_only`
 
-### 阶段 B — 工作流 ActivityBar（W0–W4）
+### 阶段 B — 产品工作流（已于 2026-11-18 移除）
 
-见 [workflow-activity-bar-work-plan.md](workflow-activity-bar-work-plan.md)。
-
-| Wave | 目标 |
-| --- | --- |
-| W0 | 合同 + 索引 + 出厂无绑定模板（ARIL） |
-| W1 | 壳 + 多实例列表 + 新建（默认模板） |
-| W2 | 角色板 + 另存模板 + 设默认 + 复制便签 |
-| W3 | 仅启动已绑定角色；无 fallback |
-| W4 | 证据索引 + depends_on 门禁；wiki/证据只读 |
+原 ActivityBar、CLI 与 MCP 路线已废止，不再实施。
 
 ### 阶段 C — Project Control 加深
 
-- [ ] 读稳定核 `workflows/` 持久化（替换纯内存）  
-- [ ] 合并 `extensions/*/templates` 进模板列表  
 - [ ] Evidence 面板读 `.kstudio/evidence`  
 - [ ] Wiki 面板只读 `.kstudio/wiki`
 - [ ] Evidence 面板展示评审范围、版本/环境及检查状态；不把 `checks_passed` 当产品 Pass（P20）
@@ -344,11 +324,11 @@ ActivityBar
 当前任务要持续执行时使用 [`/k-loop`](task-engineering-loop.md)：沿用 `/k-task` 选席，
 以真实验证决定继续或停止；预算累计不重置，不承诺宿主退出后无人值守。
 
-### 阶段 D — 可选增强（不阻塞 B）
+### 阶段 D — 可选增强
 
 - [ ] `contexts/fleet|agents` 投影刷新  
 - [ ] 显式启用的 hooks（默认关）  
-- [ ] 工程 `workflow/` 波次可视化（与产品 Instance **分栏**）
+- [ ] 工程 `workflow/` 波次可视化
 
 ---
 
@@ -357,7 +337,7 @@ ActivityBar
 - 在 KStudio 内核修下游（inkstone/KRun）实现题  
 - DistroVm=libkrun、%=Pass 等下游口径进产品类型  
 - 强制用户安装某一 agent CLI  
-- 无 `.kstudio` 则拒绝舰队/会话（工作流能力降级为空态即可）  
+- 无 `.kstudio` 则拒绝舰队/会话
 - 扩展包默认执行任意 hook  
 - Conductor 自己写业务/产品代码（P10）  
 - 用机器协议头或键值堆当默认派工/短报面（P10b）  
@@ -386,9 +366,8 @@ ActivityBar
 - [ ] UI/API 术语与 DDD 统一语言一致（实现待办）  
 - [x] 无扩展包时核心工作流布局仍成立  
 - [x] 增加扩展包无需改稳定核目录名  
-- [ ] W0–W4 提示词与阶段 B 对齐（实现中）  
 - [x] 下游仓不存放本产品规划正文  
-- [x] P10 / P10a / P10b 已成文；工具硬拒与 UI 复制按钮待可测  
+- [x] P10 / P10a / P10b 已成文；工具硬拒待可测
 - [x] 本仓 + inkstone AI 工程元数据 **L3**  
 - [x] `print-paste.sh` 输出普通人话「发给 X」；`tty-fmt.py bar` 可用  
 - [x] `verify-ai-eng.py --level L3` 双仓 Pass  

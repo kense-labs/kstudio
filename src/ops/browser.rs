@@ -1,58 +1,6 @@
 //! Launch the companion Electrobun browser (separate process; never embed WebView).
 
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::sync::Mutex;
-
-use tokio::process::Command;
-
-/// Last launch error or status for the ActivityBar page.
-#[derive(Clone, Debug, Default)]
-pub struct BrowserStatus {
-    pub binary: Option<PathBuf>,
-    pub last_error: Option<String>,
-    pub last_url: Option<String>,
-    pub recent: Vec<String>,
-    /// Child PIDs we spawned that still appear alive.
-    pub running_pids: Vec<u32>,
-}
-
-static STATUS: Mutex<BrowserStatus> = Mutex::new(BrowserStatus {
-    binary: None,
-    last_error: None,
-    last_url: None,
-    recent: Vec::new(),
-    running_pids: Vec::new(),
-});
-
-const RECENT_MAX: usize = 12;
-
-fn recent_path() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")?;
-    Some(PathBuf::from(home).join(".config/kstudio/browser-recent.json"))
-}
-
-fn load_recent_disk() -> Vec<String> {
-    let Some(path) = recent_path() else {
-        return Vec::new();
-    };
-    let Ok(bytes) = std::fs::read(path) else {
-        return Vec::new();
-    };
-    serde_json::from_slice::<Vec<String>>(&bytes).unwrap_or_default()
-}
-
-fn save_recent_disk(recent: &[String]) {
-    let Some(path) = recent_path() else {
-        return;
-    };
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if let Ok(bytes) = serde_json::to_vec_pretty(recent) {
-        let _ = std::fs::write(path, bytes);
-    }
-}
 
 /// Normalize a user-entered URL for a general-purpose browser.
 /// Rejects empty input and dangerous schemes (`javascript:`, `data:`, …).
@@ -238,59 +186,6 @@ fn path_exists(path: &Path) -> bool {
     path.exists()
 }
 
-pub fn status() -> BrowserStatus {
-    let mut st = STATUS.lock().unwrap_or_else(|e| e.into_inner());
-    st.binary = resolve_binary();
-    st.running_pids.retain(|pid| process_alive(*pid));
-    if st.recent.is_empty() {
-        st.recent = load_recent_disk();
-    }
-    st.clone()
-}
-
-fn process_alive(pid: u32) -> bool {
-    #[cfg(unix)]
-    {
-        // Signal 0: existence check.
-        unsafe { libc::kill(pid as i32, 0) == 0 }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = pid;
-        false
-    }
-}
-
-fn remember_opened(binary: PathBuf, url: String, pid: Option<u32>) {
-    let mut st = STATUS.lock().unwrap_or_else(|e| e.into_inner());
-    st.binary = Some(binary);
-    st.last_error = None;
-    st.last_url = Some(url.clone());
-    st.recent.retain(|u| u != &url);
-    st.recent.insert(0, url);
-    st.recent.truncate(RECENT_MAX);
-    save_recent_disk(&st.recent);
-    if let Some(pid) = pid {
-        st.running_pids.push(pid);
-    }
-}
-
-/// Open `url` in a new Electrobun browser window.
-pub async fn open_url(url: &str) -> Result<(), String> {
-    let url = normalize_url(url)?;
-    let binary = resolve_binary().ok_or_else(|| {
-        "未找到 KStudio Browser。请使用随 KStudio.app 打包的 companion，或在 browser/ 下构建，或设置 KSTUDIO_BROWSER_BIN。"
-            .to_string()
-    })?;
-
-    let child = spawn_browser(&binary, &url).await?;
-    let pid = child.id();
-    remember_opened(binary, url, pid);
-    // Detach: don't await exit; drop the Child handle after spawn.
-    std::mem::forget(child);
-    Ok(())
-}
-
 /// Prefer the companion browser when it resolves; otherwise the system browser.
 /// Sync entry for menu / ports deep links (http/https/about only).
 pub fn open_prefer_companion(url: &str) {
@@ -302,16 +197,12 @@ pub fn open_prefer_companion(url: &str) {
         crate::util::open_url(&normalized);
         return;
     };
-    match spawn_browser_sync(&binary, &normalized) {
-        Ok(pid) => remember_opened(binary, normalized, pid),
-        Err(err) => {
-            remember_error(err);
-            crate::util::open_url(&normalized);
-        }
+    if spawn_browser_sync(&binary, &normalized).is_err() {
+        crate::util::open_url(&normalized);
     }
 }
 
-fn spawn_browser_sync(binary: &Path, url: &str) -> Result<Option<u32>, String> {
+fn spawn_browser_sync(binary: &Path, url: &str) -> Result<(), String> {
     let mut cmd = if cfg!(target_os = "macos")
         && binary.extension().and_then(|e| e.to_str()) == Some("app")
     {
@@ -342,50 +233,8 @@ fn spawn_browser_sync(binary: &Path, url: &str) -> Result<Option<u32>, String> {
     let child = cmd
         .spawn()
         .map_err(|e| format!("无法启动浏览器（{}）：{e}", binary.display()))?;
-    let pid = child.id();
     std::mem::forget(child);
-    Ok(Some(pid))
-}
-
-async fn spawn_browser(binary: &Path, url: &str) -> Result<tokio::process::Child, String> {
-    let mut cmd = if cfg!(target_os = "macos") && binary.extension().and_then(|e| e.to_str()) == Some("app")
-    {
-        // `open -n -a App --args --url …` starts a fresh instance with argv.
-        let mut c = Command::new("/usr/bin/open");
-        c.arg("-n").arg("-a").arg(binary).arg("--args").arg("--url").arg(url);
-        c
-    } else if cfg!(target_os = "macos") {
-        // Prefer launching via open when we have an .app next to a launcher path.
-        if let Some(app) = binary
-            .ancestors()
-            .find(|p| p.extension().and_then(|e| e.to_str()) == Some("app"))
-        {
-            let mut c = Command::new("/usr/bin/open");
-            c.arg("-n").arg("-a").arg(app).arg("--args").arg("--url").arg(url);
-            c
-        } else {
-            let mut c = Command::new(binary);
-            c.arg("--url").arg(url);
-            c
-        }
-    } else {
-        let mut c = Command::new(binary);
-        c.arg("--url").arg(url);
-        c
-    };
-
-    cmd.stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(false);
-
-    cmd.spawn()
-        .map_err(|e| format!("无法启动浏览器（{}）：{e}", binary.display()))
-}
-
-pub fn remember_error(err: String) {
-    let mut st = STATUS.lock().unwrap_or_else(|e| e.into_inner());
-    st.last_error = Some(err);
+    Ok(())
 }
 
 #[cfg(test)]

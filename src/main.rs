@@ -68,8 +68,6 @@ enum Command {
     Open(OpenArgs),
     /// 查看本地运行时清单（容器 / 镜像 / 卷 / 网络）
     Runtime(RuntimeArgs),
-    /// 工作流：多实例、角色职责、绑定和默认模板（与 MCP workflow_* 同形）
-    Workflow(WorkflowArgs),
     /// 概览机器、GitHub 状态和待处理事项
     Status(StatusArgs),
     /// 列出机器、资源和 Runner 概况
@@ -190,27 +188,6 @@ struct UpdatesArgs {
     /// 输出机器可读的 JSON
     #[arg(long)]
     json: bool,
-}
-
-#[derive(Args)]
-struct WorkflowArgs {
-    #[command(flatten)] agent:AgentArgs,
-    #[arg(value_enum)] action:WorkflowAction,
-    /// API 请求 JSON；字段与同名 MCP workflow_* 工具一致
-    #[arg(long,conflicts_with="input_file")] input:Option<String>,
-    /// 从文件读取 API 请求 JSON
-    #[arg(long,value_name="FILE")] input_file:Option<PathBuf>,
-}
-#[derive(Clone,Copy,clap::ValueEnum)]
-enum WorkflowAction {List,Create,Get,Update,Delete,Archive,ListTemplates,SetDefaultTemplate,SaveAsTemplate,ImportTemplate,SetRole,Start,Verify}
-impl WorkflowAction {
-    fn method(self)->&'static str {match self {
-        Self::List=>"workflow_list",Self::Create=>"workflow_create",Self::Get=>"workflow_get",Self::Update=>"workflow_update",
-        Self::Delete=>"workflow_delete",Self::Archive=>"workflow_archive",Self::ListTemplates=>"workflow_list_templates",
-        Self::SetDefaultTemplate=>"workflow_set_default_template",Self::SaveAsTemplate=>"workflow_save_as_template",
-        Self::ImportTemplate=>"workflow_import_template",Self::SetRole=>"workflow_set_role",
-        Self::Start=>"workflow_start",Self::Verify=>"workflow_verify",
-    }}
 }
 
 #[derive(Args)]
@@ -1710,23 +1687,6 @@ fn main() -> ExitCode {
     let code = match cli.command {
         None => open(cli.open, &runtime),
         Some(Command::Open(args)) => open(args, &runtime),
-        Some(Command::Workflow(a)) => {
-            let method=a.action.method();
-            run(&runtime,&a.agent,async move |engine| {
-                let text=if let Some(path)=a.input_file {
-                    let meta=std::fs::metadata(&path).map_err(|e|ApiError::invalid(e.to_string()))?;
-                    if meta.len()>1024*1024{return Err(ApiError::invalid("工作流请求文件不能超过 1 MB"));}
-                    std::fs::read_to_string(path).map_err(|e|ApiError::invalid(e.to_string()))?
-                }else{a.input.unwrap_or_else(||"{}".into())};
-                let input=serde_json::from_str(&text).map_err(|e|ApiError::invalid(format!("请求 JSON 无效：{e}")))?;
-                if method=="workflow_start" {
-                    let req:api::WorkflowStartRequest=serde_json::from_value(input).map_err(|e|ApiError::invalid(e.to_string()))?;
-                    let out=api::workflow_start(&engine,req,"cli",api::Surface::Cli).await?;
-                    return serde_json::to_value(out).map_err(|e|ApiError::operation_failed(e.to_string()));
-                }
-                api::workflow_call(&engine,method,input)
-            },|value|format!("{}\n",serde_json::to_string_pretty(value).unwrap_or_default()))
-        }
         Some(Command::Runtime(a)) => {
             let inventory = runtime.block_on(crate::runtime::collect_inventory());
             let caps = crate::runtime::Capabilities::kbox();
@@ -4232,6 +4192,12 @@ mod tests {
     #[test]
     fn cli_definition_is_valid() {
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn workflow_cli_is_not_exposed() {
+        assert!(Cli::command().find_subcommand("workflow").is_none());
+        assert!(Cli::try_parse_from(["kstudio", "workflow", "list"]).is_err());
     }
 
     #[test]

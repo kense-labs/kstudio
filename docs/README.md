@@ -23,12 +23,10 @@
 | [assignment-conflict-avoidance.md](assignment-conflict-avoidance.md) | **P13：** 指挥派工尽量避冲突 |
 | [agent-report-copy-format.md](agent-report-copy-format.md) | 军事简报便签；短报首行席位·机器·结果·代价；无值省略；当面贴（P10c）；P19 |
 | [ai-engineering-conformance.md](ai-engineering-conformance.md) | AI 工程合规 L0–L3 |
-| [workflow-activity-bar-work-plan.md](workflow-activity-bar-work-plan.md) | 工作流 ActivityBar 功能计划 |
-| [implementation-prompt-workflow-activity.md](implementation-prompt-workflow-activity.md) | 工作流实现提示词入口 |
 
 合同：`contracts/kstudio-project-layout.v1.json` · `contracts/kstudio-extension-pack.v1.json`。  
 出厂模板：`share/workflow-templates/`（ARIL 席位）。
 
 ## 其它
 
-运行时 / E2E / UX 审计等历史计划见同目录其余文件；**跟仓编排与工作流新产品以「产品设计」表为准**。
+运行时 / E2E / UX 审计等历史计划见同目录其余文件；**现行工程规范以「产品设计」表为准**。

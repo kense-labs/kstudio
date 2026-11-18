@@ -53,9 +53,10 @@ if [ -z "$skip_agents" ]; then
 fi
 ls dist/agents/kstudio-agent-* >/dev/null 2>&1 || { echo "error: no agent builds in dist/agents" >&2; exit 1; }
 
-# Companion Electrobun browser (ActivityBar「浏览器」). Soft-skip when Hutch is
-# missing so CI/release without Hutch still packs the console; local builds with
-# Hutch (or a prior browser/build + --skip-browser) ship the nested .app.
+# Companion Electrobun browser for console documentation/GitHub/server deep links.
+# Soft-skip when Hutch is missing so CI/release without Hutch still packs the
+# console; local builds with Hutch (or a prior browser/build + --skip-browser)
+# ship the nested .app.
 if [ -z "$skip_browser" ]; then
     if [ -n "$release" ]; then
         KSTUDIO_BROWSER_ENV=stable ./scripts/build-browser.sh >/dev/null 2>&1 || \

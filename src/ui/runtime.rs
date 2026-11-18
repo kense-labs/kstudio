@@ -38,8 +38,6 @@ pub enum RailContainer {
     #[default]
     Main,
     Runtime,
-    Workflow,
-    Browser,
 }
 
 /// The sidebar pages of the runtime container. Compose, Pool and Snapshots
@@ -74,8 +72,6 @@ impl RailContainer {
         match self {
             RailContainer::Main => "开发",
             RailContainer::Runtime => "运行时",
-            RailContainer::Workflow => "工作流",
-            RailContainer::Browser => "浏览器",
         }
     }
 }
