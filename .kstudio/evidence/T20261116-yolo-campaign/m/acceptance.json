@@ -1,9 +1,0 @@
-{
-  "task_id": "T20261116-yolo-campaign",
-  "slice": "workflows-deeplink + HG2/HG3 evidence",
-  "daily_usable_strengthened": true,
-  "hg2_ok": true,
-  "hg3_ok": true,
-  "product_pass": false,
-  "at": "2026-11-15T19:36:49.834181+00:00"
-}

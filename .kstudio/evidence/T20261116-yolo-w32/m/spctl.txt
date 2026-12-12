@@ -1,2 +1,0 @@
-/Applications/KStudio.app: rejected
-source=Insufficient Context

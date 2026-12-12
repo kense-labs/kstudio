@@ -1,6 +1,0 @@
-{
-  "share/kstudio-workflow-tools/activate-k-skills.py": "0b3e234c3d3802e12b8084a9252e9d8493a06d4c49f67d01fd36a6d6a3f63703",
-  "scripts/test_activate_k_skills.py": "d7e8db75720cd51710fcf611ceecaea9edc4d33989dc7904e1a47b2596711b3c",
-  ".kstudio/workflow/activate-k-skills.py": "0b3e234c3d3802e12b8084a9252e9d8493a06d4c49f67d01fd36a6d6a3f63703",
-  "git_index_sha256_before": "6cec79bd4982068b2ad6d10d1ee39373a3ee5b039a7017e1f72bf456f6fde8c6"
-}

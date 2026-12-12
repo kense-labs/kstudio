@@ -1,6 +1,0 @@
-{
-  "html_files": 262,
-  "local_urls_checked": 76566,
-  "payload_urls_checked": 5587,
-  "failures": []
-}

@@ -1,4 +1,0 @@
-cargo=0.2.2
-app=0.2.2
-installed=0.2.2
-path=/Applications/KStudio.app

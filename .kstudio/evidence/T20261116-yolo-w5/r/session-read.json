@@ -1,7 +1,0 @@
-error: unexpected argument '--input' found
-
-  tip: to pass '--input' as a value, use '-- --input'
-
-Usage: kstudio session read --config-dir <DIR> --json <SESSION_ID>
-
-For more information, try '--help'.

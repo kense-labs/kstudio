@@ -1,8 +1,0 @@
-{
-  "argv": [
-    "python3",
-    "scripts/test_k_loop.py",
-    "LoopTests.test_rejection_then_premature_green_red_fixed_green_and_accept_keeps_same_budget"
-  ],
-  "exit_code": 1
-}

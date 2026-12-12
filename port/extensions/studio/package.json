@@ -1,0 +1,54 @@
+{
+  "name": "studio",
+  "publisher": "kense",
+  "displayName": "KStudio Sessions",
+  "description": "Connect KStudio machines and persistent agent sessions to the KStudio workbench.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onCommand:kstudio.activity", "onView:kstudio.machines", "onCommand:kstudio.refresh", "onCommand:kstudio.configure", "onCommand:kstudio.sessions", "onCommand:kstudio.usage", "onCommand:kstudio.workspaces"],
+  "capabilities": { "untrustedWorkspaces": { "supported": false }, "virtualWorkspaces": { "supported": false } },
+  "contributes": {
+    "configuration": {
+      "title": "Studio",
+      "properties": {
+        "kstudio.executable": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Absolute path to the KStudio CLI. Leave empty to search PATH and standard install locations."
+        },
+        "kstudio.demo": {
+          "type": "boolean",
+          "scope": "application",
+          "default": false,
+          "description": "Use KStudio's sample data without connecting to real machines."
+        }
+      }
+    },
+    "viewsContainers": { "activitybar": [
+      { "id": "kstudio-sessions", "title": "Studio", "icon": "studio.svg" }
+    ] },
+    "views": { "kstudio-sessions": [
+      { "id": "kstudio.machines", "name": "Machines & Sessions" }
+    ] },
+    "commands": [
+      { "command": "kstudio.activity", "title": "Show Recent Activity", "category": "Studio", "icon": "$(history)" },
+      { "command": "kstudio.usage", "title": "Show AI Usage", "category": "Studio", "icon": "$(graph)" },
+      { "command": "kstudio.workspaces", "title": "Browse Workspaces", "category": "Studio", "icon": "$(folder-library)" },
+      { "command": "kstudio.refresh", "title": "Refresh Machines and Sessions", "category": "Studio", "icon": "$(refresh)" },
+      { "command": "kstudio.configure", "title": "Select KStudio Executable", "category": "Studio", "icon": "$(gear)" },
+      { "command": "kstudio.sessions", "title": "Show Agent Sessions", "category": "Studio", "icon": "$(terminal)" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "kstudio.activity", "when": "view == kstudio.machines", "group": "studio@3" },
+        { "command": "kstudio.usage", "when": "view == kstudio.machines", "group": "studio@1" },
+        { "command": "kstudio.workspaces", "when": "view == kstudio.machines", "group": "studio@2" },
+        { "command": "kstudio.refresh", "when": "view == kstudio.machines", "group": "navigation@1" },
+        { "command": "kstudio.configure", "when": "view == kstudio.machines", "group": "navigation@2" }
+      ]
+    }
+  }
+}

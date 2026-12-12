@@ -1,261 +1,58 @@
-# Working with KStudio as an agent
+# KStudio agent instructions
 
-KStudio is one app for all of the user's machines (reached over `ssh`, or directly for `host = "local"`): agent sessions, desktops, files, GitHub, workspaces, cloud machines, and the self-hosted GitHub Actions runners installed on them.
+KStudio is a Rust/GPUI port of VS Code 1.150.0 (README.md). Upstream VS Code is a checkout in `upstream/` (`VSCODE_SRC`), never edited: the upstream changes the port needs are `port/patches/*.patch` and `port/product.json`.
 
-**Product design (docs live only in this repo):** master plan [docs/product-design-plan.md](docs/product-design-plan.md) · DDD [docs/ddd-product-design.md](docs/ddd-product-design.md) · **RoleID law (ARIL)** [docs/agent-role-id-law.md](docs/agent-role-id-law.md) · **Conductor output** [docs/conductor-output-profile.md](docs/conductor-output-profile.md) (stc-answer × 军事简报) · **Elevation** [docs/conductor-elevation.md](docs/conductor-elevation.md) (**P10e:** whoever the user asks for planning becomes Conductor; **P10f:** succession after crash) · **First principles** [docs/conductor-first-principles.md](docs/conductor-first-principles.md) (**P14+P19:** plan from essence; read prior short reports; truth=lineage+evidence+lessons) · **Full seats** [docs/full-seat-utilization.md](docs/full-seat-utilization.md) (**P18:** evaluate all roles during `/k-plan` global planning) · **Conductor skills** [docs/conductor-skills.md](docs/conductor-skills.md) (**P15:** `/k-init` `/k-status` `/k-progress` `/k-plan` `/k-go` `/k-yolo` `/k-task` `/k-loop` `/k-goal` `/k-wiki` `/k-clean` `/k-review` — run `sync-k-skills.py` to take effect) · **Project config** [docs/project-config-kcl.md](docs/project-config-kcl.md) (**P16:** `.kstudio/config.kcl` + connect/use) · **Git discipline** [docs/git-branch-discipline.md](docs/git-branch-discipline.md) (**P17**) · **Environment tip** [docs/environment-prompt.md](docs/environment-prompt.md) (**P12:** tip machine class before assign) · **Copy notes** [docs/agent-report-copy-format.md](docs/agent-report-copy-format.md) (军事简报；代价约 `$… USD tokens`；P19 规划前读短报；短报禁自拟下一步) · **AI eng conformance** [docs/ai-engineering-conformance.md](docs/ai-engineering-conformance.md) (target **L3**). **This repo's AI eng root:** [`.kstudio/`](.kstudio/README.md) (`HEAD`→`wave1-workflow-activity`; billets **O/B/R/M/I/S/D**; skills `k-*`; `config.kcl`; gate `python3 .kstudio/workflow/verify-ai-eng.py --level L3`). Factory: [share/kstudio-skills](share/kstudio-skills/) · [share/kstudio-config](share/kstudio-config/) · [share/kstudio-workflow-tools](share/kstudio-workflow-tools/). Contracts: [kstudio-project-layout.v1.json](contracts/kstudio-project-layout.v1.json), [kstudio-extension-pack.v1.json](contracts/kstudio-extension-pack.v1.json). Late binding; seat ≠ callsign ≠ platform; no silent fallback. **P17:** no private `git switch -c` / `worktree add` — only user/conductor-named or lineage-bound branches ([git-branch-discipline.md](docs/git-branch-discipline.md)). **Conductor never writes implementation code** ([P10](docs/product-design-plan.md)); speak military brief ([P10a](docs/conductor-output-profile.md)); hand off with human copy notes 发给/短报/交给 ([P10b](docs/agent-report-copy-format.md)); paste those blocks **in the same reply** ([P10c](docs/agent-report-copy-format.md)); do not self-assign O when already Conductor ([P10d](docs/agent-report-copy-format.md)); planning request auto-elevates session ([P10e](docs/conductor-elevation.md)); succession resumes from lineage not chat ([P10f](docs/conductor-elevation.md)); every task after-action must review token cost ([P11](docs/token-cost-after-action.md)); tip required machine class on assign ([P12](docs/environment-prompt.md)); assign to avoid write/branch/machine conflicts ([P13](docs/assignment-conflict-avoidance.md)); plan from first principles ([P14](docs/conductor-first-principles.md)); any agent must run `/k-init`|`/k-status`|`/k-progress`|`/k-plan`|`/k-go`|`/k-yolo`|`/k-task`|`/k-loop`|`/k-goal`|`/k-wiki`|`/k-clean`|`/k-review` from `.kstudio/skills` ([P15](docs/conductor-skills.md)); `/k-progress` = whole-project completion % from GOALS × real source (≠ sitrep; see D0018); `/k-wiki` = DeepWiki-style local HTML site + `file://` URL (see D0019); `/k-goal` = S + turtle-soup (**one native form per question**; no chat JSON; no product-boundary expansion; no user-facing「北辰」) → `workflow/GOALS.md` (see D0017); `/k-init` = facts-based create-missing initialization ([project-initialization.md](docs/project-initialization.md)); `/k-task` = scoped planning for current-task roles only; `/k-loop` = bounded durable execution of that scoped task ([task-engineering-loop.md](docs/task-engineering-loop.md)); `/k-plan` = whole-project/next-wave role evaluation; `/k-go` = one `/k-plan` then finish every dispatched task in the same session; `/k-yolo` = unattended overall-goal loops (near-term/slice hard-block ≠ stop; park and switch) composing other `/k-*` until overall done; `/k-review` = source review + version-bound check evidence; `/k-clean` = M evidence-based code/junk cleanup, default dry-run, B/R/I implement source corrections; **P20:** [verification-first engineering](docs/ai-engineering-review.md); fleet/models in `config.kcl` with `env()` secrets ([P16](docs/project-config-kcl.md)); hard cases → **I** (researcher); after-action → **S** (chief of staff).
+The owner's message wins over this file. This file wins over a skill, a document and a comment in the code: where two of them disagree, follow the higher one and name the disagreement in the report.
 
-Use the MCP tools when they're connected: start the server with `kstudio mcp`, and see the README for setup. Otherwise use the CLI with `--json`. Both front the same API and return the same shapes.
+Three ways to lose work or leak it:
 
-**Completion record:** Before a final completion report, record the task, real artifacts and verification in [`.kstudio/wiki/Tasks.md`](.kstudio/wiki/Tasks.md), following its ID/date/result format. Parallel work uses one assigned ledger writer. Retain each task's evidence at its own path; never overwrite earlier acceptance reports or claim completion without evidence.
+- Never edit `upstream/`. A change the port needs there is a file in `port/patches`.
+- Never touch another session's worktree (`git worktree list`), and never push to `main` unless the owner asked for it.
+- The repository is public: no credentials, personal data, host names or internal links in code, commits, pull requests or docs. Name a secret by its variable, never by its value.
 
-## Ground rules
+The port's state, about 1 MB: search it with `rg`, never read it whole.
 
-0. **If you are the Conductor / main orchestrator agent: do not write application or product source code.** Plan, bind roles, start Implementer sessions, read evidence, update `.kstudio` orchestration metadata only. Never “just fix it” in-tree yourself.
-1. **Start with `status`** (`kstudio status --json`) and read `attention` first. It lists what's wrong, most severe first, with the `machine_id` or `runner_id` each item is about.
-2. **The state may be stale.** `status` uses the last machine check. Look at `last_check_at` and each machine's `checked_at`. Call `check_machines` (or `status` with `refresh: true`) when you need it fresh. Checks are read-only.
-3. **Confirm before changing real things.** `install_runners` and `runner_action` with `stop`, `restart`, `remove` or `update` run commands on the user's machines and register or deregister runners on GitHub. Do them when the user asked for exactly that; otherwise say what you'd do and ask. `add_machine`, `remove_machine`, `rename_machine` and `connect_machine` only edit `config.toml` (`remove_machine` also unpairs a machine paired for direct connections from this app).
-4. **Use the hints.** Errors have a `code`:
-   - `not_found`
-   - `invalid`
-   - `busy`
-   - `github`
-   - `unreachable`
-   - `operation_failed`
-   - `internal`
+- The ledger, the one source of truth. `port/ledger.md`, the open work: decisions, milestones with their "done when" checks and status; `port/ledger/done.md` the closed work. `port/ledger/units/<area>.md`, the Units table: one row per upstream unit with its milestone, status, open gaps and the narrowest check that proves it (`rg -n '^\| workbench/contrib/scm ' port/ledger/units`). A gap leaves its cell and an item turns `done` and moves to `done.md` in the commit that closes it; `bun port/tools/ledger-check.ts` checks the tables agree. A row that tracks a GitHub issue names it as `rscode#N`; `bun port/tools/ledger-issues.ts` lists where the rows and the issues disagree.
+- `port/notes.md`: decisions, traps and findings per milestone, reached from the ledger rows (`rg -n '^## ' port/notes.md` lists its sections).
 
-   Many errors also have a `hint`, often a command such as `gh auth refresh -h github.com -s admin:org`. Pass hints to the user verbatim; don't improvise around permission problems.
-5. **Long operations wait by default** and return a `log_tail`. With `wait: false` you get an `operation_id`; poll `get_operation` until `status` is no longer `running`.
+How the code is built, read before the first edit in an area:
 
-## Ids
+- `ARCHITECTURE.md`: the crates, the processes, the path of a key and of a frame, the invariants. Read it before a change that crosses a module or adds one.
+- `docs/README.md`: the table from the code a change touches to the area document to read, the table of shared helpers to reuse before adding one, and the libraries that differ from the stock ones.
+- `docs/recipes.md`: the steps to start a task, close a gap, add a command, answer a host call, cover every surface and ship.
+- `GLOSSARY.md`: the port's own words (unit, gap, verified, lane, gate). Use them as defined, in reports, commits and test names.
+- `docs/memory-safety.md`: read before a change to `unsafe` code, FFI, a raw pointer or a `Send`/`Sync` impl.
+- `docs/performance.md`: read before a change to a `render`, `key_context`, a list row, tokenization or startup.
 
-- **Machine:** a slug of its name, such as `mac-studio`. The display name is accepted too.
-- **Runner:** `<machine-id>/<runner-name>`, such as `mac-studio/mac-studio-01`. A runner that GitHub knows but no machine lists is `github/<name>`. A bare runner name works when it's unique.
-- **Runner state:** `working`, `idle`, `offline` or `unknown`. `source` says where the state came from:
-  - `github`: live;
-  - `probe`: the last machine check;
-  - `none`: no information yet.
+Rules:
 
-## Common requests
+- Port 1:1: match upstream 1.150.0's behavior, look and tests, citing the upstream file. A difference is a decision in `port/notes.md` or a ledger row that is not `verified`.
+- Builds, tests and GUI runs go to the Studio: `port/tools/studio '<cmd>'`, GUI tools with `port/tools/studio --lane '<cmd>'`.
+- Run tests with `port/tools/cargo-test [-p <crate>] <filter>`, and every other cargo command as `cargo gc <cmd>` (bounds `native/target`): only failures and summaries, and a filter that matches nothing fails.
+- Markdown: one paragraph per source line, no hard wrapping.
+- UI labels use title-style capitalization, as upstream's.
+- Remove temporary files and scripts made while working.
+- Release channel by tag: a version or tag ending in `-insider` (`v1.148.0.1-insider`) is a pre-release, published as a GitHub pre-release; one without it (`v1.148.0.1`) is latest (stable), published as GitHub's latest release.
+- `unsafe` only in `app` and `exthost`, each block under a `// SAFETY:` comment that names the fact it relies on, its file a row of the inventory in `docs/memory-safety.md`. The check: `cargo gc clippy --workspace --all-targets --locked -- -D warnings`.
+- Speed and memory are the product: the goal is the fastest editor there is, ahead of Zed on every benchmark and lowest in RAM, with every VS Code feature (`docs/performance.md`). Every change picks the design that costs the least time and memory; one that makes a measured number worse names it and why in the report.
+- No I/O and no work in proportion to the whole document or tree on the main thread in a hot path. A change to a hot path reports the numbers of its gate (`docs/performance.md`) from before and after.
+- Before writing a piece that is new to the project from scratch, read how 2 or 3 open-source projects do it, and name them with the choice in `port/notes.md`.
+- Documents cite code as a path plus a symbol, never a line number. After a rename, a move or a deleted symbol: `bun port/tools/docs-check.ts`.
 
-**"Add my server and put two runners on it."**
+## Agent skills
 
-1. Call `list_ssh_hosts` to find the user's alias, or ask for `user@host`. Its `tailnet` list has the computers on the user's Tailscale network, each with the `host` to add it by; one added that way is reachable from anywhere. Its `network` list has computers on the local network that aren't in KStudio yet; `ssh: false` is a Mac with Remote Login off, which the user turns on in System Settings › General › Sharing before it can be added.
-2. Call `add_machine(name, host)`. Its result includes the first check. If the status is `offline`, the machine isn't reachable with key-based ssh. Show the error and stop.
-3. Make sure a GitHub scope is watched (`status.github.watching`). If none is, ask which org or repo to use and call `github_scopes(add: [...])`. A failure there usually needs `admin:org`; show the hint.
-4. Call `install_runners(machine_id, count: 2)`. Pass `scope` if more than one org or repo is watched. The default `mode: "auto"` picks a service where possible, else Docker containers (Linux without passwordless sudo), else a background run.sh; the log says which. Use `mode: "docker"` when the user wants isolated runners; only pass `docker_socket: true` if they explicitly want jobs to use Docker and trust the workflows (it's root-equivalent on the host). `mode: "kbox"` puts each runner in a kbox MicroVM instead (macOS/Linux, no Docker daemon, no `container:`/`services:` jobs); it is never picked by `auto`.
-5. Report the new runner ids and their states from the result.
+### Issue tracker
 
-**"Why is runner X offline?"**
+GitHub Issues in `kense-labs/kstudio` via `gh`. See `docs/agents/issue-tracker.md`.
 
-1. Call `get_machine` on its machine. Check the machine's `status` first: an unreachable machine explains everything on it. When it's `offline`, `unreachable` says why in plain words. `kind: "offline"` means it didn't answer (shut down, asleep, off the network): there's nothing to fix, so tell the user it's off and when it was `last_seen_at`. Other kinds (`refused`, `auth`, `key-locked`, `unknown-host`, `host-key`) come with a `hint` to pass on. `key-locked` means the machine already has the user's key, but it has a passphrase and no ssh agent KStudio can reach holds it: copying the key again won't help. Then check the runner's `state`, `source`, `service_state`, and the diagnostics with its `runner_id`.
-2. Call `runner_action(X, "logs")` to read its newest `_diag` log.
-3. Explain the cause and propose a fix, such as `runner_action(X, "start")`. Do it only if the user agrees or already asked.
+### Pull requests
 
-**"Restart everything on machine Y."**
+Open every pull request through `.agents/skills/pr/SKILL.md`, the repo's own `pr` skill. It replaces the global one here, because it adds the `rscode` remote and the labels the review bot leaves to a person. It asks `rokartur-review` for review only when the user asks.
 
-1. Call `get_machine(Y)` to get its runner ids.
-2. Call `runner_action(id, "restart")` for each, one at a time. A machine accepts one changing operation at a time; `busy` means wait and retry.
-3. Summarize the final states.
+### Triage labels
 
-**"Why isn't my job starting?"**
+`needs-triage`, `needs more info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
 
-1. Call `list_jobs`. A queued job with `matching_online: 0` has no online runner with all of its labels.
-2. Compare the job's labels with the runners' labels (`list_runners`). The fix is usually to start an offline runner, or to install one with the missing label (`install_runners(labels: [...])`).
-3. To stop a run that shouldn't go on, `cancel_run(job_id)` cancels the job's whole workflow run (GitHub cancels runs, not single jobs). Confirm with the user first.
+### Domain docs
 
-## Workspaces: borrowing a machine to work on
-
-A workspace is a persistent folder on one of the user's machines, optionally a git checkout, that you use as your own work environment. It's like a remote dev box: `workspace_exec` runs shell commands there with the machine user's login environment. Ids look like `ws-7f3a2c`.
-
-- **Reuse before you create.** Call `workspace_list` first. Use one workspace per task and keep using it across steps.
-- **A worktree when the repository is already there.** When `local_checkouts` shows a checkout of the repository on the machine, `workspace_create(machine_id, worktree_of: <its folder>, branch)` makes the workspace a git worktree of it: quicker than a clone, on its own branch, so several agents can work on one repository at once. `workspace_destroy` removes the worktree and keeps the branch; `workspace_list` shows each one's `git`, and a `pull` that's `merged` means its work is done.
-- **Destroy when you're done.** Nothing is deleted automatically. Pull or push anything worth keeping first.
-- **A non-zero `exit_code` is a normal result,** not a tool error. Read `stderr`.
-- **Long-running things go in the background.** Use `background: true` for servers and watchers, then read the returned `log_path` with `workspace_read_file`.
-- **It's a real machine.** Commands run as the user, not in a sandbox. Don't do anything outside the workspace that you wouldn't do in their terminal without asking.
-
-**"Run the test suite on Linux."**
-
-1. Call `workspace_create(platform: "linux", repo: "<owner/repo>", ref: "<branch>")`. Omit `machine_id` to get the least-loaded Linux machine.
-2. Install dependencies and run the tests with `workspace_exec`, e.g. `npm ci && npm test`. Raise `timeout_secs` if the suite is slow (max 3600).
-3. Report the exit code and the failing tests from `stdout`/`stderr`, then `workspace_destroy` unless the user wants to keep it.
-
-**"Start a dev server and check it."**
-
-1. In an existing workspace, call `workspace_exec(command: "npm run dev", background: true)`. Note the `log_path`.
-2. Wait a moment, then read the log with `workspace_read_file(path: <log_path>)` and probe the server with `workspace_exec(command: "curl -sS localhost:3000/health")`.
-3. Background processes stop when the workspace is destroyed.
-
-**"Push my local changes, run the tests there, and pull the fix back."**
-
-1. Create a workspace on the target machine (no `repo`, or the same repo so `.git` exists), then call `workspace_sync(local_path: "<absolute path to the user's checkout>", direction: "push")`.
-2. Run the tests with `workspace_exec`. Fix things with `workspace_write_file` or `workspace_exec`, and review with `workspace_changes`.
-3. Confirm with the user, then `workspace_sync(direction: "pull")`. A pull brings files back but never the workspace's `.git`, so commits made there stay there: leave the changes uncommitted, or commit them in the user's checkout. Only pass `delete: true` when they want deletions mirrored into their checkout.
-
-The CLI equivalents are `kstudio workspace create|ls|show|exec|cat|write|files|changes|sync|rm|allow`, aliased as `kstudio ws`. `ws exec` exits with the command's own exit code.
-
-## Agent sessions: other agents running on the user's machines
-
-The user runs AI agent CLIs (Claude Code, Codex, OpenCode, Gemini CLI, Antigravity, Amp, Pi) or shells in persistent sessions on their machines (held by KStudio's agent there) and watches them in the app. Ids look like `beelink/claude-3f9a`.
-
-- `session_list` shows every session (agent, folder, `status`, `busy` = printed output in the last few seconds) and which agent CLIs each machine has. Its `git` says what the work in a session's folder changed: `branch`, the files, lines and `commits` since the default branch (`base`), `uncommitted` files, whether it's a `worktree`, and the branch's `pull` request with its `checks`.
-- `session_action(id, action)` asks a session's agent to `commit`, `commit_push`, open or update the `pull_request`, `review` its branch, `fix_comments` (the pull request's review comments), resolve `conflicts`, or write a `recap`, by typing that action's prompt (the user can change them in Settings). Only when the user asked for it.
-- `session_read` returns the screen and recent scrollback as text: use it to see what an agent is doing or asking.
-- `session_question` says what a waiting session asks: the question and its `options`, each with a `key` (and the `selected` one), or, when it's simply done, the end of what it said (`options` empty). `session_answer(id, key)` picks an option: it approves or refuses what that agent asked, so only when the user told you to, and say which option.
-- `session_send` types text and presses Enter. `session_start` starts one (optionally with a `prompt`); `session_stop` ends it. `session_rename` changes its title (the agent on the machine keeps it; an empty title goes back to the original).
-- `session_handoff(id, agent, keep?)` hands a session's work to another agent (or a box's, with a box id): KStudio writes `.kstudio/handoff.md` in its folder (the git state, the agent's to-do list, the conversation from its own transcript), starts `agent` there asked to read it, and ends the old session unless `keep`. `source` says what the note came from: `transcript`, `terminal` (an agent whose transcript KStudio can't read) or `none`. The same agent works too: a fresh conversation for one that grew too long. With `machine_id` the work moves to that machine first (its commits that aren't on origin, uncommitted changes and new files, into a workspace there: a worktree of a checkout of the repository, else a clone) and the agent starts there; the folder it left stays as it was. Git checkouts only. Only when the user asked.
-- These are the user's sessions. Start, type into or stop one only when they asked; reading is fine.
-
-The CLI equivalents are `kstudio session ls|start|read|question|answer|send|do|handoff|attach|restart|rename|stop`.
-
-## Boxes: tasks an agent works on by itself
-
-A box is one task handed to an agent CLI: a fresh checkout of a repo on a new branch, in a Docker container of its own on one of the user's machines, with the agent running in it with its permission prompts off (the container is its sandbox). Ids look like `box-7k2m9q`.
-
-- `box_create(repo, prompt, agent?, machine_id?)` makes one and starts its agent on the task. `repo` can also be a checkout's folder on `machine_id` (from `local_checkouts`): the box starts from it with its uncommitted changes, and pushes where it does (default agent `claude`; default machine: the online one with Docker, `docker` in `status`'s machines, and the most free memory). The first box on a machine builds KStudio's image there, a few minutes. It runs the repo's `.agents/setup` first. The agent can push its branch and open pull requests with the user's GitHub login. Only when the user asked.
-- `box_list` shows them: `state` (`running`, `starting`, `paused`), `busy`, `attention` (waiting for an answer), `session_id` while it runs, its `task`, and `git` (what it changed, its pull request).
-- `box_send(box_id, text)` asks its agent more. A paused box starts again and its agent continues the conversation with `text` as the next message; no `text` just starts it. `session_read` and `session_question` work on its `session_id`.
-- A box pauses by itself after 15 minutes without output from its agent or a shell in it (an open terminal doesn't keep it going), or when its agent quits; `box_pause` pauses it now. Its files and the conversation stay; processes it started (dev servers) end.
-- `box_destroy` deletes the container and the checkout, with unpushed work. Check `git` and confirm with the user first unless they asked for it.
-- A box's agent is signed in as it is on that machine (its `~/.claude`, `~/.codex`, ... are shared with the box). If it says it isn't signed in, tell the user to sign it in once from the box's terminal (`/login`); don't ask for tokens.
-
-The user can open shells in a box beside its agent (`kstudio box shell`, or splitting its page in the app); they're sessions named `<box id>-sh-<n>`, and pausing the box ends them.
-
-The CLI equivalents are `kstudio box new|ls|send|resume|pause|attach|shell|rm`.
-
-## Usage and cost
-
-- `agent_usage(days?, machine_id?)` says what Claude Code and Codex used over the last N days (default 7), from their own logs on each machine: tokens (input, output, cache reads and writes) and requests by model and machine, each day's cost (`daily`) and the busiest folders (`folders`), and the cost at Anthropic's and OpenAI's API list prices (`null` for a model whose price isn't known). With a Claude or ChatGPT plan the user doesn't pay per token: say it's what the same use would cost through the API. Read-only.
-- The CLI equivalent is `kstudio usage [--days N] [X]`.
-
-## GitHub and the user's code
-
-- `github_inbox` shows what needs the user: review requests, assigned issues, their open PRs. `github_repos` lists their repositories, favorites first (`favorite: true`: the ones they work on most), and `favorites` names them all in the order they were added, including ones that aren't in the list. `github_favorite` stars or unstars one; only when asked.
-- KStudio uses one GitHub account at a time. `github_accounts` shows which (`using`) and the alternatives: accounts the GitHub CLI here is signed in to, and other machines' `gh` logins. `github_use_account` switches (only when asked); it changes whose repositories and runners KStudio sees.
-- `github_repo` gives a repository's open issues, PRs, recent Actions runs, and its checkouts on the user's machines. `github_item` gives an issue or PR in full (description, comments; for PRs also checks and reviews), from its URL or `owner/name#123`.
-- Forks: in `github_repos` and `github_repo`, a fork's `parent` names the repository it came from (`full_name`, `private`, `html_url`, `open_issues`). A fork usually has no issues of its own: they're on the parent, so call `github_repo` and `github_item` on that; they work for any repository this login can read. `parent` is `null` on a fork when GitHub doesn't name it to this login. `can_push` says whether the user can push to a repository, and the parent isn't an entry of `github_repos` unless it's also one of theirs.
-- `kstudio edit <machine>:<folder>` opens a folder of a machine's in the user's editor here (Zed, Cursor or VS Code, over ssh). It opens a window on the user's screen: only when asked.
-- `local_checkouts` lists git checkouts on the machines (branch, ahead/behind, uncommitted files). `git_sync` runs fetch, pull (fast-forward only) or push in one; only when asked.
-- To work on an issue: find a checkout with `local_checkouts` and make a worktree of it (`workspace_create(machine_id, worktree_of: <its folder>, branch: "issue-123-short-name")`), or create a workspace with a clone of the repo (`workspace_create(repo, branch: ...)`; for a pull request `ref: "pull/123/head"` checks out its code, forks included). Then `session_start` an agent in that folder with the issue's URL and text as the prompt, or work there yourself with `workspace_exec`.
-- An issue on a repository the user can't push to (not `can_push`, or not in `github_repos`) when they have a fork of it: work in the fork. A fork's checkouts are under the fork's name in `local_checkouts`, not the parent's; with none, clone the fork. It may be behind, so start the branch from the parent's default branch. Push to the fork and open the pull request against the parent: `gh pr create --repo <parent> --head <fork owner>:<branch>`. A session's `git.pull` finds that pull request on the parent.
-- Before an agent commits or pushes on a machine, `git_status(machine_id)` says whether that works (`can_commit`, `push`). `git_setup` fixes it (identity from the user's GitHub account, credentials through the machine's GitHub CLI); only when asked, since it changes the machine's global git config.
-- `github_accounts` also says which permissions the login has (`scopes`), the user's organizations (`orgs`), and `grant_command` when watching organizations needs more: pass that to the user verbatim.
-
-## Connections and desktops
-
-- A machine can be disconnected on purpose (`status: "disconnected"`): KStudio doesn't connect to it, check it or read its sessions (they keep running there), and anything that would reach it fails with "<name> is disconnected. Connect to it first." `connect_machine(machine_id)` connects again (and checks it); `connect_machine(machine_id, connected: false)` disconnects. Only when asked.
-
-- `machine_connection` says how KStudio reaches a machine: `direct` (QUIC), `ssh` (one live ssh connection) or `none`, with a measured round trip and the `network` it goes over ("Local network", "Tailscale", ...). `direct_connection(machine_id, enabled)` pairs for direct connections (it installs a user service on the machine; only when asked).
-- KStudio for iPad reaches machines directly with a key of its own. The user adds machines there by their address (the iPad has an ssh client of its own: it checks the host key with the user, signs in with its own key or the account's password once, installs the agent and pairs), or from the Mac. `kstudio ipad pair` (or Settings › iPads in the app) shows a QR code for the iPad to scan; the user checks that both show the same code and allows it, and the chosen machines trust the iPad's key. It needs a person at the iPad, so it's the user's to start. `kstudio ipad ls` lists the paired iPads; `kstudio ipad rm <name>` unpairs one (only when asked). With alerts on in the iPad's settings, each machine's agent tells the iPad (through kstudio.dev and Apple's push service, encrypted with the iPad's key) when an agent session there is waiting, rang the bell, or exited with an error, even while the iPad's app is closed; unpairing an iPad stops them.
-- Tailscale, when it's on this computer, keeps machines reachable away from home: KStudio uses the local network when the machine is on it and Tailscale otherwise, and switches by itself when the network changes. A machine's `tailnet` (in `get_machine` and `machine_connection`) says whether Tailscale sees it online and whether traffic goes peer-to-peer (`path: "direct"`) or through a slower relay (`"relay"`). An `unreachable.kind` of `"tailscale-off"` means Tailscale is off or signed out on this computer: tell the user to turn it on; KStudio never changes Tailscale's settings.
-- `machine_ports(machine_id)` lists what's listening on a machine: each port with its program or Docker container, and for web servers (`web: true`) their status and page title. To show the user a server running there, they open it from the machine's page in the app (Servers › Open, at `localhost` on their computer) or run `kstudio forward <machine> <port>`; you can check it from the machine itself with `workspace_exec(command: "curl -sS localhost:<port>")`.
-- `desktop_screenshot(machine_id)` returns a picture of the machine's screen (Linux with X11, Macs, and Windows with someone signed in). When nobody is signed in there (common on servers), it says so at once: there's no screen to show. Tell the user. They can sign in at the machine, or open its own Remote Desktop or Screen Sharing (the machine's menu in the app, or `kstudio desktop rdp|vnc <machine>`), which shows the sign-in screen. `desktop_input(machine_id, events)` clicks, types, scrolls and presses keys there, in that picture's pixels: look first, act, then look again. It's the user's real screen: only when asked, and never type passwords.
-- A machine can have several monitors. `desktop_displays(machine_id)` lists them (each with an `id`; KStudio's virtual ones have `virtual: true`); pass `display` to `desktop_screenshot` and `desktop_input` to use one. `desktop_windows(machine_id)` lists the apps' windows (Windows, Macs, Linux on X11); `display: "window:<id>"` shows and uses just that one, even while it's covered (a minimized one is restored, and clicks or keys bring it to the front). `desktop_add_display(machine_id, width?, height?, name?)` adds a virtual monitor to the desktop (Linux and Macs), as if another screen were plugged in, and `desktop_remove_display(machine_id, display)` takes it away. `desktop_set_display(machine_id, display, width?, height?, scale?)` changes a monitor's resolution (one of its `modes`) or the desktop's scale on it (`scales`; on Linux X11 one scale for all monitors): a 4K monitor at scale 2 reads like 1080p and stays sharp. They change the user's real desktop: only when asked.
-
-## Cloud machines
-
-KStudio can create DigitalOcean droplets or Alibaba Cloud ECS instances in the user's account and add them to the user's machines. Connect DigitalOcean in Settings › Cloud with an API token, the browser or doctl. Connect Alibaba Cloud with a RAM identity's AccessKey; the ID and Secret stay in the system credential store. `kstudio cloud login --aliyun` also reads `ALIBABA_CLOUD_ACCESS_KEY_ID` and `ALIBABA_CLOUD_ACCESS_KEY_SECRET`.
-
-- `cloud_options` shows the selected provider's sign-in, regions, sizes with hourly prices, and defaults. ECS also returns zones, Ubuntu 22.04/24.04 x86_64 images, VPCs, vSwitches and security groups. ECS uses an existing network and does not open firewall ports; SSH should be restricted to trusted sources.
-- `cloud_create(name, provider?, region?, size?, zone?, image?, vpc?, vswitch?, security_group?, ...)` creates one, sets it up (the user's account and SSH key; Docker, git, gh; Node with Claude Code and Codex; Tailscale, as the user's settings say) and adds it to the user's machines. ECS is post-paid, defaults to a 40 GB ESSD disk and 5 Mbit/s outbound public bandwidth charged by traffic, and injects the SSH key through Base64 cloud-init user data. **It costs money every hour it exists:** tell the user the provider, size, currency and price and get their OK first.
-- `cloud_power(machine_id, "on"|"off")`: a powered-off droplet is still billed; KStudio creates ECS with `StoppedMode=KeepCharging`, so stopping does not stop ECS instance charges either. Only `cloud_destroy` stops instance charges.
-- `cloud_usage` shows only the selected provider, without adding USD and CNY. DigitalOcean has a monthly cap and may include its account bill. ECS uses 730-hour estimates, not caps; disks, traffic, EIPs and snapshots may be separate, and Alibaba Cloud's bill is authoritative.
-- `cloud_destroy(machine_id)` deletes the instance and its system disk; independent resources and all work on it are not recoverable through KStudio. Confirm first and make sure work there is pushed.
-- A cloud machine's `cloud` field (in `get_machine`) has its provider, string instance id, region, size, price, cost so far and how long it has been idle. Legacy numeric DigitalOcean ids still load.
-
-The CLI equivalents are `kstudio cloud options|create|usage|power|destroy|login|logout`.
-
-## VMs on the user's machines
-
-KStudio can make a VM on one of the user's machines and add it to them, shown under that machine: Windows (11, 10, Server 2025 or 2022) in Docker with KVM on a Linux x86-64 machine, or Linux (Ubuntu, Debian, Fedora, Alpine, Arch) as a container with ssh on any machine with Docker, this computer included. KStudio sets up ssh with this computer's key and its agent there, so sessions, files, `workspace_exec` and the desktop work like on any machine.
-
-- `vm_options` lists the machines that can run VMs (and which systems, or why not), the system ids and the defaults.
-- `vm_create(name, system, host?, cpus?, memory_gb?, disk_gb?)` makes one; the result names the new `machine_id`. Linux is ready in under a minute. Windows downloads and installs itself, 15-30 minutes the first time: pass `wait: false` and poll `get_operation`. Until it answers, its `unreachable.kind` is `"installing"`.
-- `machine_power(machine_id, "on"|"off"|"restart")` starts, stops or restarts it (Windows gets two minutes to shut down cleanly); `vm_destroy(machine_id)` deletes its container and disk and removes it from KStudio. A machine's `vm` field says KStudio made it (and so can destroy it).
-- It uses the user's machine, memory and disk: make one when asked, or when a task needs a fresh machine (a clean Windows to test an installer on, say), and destroy it when the task is done unless the user wants it kept. Copy out anything worth keeping first.
-- Each VM gets a UDP port on its host forwarded to it (its `direct_address`), so `direct_connection(machine_id, true)` works for it like for any machine. A Linux VM's CPU, memory and uptime are its container's own limits.
-- A Windows VM's account password is in the user's Keychain (the app's Copy password button); you don't need it: ssh uses the key.
-
-**"Test this on a clean Windows machine."**
-
-1. `vm_options`: a host that lists `windows-11`. None: say Windows VMs need a Linux machine (x86-64) with Docker and KVM.
-2. `vm_create(name: "win-test", system: "windows-11", wait: false)`, then poll `get_operation` until it's done (15-30 minutes).
-3. Work there: `workspace_create(machine_id: "win-test")` and `workspace_exec`, or `copy_files` and `session_start`.
-4. `vm_destroy("win-test")` when you're done, unless the user wants it kept.
-
-The CLI equivalents are `kstudio vm options|create|destroy` and `kstudio power <machine> on|off|restart`.
-
-## Schedules
-
-A schedule runs a command, or starts an agent session, on one machine at set times. It's kept on that machine and run by KStudio's agent through the machine's own scheduler (cron on Linux, launchd on a Mac, Task Scheduler on Windows), so it runs whether or not KStudio is open anywhere. Times are the machine's own.
-
-- `schedule_list(machine_id?)` lists them with `when_text`, `what`, `enabled`, `running` and `last_run`; `problem` says when a machine can't run them (no cron, as in a container).
-- `schedule_save(machine_id, name, when, command | agent + prompt, folder?)` creates one (or changes it, with `id`). `when` is `{every: "minutes"|"hours", n}`, `{every: "day"|"weekdays", at: "09:00"}` or `{every: "week", days: ["mon", "thu"], at}`. An agent schedule starts a session the user sees like any other, waiting for them when it's done; for an agent run that finishes by itself, schedule a command such as `claude -p "..."`.
-- `schedule_run(machine_id, schedule_id)` runs one now; `schedule_log(machine_id, schedule_id, started?)` gives its last runs and one run's output.
-- `schedule_delete(machine_id, schedule_id)` removes one with its history.
-- They run unattended on the user's machines: create one only when asked, and say what it runs and when.
-
-The CLI equivalents are `kstudio schedule ls|add|rm|run|log`.
-
-## Several machines at once
-
-- `run_on_machines(machine_ids, command, timeout_secs?)` runs one shell command on each machine, in its login shell from the home folder, without a terminal (nothing interactive). It waits for all of them and returns each one's `exit_code`, `error` and `operation.log_tail`. It runs as the user on their real machines: only when asked, and show the command first.
-- A diagnostic's `actions` say what KStudio can do about it, the likely fix first, each with a `label` and a `kind`: `runner_update`, `runner_start`, `runner_restart` and `runner_logs` are `runner_action` on its `runner_id`; `runner_install` is `install_runners`; `machine_restart` is `machine_power(machine_id, "restart")`; `open_services`, `open_processes` and `open_files` are `machine_services`, `machine_processes` and `list_files`; `open_settings` is `github_scopes`. `hint` says how to do it by hand.
-- `status.attention` and `get_machine`'s diagnostics include `reboot-required` (a Linux machine's updates want a restart) and `failed-services` (systemd units that failed, by name). Read their logs (`logs_read(kind: "service")`) before suggesting a fix.
-- A machine can run on another of the user's machines: `get_machine`'s `parent` names that machine, with `relation` `"vm"`, `"container"` or `"inside"` (kind unknown), or `"through"` when ssh only goes through it (a jump host). `container` is the Docker container it runs in there, and `containerState` that container's state. When it can't be reached because of that, `unreachable.kind` is `"host-down"` (the machine it's on is off) or `"stopped"` (its container isn't running): start that machine, or its container.
-- `machine_power(machine_id, "on"|"off"|"restart")` starts, stops or restarts the container a VM runs in (stopping gives it two minutes to shut down cleanly), or powers a cloud machine. On any other machine, `off` and `restart` ask its own system, through its agent, and the operation follows it going down and coming back; `on` can't turn one on, so use `wake_machine`. They end its agent sessions and running jobs, and they don't act on this computer. When sudo wants a password it fails with a hint to use the KStudio app, which asks for it. A Mac with FileVault waits for its password at its own screen after a restart. It changes the user's machines: only when asked.
-- `wake_machine(machine_id)` sends Wake on LAN to a machine that's asleep or off, from this computer and from online machines on its network. It works once KStudio has seen the machine's network card (while it was on) and when the machine is set up to wake that way. KStudio checks it again after 20 and 40 seconds.
-- The CLI equivalents are `kstudio run --on a,b -- <command>` (`--all` for every machine online; it exits 1 when any failed), `kstudio wake <machine>` and `kstudio power <machine> on|off|restart`.
-
-## Logs
-
-- `log_sources(machine_id)` lists what a machine has to read: its system log (`kind: "system"`; `"kernel"` on Linux), log files (`readable: false` for root-only ones), Docker containers and running services (`user: true` for the user's own units).
-- `logs_read(machine_id, kind, target?, lines?, filter?)` returns a log's last lines (200 by default): a file's path, a container's name or id, a unit as `target`. Use it to find out why something failed before guessing. Read-only.
-- The CLI equivalent is `kstudio logs <machine> [--list | --kernel | --file <path> | --unit <name> [--user] | --container <name>] [-n N] [--grep X] [--follow]`.
-
-## Services and containers
-
-- `machine_services(machine_id)` lists a machine's services (systemd on Linux, with `at_boot` and `user: true` for the user's own; Homebrew's on a Mac) and Docker containers, failed ones first.
-- `service_action(machine_id, name, action)` starts, stops or restarts one, or `enable`/`disable` whether a systemd service starts at boot. It changes the user's machine: only when asked, and say so before stopping anything that could cut the machine off (ssh, tailscaled, the network). The system's services need root: when sudo wants a password it fails with a hint to use the KStudio app, which asks for it; pass that on.
-- Each running service and container has `cpu` (percent of one core) and `memory` (bytes); `machine_services` also lists Docker `images` and Compose projects (`compose`, with their files).
-- `docker_run(machine_id, image, name?, ports?, env?, volumes?, restart?, command?)`, `docker_pull(machine_id, image)` and `compose_action(machine_id, project, "up" | "down" | "restart" | "pull")` (with `service`: `"start" | "stop" | "restart"` that one service) run as operations and wait by default (their `log_tail` has Docker's output). They change the user's machine: only when asked. `service_action` removes a container (`remove`) too.
-- `compose_project(machine_id, project)` describes a Compose project's parts: each service's image, ports, what it waits for (`depends_on`), networks, volumes and mounted files, health check, and its containers' state. Read it before changing a project. The app draws the same as a picture (Services › Compose, a project).
-- `machine_processes(machine_id)` lists the busiest few hundred processes (pid, user, name, command, `cpu` in percent of one core, `memory` in bytes, `seconds` running, `gpu_memory` on NVIDIA, `yours`) and the machine's `gpus` (name, `busy` percent, memory used and total). `process_signal(machine_id, pid, signal: "stop"|"kill")` ends one: only when asked, and name the process first. Another user's process needs root; when sudo wants a password it fails with a hint to use the KStudio app.
-- Read a failing service's log first with `logs_read(machine_id, kind: "service", target: "<unit>")`; a Compose project's with `kind: "compose", target: "<project>"`.
-- The CLI equivalents are `kstudio services <machine> [start|stop|restart|enable|disable <name> [--container]]`, `kstudio ps <machine>` and `kstudio kill <machine> <pid> [--force]`.
-
-## Files
-
-- `list_files(machine_id, path)` lists a folder on any Linux or macOS machine, this computer included.
-- `copy_files(from, paths, to, to_dir)` copies files and folders from one machine to another, through KStudio, so the machines don't need to reach each other. Files with the same names in `to_dir` are replaced: `list_files` it first, and confirm with the user before overwriting. It waits by default; with `wait: false`, poll `get_operation` (its `progress`: bytes `done` of `total`), and `cancel_operation` stops a copy (`cancellable`).
-- The CLI equivalents are `kstudio files <machine>:<folder>` and `kstudio cp <machine>:<path>... <machine>:<folder>`.
-- Text copied on the user's Mac is shared with machines that have a desktop, and back, when the user has that on (Settings › Clipboard). Don't rely on it to move data; use `copy_files`.
-
-## KStudio itself
-
-- `kstudio updates` (`--json`) says whether a newer KStudio is out and how to update this copy: a command (Homebrew, the AUR) or the file to download. Read-only; installing is the user's call.
-- `kstudio quit` quits the running app, whose window may be closed (it keeps running with an icon in the menu bar or tray). Sessions keep running on their machines. Only when asked. Opening `kstudio` while it runs only brings its window forward.
-- External plugin UIs run in the system browser, never inside the KStudio window. The **打开外部插件…** palette command starts a `127.0.0.1`-only host (`src/plugin_host.rs`) with a fresh one-shot token. Don't try to embed a WebView (Tauri 2 / Electrobun / `wry`) in the GPUI main process; extend `plugin_host.rs` for real plugin RPC instead. `[settings.plugins]` controls it — see [External plugins](README.md#external-plugins).
-- Console documentation, GitHub and server links may **spawn** the companion Electrobun app under [`browser/`](browser/) (`src/ops/browser.rs`, `KSTUDIO_BROWSER_BIN`, or the copy at `KStudio.app/Contents/Resources/browser/` from `scripts/bundle-macos.sh`) as a separate process for general-purpose browsing. That is allowed. Embedding Electrobun/WebView into the GPUI window is still forbidden. Console http(s) deep links prefer the companion via `open_prefer_companion` when it resolves; system browser remains the fallback.
-- The product **工作流** ActivityBar page, `kstudio workflow` CLI and `workflow_*` MCP tools were removed on 2026-11-18. The `.kstudio/workflow/` engineering waves, roles, evidence tools and `/k-*` skills are a separate system and remain supported.
-
-## Brand icons (don't improvise)
-
-KStudio's app icon is a **near-black `(18,24,30)` rounded-square badge with a white K and blue serifs**. The K is **60.4% of the badge** (`TARGET_RATIO = 0.604`, 498×514px inside the 824×824 badge); `BADGE = 824` in a 1024 canvas (100px transparent margins) is the macOS icon grid and must never change.
-
-- `scripts/make-brand-icons.py` is the single source of truth for all eight shipped variants. Never hand-edit `assets/brand/*.png`, `kstudio.icns`, `kstudio.ico` or `icon.svg`, and never change `BG` / `BADGE` / `TARGET_RATIO` to "fix" how the icon looks. Ratios `0.76` and `0.68` were tried and explicitly rejected by the user; `0.602` is the old value.
-- The KWork white-background logo is a reference for the **60.4% ratio only** — KStudio keeps its dark badge and white K. A white badge looks larger on a dark Dock because of the irradiation illusion, and a dark badge blends into the dark background; measure the badge / K bounding boxes before concluding there is a size bug.
-- `python3 scripts/check-brand-icons.py` verifies the constants, the background colour, the K ratio in every shipped raster **and** the PNG embedded in `kstudio.icns`. `scripts/bundle-macos.sh` and CI both run it before a build/merge. If it fails, the assets are stale or off-spec: fix the assets, don't relax the check.
-- macOS can show the icon from three places: `assets/brand/kstudio.icns`, `dist/KStudio.app/Contents/Resources/kstudio.icns` and the dev shim at `~/Library/Caches/kstudio/KStudio.app/Contents/Resources/kstudio.icns`. After regenerating, sync all three, repackage, restart the app and `killall Dock` — otherwise the Dock keeps showing an old icon.
-- Regenerating needs Pillow (`/usr/bin/python3 -m pip install --user Pillow`) and macOS `iconutil`; verifying needs neither.
-
-## Runtime tools
-
-`runtime_inventory`, `runtime_summary`, `runtime_capabilities` and `runtime_build_history` are read-only MCP tools over the same inventory as the GUI and `kstudio runtime --json`, which covers only the kbox runtime. The tools take no `backend` argument (empty inputSchema); there is no runtime backend switch or engine detection. `runtime_capabilities` returns tabs with `key` / `label` / `default` only, with no `available` or `reason` fields. Build history is persisted in `~/.config/kstudio/build-history.json`; labelled demo records are never included.
-
-## Don'ts
-
-- Don't edit `config.toml` or `state.json` by hand while the tools can do it.
-- Don't pass tokens around. KStudio gets registration tokens itself from the user's `gh` login.
-- Don't use `delete_files: true` unless the user wants the runner's folder gone.
-- Don't leave workspaces behind, and don't turn workspaces on for a machine (`workspace_allow`) unless the user asks.
+Single-context: `GLOSSARY.md` at the root, extended by `/domain-modeling` when a term is resolved; decisions in `port/notes.md`. See `docs/agents/domain.md`.

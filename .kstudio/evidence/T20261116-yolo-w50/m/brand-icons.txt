@@ -1,1 +1,0 @@
-OK: BADGE=824, TARGET_RATIO=0.604, opaque badge 824x824 @(100,100), K mark 498px (60.44% of badge), dark badge + white K verified in 14 raster variants, 10 icns slots, 8 generated assets present

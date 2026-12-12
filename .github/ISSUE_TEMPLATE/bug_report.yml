@@ -1,50 +1,78 @@
-name: Bug report
-description: Something in KStudio doesn't work as it should.
-labels: [bug]
+name: Bug Report
+description: Create a report to help us improve
+labels: ["bug", "needs-triage"]
 body:
   - type: markdown
     attributes:
-      value: Thanks for reporting it. The more we know, the sooner it's fixed.
+      value: |
+        Please fill out the sections below to help everyone identify and fix the bug.
   - type: textarea
-    id: what
+    id: description
     attributes:
-      label: What happened
-      description: What you did, what you expected, and what happened instead.
+      label: Describe your issue
+      placeholder: When I click here this happens
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open folder X
+        2. Click here
+        3. Click there
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What was the expected result?
+      placeholder: What VS Code 1.150.0 does here
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Put here any screenshots or videos (optional)
+  - type: dropdown
+    id: app_version
+    attributes:
+      label: Application version
+      description: Pick the release shown in Help > About.
+      options:
+        # release-options:start
+        - "1.148.0.4-insider - latest"
+        - "1.148.0.4"
+        - "1.148.0.3"
+        # release-options:end
+        - Other / not listed
     validations:
       required: true
   - type: input
-    id: version
+    id: other_app_version
     attributes:
-      label: KStudio version
-      description: On the About page, or from `kstudio --version`.
-      placeholder: "0.5.3"
-    validations:
-      required: true
+      label: Other application version (optional)
+      description: Complete this only when you selected "Other / not listed".
+      placeholder: 1.148.0-insider
   - type: dropdown
     id: platform
     attributes:
-      label: KStudio runs on
+      label: Platform
+      description: Pick every platform this affects.
+      multiple: true
       options:
-        - macOS, Apple silicon
-        - macOS, Intel
-        - Linux, x86_64
-        - Linux, arm64
-        - Windows, x64
-        - Windows, Arm
+        - macOS
+        - Windows
+        - Linux
     validations:
       required: true
   - type: input
-    id: installed
+    id: os_version
     attributes:
-      label: Installed with
-      placeholder: The DMG, Homebrew, the .deb, the .rpm, the AUR, the AppImage, the Windows installer…
-  - type: textarea
-    id: machines
+      label: Operating system (name + version)
+      description: Include platform and version.
+      placeholder: macOS 26.5.1, Windows 11 24H2, Ubuntu 24.04
+    validations:
+      required: true
+  - type: markdown
     attributes:
-      label: The machines it's about
-      description: Their systems (macOS 26, Ubuntu 24.04, Windows 11…) and how KStudio reaches them (local network, Tailscale, a jump host), if it's about a machine.
-  - type: textarea
-    id: logs
-    attributes:
-      label: Logs or screenshots
-      description: Anything that helps. Leave out hostnames, addresses or tokens you'd rather not share.
+      value: |
+        Thanks for reporting this issue! We will get back to you as soon as possible.

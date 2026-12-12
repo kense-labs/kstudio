@@ -1,2 +1,0 @@
-
-blocked: Command '['/Library/Developer/CommandLineTools/usr/bin/python3', '-c', 'import subprocess,sys,time; subprocess.Popen([sys.executable,"worker.py"]); time.sleep(10)']' timed out after 0.199960333 seconds

@@ -1,3 +1,0 @@
-test module::happy ... ok
-test module::different_case ... FAILED
-error: test failed, cargo exited 101

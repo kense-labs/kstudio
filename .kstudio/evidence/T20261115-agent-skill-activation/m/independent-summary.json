@@ -1,9 +1,0 @@
-{
-  "verified_at": "2026-11-15T15:45:20.192038+00:00",
-  "all_asserts_passed": true,
-  "source_sha256": "0b3e234c3d3802e12b8084a9252e9d8493a06d4c49f67d01fd36a6d6a3f63703",
-  "fixture_root": "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/kstudio-m-activate-final-5fd1xp5p",
-  "no_system_environment_override": true,
-  "native_settings_verification": "isolated fixture byte/hash comparison only; real settings were not read or hashed before installation",
-  "no_existing_session_refresh_claim": true
-}

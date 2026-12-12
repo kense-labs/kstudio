@@ -1,9 +1,0 @@
-{
-  "task_id": "T20261116-yolo-w5",
-  "seat": "D",
-  "branch": "main",
-  "machine": "mac-dev",
-  "did": "Wrote W5 acceptance criteria for local 0.2.2 DMG + bound workflow_start + disable-reason UX",
-  "artifact": ".kstudio/evidence/T20261116-yolo-w5/d/acceptance-criteria.md",
-  "product_pass": false
-}

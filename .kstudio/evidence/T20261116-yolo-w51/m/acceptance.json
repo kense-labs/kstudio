@@ -1,7 +1,0 @@
-{
-  "task_id": "T20261116-yolo-w51",
-  "ok": true,
-  "product_pass": false,
-  "github_latest_release": null,
-  "note": "gh release view: release not found; local --no-notarize DMGs are the daily path until publish+notarize"
-}

@@ -1,3 +1,0 @@
-dry-run: generated-file cleanup only; source changes require semantic review
-plan: /Users/roylin/code/kense/kstudio/.kstudio/local/k-clean/04a6cba323ac4afea5591a7c8744f6a6.json
-After reviewing the exact plan, use --apply --plan <this-file.json>.

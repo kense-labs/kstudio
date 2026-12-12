@@ -1,5 +1,0 @@
-{
-  "parked": "windows-stretch",
-  "reason": "fleet has only darwin-arm64; no Windows host for dual-end quality bar",
-  "resume": "add Windows machine then rerun verify/e2e matrix"
-}

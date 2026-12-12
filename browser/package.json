@@ -1,9 +1,0 @@
-{
-	"name": "kstudio-browser",
-	"version": "0.1.0",
-	"private": true,
-	"description": "KStudio companion general-purpose browser (Electrobun)",
-	"devDependencies": {
-		"@types/bun": "latest"
-	}
-}

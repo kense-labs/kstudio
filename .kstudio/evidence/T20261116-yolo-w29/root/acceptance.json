@@ -1,9 +1,0 @@
-{
-  "slice_ok": true,
-  "product_pass": false,
-  "overall_done": false,
-  "parked": [
-    "notarize",
-    "push"
-  ]
-}

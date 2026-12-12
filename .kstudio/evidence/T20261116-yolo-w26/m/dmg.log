@@ -1,6 +1,0 @@
-▸ packing dist/kstudio-0.2.2-macos-x86_64.dmg
-/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/tmp.XMgeLLcdWB/kstudio-x86_64.app: replacing existing signature
-Built dist/kstudio-0.2.2-macos-x86_64.dmg ( 42M)
-▸ packing dist/kstudio-0.2.2-macos-arm64.dmg
-/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/tmp.XMgeLLcdWB/kstudio-arm64.app: replacing existing signature
-Built dist/kstudio-0.2.2-macos-arm64.dmg ( 40M)

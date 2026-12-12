@@ -1,3 +1,0 @@
-schema = "kstudio.workflow.prefs.v1"
-default_template_id = "parallel-lanes-example"
-default_wave_ref = "workflow/waves/wave1-workflow-activity"

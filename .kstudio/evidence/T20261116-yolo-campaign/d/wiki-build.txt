@@ -1,8 +1,0 @@
-=== k-wiki site built (KRun docs style) ===
-assets: /Users/roylin/code/kense/kstudio/.kstudio/workflow/wiki-assets
-pages: 31
-source viewers: 105
-packaged files: 141
-out: /Users/roylin/code/kense/kstudio/.kstudio/wiki/site/index.html
-open: file:///Users/roylin/code/kense/kstudio/.kstudio/wiki/site/index.html
-tip: open the file URL in a browser (macOS: open <path>)

@@ -1,8 +1,0 @@
-{
-  "removed": [
-    "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-init-m-custom-gzd1nsib",
-    "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-init-m-malformed-gnuj5nsi",
-    "/private/var/folders/3d/0pn3wn612t7cs79b5ml89x440000gn/T/k-activation-m-edge-g6qvu68r"
-  ],
-  "final_probe_fixtures": "removed by each independent driver after saving evidence"
-}

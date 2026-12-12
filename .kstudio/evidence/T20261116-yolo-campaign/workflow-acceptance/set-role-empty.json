@@ -1,6 +1,0 @@
-{
-  "error": {
-    "code": "invalid",
-    "message": "unknown field `role_id`, expected one of `workflow_id`, `binding`, `role`, `expected_revision`"
-  }
-}

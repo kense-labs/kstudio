@@ -1,9 +1,0 @@
-{
-  "command": [
-    "python3",
-    "scripts/test_k_review.py",
-    "CleanTests.test_reviewed_plan_can_live_in_its_task_evidence_directory"
-  ],
-  "exit_code": 1,
-  "expected_exit_after_fix": 0
-}

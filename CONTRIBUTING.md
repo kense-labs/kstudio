@@ -1,51 +1,44 @@
 # Contributing to KStudio
 
-Thanks for helping. Bug reports, fixes and new features are all welcome.
+KStudio is a 1:1 port of VS Code 1.150.0 to Rust and [GPUI](https://www.gpui.rs): the same look, keyboard, mouse, settings, extension API and tests. The port lives in `native/` (Rust) and `port/` (tools, ledger, notes, patches). Upstream VS Code is a plain checkout of its `1.150.0` tag in `upstream/` and is never edited: the few changes the extension host needs are `port/patches/*.patch`, applied to a build copy, and the port's product settings are `port/product.json`.
 
-## Before you start
+## Setup
 
-- **Bugs:** open an issue with what you did, what you expected and what
-  happened. Say which OS the app runs on and which OS the machine runs on.
-  `kstudio status --json` and the app's log help.
-- **Bigger changes:** open an issue first, so we can agree on the approach
-  before you spend time on it.
-- **Security problems:** don't open an issue; see [SECURITY.md](SECURITY.md).
-
-## Build and test
-
-You need a recent stable Rust (edition 2024), and:
-
-- on macOS, Xcode (GPUI compiles Metal shaders);
-- on Linux, GPUI's libraries (Ubuntu/Debian: `sudo apt install libxkbcommon-dev
-  libxkbcommon-x11-dev libwayland-dev libvulkan-dev libfontconfig-dev
-  libx11-xcb-dev libxcb1-dev`);
-- on Windows, Visual Studio's C++ build tools and the Windows SDK.
+You need Rust (stable) with [cargo-gc](https://cargo-gc.leostera.dev) 0.2.0 (`cargo install cargo-gc --version 0.2.0 --locked`), [Bun](https://bun.sh) 1.4.5, Node.js 24 (for VS Code's own install and compile) and [Zig](https://ziglang.org) 0.17.1 (libghostty-vt-sys builds libghostty-vt with it). Every cargo command runs as `cargo gc <cmd>`: it removes the build artifacts no recent build used, so `native/target` stays bounded.
 
 ```sh
-cargo test --workspace     # what CI runs, on macOS, Linux and Windows
-cargo run -- --demo        # the window, with simulated machines
-cargo run -- status --demo --json
+git clone --branch 1.150.0 --depth 1 https://github.com/microsoft/vscode upstream
+(cd upstream && npx -y pnpm@12.16.0 install && npx -y pnpm@12.16.0 run compile)
+bun port/tools/build-exthost
+(cd native && cargo gc build --release -p app)
+native/target/release/kstudio
 ```
 
-Demo mode (`--demo`) needs no machines and touches nothing real, so use it to
-try changes to the window. For the agent on other platforms,
-`scripts/build-agents.sh` builds every one (it needs zig and cargo-zigbuild).
+`port/tools/package-app` (macOS) and `port/tools/package-linux` make the release app; their headers list the options. Run `port/tools/build-exthost` again after a change to `port/patches/` or `port/product.json`.
 
-Don't run a blanket `cargo update`: `Cargo.lock` pins `libc` for Linux (see the
-README's "Develop" section).
+## How the code is built
 
-## Pull requests
+- [ARCHITECTURE.md](ARCHITECTURE.md) is the map: the crates, the processes, the path of a key and of a frame, and the invariants. Read it first.
+- [docs/](docs/README.md) goes one level deeper per area: the [workbench](docs/workbench.md), the [editor](docs/editor.md), the [extension host](docs/extension-host.md) and [testing](docs/testing.md). Its index lists the areas that have no document yet.
+- [docs/memory-safety.md](docs/memory-safety.md) has the rules for `unsafe` code and the inventory of every file that has it.
+- [docs/performance.md](docs/performance.md) has the budgets, the rules for hot paths and the gates.
 
-- Keep each one to one change, and match the code around it: its naming, its
-  comments and how much it says.
-- Add or update tests for what you change, and run `cargo test --workspace`.
-- Write the commit message as a plain sentence that says what changed, with a
-  few lines after it on why when that isn't obvious.
-- Text people see (the window, errors, the docs) is short and plain: one idea
-  per sentence, everyday words.
+## How work is tracked
+
+- `port/ledger.md` and `port/ledger/` are the one source of truth. The Work table holds decisions and milestones with their "done when" checks: the open rows in `port/ledger.md`, the closed ones in `port/ledger/done.md`. The Units table, one file per area in `port/ledger/units`, has one row per upstream folder, with its status, open gaps and the narrowest check that proves it. Search it, it is large: `rg -n '^\| workbench/contrib/scm ' port/ledger/units`.
+- `port/notes.md` holds decisions, traps and findings per milestone, reached from the ledger rows.
+- A gap leaves its cell, and a row turns `verified`, in the commit that closes it. `bun port/tools/ledger-check.ts` checks that the tables agree.
+
+## The bar for a change
+
+- Match upstream 1.150.0: its behavior, look and tests. Cite the upstream file the change follows. A deliberate difference is a decision in `port/notes.md`.
+- A fix comes with a test that fails without it (`port/tools/cargo-test <name>`).
+- A UI change comes with a side-by-side check against VS Code: `port/tools/pixel-check` for still windows, `port/tools/ui-pair` for states reached by clicks and keys.
+- An `unsafe` block has a `// SAFETY:` comment and its file a row in the inventory of [docs/memory-safety.md](docs/memory-safety.md). `cargo gc clippy --workspace --all-targets --locked -- -D warnings` fails without the comment, `bun port/tools/docs-check.ts` without the row.
+- A change to a hot path comes with the numbers of its gate from before and after ([docs/performance.md](docs/performance.md)).
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org): `fix(titlebar): draw disabled Go Back in disabledForeground`.
+- Markdown: one paragraph per source line, no hard wrapping. UI labels use title-style capitalization, as upstream's.
 
 ## License
 
-KStudio is under the [Apache License 2.0](LICENSE). By sending a contribution,
-you agree that it's under the same license (as its section 5 says), and that
-you have the right to send it.
+Contributions are licensed under the [Apache License 2.0](LICENSE.txt) of the project.

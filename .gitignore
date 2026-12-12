@@ -1,26 +1,9 @@
-/target
 .DS_Store
-dist/
-__pycache__/
-*.py[cod]
-
-# Local Hutch install + Electrobun build outputs (browser/)
-.tools/
-browser/build/
-browser/dist/
-browser/artifacts/
-browser/.cottontail-tmp/
-browser/kui-chrome/target/
-browser/kui-chrome/Cargo.lock
-browser/kui-chrome/www/pkg/
-browser/src/mainview/kui-pkg/
-
-# .kstudio: commit stable core; ignore local overlays
-.kstudio/local/
-.kstudio/config.local.kcl
-.kstudio/**/*.local.json
-.kstudio/**/*.local.toml
-.kstudio/workflows/instances/*.local.json
-
-# Generated DeepWiki-style site (/k-wiki)
-.kstudio/wiki/site/
+.claude/
+# No trailing slash: a symlinked upstream must be ignored too, or port/tools/studio syncs it as a broken link.
+/upstream
+/native/target
+/out-exthost/
+/node_modules
+/port/results/raw
+/result

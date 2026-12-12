@@ -1,2 +1,0 @@
-DRIFT: k-clean, k-review, cmd:k-review
-run: python3 .kstudio/workflow/sync-k-skills.py

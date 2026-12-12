@@ -1,0 +1,7 @@
+{
+  "fill": { "solid": "srgb:0.07451,0.09804,0.12157,1.00000" },
+  "groups": [
+    { "layers": [ { "glass": false, "image-name": "kense.svg", "name": "Kense" } ] }
+  ],
+  "supported-platforms": { "squares": "shared" }
+}

@@ -1,0 +1,12 @@
+{
+  "window.appIcon": {
+    "type": "string",
+    "enum": ["default", "bars", "barsCream"],
+    "enumDescriptions": ["The Kense mark on a dark background.", "Three slanted gradient bars, indented like lines of code, on a black background.", "The three bars on a cream background, black in dark mode."],
+    "default": "default",
+    "scope": 1,
+    "description": "KStudio: the look of the Dock icon. It follows the system's light or dark appearance; Finder and Launchpad keep the default icon.",
+    "section": { "id": "window", "title": "Window", "order": 8 },
+    "restricted": false
+  }
+}

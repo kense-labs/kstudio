@@ -1,6 +1,0 @@
-80-dialog-about        shot=True front=夸克 focused=False
-=== SUMMARY ===
-  dialog     1/1 shots
-views 1 shots 1 frontmost ['iTerm2', '夸克']
-KStudio frontmost 0 launch-took-foreground 0 window focused 0 mouse deltas 1
-PASS

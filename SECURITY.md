@@ -1,20 +1,24 @@
-# Security
+# Security policy
 
-KStudio runs commands on your machines and holds your connections to them, so we
-take security problems seriously.
+## Supported versions
 
-## Reporting a problem
+Only the latest release and the current pre-release get security fixes. Update before you report: the app updates itself on macOS, and the newest builds are on the [releases page](https://github.com/kense-labs/kstudio/releases).
 
-Please report it privately, not in a public issue:
+## Report a vulnerability
 
-- on GitHub, with **Security › Report a vulnerability** on this repository, or
-- by email to contact@kense.com.
+Report it privately through GitHub: [Report a vulnerability](https://github.com/kense-labs/kstudio/security/advisories/new). Do not open a public issue, pull request or discussion about it.
 
-Say what the problem is, how to reproduce it, and what someone could do with
-it. We'll reply within a few days, keep you posted while we fix it, and credit
-you when it's released if you'd like.
+Include:
 
-## What's covered
+- the KStudio version (Help > About) and the operating system;
+- what an attacker can do, and what they need first (a file or folder the user opens, an extension, a network position);
+- the steps to reproduce it, with a minimal file, folder or extension if one is needed;
+- the logs or crash report, if there is one.
 
-The app, its command line and MCP server (`kstudio`), and the agent it installs
-on machines (`kstudio-agent`), in the latest release.
+You get an answer in the advisory. A fix is published with the advisory after a release contains it.
+
+## Scope
+
+In scope: the port's code in `native/` and `port/`, its patches to VS Code in `port/patches/`, the packaged app and its update feed, and problems in the extension host that the port's changes cause.
+
+Out of scope: vulnerabilities in VS Code itself, which also affect VS Code 1.150.0. Report those to Microsoft: [VS Code security policy](https://github.com/microsoft/vscode/security/policy). Vulnerabilities in a third-party extension go to its author.

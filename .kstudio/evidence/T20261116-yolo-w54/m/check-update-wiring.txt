@@ -1,1 +1,0 @@
-OK  42 wiring contracts, 2 forbidden hooks, TTL = poll interval (43200s), negative self-test passed

@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Isolated macOS/Linux smoke check of KStudio, the KStudio CLI/agent and the K compiler.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+app=${APP:-"$PWD/native/target/release/kstudio"}
+cli=${KSTUDIO_CLI_BIN:-"$PWD/native/target/studio-tools/bin/kstudio-cli"}
+compiler=${K_BIN:-$(command -v k || true)}
+for bin in "$app" "$cli" "$compiler"; do
+    [[ $bin = /* && -x $bin ]] || { echo "Expected an absolute executable path: $bin" >&2; exit 1; }
+done
+case "$(uname -s)" in
+    Darwin) os=darwin ;;
+    Linux) os=linux ;;
+    *) echo "Run on macOS or Linux." >&2; exit 1 ;;
+esac
+base=$(mktemp -d /tmp/kstudio-sessions.XXXXXXXX)
+export HOME="$base/home" KSTUDIO_HOME="$base/config" VSCODE_CLI=1 SHELL=/bin/sh
+export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache"
+unset GITHUB_TOKEN GH_TOKEN GH_CONFIG_DIR KSTUDIO_AGENTS_DIR VSCODE_GPUI_EXTENSIONS
+mkdir -p "$HOME/project" "$HOME/bin" "$KSTUDIO_HOME"
+export PATH="$HOME/bin:$(dirname "$cli"):$PWD/native/target/dev-tools/node_modules/.bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+cleanup() {
+    if [[ -n ${STUDIO_TEST_SESSION:-} ]]; then
+        "$cli" session stop "$STUDIO_TEST_SESSION" --json >/dev/null 2>&1 || true
+    fi
+    # Only this run's daemon, never a user's KStudio process.
+    local pid
+    while read -r pid; do
+        if [[ $(ps -p "$pid" -o command=) == "$HOME/.kstudio/bin/kstudio-agent serve" ]]; then
+            kill "$pid" 2>/dev/null || true
+        fi
+    done < <(pgrep -f "^$HOME/\.kstudio/bin/kstudio-agent serve$" || true)
+    rm -r -- "$base"
+}
+trap cleanup EXIT
+for cmd in kbox docker gh; do
+    printf '#!/bin/sh\necho %s >> "$HOME/invocations"\nexit 1\n' "$cmd" > "$HOME/bin/$cmd"
+    chmod +x "$HOME/bin/$cmd"
+done
+# Seed only the platform cache. A full KStudio machine check would probe Docker.
+printf '[[machine]]\nid = "sandbox"\nname = "Studio smoke"\nhost = "local"\n' > "$KSTUDIO_HOME/config.toml"
+printf '{"probes":{"sandbox":{"os":"%s","arch":"%s","ok":true}}}' "$os" "$(uname -m)" > "$KSTUDIO_HOME/state.json"
+printf 'fn main() {}\n' > "$HOME/project/main.k"
+git -C "$HOME/project" init -qb main
+git -C "$HOME/project" add main.k
+git -C "$HOME/project" -c user.name=Studio -c user.email=studio@example.invalid commit -qm baseline
+fixture="$PWD/port/fixtures/extensions/studio-tests"
+check() {
+    local mode=$1 user="$base/$1"
+    local trust=(--disable-workspace-trust)
+    if [[ $mode == restricted ]]; then trust=(); fi
+    mkdir -p "$user/User"
+    node -e 'console.log(JSON.stringify({
+        "kstudio.executable": process.argv[2] === "demo" ? undefined : process.argv[1], "kstudio.demo": process.argv[2] === "demo",
+        "klang.compilerPath": process.argv[3], "klang.useLanguageServer": false, "klang.checkOnSave": false,
+        "workbench.startupEditor": "none", "git.enabled": true, "security.workspace.trust.startupPrompt": "never"
+    }))' "$cli" "$mode" "$compiler" > "$user/User/settings.json"
+    STUDIO_CHECK_MODE=$mode perl -e 'alarm 75; exec @ARGV' "$app" "$HOME/project" --user-data-dir "$user" --shared-data-dir "$user/shared" \
+        --extensions-dir "$user/extensions" --skip-welcome --skip-release-notes ${trust[@]+"${trust[@]}"} \
+        --extensionDevelopmentPath="$fixture" --extensionTestsPath="$fixture/tests" > "$user/log" 2>&1 || {
+        tail -24 "$user/log"; return 1;
+    }
+    grep -E '^(ok |Studio snapshot )' "$user/log"
+    if grep -qE '^(kbox|docker)$' "$HOME/invocations" 2>/dev/null; then
+        echo "Unexpected container probe" >&2; return 1
+    fi
+}
+check restricted
+check demo
+"$cli" session start sandbox shell --cwd "$HOME/project" --title "KStudio smoke" --json > "$base/start.json"
+STUDIO_TEST_SESSION=$(node -p 'require(process.argv[1]).id' "$base/start.json")
+[[ $STUDIO_TEST_SESSION == sandbox/shell-* ]]
+export STUDIO_TEST_SESSION
+check live
+check reopen

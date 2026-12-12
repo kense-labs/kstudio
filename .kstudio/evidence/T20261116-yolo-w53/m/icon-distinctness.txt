@@ -1,6 +1,0 @@
-icon distinctness: OK
-  runtime.rs::icon                       13 arms / 13 distinct silhouettes
-  runtime.rs::image_detail_tab_icon      4 arms / 4 distinct silhouettes
-  settings.rs::icon                      9 arms / 9 distinct silhouettes
-  table.rs::table_icon                   12 arms / 12 distinct silhouettes
-  services.rs: 2 shaped status markers, 0 bare dots
