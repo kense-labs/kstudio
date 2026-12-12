@@ -165,6 +165,11 @@ use languages::Languages;
 use theme::load_theme;
 use workbench::Workbench;
 
+// Only the isolated desktop harness sets this flag. Leave interactive launches unchanged.
+fn background_desktop_check() -> bool {
+    cfg!(target_os = "macos") && std::env::var_os("KSTUDIO_BACKGROUND_DESKTOP_CHECK").as_deref() == Some(std::ffi::OsStr::new("1"))
+}
+
 fn main() -> anyhow::Result<()> {
     perf::mark("code/didStartMain");
     // electron_main_win.cc: `base::RouteStdioToConsole` unless the CLI started the app with ELECTRON_NO_ATTACH_CONSOLE.
@@ -207,6 +212,9 @@ fn main() -> anyhow::Result<()> {
         std::process::exit(cli::main(args, &user_data, &working_dir, &app_root));
     }
     if args.iter().any(|arg| arg == "--version" || arg == "-v") {
+        if background_desktop_check() {
+            println!("background-desktop-check-v1");
+        }
         println!("{}", cli::version_message());
         return Ok(());
     }
@@ -273,6 +281,14 @@ fn main() -> anyhow::Result<()> {
     let app = AppState { args: args.clone(), runtime, user_data, app_root, builtins, user_extensions_folder: extensions_folder, shared_storage };
     let startup = WindowRequest { workspace, files, development, host_debug: ExtensionHostDebug::from_args(&args), open_url, screenshot, screenshot_keys, screenshot_input, export_default_keybindings, profile: cli_profile, ..WindowRequest::default() };
     let application = application();
+    // On macOS GPUI maps Headless to NSApplicationActivationPolicyAccessory.
+    // Select it before AppKit finishes launching, while keeping drawable windows.
+    #[cfg(target_os = "macos")]
+    let application = if background_desktop_check() {
+        application.with_windowing(gpui::WindowingRequest::Headless)
+    } else {
+        application
+    };
     // A click on the Dock icon without a window opens an empty one, as `app.on('activate')` does in app.ts.
     application.on_reopen(|cx| {
         if cx.windows().is_empty() {
@@ -337,7 +353,7 @@ fn main() -> anyhow::Result<()> {
         // windowsMainService.ts `open`: an exact restore of a hidden app hides it again.
         if exact_restore.is_some_and(|exact| exact.hide_application) {
             cx.hide();
-        } else {
+        } else if !background_desktop_check() {
             cx.activate(true);
         }
     });
@@ -553,7 +569,7 @@ pub(crate) fn open_window(request: WindowRequest, cx: &mut App) -> anyhow::Resul
     let (display_id, window_bounds) = ui.and_then(|ui| windows_state::window_bounds(ui, cx)).map_or((None, default_bounds), |(display, bounds)| (Some(display), bounds));
     // window.ts `WindowMinimumSize`.
     let window_min_size = Some(size(px(400.), px(270.)));
-    let options = WindowOptions { window_bounds: Some(window_bounds), display_id, titlebar: Some(titlebar), app_owns_titlebar_drag: !cfg!(target_os = "macos"), window_min_size, app_id: crate::product::linux_desktop_name(), focus: !minimized, window_decorations, ..Default::default() };
+    let options = WindowOptions { window_bounds: Some(window_bounds), display_id, titlebar: Some(titlebar), app_owns_titlebar_drag: !cfg!(target_os = "macos"), window_min_size, app_id: crate::product::linux_desktop_name(), focus: !minimized && !background_desktop_check(), window_decorations, ..Default::default() };
     perf::mark("code/willOpenNewWindow");
     perf::mark("code/willCreateCodeWindow");
     let window = {
@@ -659,6 +675,19 @@ pub(crate) fn open_window(request: WindowRequest, cx: &mut App) -> anyhow::Resul
                 let launch = HostLaunch { process: HostProcess::Runtime(runtime), user_data: user_data.clone() };
                 workbench.host_launch = Some(launch.clone());
                 let activated = workbench.spawn_extension_host(host_start, launch, development, window, cx);
+                #[cfg(target_os = "macos")]
+                if background_desktop_check() {
+                    // AppKit suspends the display link for occluded windows. Keep
+                    // their accessibility tree and captured surface up to date.
+                    cx.spawn_in(window, async move |_, cx| {
+                        loop {
+                            cx.background_executor().timer(Duration::from_millis(150)).await;
+                            if cx.update(|window, cx| window.pump_background_frame(cx)).is_err() {
+                                break;
+                            }
+                        }
+                    }).detach();
+                }
                 if let Some(path) = screenshot {
                     cx.spawn_in(window, async move |workbench, cx| {
                         if activated.await.is_err() {

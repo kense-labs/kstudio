@@ -59,7 +59,7 @@ KStudio 基于 [RSCode](https://github.com/rokartur/rscode)，用 Rust 和 GPUI 
 | `just studio-formal-check` | 使用 Z3 检查编辑器、启动、保存和本地化的部分性质 |
 | `just studio-candidate` | 生成 macOS 本地测试包，检查文件清单、校验和与启动流程 |
 
-桌面测试需要安装 `agent-desktop`，并授予辅助功能和屏幕录制权限。测试使用独立配置，可能切换窗口焦点，请在 Mac 空闲时运行。省略语言参数可覆盖全部内置语言包。形式化检查需要在 Python 环境安装 `z3-solver`。
+桌面测试需要安装 `agent-desktop`，并授予辅助功能和屏幕录制权限。测试要求应用支持后台启动，使用独立配置和限定窗口的后台输入。后台操作失败时会停止，不会切换到物理输入。省略语言参数可覆盖全部内置语言包。形式化检查需要在 Python 环境安装 `z3-solver`。
 
 开发前可查阅[架构说明](ARCHITECTURE.md)、[打包文档](docs/packaging.md)和[贡献指南](CONTRIBUTING.md)。普通问题请在 [Issues](https://github.com/kense-labs/kstudio/issues) 提供复现步骤，安全问题请按[安全策略](SECURITY.md)反馈。
 

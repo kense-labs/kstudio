@@ -74,6 +74,7 @@ jobs:
           toolchain: stable
       - run: bun port/tools/ledger-check.ts
       - run: bun test port/tools port/extensions
+      - run: python3 port/tools/test_desktop_background.py
       - run: bun port/tools/docs-check.ts
       - run: port/tools/check-licenses
       # native/deny.toml has the ignored advisories, each with its reason.

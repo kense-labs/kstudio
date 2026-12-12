@@ -1,5 +1,8 @@
-"""Run on an idle macOS desktop after just dev --version. Requires agent-desktop."""
+"""Run with strict headless input on macOS after just dev --version. Requires agent-desktop."""
 import json
+import plistlib
+import shutil
+import uuid
 import os
 import re
 from pathlib import Path
@@ -10,6 +13,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = Path(os.environ.get("APP", ROOT / "native/target/release/KStudio.app/Contents/MacOS/KStudio"))
+APP_NAME = "KStudioCheck" + uuid.uuid4().hex[:16]
 OUT = ROOT / "native/target/studio-evidence/desktop"
 PAGES = {
     "settings": "workbench.action.openSettings2",
@@ -24,11 +28,49 @@ KEYS = {page: "f" + str(i) for i, page in enumerate(PAGES, 2)}
 
 
 def desktop(*args):
-    result = subprocess.run(["agent-desktop", *args], stdout=subprocess.PIPE, timeout=15)
+    if args[0] not in {"list-windows", "snapshot", "screenshot", "set-value", "click", "press"} or "--headed" in args:
+        raise ValueError("Only background desktop actions are permitted")
+    if args[0] == "press" and (len(args) != 4 or args[1:3] != ("--app", APP_NAME)):
+        raise ValueError("Keys require the private test process")
+    if args[0] in {"snapshot", "screenshot"} and "--window-id" not in args:
+        raise ValueError("Desktop action needs an isolated window")
+    result = subprocess.run(["agent-desktop", "--session", f"kstudio-{os.getpid()}", *args], stdout=subprocess.PIPE, timeout=15)
     reply = json.loads(result.stdout)
     if not reply["ok"]:
         raise RuntimeError(reply["error"])
     return reply["data"]
+
+
+def press_in_process(app, window_id, key):
+    # --window-id on press requires a foreground window. Strict headless
+    # --app targets a process, so use a private name and verify every owner.
+    windows = desktop("list-windows", "--app", APP_NAME)
+    if (app.poll() is not None or any(item["pid"] != app.pid for item in windows)
+            or not any(item["id"] == window_id for item in windows)):
+        raise RuntimeError("Lost isolated process or window")
+    desktop("press", "--app", APP_NAME, key)
+
+
+def private_app(source, directory):
+    # Give only this disposable copy a unique Launch Services identity.
+    # Do not edit the original bundle, its executable, or the user's profile.
+    source = source.absolute()
+    bundle = source.parents[2]
+    if bundle.suffix != ".app" or source.parent != bundle / "Contents/MacOS":
+        raise ValueError("Desktop checks require a macOS app bundle")
+    target = directory / (APP_NAME + ".app")
+    shutil.copytree(bundle, target, symlinks=True)
+    plist = target / "Contents/Info.plist"
+    if plist.is_symlink():
+        raise ValueError("Expected a regular bundle plist")
+    config = plistlib.loads(plist.read_bytes())
+    config.update(CFBundleName=APP_NAME, CFBundleDisplayName=APP_NAME,
+                  CFBundleIdentifier="dev.kstudio." + APP_NAME,
+                  CFBundleExecutable=APP_NAME, LSUIElement=True)
+    plist.write_bytes(plistlib.dumps(config))
+    executable = target / "Contents/MacOS" / APP_NAME
+    (executable.parent / source.name).rename(executable)
+    return executable
 
 
 def check_idea(project, press, capture):
@@ -70,7 +112,7 @@ def check_idea(project, press, capture):
         ("ctrl+right", "987.txt", "next"),
         ("ctrl+right", "notes.txt", "wrap"),
     ]:
-        press(key, headed=False)
+        press(key)
         tree = capture("idea-" + page)
         if file not in tree.get("name", ""):
             raise AssertionError(f"{key} expected {file}, got {tree.get('name')}")
@@ -152,7 +194,7 @@ def check_startup(locale, root):
                     if app.poll() is not None:
                         raise AssertionError("KStudio exited during restore")
                     try:
-                        owned = desktop("list-windows", "--app", "KStudio")
+                        owned = desktop("list-windows", "--app", APP_NAME)
                     except RuntimeError as error:
                         if error.args[0]["code"] != "APP_NOT_FOUND":
                             raise
@@ -169,7 +211,7 @@ def check_startup(locale, root):
                     raise AssertionError(f"{case} expected {expected}, got {len(opened)} windows")
                 actual = []
                 for item in opened:
-                    scope = ["--app", "KStudio", "--window-id", item["id"]]
+                    scope = ["--app", APP_NAME, "--window-id", item["id"]]
                     tree = desktop("snapshot", *scope)["tree"]
                     title = tree.get("name", "")
                     matches = [name for name in (previous, active, requested) if name in title]
@@ -224,9 +266,7 @@ def check_save_as(locale, source, messages, capture, press, scope):
     if field["value"] != source.name:
         raise AssertionError("Save As did not target the isolated document")
     desktop("set-value", field["ref_id"], "copy")
-    desktop("focus", popup["ref_id"])
-    time.sleep(.3)
-    press("space")
+    desktop("click", popup["ref_id"])
     time.sleep(.4)
     items = [n for n in controls("menuitem") if n["role"] == "menuitem"]
     options = [n["name"] for n in items]
@@ -356,7 +396,7 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                 if app.poll() is not None:
                     raise RuntimeError("Test process stopped before opening a window")
                 try:
-                    windows = desktop("list-windows", "--app", "KStudio")
+                    windows = desktop("list-windows", "--app", APP_NAME)
                 except RuntimeError as error:
                     if error.args[0]["code"] == "APP_NOT_FOUND":
                         continue
@@ -366,14 +406,12 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     break
             else:
                 raise RuntimeError("No window for isolated process")
-            scope = ["--app", "KStudio", "--window-id", window["id"]]
+            scope = ["--app", APP_NAME, "--window-id", window["id"]]
 
-            def press(key, headed=True):
+            def press(key):
                 if app.poll() is not None:
                     raise RuntimeError("Lost isolated process")
-                if not headed and not required and not cases and not save_case:
-                    desktop("focus-window", *scope)
-                desktop("press", *scope, *(["--headed"] if headed else []), key)
+                press_in_process(app, window["id"], key)
                 time.sleep(.13)
 
             def capture(page):
@@ -393,11 +431,10 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                         if isinstance(error, RuntimeError):
                             code = error.args[0]["code"]
                             if code == "WINDOW_NOT_FOUND":
-                                owned = [item for item in desktop("list-windows", "--app", "KStudio") if item["pid"] == app.pid]
+                                owned = [item for item in desktop("list-windows", "--app", APP_NAME) if item["pid"] == app.pid]
                                 if len(owned) != 1 or app.poll() is not None:
                                     raise
                                 window["id"] = scope[-1] = owned[0]["id"]
-                                desktop("focus-window", *scope)
                             elif code != "TIMEOUT":
                                 raise
                         time.sleep(1)
@@ -406,7 +443,7 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                 # Only retry a key when agent-desktop confirms it was never sent.
                 for attempt in range(4):
                     try:
-                        return press(key, headed=False)
+                        return press(key)
                     except RuntimeError as error:
                         detail = error.args[0]
                         disposition = detail.get("disposition", {})
@@ -420,7 +457,7 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     if focus_changed:
                         desktop("snapshot", *scope)
                         continue
-                    owned = [item for item in desktop("list-windows", "--app", "KStudio") if item["pid"] == app.pid]
+                    owned = [item for item in desktop("list-windows", "--app", APP_NAME) if item["pid"] == app.pid]
                     # A native confirmation sheet can be listed as a second
                     # window. Keep the original window if it is still present.
                     original = [item for item in owned if item["id"] == window["id"]]
@@ -430,11 +467,6 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                         raise RuntimeError("Lost isolated test window")
                     window["id"] = scope[-1] = owned[0]["id"]
                     desktop("snapshot", *scope)
-                    try:
-                        desktop("focus-window", *scope)
-                    except RuntimeError as error:
-                        if error.args[0].get("code") != "ACTION_FAILED":
-                            raise
 
             time.sleep(1)
             if save_case:
@@ -501,8 +533,6 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
             if required:
                 time.sleep(5)
                 for elapsed in range(62):
-                    if elapsed == 8:
-                        desktop('focus-window', *scope)
                     tree = desktop("snapshot", *scope)["tree"]
                     text = json.dumps(tree, ensure_ascii=False)
                     if "[extensions] workspace recommendations:" in (root / "log").read_text(errors="replace"):
@@ -536,7 +566,6 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                 return check_idea(root / "project", press, capture)
             def check_saved_zoom(page):
                 time.sleep(1)
-                desktop("focus-window", *scope)
                 tree = capture(page)
                 text = json.dumps(tree, ensure_ascii=False)
                 if "ENOPRO" in text or "调整所有窗口" not in text:
@@ -576,7 +605,15 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                 app.wait(timeout=12)
 
 
-if __name__ == "__main__":
+def require_background_support():
+    # Probe without opening a window. An older binary would activate on launch.
+    os.environ["KSTUDIO_BACKGROUND_DESKTOP_CHECK"] = "1"
+    probe = subprocess.run([APP, "--version"], capture_output=True, text=True, check=True, timeout=15)
+    if "background-desktop-check-v1" not in probe.stdout.splitlines():
+        raise RuntimeError("Rebuild KStudio before running background desktop checks")
+
+
+def main():
     OUT.mkdir(parents=True, exist_ok=True)
     languages = json.loads((ROOT / "native/crates/app/src/nls/settings.json").read_text())
     recommended = "--recommendations" in sys.argv[1:]
@@ -605,3 +642,10 @@ if __name__ == "__main__":
         if language == "zh-cn" and not recommended and not alerts and not save_as:
             with tempfile.TemporaryDirectory(prefix="kstudio-idea-") as directory:
                 check(language, Path(directory), idea=True)
+
+
+if __name__ == "__main__":
+    require_background_support()
+    with tempfile.TemporaryDirectory(prefix="kstudio-ui-") as directory:
+        APP = private_app(APP, Path(directory))
+        main()

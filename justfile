@@ -97,7 +97,7 @@ studio-ui-check:
 studio-candidate:
     port/tools/studio-candidate
 
-# 在空闲的 macOS 桌面上，用隔离配置逐个验证语言包并截图。
+# 在 macOS 上用独立配置和后台输入逐个验证语言包并截图。
 [positional-arguments]
 studio-desktop-check *locales:
     just dev --version

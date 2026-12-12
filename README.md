@@ -74,7 +74,7 @@ native/target/release/kstudio
 | `just studio-formal-check` | Selected editor, startup, save and localization properties with Z3 |
 | `just studio-candidate` | Local macOS package, inventory, checksums and smoke tests |
 
-For desktop tests, use an idle Mac with `agent-desktop`, Accessibility and Screen Recording permissions. They open isolated profiles and may take focus. Omit the locale to exercise all bundled languages. The formal checks require Python with `z3-solver`. See [local verification](docs/packaging.md#local-candidate-verification).
+For desktop tests, use a Mac with `agent-desktop`, Accessibility and Screen Recording permissions. The harness requires a background-capable build, scopes input to isolated windows and stops if semantic input fails. Omit the locale to exercise all bundled languages. The formal checks require Python with `z3-solver`. See [local verification](docs/packaging.md#local-candidate-verification).
 
 ## Coverage
 

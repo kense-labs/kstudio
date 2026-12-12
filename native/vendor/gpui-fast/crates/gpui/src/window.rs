@@ -4101,6 +4101,24 @@ impl Window {
         self.invalidator.replace_views(views);
     }
 
+    /// Service pending work for an automated macOS window whose display link
+    /// has stopped because another application covers it. Never activate it.
+    #[cfg(target_os = "macos")]
+    pub fn pump_background_frame(&mut self, cx: &mut App) {
+        let callbacks = self.next_frame_callbacks.take();
+        for callback in callbacks {
+            callback(self, cx);
+        }
+        if self.invalidator.is_dirty() {
+            let arena = self.draw(cx);
+            self.advance_scene_animations(cx);
+            self.present();
+            arena.clear(cx);
+        } else if self.needs_present.get() {
+            self.present();
+        }
+    }
+
     #[profiling::function]
     fn present(&mut self) {
         #[cfg(feature = "profiler")]
