@@ -68,6 +68,7 @@ native/target/release/kstudio
 | Command | What it checks |
 | --- | --- |
 | `just studio-language-check` | Bundled language packs and file associations |
+| `just studio-desktop-check --editing zh-cn` | IDEA shortcuts, undo and redo on disk, and editing in two groups after using the output panel |
 | `just studio-desktop-check --notifications zh-cn` | Alerts, settings errors and confirmation dialogs |
 | `just studio-desktop-check --recommendations zh-cn` | Repository prompts and buttons using public Open VSX metadata |
 | `just studio-desktop-check --startup zh-cn` | Window restoration with and without a folder argument |

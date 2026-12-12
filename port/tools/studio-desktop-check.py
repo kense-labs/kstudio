@@ -32,8 +32,13 @@ def desktop(*args):
         raise ValueError("Only background desktop actions are permitted")
     if args[0] == "press" and (len(args) != 4 or args[1:3] != ("--app", APP_NAME)):
         raise ValueError("Keys require the private test process")
-    if args[0] in {"snapshot", "screenshot"} and "--window-id" not in args:
-        raise ValueError("Desktop action needs an isolated window")
+    if args[0] in {"snapshot", "screenshot"} and (
+            args[1:4] != ("--app", APP_NAME, "--window-id") or len(args) < 5 or not args[4]):
+        raise ValueError("Desktop action needs the private app and an isolated window")
+    # Inventory and tree reads can take longer on a busy desktop. Never
+    # extend a key sequence by repeating an input after an unknown outcome.
+    if args[0] in {"list-windows", "snapshot"}:
+        args = (*args, "--timeout-ms", "10000")
     result = subprocess.run(["agent-desktop", "--session", f"kstudio-{os.getpid()}", *args], stdout=subprocess.PIPE, timeout=15)
     reply = json.loads(result.stdout)
     if not reply["ok"]:
@@ -73,27 +78,52 @@ def private_app(source, directory):
     return executable
 
 
-def check_idea(project, press, capture):
-    doc = project / "notes.txt"
+def nodes(tree):
+    yield tree
+    for child in tree.get("children", []):
+        yield from nodes(child)
 
-    def saved(expected):
+
+def verify_editor(tree, file, expected):
+    values = [n.get("value") for n in nodes(tree) if n.get("role") == "textfield"]
+    if tree.get("name", "").split(" — ", 1)[0].lstrip("● ") != file or expected not in values:
+        raise AssertionError(f"{file} expected {expected!r} in the editor, got {values!r}")
+
+
+def check_idea(project, press, capture, explorer):
+    doc = project / "notes.txt"
+    other = project / "987.txt"
+
+    def saved(expected, page, path=doc):
+        before = capture("idea-" + page)
+        verify_editor(before, path.name, expected)
+        if path.read_text() == expected:
+            raise AssertionError(f"{page} did not leave a change to save")
         press("cmd+s")
         for _ in range(40):
-            if doc.read_text() == expected:
+            if path.read_text() == expected:
                 return
             time.sleep(.1)
-        raise AssertionError(f"Expected {expected!r} on disk, got {doc.read_text()!r}")
+        capture("idea-" + page + "-save-failed")
+        raise AssertionError(f"{page} expected {expected!r} on disk, got {path.read_text()!r}")
 
+    start = capture("idea-original")
+    if not any(n.get("role") == "outline" and n.get("name") == explorer for n in nodes(start)):
+        raise AssertionError(f"Explorer missing localized tree label {explorer!r}")
+    verify_editor(start, "notes.txt", "123\n456")
     press("cmd+up")
     # The caret starts on the first line. A normal macOS delete-to-start would do nothing.
     press("cmd+backspace")
-    saved("456")
-    capture("idea-delete")
+    saved("456", "delete")
     press("cmd+z")
-    saved("123\n456")
+    saved("123\n456", "undo")
+    press("cmd+shift+z")
+    saved("456", "redo")
+    press("cmd+z")
+    saved("123\n456", "undo-again")
     # Personal binding replaces Find Action with Delete Line.
     press("cmd+shift+a")
-    saved("456")
+    saved("456", "override")
     press("cmd+l")
     press("1")
     capture("idea-line")
@@ -118,7 +148,30 @@ def check_idea(project, press, capture):
             raise AssertionError(f"{key} expected {file}, got {tree.get('name')}")
     if doc.read_text() != "456" or (project / "987.txt").read_text() != "789":
         raise AssertionError("Tab navigation modified a file")
-    print("ok IDEA delete line, save, undo, user override, Go to File and tab navigation", flush=True)
+    print("ok IDEA delete, undo, redo, save, user override, Go to File and tab navigation", flush=True)
+
+    # The right group initially shares notes.txt. Keep 987.txt open there
+    # so the active and last group commands have distinct edit targets.
+    press("f2")
+    capture("groups-split")
+    press("cmd+shift+o")
+    for digit in "987":
+        press(digit)
+    press("return")
+    verify_editor(capture("groups-right"), other.name, "789")
+    press("f3")
+    verify_editor(capture("groups-left"), doc.name, "456")
+    for key, case, target, value in [("f5", "active", doc, "456"), ("f6", "last", other, "789")]:
+        press("f4")
+        capture("groups-panel-" + case)
+        press(key)
+        verify_editor(capture("groups-" + case), target.name, value)
+        press("cmd+up")
+        press("8")
+        saved("8" + value, "groups-" + case, target)
+        if doc.read_text() != "8456" or other.read_text() != ("789" if case == "active" else "8789"):
+            raise AssertionError(f"{case} changed the wrong file")
+    print("ok active and last group edit separate files after output panel focus", flush=True)
 
 
 def accessible_text(node):
@@ -219,7 +272,7 @@ def check_startup(locale, root):
                         raise AssertionError(f"{case} unexpected window title {title!r}")
                     actual.extend(matches)
                     suffix = matches[0] if matches else "empty"
-                    desktop("screenshot", "--window-id", item["id"], str(OUT / f"{locale}-restore-{case}-{suffix}.png"))
+                    desktop("screenshot", *scope, str(OUT / f"{locale}-restore-{case}-{suffix}.png"))
                 if sorted(actual) != sorted(expected) or (user / "settings.json").read_text() != content:
                     raise AssertionError(f"{case} restored {actual}, expected {expected}, or settings modified")
                 print("ok", locale, "restore", case, sorted(actual), flush=True)
@@ -230,11 +283,6 @@ def check_startup(locale, root):
 
 
 def check_save_as(locale, source, messages, capture, press, scope):
-    def nodes(tree):
-        yield tree
-        for child in tree.get("children", []):
-            yield from nodes(child)
-
     def controls(required="combobox"):
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
@@ -310,6 +358,12 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
     bindings = [{"key": "cmd+shift+a", "command": "editor.action.deleteLines"}] if idea else [
         {"key": KEYS[page], "command": command} for page, command in PAGES.items()
     ]
+    if idea:
+        expected = messages["vs/workbench/contrib/files/browser/views/explorerViewer"]["treeAriaLabel"]
+        actions = ["splitEditorRight", "focusFirstEditorGroup", "showWindowLog",
+                   "focusActiveEditorGroup", "focusLastEditorGroup"]
+        bindings.extend({"key": f"f{i}", "command": f"workbench.action.{action}"}
+                        for i, action in enumerate(actions, 2))
     if not idea:
         # A query argument avoids injecting Latin keystrokes through the active input method.
         next(rule for rule in bindings if rule["key"] == KEYS["settings"])["args"] = "zoom"
@@ -335,8 +389,7 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
             "--shared-data-dir", root / "shared", "--extensions-dir", root / "extensions",
             "--skip-release-notes", "--disable-workspace-trust"]
     if save_as:
-        from uuid import uuid4
-        source = root / "home" / uuid4().hex[:12] / "probe"
+        source = root / "home" / uuid.uuid4().hex[:12] / "probe"
         source.parent.mkdir()
         source.write_text("KStudio 中文 日本語\n")
         return launch(locale, root, [*args, "--skip-welcome", source], env, expected, idea, reopen=False,
@@ -423,7 +476,7 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     if app.poll() is not None:
                         raise RuntimeError("Lost isolated process before screenshot")
                     try:
-                        desktop("screenshot", "--window-id", window["id"], str(target))
+                        desktop("screenshot", *scope, str(target))
                         return desktop("snapshot", *scope, "--compact")["tree"]
                     except (RuntimeError, subprocess.TimeoutExpired) as error:
                         if attempt == 2:
@@ -563,7 +616,7 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                 print("ok temporary IDEA opt-out", flush=True)
                 return
             if idea:
-                return check_idea(root / "project", press, capture)
+                return check_idea(root / "project", press, capture, expected)
             def check_saved_zoom(page):
                 time.sleep(1)
                 tree = capture(page)
@@ -620,11 +673,16 @@ def main():
     alerts = "--notifications" in sys.argv[1:]
     save_as = "--save-as" in sys.argv[1:]
     startup = "--startup" in sys.argv[1:]
-    if sum([alerts, recommended, save_as, startup]) > 1:
+    editing = "--editing" in sys.argv[1:]
+    if sum([alerts, recommended, save_as, startup, editing]) > 1:
         raise ValueError("Choose one desktop suite per run")
-    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup")] or languages:
+    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup", "--editing")] or languages:
         if language not in languages:
             raise ValueError(language)
+        if editing:
+            with tempfile.TemporaryDirectory(prefix="kstudio-idea-") as directory:
+                check(language, Path(directory), idea=True)
+            continue
         if startup:
             with tempfile.TemporaryDirectory(prefix="kstudio-restore-") as directory:
                 check_startup(language, Path(directory))

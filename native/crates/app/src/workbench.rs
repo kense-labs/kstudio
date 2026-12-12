@@ -2153,7 +2153,7 @@ impl Workbench {
                 div()
                     .id("explorer-tree")
                     .role(gpui::Role::Tree)
-                    .aria_label("Files Explorer")
+                    .aria_label(crate::nls::localize_key(Some("vs/workbench/contrib/files/browser/views/explorerViewer#treeAriaLabel"), "Files Explorer").into_owned())
                     .track_focus(&self.explorer.focus)
                     .overflow_y_scroll()
                     .when(horizontal, |tree| tree.overflow_x_scroll())

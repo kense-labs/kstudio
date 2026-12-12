@@ -227,6 +227,20 @@ impl Workbench {
             workbench.split_editor(direction, window, cx);
             Outcome::done()
         });
+        // editorActions.ts FocusActiveGroupAction and FocusLastGroupAction target
+        // existing editor groups even when the output panel has keyboard focus.
+        self.commands.register("workbench.action.focusActiveEditorGroup", |workbench, _, window, cx| {
+            workbench.leave_panel_group();
+            workbench.focus_group(workbench.editors.id, window, cx);
+            Outcome::done()
+        });
+        self.commands.register("workbench.action.focusLastEditorGroup", |workbench, _, window, cx| {
+            workbench.leave_panel_group();
+            if let Some(&last) = workbench.groups_in_grid_order().last() {
+                workbench.focus_group(last, window, cx);
+            }
+            Outcome::done()
+        });
         let ordinals = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth"];
         for (index, ordinal) in ordinals.into_iter().enumerate() {
             self.commands.register(format!("workbench.action.focus{ordinal}EditorGroup"), move |workbench, _, window, cx| {
@@ -694,7 +708,9 @@ impl Workbench {
         let focus = self.editor_focus.clone();
         cx.defer(move |cx| {
             let _ = target.update(cx, |_, window, cx| {
-                window.activate_window();
+                if !crate::background_desktop_check() {
+                    window.activate_window();
+                }
                 window.focus(&focus, cx);
             });
         });
@@ -723,9 +739,11 @@ impl Workbench {
     /// Runs `run` with `group` as the active group, then brings the active group and part back.
     pub(super) fn with_group<R>(&mut self, group: u32, run: impl FnOnce(&mut Self) -> R) -> R {
         let (active, part) = (self.editors.id, self.editor_groups.part);
+        let rank = self.editors.inactive_group_rank(group);
         self.activate_group(group);
         let result = run(self);
         self.activate_group(active);
+        self.editors.restore_group_rank(group, rank);
         self.editor_groups.switch_part(part);
         result
     }

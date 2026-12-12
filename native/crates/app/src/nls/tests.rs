@@ -244,6 +244,8 @@ fn notification_templates_resolve_and_preserve_arguments_in_all_display_language
         let pack: Value = serde_json::from_slice(&std::fs::read(nls.translations["vscode"].as_str().unwrap()).unwrap()).unwrap();
         let text = std::fs::read_to_string(nls.translations["vscode"].as_str().unwrap()).unwrap();
         let compact: Pack = serde_json::from_str(&text).unwrap();
+        let explorer = keyed(&compact, "vs/workbench/contrib/files/browser/views/explorerViewer#treeAriaLabel", "Files Explorer");
+        assert!(!explorer.is_empty() && explorer != "Files Explorer", "{locale} explorer accessibility label");
         let modules = pack["contents"].as_object().unwrap();
         assert_eq!(compact.contents.len(), modules.len());
         for (module, messages) in modules {

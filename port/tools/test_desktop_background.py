@@ -13,7 +13,9 @@ class BackgroundChecks(unittest.TestCase):
     def test_no_physical_or_unscoped_input(self, run):
         for args in [("press", "return"), ("press", "--app", "KStudio", "return"), ("focus-window", "--window-id", "w-1"),
                      ("press", "--window-id", "w-1", "--headed", "return"),
-                     ("mouse-click", "1", "2"), ("focus", "ref")]:
+                     ("mouse-click", "1", "2"), ("focus", "ref"),
+                     ("screenshot", "--window-id", "w-1", "out.png"),
+                     ("snapshot", "--app", "KStudio", "--window-id", "w-1")]:
             with self.assertRaises(ValueError):
                 harness["desktop"](*args)
         run.assert_not_called()
@@ -41,6 +43,18 @@ class BackgroundChecks(unittest.TestCase):
                 harness["press_in_process"](app, "w-2", "return")
             run.assert_called_once()
             self.assertIn("list-windows", run.call_args.args[0])
+
+    def test_editor_check_rejects_stale_text_or_wrong_tab(self):
+        tree = {"name": "notes.txt — project", "role": "window", "children": [
+            {"role": "textfield", "value": "123\n456"},
+            {"role": "statictext", "value": "456"},
+        ]}
+        check = harness["verify_editor"]
+        check(tree, "notes.txt", "123\n456")
+        with self.assertRaises(AssertionError):
+            check(tree, "notes.txt", "456")
+        with self.assertRaises(AssertionError):
+            check(tree, "other.txt", "123\n456")
 
     @patch.dict(os.environ)
     @patch("subprocess.run")

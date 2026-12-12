@@ -1488,6 +1488,24 @@ impl EditorGroup {
         Some((editor, group.viewport))
     }
 
+    /// Temporary group visits (including paint and save-all) are not focus changes.
+    pub(crate) fn inactive_group_rank(&self, id: u32) -> Option<usize> {
+        self.group_mru.iter().position(|group| *group == id)
+    }
+
+    /// Restoring the active group put the visited group first. Move it back
+    /// without replacing the list, keeping new groups and any removals.
+    pub(crate) fn restore_group_rank(&mut self, id: u32, rank: Option<usize>) {
+        if let Some(index) = self.inactive_group_rank(id) {
+            let last = self.group_mru.len() - 1;
+            let target = rank.unwrap_or(last).min(last);
+            if index != target {
+                self.group_mru.remove(index);
+                self.group_mru.insert(target, id);
+            }
+        }
+    }
+
     /// Makes group `id` the active one (`activateGroup`); its editor follows what other groups did to its model.
     pub fn activate_group(&mut self, id: u32) {
         if id == self.id {

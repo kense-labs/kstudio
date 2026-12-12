@@ -205,6 +205,80 @@ fn a_drag_splits_at_the_edges_and_moves_in_the_center() {
 }
 
 #[gpui::test]
+fn idea_shortcuts_save_the_expected_documents_after_output_and_split(cx: &mut TestAppContext) {
+    use crate::keybindings::primary_keys;
+
+    let (dir, workbench, cx) = workbench_with("idea-save-split", &["left.txt", "right.txt"], cx);
+    let extension = scan_extension(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../port/extensions/idea-keymap"), true).unwrap();
+    let log = dir.join("renderer.log");
+    std::fs::write(&log, "started\n").unwrap();
+    workbench.update(cx, |wb, cx| {
+        wb.load_keybindings(crate::keybindings::default_keybindings(&[extension]), dir.join("keybindings.json"));
+        wb.output.register_window_log(log);
+        cx.notify();
+    });
+    run(&workbench, "workbench.action.splitEditorRight", cx);
+    run(&workbench, "workbench.action.focusFirstEditorGroup", cx);
+    run(&workbench, "workbench.action.previousEditorInGroup", cx);
+    let original = "hello world\nsecond line";
+    let delete = if cfg!(target_os = "macos") { "cmd-backspace" } else { "ctrl-y" };
+    let mut disk = [original, original];
+    for (group, action) in ["Active", "Last"].into_iter().enumerate() {
+        run(&workbench, "workbench.action.showWindowLog", cx);
+        workbench.update_in(cx, |wb, _, _| assert_eq!(wb.editors.id, crate::editor::PANEL_GROUP));
+        run(&workbench, &format!("workbench.action.focus{action}EditorGroup"), cx);
+        let files = ["left.txt", "right.txt"];
+        for (key, text) in [(delete, "second line"), ("secondary-z", original), ("secondary-shift-z", "second line")] {
+            cx.simulate_keystrokes(&primary_keys(key));
+            cx.run_until_parked();
+            workbench.update_in(cx, |wb, _, _| {
+                let editor = wb.editors.active().unwrap();
+                assert_eq!(editor.document().name(), files[group]);
+                assert_eq!(editor.document().lines.join("\n"), text, "{key}");
+                assert!(editor.is_dirty());
+            });
+            for (path, expected) in files.iter().zip(disk) {
+                assert_eq!(std::fs::read_to_string(dir.join(path)).unwrap(), expected);
+            }
+            cx.simulate_keystrokes(&primary_keys("secondary-s"));
+            cx.run_until_parked();
+            disk[group] = text;
+            for (path, expected) in files.iter().zip(disk) {
+                assert_eq!(std::fs::read_to_string(dir.join(path)).unwrap(), expected, "{action} {key}");
+            }
+            workbench.update_in(cx, |wb, _, _| assert!(!wb.editors.active().unwrap().is_dirty()));
+            assert_eq!(groups(&workbench, cx).1, group);
+        }
+    }
+}
+
+#[gpui::test]
+fn active_and_last_focus_restore_existing_editors_from_the_panel(cx: &mut TestAppContext) {
+    let (dir, workbench, cx) = workbench_with("focus-active-last", &["a.txt"], cx);
+    let log = dir.join("renderer.log");
+    std::fs::write(&log, "started\n").unwrap();
+    workbench.update(cx, |wb, _| wb.output.register_window_log(log));
+    for (action, expected) in [("Last", 0), ("Active", 1), ("Last", 2)] {
+        if action == "Active" {
+            run(&workbench, "workbench.action.splitEditorRight", cx);
+            run(&workbench, "workbench.action.splitEditorRight", cx);
+            run(&workbench, "workbench.action.focusSecondEditorGroup", cx);
+        }
+        let (before, active) = groups(&workbench, cx);
+        workbench.update_in(cx, |wb, window, cx| wb.show_output_channel(crate::output::WINDOW_LOG_ID, false, window, cx));
+        cx.run_until_parked();
+        workbench.update_in(cx, |wb, _, _| assert_eq!(wb.editors.id, crate::editor::PANEL_GROUP));
+        assert_eq!(groups(&workbench, cx).1, active);
+        run(&workbench, &format!("workbench.action.focus{action}EditorGroup"), cx);
+        assert_eq!(groups(&workbench, cx), (before, expected));
+        workbench.update_in(cx, |wb, window, _| {
+            assert_eq!(wb.editors.id, wb.groups_in_grid_order()[expected]);
+            assert!(wb.editor_focus.is_focused(window));
+        });
+    }
+}
+
+#[gpui::test]
 fn the_output_view_shows_in_the_panel_and_takes_the_focus_from_the_groups(cx: &mut TestAppContext) {
     let (dir, workbench, cx) = workbench_with("output-panel", &["a.txt"], cx);
     std::fs::write(dir.join("renderer.log"), "started\n").unwrap();

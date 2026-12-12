@@ -112,6 +112,7 @@ studio-formal-check:
     [[ "$results" == $'unsat\nunsat\nunsat\nsat' ]]
     python3 specs/smt/idea-keymap.py
     python3 specs/smt/editor-tabs.py
+    python3 specs/smt/editor-focus.py
     python3 specs/smt/save-target.py
     python3 specs/smt/file-dialog.py
     python3 specs/smt/startup.py
