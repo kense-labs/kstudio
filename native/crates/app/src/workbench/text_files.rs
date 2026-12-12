@@ -642,7 +642,11 @@ impl Workbench {
                         open - usize::from(open > index)
                     }
                     None => {
+                        let previous = editors.editors[index].model_id;
                         editors.replace_model(index, destination.clone());
+                        if scheme == "untitled" {
+                            editors.editors[index].saved_from = Some(previous);
+                        }
                         index
                     }
                 };

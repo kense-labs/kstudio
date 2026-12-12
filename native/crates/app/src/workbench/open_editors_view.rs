@@ -42,7 +42,7 @@ impl Workbench {
         });
         // `SAVE_ALL_IN_GROUP_COMMAND_ID`: the active group's dirty editors, untitled ones included.
         self.commands.register("workbench.files.action.saveAllInGroup", |workbench, _, _, cx| {
-            let saves = workbench.dirty_editors().into_iter().map(|index| workbench.save_editor(index, cx)).collect();
+            let saves = workbench.save_group_editors(cx);
             super::actions::when_saved(saves, Value::Bool, cx)
         });
     }

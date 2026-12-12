@@ -617,17 +617,6 @@ impl Workbench {
         drop(self.open_notebook(uri, view_type, json!({ "pinned": true, "preserveFocus": true, "inactive": true }), window, cx));
     }
 
-    pub(super) fn save_dirty_notebooks(&mut self, cx: &mut Context<Self>) -> Vec<oneshot::Receiver<bool>> {
-        let dirty: Vec<String> = self.host.notebooks.models.iter().filter(|model| model.dirty && model.uri["scheme"] != "untitled").map(|model| model.uri_string()).collect();
-        dirty.iter().map(|key| self.save_notebook(key, cx)).collect()
-    }
-
-    /// Every dirty notebook saved as its editor saves it: an untitled one through the save dialog.
-    pub(super) fn save_dirty_notebook_editors(&mut self, cx: &mut Context<Self>) -> Vec<oneshot::Receiver<bool>> {
-        let dirty: Vec<String> = self.host.notebooks.models.iter().filter(|model| model.dirty).map(NotebookModel::uri_string).collect();
-        dirty.iter().map(|key| self.save_notebook_editor(key, cx)).collect()
-    }
-
     /// `_workbench.revertAllDirty` for notebooks: a file notebook reads its resource again, an untitled one is clean.
     pub(super) fn revert_dirty_notebooks(&mut self, cx: &mut Context<Self>) {
         let dirty: Vec<String> = self.host.notebooks.models.iter().filter(|model| model.dirty).map(NotebookModel::uri_string).collect();

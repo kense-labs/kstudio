@@ -592,12 +592,15 @@ impl Workbench {
         }
         self.focus_group(group, window, cx);
         // `closeAllEditors({ excludeSticky: true })`.
-        match self.close_editors((self.editors.sticky_count()..self.editors.editors.len()).collect(), window, cx) {
+        match self.close_and_report((self.editors.sticky_count()..self.editors.editors.len()).collect(), window, cx) {
             Outcome::Ready(_) => self.close_editors_in_groups(groups, keep, window, cx),
             Outcome::Pending(closing) => {
                 let (sender, receiver) = futures::channel::oneshot::channel();
                 cx.spawn_in(window, async move |workbench, cx| {
-                    let _ = closing.await;
+                    if closing.await != Ok(Ok(Value::Bool(true))) {
+                        let _ = sender.send(Ok(Value::Null));
+                        return;
+                    }
                     let next = workbench.update_in(cx, |workbench, window, cx| workbench.close_editors_in_groups(groups, keep, window, cx));
                     if let Ok(Outcome::Pending(next)) = next {
                         let _ = next.await;

@@ -90,6 +90,37 @@ def verify_editor(tree, file, expected):
         raise AssertionError(f"{file} expected {expected!r} in the editor, got {values!r}")
 
 
+def check_close_conflict(source, press, capture, dialog_visible, conflict_visible):
+    verify_editor(capture("close-original"), source.name, "first\nsecond")
+    press("f2")
+    verify_editor(capture("close-dirty"), source.name, "second")
+
+    def ask():
+        press("f3")
+        capture("close-confirm")
+        if not dialog_visible():
+            raise AssertionError("Missing localized save confirmation")
+
+    ask()
+    press("escape")
+    verify_editor(capture("close-cancelled"), source.name, "second")
+    if dialog_visible() or source.read_text() != "first\nsecond":
+        raise AssertionError("Cancellation did not preserve both versions")
+    source.write_text("external update")
+    ask()
+    press("return")
+    verify_editor(capture("close-conflict"), source.name, "second")
+    if dialog_visible() or source.read_text() != "external update":
+        raise AssertionError("Save conflict did not preserve both versions")
+    if not conflict_visible():
+        raise AssertionError("Missing localized save conflict notification")
+    # Confirm that the surviving tab is still dirty.
+    ask()
+    press("escape")
+    verify_editor(capture("close-recovered"), source.name, "second")
+    print("ok localized close prompt, cancellation and external change conflict", flush=True)
+
+
 def check_idea(project, press, capture, explorer):
     doc = project / "notes.txt"
     other = project / "987.txt"
@@ -369,7 +400,7 @@ def check_save_as(locale, source, messages, capture, press, scope):
     print("ok", locale, "save-as", caption, labels["allFiles"], plain, labels["noExt"], gap, target.name, flush=True)
 
 
-def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False):
+def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False):
     suffix = {"zh-cn": "zh-hans", "zh-tw": "zh-hant", "pt-br": "pt-BR"}.get(locale, locale)
     pack = ROOT / f"port/extensions/vscode-language-pack-{suffix}/translations/main.i18n.json"
     module = "vs/workbench/contrib/browserView/electron-browser/features/browserEditorZoomFeature"
@@ -381,6 +412,7 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
     (user / "settings.json").write_text(json.dumps({
         "editor.accessibilitySupport": "off", "update.mode": "none",
         "workbench.startupEditor": "welcomePage",
+        **({"window.dialogStyle": "custom", "files.autoSave": "off"} if closing else {}),
     }))
     bindings = [{"key": "cmd+shift+a", "command": "editor.action.deleteLines"}] if idea else [
         {"key": KEYS[page], "command": command} for page, command in PAGES.items()
@@ -409,6 +441,9 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         ])
     if save_as:
         bindings = [{"key": "f6", "command": "workbench.action.files.saveAs"}]
+    if closing:
+        bindings = [{"key": "f2", "command": "editor.action.deleteLines"},
+                    {"key": "f3", "command": "workbench.action.closeActiveEditor"}]
     (user / "keybindings.json").write_text(json.dumps(bindings))
     env = dict(os.environ, HOME=str(root / "home"), KSTUDIO_HOME=str(root / "config"),
                VSCODE_CLI="1", SHELL="/bin/sh")
@@ -416,6 +451,14 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
     args = [APP, "--locale", locale, "--user-data-dir", user.parent,
             "--shared-data-dir", root / "shared", "--extensions-dir", root / "extensions",
             "--skip-release-notes", "--disable-workspace-trust"]
+    if closing:
+        source = root / "home" / "close-check.txt"
+        source.write_text("first\nsecond")
+        template = messages["vs/workbench/services/dialogs/browser/abstractFileDialogService"]["saveChangesMessage"]
+        conflict = messages["vs/workbench/contrib/files/browser/editors/textFileSaveErrorHandler"]["staleSaveError"]
+        expected = [" ".join(text.replace("{0}", source.name).split()) for text in (template, conflict)]
+        return launch(locale, root, [*args, "--skip-welcome", source], env, expected, idea,
+                      reopen=False, close_case=source)
     if save_as:
         source = root / "home" / uuid.uuid4().hex[:12] / "probe"
         source.parent.mkdir()
@@ -468,7 +511,7 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         launch(locale, root, args, env, expected, idea, reopen=True)
 
 
-def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None):
+def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None):
     with (root / "log").open("a") as log:
         app = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -550,6 +593,13 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     desktop("snapshot", *scope)
 
             time.sleep(1)
+            if close_case:
+                def visible(message):
+                    tree = desktop("snapshot", *scope, "--max-depth", "48")["tree"]
+                    return any(message in line for line in accessible_text(tree))
+
+                return check_close_conflict(close_case, scoped_key, capture,
+                                            lambda: visible(expected[0]), lambda: visible(expected[1]))
             if save_case:
                 return check_save_as(locale, *save_case, capture, scoped_key, scope)
             if cases:
@@ -713,11 +763,16 @@ def main():
     save_as = "--save-as" in sys.argv[1:]
     startup = "--startup" in sys.argv[1:]
     editing = "--editing" in sys.argv[1:]
-    if sum([alerts, recommended, save_as, startup, editing]) > 1:
+    closing = "--closing" in sys.argv[1:]
+    if sum([alerts, recommended, save_as, startup, editing, closing]) > 1:
         raise ValueError("Choose one desktop suite per run")
-    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup", "--editing")] or languages:
+    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup", "--editing", "--closing")] or languages:
         if language not in languages:
             raise ValueError(language)
+        if closing:
+            with tempfile.TemporaryDirectory(prefix="kstudio-closing-") as directory:
+                check(language, Path(directory), closing=True)
+            continue
         if editing:
             with tempfile.TemporaryDirectory(prefix="kstudio-idea-") as directory:
                 check(language, Path(directory), idea=True)

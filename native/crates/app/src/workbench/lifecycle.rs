@@ -349,16 +349,12 @@ async fn confirm_before_shutdown(workbench: &WeakEntity<Workbench>, cx: &mut Asy
     };
     match confirm.await.unwrap_or(ConfirmResult::Cancel) {
         ConfirmResult::Save => {
-            let Ok(saves) = workbench.update(cx, |workbench, cx| {
-                let dirty = workbench.dirty_editors_in_groups();
-                let mut saves: Vec<_> = dirty.into_iter().map(|(group, index)| workbench.with_group(group, |workbench| workbench.save_editor(index, cx))).collect();
-                saves.extend(workbench.save_dirty_notebook_editors(cx));
-                saves
-            }) else {
-                return false;
+            let Ok(saves) = workbench.update(cx, |wb, cx| wb.save_all_editors(true, cx)) else {
+                return true;
             };
             let saved = futures::future::join_all(saves).await;
             !saved.into_iter().all(|saved| saved == Ok(true))
+                || !workbench.read_with(cx, |wb, _| wb.modified_working_copy_names().is_empty()).unwrap_or(false)
         }
         ConfirmResult::DontSave => {
             let _ = workbench.update(cx, |workbench, cx| {

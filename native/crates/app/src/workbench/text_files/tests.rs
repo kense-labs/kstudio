@@ -421,3 +421,144 @@ fn save_routing_reuses_target_open_in_another_group(cx: &mut TestAppContext) {
     });
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+fn open_draft(wb: &gpui::Entity<Workbench>, path: &Path, cx: &mut VisualTestContext) {
+    let uri = json!({"scheme":"untitled","path":path});
+    wb.update_in(cx, |wb, window, cx| wb.api_open_editor(&[uri], window, cx)).unwrap();
+    type_text(wb, "draft", cx);
+}
+
+fn answer_dialog(wb: &gpui::Entity<Workbench>, button: usize, cx: &mut VisualTestContext) {
+    wb.update(cx, |wb, cx| {
+        assert_eq!(wb.dialogs.len(), 1);
+        wb.close_custom_dialog(button, cx);
+    });
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn save_batch_cancel_keeps_later_drafts_untouched(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_in("batch-cancel", r#"{"window.dialogStyle":"custom"}"#, cx);
+    let later = dir.join("later.txt");
+    let first = dir.join("first.txt");
+    open_draft(&wb, &later, cx);
+    open_draft(&wb, &first, cx);
+    std::fs::write(&first, "original").unwrap();
+    wb.update(cx, |wb, _| wb.skip_dialogs = false);
+    let crate::commands::Outcome::Pending(mut result) = wb.update(cx, |wb, cx| wb.save_all(true, cx)) else { panic!() };
+    cx.run_until_parked();
+    assert!(!later.exists(), "the second save started before the overwrite decision");
+    answer_dialog(&wb, 1, cx);
+    assert_eq!(result.try_recv().unwrap().unwrap().unwrap(), json!(false));
+    assert!(!later.exists());
+    assert_eq!(std::fs::read_to_string(first).unwrap(), "original");
+    assert_eq!(wb.read_with(cx, |wb, _| wb.dirty_editors().len()), 2);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn save_batch_close_keeps_conflicting_file(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_in("close-conflict", r#"{"window.dialogStyle":"custom"}"#, cx);
+    let file = dir.join("a.txt");
+    std::fs::write(&file, "one").unwrap();
+    open(&wb, &file, cx);
+    type_text(&wb, "x", cx);
+    std::thread::sleep(Duration::from_millis(20));
+    std::fs::write(&file, "external change").unwrap();
+    wb.update(cx, |wb, _| wb.skip_dialogs = false);
+    run(&wb, "workbench.action.closeActiveEditor", vec![], cx);
+    answer_dialog(&wb, 0, cx);
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "external change");
+    assert_eq!(wb.read_with(cx, |wb, _| wb.dirty_editors().len()), 1);
+    assert_eq!(active_text(&wb, cx), ("xone".into(), true));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn save_batch_close_waits_for_overwrite_and_respects_cancel(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_in("close-cancel", r#"{"window.dialogStyle":"custom"}"#, cx);
+    let file = dir.join("target.txt");
+    open_draft(&wb, &file, cx);
+    std::fs::write(&file, "original").unwrap();
+    wb.update(cx, |wb, _| wb.skip_dialogs = false);
+    run(&wb, "workbench.action.closeActiveEditor", vec![], cx);
+    answer_dialog(&wb, 0, cx);
+    assert_eq!(wb.read_with(cx, |wb, _| wb.dirty_editors().len()), 1);
+    answer_dialog(&wb, 1, cx);
+    assert_eq!(active_text(&wb, cx), ("draft".into(), true));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "original");
+    run(&wb, "workbench.action.closeActiveEditor", vec![], cx);
+    answer_dialog(&wb, 0, cx);
+    answer_dialog(&wb, 0, cx);
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "draft");
+    assert!(wb.read_with(cx, |wb, _| wb.editors.editors.is_empty()));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn save_batch_stale_discard_cannot_erase_a_later_edit(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_in("stale-discard", r#"{"window.dialogStyle":"custom"}"#, cx);
+    let file = dir.join("a.txt");
+    std::fs::write(&file, "").unwrap();
+    open(&wb, &file, cx);
+    type_text(&wb, "original", cx);
+    wb.update(cx, |wb, _| wb.skip_dialogs = false);
+    run(&wb, "workbench.action.closeActiveEditor", vec![], cx);
+    wb.update(cx, |wb, cx| wb.update_model("file", &file, "new edit", false, cx));
+    answer_dialog(&wb, 1, cx);
+    assert_eq!(active_text(&wb, cx), ("new edit".into(), true));
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn save_batch_close_all_cancel_stops_before_the_next_group(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_in("cancel-groups", r#"{"window.dialogStyle":"custom"}"#, cx);
+    open(&wb, &dir.join("User/settings.json"), cx);
+    run(&wb, "workbench.action.splitEditorRight", vec![], cx);
+    open_draft(&wb, &dir.join("right.txt"), cx);
+    run(&wb, "workbench.action.focusFirstEditorGroup", vec![], cx);
+    wb.update(cx, |wb, _| wb.skip_dialogs = false);
+    run(&wb, "workbench.action.closeAllEditors", vec![], cx);
+    answer_dialog(&wb, 2, cx);
+    assert_eq!(wb.read_with(cx, |wb, _| wb.editors.all_tabs().count()), 3);
+    assert_eq!(wb.read_with(cx, |wb, _| wb.editors.group_ids_mru().len()), 2);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn save_batch_close_last_tab_removes_only_its_group(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_in("close-group", r#"{"window.dialogStyle":"custom"}"#, cx);
+    open(&wb, &dir.join("User/settings.json"), cx);
+    let original = active_text(&wb, cx);
+    run(&wb, "workbench.action.splitEditorRight", vec![], cx);
+    let target = dir.join("right.txt");
+    open_draft(&wb, &target, cx);
+    wb.update(cx, |wb, _| wb.skip_dialogs = false);
+    run(&wb, "workbench.action.closeEditorsInGroup", vec![], cx);
+    answer_dialog(&wb, 0, cx);
+    assert_eq!(std::fs::read_to_string(target).unwrap(), "draft");
+    assert_eq!(wb.read_with(cx, |wb, _| wb.editors.group_ids_mru().len()), 1);
+    assert_eq!(active_text(&wb, cx), original);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn save_batch_reordered_tabs_close_only_the_confirmed_editor(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_in("close-moved", r#"{"window.dialogStyle":"custom"}"#, cx);
+    let target = dir.join("draft.txt");
+    let other = dir.join("other.txt");
+    std::fs::write(&other, "keep").unwrap();
+    open(&wb, &other, cx);
+    open_draft(&wb, &target, cx);
+    std::fs::write(&target, "original").unwrap();
+    wb.update(cx, |wb, _| wb.skip_dialogs = false);
+    run(&wb, "workbench.action.closeActiveEditor", vec![], cx);
+    answer_dialog(&wb, 0, cx);
+    wb.update(cx, |wb, _| wb.editors.move_editor(1, 0));
+    answer_dialog(&wb, 0, cx);
+    assert_eq!(std::fs::read_to_string(target).unwrap(), "draft");
+    assert_eq!(wb.read_with(cx, |wb, _| wb.editors.editors.len()), 1);
+    assert_eq!(active_text(&wb, cx), ("keep".into(), false));
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -750,6 +750,8 @@ pub struct OpenEditor {
     pub sticky: bool,
     /// The `$model<N>` id the text model gets, so the extension host sees a new editor per opened model.
     pub model_id: u32,
+    /// The untitled tab this file replaced, for a pending save-and-close request.
+    pub saved_from: Option<u32>,
     /// The cursors' selections, the primary one first (`CursorCollection`).
     pub selections: Vec<Selection>,
     pub cursor_changed: bool,
@@ -851,7 +853,7 @@ impl OpenEditor {
             let model = model.borrow();
             (model.version_id, word_wrap::WordWrap::new(&model.document.lines, model.document.too_large_for_tokenization))
         };
-        let mut editor = OpenEditor { seen_version, model, preview, sticky: false, model_id, selections: vec![Selection::default()], cursor_changed: false, last_added: 0, leftovers: Vec::new(), past_injections: None, column_select: None, selection_start: None, smart_select: None, cursor_states: Default::default(), highlights: Vec::new(), value_set_replacement: None, selection_anchor: None, folding: FoldingModel::default(), syntax_folding: false, folded_imports: false, folding_stale: false, sticky_model: Default::default(), folding_limit: folding::MAX_FOLDING_REGIONS_FOR_INDENT, folding_limited: None, sticky_outline: None, scroll: Scroll::default(), max_line_width: 0., view_zones: Vec::new(), snippet_session: None, auto_closed: Vec::new(), word_wrap, text_decorations: Vec::new(), injected_text: Vec::new(), cursor_style_override: None, line_numbers_override: None, peek_preview: None };
+        let mut editor = OpenEditor { seen_version, model, preview, sticky: false, model_id, saved_from: None, selections: vec![Selection::default()], cursor_changed: false, last_added: 0, leftovers: Vec::new(), past_injections: None, column_select: None, selection_start: None, smart_select: None, cursor_states: Default::default(), highlights: Vec::new(), value_set_replacement: None, selection_anchor: None, folding: FoldingModel::default(), syntax_folding: false, folded_imports: false, folding_stale: false, sticky_model: Default::default(), folding_limit: folding::MAX_FOLDING_REGIONS_FOR_INDENT, folding_limited: None, sticky_outline: None, scroll: Scroll::default(), max_line_width: 0., view_zones: Vec::new(), snippet_session: None, auto_closed: Vec::new(), word_wrap, text_decorations: Vec::new(), injected_text: Vec::new(), cursor_style_override: None, line_numbers_override: None, peek_preview: None };
         editor.refresh_highlights();
         editor.refresh_folding_ranges();
         editor
@@ -1459,13 +1461,24 @@ impl EditorGroup {
         self.other_groups.iter().find(|group| group.id == id)
     }
 
-    /// A group's editors, the most recently active first.
-    pub fn group_editors_by_recency(&self, id: u32) -> Vec<&OpenEditor> {
+    /// Tab positions in activation order. Resolve the recency list in one pass over the group.
+    pub fn group_indices_by_recency(&self, id: u32) -> Vec<usize> {
         let (editors, recent) = match self.group(id) {
             Some(group) => (&group.editors, &group.recent),
             None => (&self.editors, &self.recent),
         };
-        recent.iter().filter_map(|model| editors.iter().find(|editor| editor.model_id == *model)).collect()
+        // A short contiguous scan costs less than allocating the lookup table for small groups.
+        if editors.len() <= 32 {
+            return recent.iter().filter_map(|id| editors.iter().position(|tab| tab.model_id == *id)).collect();
+        }
+        let positions: HashMap<_, _> = editors.iter().enumerate().map(|(index, tab)| (tab.model_id, index)).collect();
+        recent.iter().filter_map(|id| positions.get(id).copied()).collect()
+    }
+
+    /// A group's editors, the most recently active first.
+    pub fn group_editors_by_recency(&self, id: u32) -> Vec<&OpenEditor> {
+        let tabs = self.group_tabs(id).0;
+        self.group_indices_by_recency(id).into_iter().map(|index| &tabs[index]).collect()
     }
 
     pub fn column_ids(&self) -> Vec<u32> {

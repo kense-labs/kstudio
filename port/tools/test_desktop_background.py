@@ -1,5 +1,7 @@
 """Exercise the desktop harness without launching applications or sending input."""
+import json
 import os
+import tempfile
 from pathlib import Path
 import runpy
 import unittest
@@ -55,6 +57,43 @@ class BackgroundChecks(unittest.TestCase):
             check(tree, "notes.txt", "456")
         with self.assertRaises(AssertionError):
             check(tree, "other.txt", "123\n456")
+
+    def test_close_conflict_setup_scopes_edits_to_temporary_profile(self):
+        check = harness["check"]
+        locales = json.loads((harness["ROOT"] / "native/crates/app/src/nls/settings.json").read_text())
+        for locale in locales:
+            with self.subTest(locale=locale), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                with patch.dict(check.__globals__, {"launch": Mock()}) as globals_:
+                    check(locale, root, closing=True)
+                    args, kwargs = globals_["launch"].call_args
+                source = kwargs["close_case"]
+                self.assertEqual(source.parent, root / "home")
+                self.assertEqual(source.read_text(), "first\nsecond")
+                self.assertEqual(len(args[4]), 2)
+                for message in args[4]:
+                    self.assertIn(source.name, message)
+                self.assertEqual(args[2][-1], source)
+                user = root / "profile/User"
+                settings = json.loads((user / "settings.json").read_text())
+                self.assertEqual(settings["window.dialogStyle"], "custom")
+                self.assertEqual(settings["files.autoSave"], "off")
+                bindings = json.loads((user / "keybindings.json").read_text())
+                self.assertEqual([b["key"] for b in bindings], ["f2", "f3"])
+
+    def test_close_conflict_wont_confirm_an_unrecognized_dialog(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "close-check.txt"
+            source.write_text("first\nsecond")
+            keys = []
+
+            def capture(page):
+                value = source.read_text() if page == "close-original" else "second"
+                return {"name": source.name, "children": [{"role": "textfield", "value": value}]}
+
+            with self.assertRaisesRegex(AssertionError, "Missing localized"):
+                harness["check_close_conflict"](source, keys.append, capture, lambda: False, lambda: False)
+            self.assertEqual(keys, ["f2", "f3"])
 
     @patch.dict(os.environ)
     @patch("subprocess.run")
