@@ -95,6 +95,37 @@ class BackgroundChecks(unittest.TestCase):
                 harness["check_close_conflict"](source, keys.append, capture, lambda: False, lambda: False)
             self.assertEqual(keys, ["f2", "f3"])
 
+    def test_close_conflict_requires_the_external_bytes_despite_equal_metadata(self):
+        for overwrite in (False, True):
+            with self.subTest(overwrite=overwrite), tempfile.TemporaryDirectory() as directory:
+                source = Path(directory) / "close-check.txt"
+                source.write_text("first\nsecond")
+                initial = source.stat()
+                dialog = False
+
+                def press(key):
+                    nonlocal dialog
+                    dialog = key == "f3"
+                    if key == "return":
+                        changed = source.stat()
+                        self.assertEqual(changed.st_mtime_ns, initial.st_mtime_ns)
+                        self.assertEqual(changed.st_size, initial.st_size)
+                        self.assertEqual(source.read_text(), "other\nupdate")
+                        if overwrite:
+                            source.write_text("second")
+
+                def capture(page):
+                    value = source.read_text() if page == "close-original" else "second"
+                    return {"name": source.name, "children": [{"role": "textfield", "value": value}]}
+
+                args = (source, press, capture, lambda: dialog, lambda: True)
+                if overwrite:
+                    with self.assertRaisesRegex(AssertionError, "preserve both versions"):
+                        harness["check_close_conflict"](*args)
+                else:
+                    harness["check_close_conflict"](*args)
+                    self.assertEqual(source.read_text(), "other\nupdate")
+
     def test_search_suite_has_independent_localized_status_and_action_checks(self):
         check = harness["check"]
         locales = json.loads((harness["ROOT"] / "native/crates/app/src/nls/settings.json").read_text())

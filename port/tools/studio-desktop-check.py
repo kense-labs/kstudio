@@ -220,11 +220,17 @@ def check_close_conflict(source, press, capture, dialog_visible, conflict_visibl
     verify_editor(capture("close-cancelled"), source.name, "second")
     if dialog_visible() or source.read_text() != "first\nsecond":
         raise AssertionError("Cancellation did not preserve both versions")
-    source.write_text("external update")
+    # Exercise a sync tool rewriting bytes while retaining length and mtime.
+    before = source.stat()
+    source.write_text("other\nupdate")
+    os.utime(source, ns=(before.st_atime_ns, before.st_mtime_ns))
+    after = source.stat()
+    if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+        raise AssertionError("The external rewrite must preserve file size and mtime")
     ask()
     press("return")
     verify_editor(capture("close-conflict"), source.name, "second")
-    if dialog_visible() or source.read_text() != "external update":
+    if dialog_visible() or source.read_text() != "other\nupdate":
         raise AssertionError("Save conflict did not preserve both versions")
     if not conflict_visible():
         raise AssertionError("Missing localized save conflict notification")

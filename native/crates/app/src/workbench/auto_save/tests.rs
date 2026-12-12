@@ -213,3 +213,18 @@ fn workspace_files_only_leaves_out_a_file_outside_the_folders(cx: &mut TestAppCo
     std::fs::remove_file(outside).unwrap();
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[gpui::test]
+fn preserved_mtime_does_not_hide_a_conflict_from_delayed_save(cx: &mut TestAppContext) {
+    let (workbench, cx, dir) = open(cx, r#"{ "files.autoSave": "afterDelay", "files.autoSaveDelay": 50 }"#);
+    let file = dir.join("a.txt");
+    let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
+    type_text(&workbench, cx, "x");
+    std::fs::write(&file, "b").unwrap();
+    std::fs::File::options().write(true).open(&file).unwrap().set_modified(modified).unwrap();
+    cx.executor().advance_clock(Duration::from_millis(60));
+    cx.run_until_parked();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "b");
+    assert!(a_is_dirty(&workbench, cx, &dir));
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -60,8 +60,38 @@ pub(super) enum SaveError {
     Other(String),
 }
 
-/// `IFileStat` of a model's file as last read or written: its modification time and size (the etag's parts).
-type Stat = (SystemTime, u64);
+/// The mtime and size of a text model's file can both survive an external
+/// rewrite. On Unix, also track identity and the file status change time.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Stat {
+    modified: SystemTime,
+    size: u64,
+    #[cfg(unix)]
+    identity: (u64, u64),
+    #[cfg(unix)]
+    changed: (i64, i64),
+}
+
+impl Stat {
+    /// Fall back to comparing bytes when a change timestamp is unavailable
+    /// or appears rounded to milliseconds or coarser.
+    fn can_reuse(self, other: Self) -> bool {
+        #[cfg(unix)]
+        return self == other && self.changed.1 % 1_000_000 != 0;
+        #[cfg(not(unix))]
+        {
+            let _ = other;
+            false
+        }
+    }
+}
+
+fn disk_fingerprint(path: &Path) -> std::io::Result<[u8; 32]> {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(path)?, &mut hash)?;
+    Ok(hash.finalize().into())
+}
 
 fn fingerprint(bytes: &[u8]) -> [u8; 32] {
     use sha2::{Digest, Sha256};
@@ -350,7 +380,7 @@ impl Workbench {
             && self.prevent_save_conflicts(path, &model.document().language_id)
         {
             let unchanged = match self.text_files.stats.get(&(scheme.to_owned(), path.to_owned())) {
-                Some((stat, digest)) => metadata.len() == stat.1 && fingerprint(&std::fs::read(path).map_err(io_error)?) == *digest,
+                Some((stat, digest)) => metadata.len() == stat.size && disk_fingerprint(path).map_err(io_error)? == *digest,
                 None => !model.is_dirty() && model.saved_bytes() == std::fs::read(path).map_err(io_error)?,
             };
             if !unchanged {
@@ -361,19 +391,19 @@ impl Workbench {
     }
 
     /// A timestamp change may be a touch or a same-length external edit.
-    /// Compare content only when the metadata changed. Explicit overwrite
+    /// Compare content when file identity or timestamps are uncertain. Explicit overwrite
     /// and the configured overwrite policy still bypass conflict handling.
     fn write_text_file(&mut self, scheme: &str, path: &Path, language_id: &str, bytes: &[u8], options: SaveOptions) -> Result<(), SaveError> {
         if !options.ignore_modified_since && self.prevent_save_conflicts(path, language_id)
             && let Some((previous, digest)) = self.text_files.stats.get(&(scheme.to_string(), path.to_path_buf()))
             && let Some(current) = stat(path)
-            && *previous != current
+            && !previous.can_reuse(current)
         {
-            if current.1 != previous.1 && current.1 != bytes.len() as u64 {
+            if current.size != previous.size && current.size != bytes.len() as u64 {
                 return Err(SaveError::ModifiedSince);
             }
-            let disk = std::fs::read(path).map_err(|error| SaveError::Other(error.to_string()))?;
-            if disk != bytes && fingerprint(&disk) != *digest {
+            let disk = disk_fingerprint(path).map_err(|error| SaveError::Other(error.to_string()))?;
+            if disk != *digest && disk != fingerprint(bytes) {
                 return Err(SaveError::ModifiedSince);
             }
         }
@@ -987,13 +1017,19 @@ impl Workbench {
     fn reload_model(&mut self, scheme: &str, path: &Path, cx: &mut Context<Self>) {
         let Some(disk) = stat(path) else { return };
         let key = (scheme.to_string(), path.to_path_buf());
-        if self.text_files.stats.get(&key).is_some_and(|(known, _)| *known == disk) {
+        let baseline = self.text_files.stats.get(&key).copied();
+        if baseline.is_some_and(|(known, _)| known.can_reuse(disk)) {
             return;
         }
         let Ok(bytes) = std::fs::read(path) else { return };
+        let digest = fingerprint(&bytes);
+        if baseline.is_some_and(|(_, known)| known == digest) {
+            self.text_files.stats.insert(key, (disk, digest));
+            return;
+        }
         let encoding = self.editors.model(scheme, path).expect("the caller found the model").document().encoding.clone();
         self.update_model(scheme, path, &encoding::decode(&bytes, &encoding), true, cx);
-        self.text_files.stats.insert(key, (disk, fingerprint(&bytes)));
+        self.text_files.stats.insert(key, (disk, digest));
         cx.notify();
     }
 }
@@ -1055,7 +1091,16 @@ fn write_elevated(path: &Path, bytes: &[u8], unlock: bool) -> Result<(), SaveErr
 fn stat(path: &Path) -> Option<Stat> {
     files::unc::check_unc_access(path).ok()?;
     let metadata = std::fs::metadata(path).ok()?;
-    Some((metadata.modified().ok()?, metadata.len()))
+    #[cfg(unix)]
+    use std::os::unix::fs::MetadataExt;
+    Some(Stat {
+        modified: metadata.modified().ok()?,
+        size: metadata.len(),
+        #[cfg(unix)]
+        identity: (metadata.dev(), metadata.ino()),
+        #[cfg(unix)]
+        changed: (metadata.ctime(), metadata.ctime_nsec()),
+    })
 }
 
 impl Workbench {

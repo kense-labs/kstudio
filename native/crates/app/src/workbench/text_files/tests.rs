@@ -582,3 +582,61 @@ fn same_size_external_edit_conflicts_but_a_touch_does_not(cx: &mut TestAppContex
     assert!(workbench.read_with(cx, |workbench, _| workbench.editors.active().unwrap().is_dirty()));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[gpui::test]
+fn preserved_mtime_does_not_hide_an_external_edit_from_save(cx: &mut TestAppContext) {
+    let (dir, workbench, cx) = workbench_in("preserved-mtime", "{}", cx);
+    let file = dir.join("a.txt");
+    std::fs::write(&file, "one").unwrap();
+    open(&workbench, &file, cx);
+    let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
+    type_text(&workbench, "x", cx);
+    std::fs::write(&file, "two").unwrap();
+    std::fs::File::options().write(true).open(&file).unwrap().set_modified(modified).unwrap();
+    run(&workbench, "workbench.action.files.save", Vec::new(), cx);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "two");
+    assert_eq!(active_text(&workbench, cx), ("xone".to_string(), true));
+    let uri = workbench.read_with(cx, |workbench, _| workbench.editors.active().unwrap().document().uri());
+    run(&workbench, "workbench.files.action.saveIgnoreModifiedSince", vec![uri], cx);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "xone");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn preserved_mtime_does_not_hide_a_replacement_from_the_watcher(cx: &mut TestAppContext) {
+    let (dir, workbench, cx) = workbench_in("preserved-mtime-reload", "{}", cx);
+    let file = dir.join("a.txt");
+    std::fs::write(&file, "one").unwrap();
+    open(&workbench, &file, cx);
+    let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
+    let new = dir.join("incoming");
+    std::fs::write(&new, "two").unwrap();
+    std::fs::File::options().write(true).open(&new).unwrap().set_modified(modified).unwrap();
+    std::fs::rename(new, &file).unwrap();
+    workbench.update(cx, |workbench, cx| workbench.files_changed(vec![Change { path: file.clone(), kind: ChangeType::Updated }], cx));
+    assert_eq!(active_text(&workbench, cx), ("two".to_string(), false));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn fast_save_path_requires_both_identity_and_a_precise_change_stamp() {
+    let base = super::Stat {
+        size: 12,
+        modified: std::time::SystemTime::UNIX_EPOCH,
+        identity: (1, 5),
+        changed: (42, 123_456_789),
+    };
+    assert!(base.can_reuse(base));
+    for changed in [
+        super::Stat { size: 13, ..base },
+        super::Stat { modified: base.modified + Duration::from_secs(1), ..base },
+        super::Stat { identity: (1, 6), ..base },
+        super::Stat { identity: (2, 5), ..base },
+        super::Stat { changed: (42, 123_456_790), ..base },
+    ] {
+        assert!(!base.can_reuse(changed));
+    }
+    let coarse = super::Stat { changed: (42, 123_000_000), ..base };
+    assert!(!coarse.can_reuse(coarse));
+}

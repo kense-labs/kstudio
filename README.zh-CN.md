@@ -55,7 +55,7 @@ KStudio 基于 [RSCode](https://github.com/rokartur/rscode)，用 Rust 和 GPUI 
 | `just studio-language-check` | 内置语言包和文件关联 |
 | `just studio-desktop-check --search zh-cn` | 检查只读提示，恢复写权限后重试表情符号后的整词替换，核对两个文件并重新搜索 |
 | `just studio-desktop-check --editing zh-cn` | IDEA 快捷键、撤销与重做后的文件内容，以及从输出面板返回分屏编辑 |
-| `just studio-desktop-check --closing zh-cn` | 取消关闭标签，并验证外部修改造成保存冲突时仍能保留编辑内容 |
+| `just studio-desktop-check --closing zh-cn` | 取消关闭标签，再模拟保留文件大小和修改时间的外部改写，核对编辑器和磁盘中的两个版本 |
 | `just studio-desktop-check --save-as zh-cn` | 通过原生对话框另存副本，核对原文件与副本内容 |
 | `just studio-desktop-check --walkthroughs zh-cn` | 在视频教程和主题选择之间切换，检查本地化按钮和完成状态 |
 | `just studio-desktop-check --notifications zh-cn` | 工作台通知、配置错误和确认框 |

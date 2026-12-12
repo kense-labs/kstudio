@@ -47,8 +47,9 @@ saves = []
 for i in range(2):
     newer, different_size, changed, same_output, override, io_ok, acknowledged = (
         Bool(f"{field}{i}") for field in ("newer", "size", "changed", "same_output", "override", "io", "ack"))
-    metadata_changed = Or(newer, different_size, Bool(f"older{i}"))
-    conflict = And(Not(override), metadata_changed, changed, Not(same_output))
+    needs_comparison = Or(newer, different_size, Bool(f"older{i}"), Bool(f"identity_changed{i}"),
+                          Bool(f"ctime_changed{i}"), Bool(f"coarse_or_unavailable{i}"))
+    conflict = And(Not(override), needs_comparison, changed, Not(same_output))
     written = And(apply, Not(conflict), io_ok)
     saves.append(And(written, acknowledged))
     external = And(newer, Not(different_size), changed, Not(same_output), Not(override))
