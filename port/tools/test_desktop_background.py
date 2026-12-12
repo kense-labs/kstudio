@@ -173,6 +173,27 @@ class BackgroundChecks(unittest.TestCase):
                 self.assertEqual([call.args[0] for call in press.call_args_list],
                                  ["f9", "f10", "f5", "cmd+backspace", "cmd+s"])
 
+    def test_zoom_requires_both_axes_to_change_after_save_and_restart(self):
+        measure = harness["zoom_dimensions"]
+        def button(w, h):
+            return {"role": "button", "name": "管理", "bounds": {"width": w, "height": h}}
+        baseline = measure(button(36, 36))
+        self.assertEqual(measure(button(43, 44), baseline), (43, 44))
+        for bad in ({}, button(0, 0), button(36, 36), button(36, 43), button(52, 52),
+                    {"children": [button(43, 43), button(43, 43)]}):
+            with self.assertRaises(AssertionError):
+                measure(bad, baseline)
+
+    def test_progress_rejects_mixed_or_missing_translations(self):
+        verify = harness["verify_progress"]
+        localized = {"role": "progressbar", "name": "已完成 1 个步骤，共 4 个步骤"}
+        english = {"role": "progressbar", "name": "1 of 4 steps complete"}
+        verify(localized)
+        verify({"role": "progressbar", "name": "所有 4 个步骤均已完成!"})
+        for tree in ({}, english, {"children": [localized, english]}):
+            with self.assertRaises(AssertionError):
+                verify(tree)
+
     def test_screenshot_cannot_reuse_an_old_frame_or_promote_a_partial_capture(self):
         capture = harness["capture_window"]
         with tempfile.TemporaryDirectory() as directory:

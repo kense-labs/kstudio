@@ -109,7 +109,7 @@ studio-formal-check:
     set -euo pipefail
     results=$(z3 specs/smt/window-zoom.smt2)
     printf 'Window zoom\n%s\n' "$results"
-    [[ "$results" == $'unsat\nunsat\nunsat\nsat' ]]
+    [[ "$results" == $'unsat\nunsat\nunsat\nunsat\nunsat\nsat' ]]
     python3 specs/smt/idea-keymap.py
     python3 specs/smt/editor-tabs.py
     python3 specs/smt/editor-focus.py

@@ -332,7 +332,13 @@ fn walkthrough_text_and_buttons_follow_every_display_language() {
         let language = resolve_display_language(app, &empty, locale);
         let pack: Value = serde_json::from_slice(&std::fs::read(language.translations["vscode"].as_str().unwrap()).unwrap()).unwrap();
         let messages = &pack["contents"][module];
-        let _guard = test_pack::set(serde_json::json!({(module):messages}));
+        let page = "vs/workbench/contrib/welcomeGettingStarted/browser/gettingStarted";
+        let labels = &pack["contents"][page];
+        let _guard = test_pack::set(json!({(module):messages, (page):labels}));
+        let partial = labels["gettingStarted.someStepsComplete"].as_str().unwrap().replace("{0}", "2").replace("{1}", "7");
+        let complete = labels["gettingStarted.allStepsComplete"].as_str().unwrap().replace("{0}", "7");
+        assert_eq!(walkthrough_progress(2, 7), partial, "{locale}");
+        assert_eq!(walkthrough_progress(7, 7), complete, "{locale}");
         let translated = built_in(app);
         let theme = &translated[0].steps[0];
         let expected = messages["gettingStarted.pickColor.description.interpolated"].as_str().unwrap().lines().next().unwrap();

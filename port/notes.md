@@ -1434,3 +1434,9 @@ The remaining changes follow gettingStarted.ts, tableColumnResizeQuickPick.ts, k
 The macOS editor test in workbench/editor_groups/tests.rs observes the commands logged by workbench/keyboard.rs finish_dispatch. With editor text focused, the bundled IDEA keymap sends Command-S to saveAll. Disabling the extension restores save for the current file. The test keeps a second file dirty and verifies both paths on disk across five delete, undo and save cycles. The focused run took 0.22 s.
 
 The desktop editing scenario reads new renderer log entries from the disposable profile using the layout in exthost/src/session.rs window_logs_path. Missing key receipts, unresolved commands and unexpected invocations are reported separately from content failures. A replay matched 25 logged commands. The fresh-file PNG checks accepted 260 archived captures. These replays cannot establish live delivery while the desktop is locked.
+
+## Walkthrough progress and zoom after restart
+
+An archived Chinese settings tree exposed “1 of 4 steps complete” on the welcome page behind the editor. workbench/welcome_page.rs walkthrough_tile now uses the two gettingStarted.ts progress keys through nls.rs walkthrough_progress. The app suite passed 4,122 tests in 138.34 s with 23 ignored, including partial and completed labels in all 13 packs. The desktop assertion rejected that archived English label.
+
+studio-desktop-check.py compares both dimensions of the Manage button at the default zoom, immediately after changing window.zoomLevel to 1, and after restarting with the same profile. The 2.25 point tolerance covers one point of rounding per measurement. specs/smt/window-zoom.smt2 checks the tolerance for both scaled and unchanged extents from 24 points up. Archived zh-cn-zoom frames show the gear glyph height going from 14 pixels to 17 and staying at 17 after restart. The new accessibility bounds check still needs an unlocked background run.

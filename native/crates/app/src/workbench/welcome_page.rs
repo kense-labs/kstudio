@@ -972,14 +972,10 @@ impl Workbench {
                     cx.notify();
                 })),
         );
-        let progress_label = match done == total {
-            true => crate::nls::format_message("All {0} steps complete!", &[&done.to_string()]),
-            false => crate::nls::format_message("{0} of {1} steps complete", &[&done.to_string(), &total.to_string()]),
-        };
         let progress = div()
             .id(SharedString::from(format!("welcome-progress-{}", walkthrough.id)))
             .role(Role::ProgressIndicator)
-            .aria_label(progress_label)
+            .aria_label(crate::nls::walkthrough_progress(done, total))
             .aria_min_numeric_value(0.)
             .aria_max_numeric_value(total as f64)
             .aria_numeric_value(done as f64)

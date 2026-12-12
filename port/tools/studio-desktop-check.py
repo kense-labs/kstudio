@@ -104,6 +104,29 @@ def nodes(tree):
         yield from nodes(child)
 
 
+def zoom_dimensions(tree, baseline=None):
+    # A fixed-size workbench button scales with the UI, unlike the OS titlebar.
+    buttons = [n.get("bounds", {}) for n in nodes(tree)
+               if n.get("role") == "button" and n.get("name") == "管理"]
+    if len(buttons) != 1:
+        raise AssertionError(f"Expected one Manage button, got {buttons}")
+    size = tuple(buttons[0].get(axis, 0) for axis in ("width", "height"))
+    if not all(24 <= length for length in size):
+        raise AssertionError(f"Missing or undersized Manage button bounds {size}")
+    # Each size can be off by one point from rounding two edges.
+    if baseline is not None and not all(abs(actual - 1.2 * original) <= 2.25
+                                        for original, actual in zip(baseline, size)):
+        raise AssertionError(f"Expected 120% UI zoom, got {baseline} -> {size}")
+    return size
+
+
+def verify_progress(tree):
+    labels = [n.get("name", "") for n in nodes(tree) if n.get("role") == "progressbar"]
+    if not any(re.fullmatch(r"已完成 [0-9]+ 个步骤，共 [0-9]+ 个步骤|所有 [0-9]+ 个步骤均已完成!", s)
+               for s in labels) or any("steps complete" in s for s in labels):
+        raise AssertionError(f"Missing localized walkthrough progress in {labels}")
+
+
 def verify_editor(tree, file, expected):
     values = [n.get("value") for n in nodes(tree) if n.get("role") == "textfield"]
     if tree.get("name", "").split(" — ", 1)[0].lstrip("● ") != file or expected not in values:
@@ -623,12 +646,12 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         # Reuse the same profile to prove that the CLI opt-out lasts one launch.
         disabled = [*args, "--disable-extension", "kense-labs.idea-keymap"]
         launch(locale, root, disabled, env, expected, idea, reopen=False)
-    launch(locale, root, args, env, expected, idea, reopen=False)
+    baseline = launch(locale, root, args, env, expected, idea, reopen=False)
     if not idea and locale == "zh-cn":
-        launch(locale, root, args, env, expected, idea, reopen=True)
+        launch(locale, root, args, env, expected, idea, reopen=True, baseline=baseline)
 
 
-def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False):
+def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False, baseline=None):
     with (root / "log").open("a") as log:
         app = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -655,7 +678,7 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                 press_in_process(app, window["id"], key)
                 time.sleep(.13)
 
-            def capture(page):
+            def capture(page, bounds=False):
                 time.sleep(.7)
                 target = OUT / f"{locale}-{page}.png"
                 # A slow screencapture can time out after writing the file. Only
@@ -665,7 +688,8 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                         raise RuntimeError("Lost isolated process before screenshot")
                     try:
                         capture_window(scope, target)
-                        return desktop("snapshot", *scope, "--compact")["tree"]
+                        options = ["--include-bounds", "--max-depth", "30"] if bounds else ["--compact"]
+                        return desktop("snapshot", *scope, *options)["tree"]
                     except (RuntimeError, subprocess.TimeoutExpired) as error:
                         if attempt == 2:
                             raise
@@ -843,7 +867,10 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                 return check_idea(root / "project", editing_key, capture, expected)
             def check_saved_zoom(page):
                 time.sleep(1)
-                tree = capture(page)
+                tree = capture(page, bounds=True)
+                if baseline is None:
+                    raise AssertionError("Missing original UI measurements")
+                zoom_dimensions(tree, baseline)
                 text = json.dumps(tree, ensure_ascii=False)
                 if "ENOPRO" in text or "调整所有窗口" not in text:
                     raise AssertionError(f"{page} missing zoom setting or save failed")
@@ -872,10 +899,13 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
             print("ok", locale, expected, flush=True)
             if locale == "zh-cn":
                 press("f10")
-                capture("zoom-before")
+                before = capture("zoom-before", bounds=True)
+                verify_progress(before)
+                baseline = zoom_dimensions(before)
                 for key in ("return", "return", "1", "cmd+s"):
                     press(key)
                 check_saved_zoom("zoom-saved")
+                return baseline
         finally:
             if app.poll() is None:
                 app.terminate()

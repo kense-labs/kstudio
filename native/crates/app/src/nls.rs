@@ -141,6 +141,22 @@ pub fn marked_link(template: &str) -> Option<(&str, &str, &str)> {
     Some((prefix, label, suffix))
 }
 
+pub fn walkthrough_progress(done: usize, total: usize) -> String {
+    if done == total {
+        format_key(
+            "vs/workbench/contrib/welcomeGettingStarted/browser/gettingStarted#gettingStarted.allStepsComplete",
+            "All {0} steps complete!",
+            &[&done.to_string()],
+        )
+    } else {
+        format_key(
+            "vs/workbench/contrib/welcomeGettingStarted/browser/gettingStarted#gettingStarted.someStepsComplete",
+            "{0} of {1} steps complete",
+            &[&done.to_string(), &total.to_string()],
+        )
+    }
+}
+
 /// Substitute positional arguments in one pass so user text cannot introduce placeholders.
 pub fn format_message(source: &str, args: &[&str]) -> String {
     config::service::substitute(&localize(source), args)
