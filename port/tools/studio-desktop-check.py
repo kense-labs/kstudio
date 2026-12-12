@@ -46,6 +46,26 @@ def desktop(*args):
     return reply["data"]
 
 
+def capture_window(scope, target):
+    # A timed-out capture may leave a partial file. Only promote a new PNG
+    # after the capture returns successfully and the complete frame exists.
+    with tempfile.TemporaryDirectory(dir=target.parent, prefix=".frame-") as directory:
+        frame = Path(directory) / "frame.png"
+        desktop("screenshot", *scope, str(frame))
+        if not frame.is_file() or frame.stat().st_size < 45:
+            raise AssertionError(f"Missing screenshot for {target.name}")
+        with frame.open("rb") as stream:
+            header = stream.read(24)
+            stream.seek(-12, os.SEEK_END)
+            end = stream.read()
+        if (header[:16] != bytes.fromhex("89504e470d0a1a0a0000000d49484452")
+                or end != bytes.fromhex("0000000049454e44ae426082")
+                or not int.from_bytes(header[16:20], "big")
+                or not int.from_bytes(header[20:24], "big")):
+            raise AssertionError(f"Incomplete PNG for {target.name}")
+        frame.replace(target)
+
+
 def press_in_process(app, window_id, key):
     # --window-id on press requires a foreground window. Strict headless
     # --app targets a process, so use a private name and verify every owner.
@@ -132,6 +152,72 @@ def check_close_conflict(source, press, capture, dialog_visible, conflict_visibl
     print("ok localized close prompt, cancellation and external change conflict", flush=True)
 
 
+def confirmed_shortcut(profile, press, key, command, timeout=3):
+    """Observe only new keybinding diagnostics in this run's disposable profile."""
+    logs = profile / "logs"
+
+    def offsets():
+        return {path: path.stat().st_size for path in logs.glob("*/window1/renderer.log")}
+
+    before = offsets()
+    press(key)
+    deadline = time.monotonic() + timeout
+    while True:
+        entries = []
+        for path, size in offsets().items():
+            start = before.get(path, 0)
+            if size < start:
+                raise AssertionError("Window log rotated during shortcut dispatch")
+            if size == start:
+                continue
+            with path.open("rb") as stream:
+                stream.seek(start)
+                delta = stream.read(size - start).decode("utf-8", errors="replace")
+            entries.extend(line.partition("[KeybindingService]: ")[2]
+                           for line in delta.splitlines() if "[KeybindingService]: " in line)
+        invocations = [entry for entry in entries if entry.startswith("+ Invoking command ")]
+        if invocations == [f"+ Invoking command {command}."]:
+            return
+        if invocations:
+            raise AssertionError(f"{key} expected one {command} invocation, got {invocations}")
+        if time.monotonic() >= deadline:
+            received = any(line.startswith("/ Received") for line in entries)
+            state = "key received but no command resolved" if received else "no key receipt in the window log"
+            raise AssertionError(f"{key} expected {command}, {state}")
+        time.sleep(.05)
+
+
+def editing_input(root, press, disabled):
+    # Use the workbench's own diagnostics. The extension opt-out launch
+    # and the normal launch share a profile, never a command receipt.
+    press("f9")
+    commands = {
+        "f10": "workbench.action.closePanel",
+        "f5": "workbench.action.focusActiveEditorGroup",
+        "cmd+up": "cursorTop",
+        "cmd+backspace": "deleteAllLeft" if disabled else "editor.action.deleteLines",
+        "cmd+s": "workbench.action.files.save" if disabled else "workbench.action.files.saveAll",
+        "cmd+z": "undo",
+        "cmd+shift+z": "redo",
+        "cmd+shift+a": "editor.action.deleteLines",
+        "cmd+l": "workbench.action.gotoLine",
+        "cmd+shift+o": "workbench.action.quickOpen",
+        "ctrl+left": "workbench.action.previousEditor",
+        "ctrl+right": "workbench.action.nextEditor",
+        "f7": "workbench.action.files.saveFiles",
+    }
+
+    def checked(key):
+        if key in commands:
+            confirmed_shortcut(root / "profile", press, key, commands[key])
+        else:
+            press(key)
+
+    checked("f10")
+    checked("f5")
+    return checked
+
+
 def check_idea(project, press, capture, explorer):
     doc = project / "notes.txt"
     other = project / "987.txt"
@@ -147,7 +233,7 @@ def check_idea(project, press, capture, explorer):
                 return
             time.sleep(.1)
         capture("idea-" + page + "-save-failed")
-        raise AssertionError(f"{page} expected {expected!r} on disk, got {path.read_text()!r}")
+        raise AssertionError(f"{page} Save All dispatched but disk still differs from editor")
 
     start = capture("idea-original")
     if not any(n.get("role") == "outline" and n.get("name") == explorer for n in nodes(start)):
@@ -341,7 +427,7 @@ def check_startup(locale, root):
                         raise AssertionError(f"{case} unexpected window title {title!r}")
                     actual.extend(matches)
                     suffix = matches[0] if matches else "empty"
-                    desktop("screenshot", *scope, str(OUT / f"{locale}-restore-{case}-{suffix}.png"))
+                    capture_window(scope, OUT / f"{locale}-restore-{case}-{suffix}.png")
                 if sorted(actual) != sorted(expected) or (user / "settings.json").read_text() != content:
                     raise AssertionError(f"{case} restored {actual}, expected {expected}, or settings modified")
                 print("ok", locale, "restore", case, sorted(actual), flush=True)
@@ -432,7 +518,8 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         expected = messages["vs/workbench/contrib/files/browser/views/explorerViewer"]["treeAriaLabel"]
         actions = ["splitEditorRight", "focusFirstEditorGroup", "showWindowLog",
                    "focusActiveEditorGroup", "focusLastEditorGroup",
-                   "files.saveFiles", "files.newUntitledFile"]
+                   "files.saveFiles", "files.newUntitledFile",
+                   "toggleKeybindingsLog", "closePanel"]
         bindings.extend({"key": f"f{i}", "command": f"workbench.action.{action}"}
                         for i, action in enumerate(actions, 2))
     if not idea:
@@ -577,12 +664,14 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     if app.poll() is not None:
                         raise RuntimeError("Lost isolated process before screenshot")
                     try:
-                        desktop("screenshot", *scope, str(target))
+                        capture_window(scope, target)
                         return desktop("snapshot", *scope, "--compact")["tree"]
                     except (RuntimeError, subprocess.TimeoutExpired) as error:
                         if attempt == 2:
                             raise
                         if isinstance(error, RuntimeError):
+                            if not isinstance(error.args[0], dict):
+                                raise
                             code = error.args[0]["code"]
                             if code == "WINDOW_NOT_FOUND":
                                 owned = [item for item in desktop("list-windows", "--app", APP_NAME) if item["pid"] == app.pid]
@@ -599,13 +688,18 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     try:
                         return press(key)
                     except RuntimeError as error:
-                        detail = error.args[0]
-                        disposition = detail.get("disposition", {})
+                        detail = error.args[0] if error.args else None
+                        if not isinstance(detail, dict):
+                            raise
+                        disposition = detail.get("disposition")
+                        if (attempt == 3 or not isinstance(disposition, dict)
+                                or disposition.get("retry") != "safe"
+                                or disposition.get("delivery") != "not_delivered"):
+                            raise
                         stale = detail.get("code") == "STALE_REF"
                         focus_changed = (detail.get("code") == "APP_UNRESPONSIVE"
-                                         and "Foreground application changed" in detail.get("message", "")
-                                         and disposition.get("retry") == "safe")
-                        if attempt == 3 or not (stale or focus_changed) or disposition.get("delivery") != "not_delivered":
+                                         and "Foreground application changed" in str(detail.get("message", "")))
+                        if not (stale or focus_changed):
                             raise
                     time.sleep(.4 * (attempt + 1))
                     if focus_changed:
@@ -733,17 +827,20 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                         raise AssertionError(f"{locale} {page} missing {missing} or has English fallback")
                 print("ok", locale, "repository recommendation notification", flush=True)
                 return
-            if idea and "--disable-extension" in args:
-                press("cmd+up")
-                press("cmd+backspace")
-                press("cmd+s")
-                tree = capture("idea-disabled")
-                if "notes.txt" not in tree.get("name", "") or (root / "project/notes.txt").read_text() != "123\n456":
-                    raise AssertionError("Disabled IDEA keymap still deletes a line")
-                print("ok temporary IDEA opt-out", flush=True)
-                return
             if idea:
-                return check_idea(root / "project", press, capture, expected)
+                disabled = "--disable-extension" in args
+                # Verify the actual editor before sending the first shortcut.
+                verify_editor(capture("idea-ready-disabled" if disabled else "idea-ready"), "notes.txt", "123\n456")
+                editing_key = editing_input(root, scoped_key, disabled)
+                if disabled:
+                    for key in ("cmd+up", "cmd+backspace", "cmd+s"):
+                        editing_key(key)
+                    verify_editor(capture("idea-disabled"), "notes.txt", "123\n456")
+                    if (root / "project/notes.txt").read_text() != "123\n456":
+                        raise AssertionError("Disabled IDEA keymap still deletes a line")
+                    print("ok temporary IDEA opt-out", flush=True)
+                    return
+                return check_idea(root / "project", editing_key, capture, expected)
             def check_saved_zoom(page):
                 time.sleep(1)
                 tree = capture(page)

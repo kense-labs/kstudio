@@ -119,6 +119,75 @@ class BackgroundChecks(unittest.TestCase):
                     with self.assertRaises(AssertionError):
                         harness["verify_walkthrough"](tree, button, "wrong status")
 
+    def test_shortcut_receipt_must_be_fresh_unique_and_match_the_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            profile = Path(directory)
+            log = profile / "logs/run/window1/renderer.log"
+            log.parent.mkdir(parents=True)
+            prefix = "[info] [KeybindingService]: "
+            command = "workbench.action.files.saveAll"
+            invoked = f"{prefix}+ Invoking command {command}.\n"
+            received = f"{prefix}/ Received  keydown event - modifiers: [meta]\n"
+            for added, failure in [
+                ("", "no key receipt"),
+                (received, "key received but no command"),
+                (invoked.replace("saveAll", "save"), "expected one"),
+                (invoked * 2, "expected one"),
+                (received + invoked, None),
+            ]:
+                with self.subTest(failure=failure):
+                    log.write_text(invoked)
+                    def deliver(key):
+                        with log.open("a") as stream:
+                            stream.write(added)
+                    press = Mock(side_effect=deliver)
+                    def check():
+                        harness["confirmed_shortcut"](profile, press, "cmd+s", command, timeout=0)
+                    if failure:
+                        with self.assertRaisesRegex(AssertionError, failure):
+                            check()
+                    else:
+                        check()
+                    press.assert_called_once_with("cmd+s")
+
+    def test_dispatch_receipt_uses_idea_and_normal_save_commands(self):
+        for disabled in (False, True):
+            with self.subTest(disabled=disabled), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                log = root / "profile/logs/run/window1/renderer.log"
+                log.parent.mkdir(parents=True)
+                expected = {
+                    "f10": "workbench.action.closePanel",
+                    "f5": "workbench.action.focusActiveEditorGroup",
+                    "cmd+s": "workbench.action.files.save" if disabled else "workbench.action.files.saveAll",
+                    "cmd+backspace": "deleteAllLeft" if disabled else "editor.action.deleteLines",
+                }
+                def deliver(key):
+                    if key != "f9":
+                        with log.open("a") as stream:
+                            stream.write(f"[info] [KeybindingService]: + Invoking command {expected[key]}.\n")
+                press = Mock(side_effect=deliver)
+                checked = harness["editing_input"](root, press, disabled)
+                checked("cmd+backspace")
+                checked("cmd+s")
+                self.assertEqual([call.args[0] for call in press.call_args_list],
+                                 ["f9", "f10", "f5", "cmd+backspace", "cmd+s"])
+
+    def test_screenshot_cannot_reuse_an_old_frame_or_promote_a_partial_capture(self):
+        capture = harness["capture_window"]
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "page.png"
+            target.write_bytes(b"previous capture")
+            for data in (None, b"partial", bytes(80)):
+                def incomplete(*args):
+                    if data is not None:
+                        Path(args[-1]).write_bytes(data)
+                with patch.dict(capture.__globals__, {"desktop": incomplete}):
+                    with self.assertRaises(AssertionError):
+                        capture([], target)
+                self.assertEqual(target.read_bytes(), b"previous capture")
+                self.assertEqual(list(Path(directory).iterdir()), [target])
+
     @patch.dict(os.environ)
     @patch("subprocess.run")
     def test_old_build_is_rejected_before_launch(self, run):

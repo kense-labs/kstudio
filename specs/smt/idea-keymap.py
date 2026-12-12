@@ -5,7 +5,8 @@ from pathlib import Path
 
 from z3 import And, Bool, BoolVal, Not, Or, Solver, sat, unsat
 
-rules = json.loads((Path(__file__).resolve().parents[2] /
+root = Path(__file__).resolve().parents[2]
+rules = json.loads((root /
                     'port/extensions/idea-keymap/package.json').read_text())['contributes']['keybindings']
 
 
@@ -34,6 +35,13 @@ focus, terminal, readonly = map(Bool, ['editorTextFocus', 'terminalFocus', 'edit
 for platform in ['mac', 'win', 'linux']:
     # Built-in weight increases with declaration order. Later rules win.
     covered = {}
+    save_key = "cmd+s" if platform == "mac" else "ctrl+s"
+    os_name = "macos" if platform == "mac" else platform
+    defaults = json.loads((root / f"native/crates/app/src/keybindings/default-{os_name}.json").read_text())
+    baseline = [r for r in defaults if r["key"] == save_key]
+    if baseline != [{"key": save_key, "command": "workbench.action.files.save"}]:
+        raise AssertionError((platform, baseline))
+    save_all = BoolVal(False)
     for rule in reversed(rules):
         key = rule.get(platform, rule.get('key'))
         if not key:
@@ -43,6 +51,8 @@ for platform in ['mac', 'win', 'linux']:
         selected = And(condition, Not(previous))
         covered[key] = Or(condition, previous)
         command = rule['command']
+        if key == save_key and command == "workbench.action.files.saveAll":
+            save_all = Or(save_all, selected)
         check(selected, sat, (platform, key, command, 'unreachable'))
         if command in ('editor.action.duplicateSelection', 'editor.action.deleteLines'):
             check(selected != And(focus, Not(terminal), Not(readonly)), unsat, command)
@@ -55,4 +65,11 @@ for platform in ['mac', 'win', 'linux']:
         if command in ('workbench.action.debug.run', 'workbench.action.debug.start'):
             check(And(selected, Or(terminal, And(Bool('inputFocus'), Not(focus)),
                                    Not(Bool('debugState == inactive')))), unsat, command)
+    enabled = Bool("ideaEnabled")
+    selected_all = And(enabled, save_all)
+    selected_current = Not(And(enabled, covered.get(save_key, BoolVal(False))))
+    check(Or(selected_all != And(enabled, focus), selected_all == selected_current),
+          unsat, (platform, "save dispatch"))
+    check(And(enabled, focus, selected_all, Not(selected_current)), sat, (platform, "IDEA save"))
+    check(And(Not(enabled), focus, selected_current), sat, (platform, "default save"))
     print(platform, len(covered), 'key sequences checked')

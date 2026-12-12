@@ -1026,3 +1026,66 @@ fn navigating_tabs_without_any_open_editor_is_a_noop(cx: &mut TestAppContext) {
         assert_eq!(groups(&workbench, cx), initial);
     }
 }
+
+/// Same temporary bindings and log receipt used by the macOS desktop editing check.
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn idea_log_distinguishes_disabled_keymap_and_repeated_saves(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_with("idea-command-log", &["notes.txt"], cx);
+    let bindings = dir.join("keybindings.json");
+    let log = dir.join("renderer.log");
+    let file = dir.join("notes.txt");
+    std::fs::write(&bindings, r#"[
+        {"key":"f9","command":"workbench.action.toggleKeybindingsLog"},
+        {"key":"f10","command":"workbench.action.closePanel"},
+        {"key":"f5","command":"workbench.action.focusActiveEditorGroup"}
+    ]"#).unwrap();
+    std::fs::write(&log, "").unwrap();
+    wb.update(cx, |wb, _| {
+        wb.load_keybindings(crate::keybindings::default_keybindings(&[]), bindings.clone());
+        wb.register_window_log(log.clone());
+    });
+    let press = |cx: &mut VisualTestContext, key: &str| {
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+    };
+    for key in ["f9", "f10", "f5", "cmd-up", "cmd-backspace", "cmd-s"] {
+        press(cx, key);
+    }
+    let original = "hello world\nsecond line";
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), original);
+    let before = std::fs::read_to_string(&log).unwrap();
+    let invoked = |text: &str, command: &str| text.matches(&format!("[KeybindingService]: + Invoking command {command}.")).count();
+    assert_eq!(invoked(&before, "deleteAllLeft"), 1, "{before}");
+    assert_eq!(invoked(&before, "workbench.action.files.save"), 1, "{before}");
+    let idea = scan_extension(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../port/extensions/idea-keymap"), true).unwrap();
+    wb.update(cx, |wb, _| wb.load_keybindings(crate::keybindings::default_keybindings(&[idea]), bindings));
+    for _ in 0..5 {
+        for (key, expected) in [("cmd-backspace", "second line"), ("cmd-z", original)] {
+            press(cx, key);
+            assert!(wb.read_with(cx, |wb, _| wb.editors.active().unwrap().is_dirty()));
+            press(cx, "cmd-s");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), expected);
+            assert!(!wb.read_with(cx, |wb, _| wb.editors.active().unwrap().is_dirty()));
+        }
+    }
+    let after = std::fs::read_to_string(log).unwrap();
+    let delta = after.strip_prefix(&before).unwrap();
+    assert_eq!(invoked(delta, "editor.action.deleteLines"), 5);
+    assert_eq!(invoked(delta, "undo"), 5);
+    assert_eq!(invoked(delta, "workbench.action.files.saveAll"), 10);
+    assert_eq!(invoked(delta, "workbench.action.files.save"), 0);
+    // IDEA's save command also persists dirty files outside the active tab.
+    let other = dir.join("other.txt");
+    std::fs::write(&other, original).unwrap();
+    press(cx, "cmd-backspace");
+    wb.update_in(cx, |wb, window, cx| wb.open_file(other.clone(), true, window, cx));
+    cx.run_until_parked();
+    press(cx, "cmd-backspace");
+    assert_eq!(wb.read_with(cx, |wb, _| wb.dirty_editors_in_groups().len()), 2);
+    press(cx, "cmd-s");
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "second line");
+    assert_eq!(std::fs::read_to_string(other).unwrap(), "second line");
+    assert!(wb.read_with(cx, |wb, _| wb.dirty_editors_in_groups().is_empty()));
+    std::fs::remove_dir_all(dir).unwrap();
+}
