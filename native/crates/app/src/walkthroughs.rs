@@ -408,12 +408,21 @@ pub fn startup_editor(value: &str, user_set: bool, old_enabled: Option<&Value>, 
 }
 
 /// The `common/media` module content providers (`gettingStartedContentRegistry`).
-pub fn module_content(module: &str) -> &'static str {
-    match module {
-        "theme_picker" => THEME_PICKER,
-        "notebookProfile" => NOTEBOOK_PROFILE,
-        _ => "",
-    }
+pub fn module_content(module: &str, escape: fn(&str) -> String) -> String {
+    let (template, labels): (_, &[(&str, &str)]) = match module {
+        "theme_picker" => (THEME_PICKER, &[
+            ("dark", "Dark Modern"), ("light", "Light Modern"),
+            ("HighContrast", "Dark High Contrast"), ("HighContrastLight", "Light High Contrast"),
+            ("seeMore", "See More Themes..."),
+        ]),
+        "notebookProfile" => (NOTEBOOK_PROFILE, &[("default", "Default"), ("jupyter", "Jupyter"), ("colab", "Colab")]),
+        _ => return String::new(),
+    };
+    let labels: Vec<_> = labels.iter().map(|(key, source)| {
+        let key = format!("vs/workbench/contrib/welcomeGettingStarted/common/media/{module}#{key}");
+        escape(&crate::nls::localize_key(Some(&key), source))
+    }).collect();
+    config::service::substitute(template, &labels.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
 const THEME_PICKER: &str = r#"
@@ -421,26 +430,26 @@ const THEME_PICKER: &str = r#"
 	<div class="theme-picker-row">
 		<checkbox when-checked="setTheme:Dark 2026" checked-on="config.workbench.colorTheme == 'Dark 2026'">
 			<img width="200" src="./dark.png"/>
-			Dark Modern
+			{0}
 		</checkbox>
 		<checkbox when-checked="setTheme:Light 2026" checked-on="config.workbench.colorTheme == 'Light 2026'">
 			<img width="200" src="./light.png"/>
-			Light Modern
+			{1}
 		</checkbox>
 	</div>
 	<div class="theme-picker-row">
 		<checkbox when-checked="setTheme:Default High Contrast" checked-on="config.workbench.colorTheme == 'Default High Contrast'">
 			<img width="200" src="./dark-hc.png"/>
-			Dark High Contrast
+			{2}
 		</checkbox>
 		<checkbox when-checked="setTheme:Default High Contrast Light" checked-on="config.workbench.colorTheme == 'Default High Contrast Light'">
 			<img width="200" src="./light-hc.png"/>
-			Light High Contrast
+			{3}
 		</checkbox>
 	</div>
 </checklist>
 <checkbox class="theme-picker-link" when-checked="command:workbench.action.selectTheme" checked-on="false">
-	See More Themes...
+	{4}
 </checkbox>
 "#;
 
@@ -449,24 +458,36 @@ const NOTEBOOK_PROFILE: &str = r#"
 <checklist>
 	<checkbox on-checked="command:notebook.setProfile?%7B%22profile%22%3A%22default%22%7D" checked-on="config.notebook.cellFocusIndicator == 'border' && config.notebook.insertToolbarLocation == 'both' && config.notebook.globalToolbar == false && config.notebook.compactView == true && config.notebook.showCellStatusBar == 'visible'">
 		<img width="400" src="./notebookThemes/default.png"/>
-		Default
+		{0}
 	</checkbox>
 	<checkbox on-checked="command:notebook.setProfile?%7B%22profile%22%3A%22jupyter%22%7D" checked-on="config.notebook.cellFocusIndicator == 'gutter' && config.notebook.insertToolbarLocation == 'notebookToolbar' && config.notebook.globalToolbar == true && config.notebook.compactView == true  && config.notebook.showCellStatusBar == 'visible'">
 		<img width="400" src="./notebookThemes/jupyter.png"/>
-		Jupyter
+		{1}
 	</checkbox>
 	<checkbox on-checked="command:notebook.setProfile?%7B%22profile%22%3A%22colab%22%7D" checked-on="config.notebook.cellFocusIndicator == 'border' && config.notebook.insertToolbarLocation == 'betweenCells' && config.notebook.globalToolbar == false && config.notebook.compactView == false && config.notebook.showCellStatusBar == 'hidden'">
 		<img width="400" src="./notebookThemes/colab.png"/>
-		Colab
+		{2}
 	</checkbox>
 </checklist>
 </vertically-centered>
 "#;
 
+/// gettingStartedContent.ts localizes the surrounding paragraph and each button independently.
+/// The command and URL targets belong to the application.
+struct Description {
+    key: &'static str,
+    template: &'static str,
+    buttons: &'static [(&'static str, &'static str, &'static str)],
+}
+
+const fn description(key: &'static str, template: &'static str, buttons: &'static [(&'static str, &'static str, &'static str)]) -> Description {
+    Description { key, template, buttons }
+}
+
 struct BuiltInStep {
     id: &'static str,
     title: &'static str,
-    description: &'static str,
+    description: Description,
     when: Option<&'static str>,
     completion_events: &'static [&'static str],
     /// `svg:<file>` with its alt text, or `markdown:<module>`.
@@ -485,7 +506,7 @@ struct BuiltIn {
     steps: &'static [BuiltInStep],
 }
 
-const fn step(id: &'static str, title: &'static str, description: &'static str, when: Option<&'static str>, media: (&'static str, &'static str)) -> BuiltInStep {
+const fn step(id: &'static str, title: &'static str, description: Description, when: Option<&'static str>, media: (&'static str, &'static str)) -> BuiltInStep {
     BuiltInStep { id, title, description, when, completion_events: &[], media }
 }
 
@@ -505,12 +526,12 @@ const BUILT_INS: [BuiltIn; 4] = [
             BuiltInStep {
                 id: "pickColorTheme",
                 title: "Choose your theme",
-                description: "The right theme helps you focus on your code, is easy on your eyes, and is simply more fun to use.\n[Browse Color Themes](command:workbench.action.selectTheme)",
+                description: description("gettingStarted.pickColor.description.interpolated", "The right theme helps you focus on your code, is easy on your eyes, and is simply more fun to use.\n{0}", &[("titleID", "Browse Color Themes", "command:workbench.action.selectTheme")]),
                 when: None,
                 completion_events: &["onSettingChanged:workbench.colorTheme", "onCommand:workbench.action.selectTheme"],
                 media: ("markdown:theme_picker", ""),
             },
-            step("videoTutorial", "Watch video tutorials", "Watch the first in a series of short & practical video tutorials for VS Code's key features.\n[Watch Tutorial](https://aka.ms/vscode-getting-started-video)", None, ("svg:learn.svg", "VS Code Settings")),
+            step("videoTutorial", "Watch video tutorials", description("gettingStarted.videoTutorial.description.interpolated", "Watch the first in a series of short & practical video tutorials for VS Code's key features.\n{0}", &[("watch", "Watch Tutorial", "https://aka.ms/vscode-getting-started-video")]), None, ("svg:learn.svg", "VS Code Settings")),
         ],
     },
     BuiltIn {
@@ -523,18 +544,18 @@ const BUILT_INS: [BuiltIn; 4] = [
         next: Some("Setup"),
         page_title: "Setup VS Code Accessibility",
         steps: &[
-            step("accessibilityHelp", "Use the accessibility help dialog to learn about features", "The accessibility help dialog provides information about what to expect from a feature and the commands/keybindings to operate them.\n With focus in an editor, terminal, notebook, chat response, comment, or debug console, the relevant dialog can be opened with the Open Accessibility Help command.\n[Open Accessibility Help](command:editor.action.accessibilityHelp)", None, EMPTY),
-            step("accessibleView", "Screen reader users can inspect content line by line, character by character in the accessible view.", "The accessible view is available for the terminal, hovers, notifications, comments, notebook output, chat responses, inline completions, and debug console output.\n With focus in any of those features, it can be opened with the Open Accessible View command.\n[Open Accessible View](command:editor.action.accessibleView)", None, EMPTY),
-            step("verbositySettings", "Control the verbosity of aria labels", "Screen reader verbosity settings exist for features around the workbench so that once a user is familiar with a feature, they can avoid hearing hints about how to operate it. For example, features for which an accessibility help dialog exists will indicate how to open the dialog until the verbosity setting for that feature has been disabled.\n These and other accessibility settings can be configured by running the Open Accessibility Settings command.\n[Open Accessibility Settings](command:workbench.action.openAccessibilitySettings)", None, EMPTY),
-            step("commandPaletteTaskAccessibility", "Unlock productivity with the Command Palette ", "Run commands without reaching for your mouse to accomplish any task in VS Code.\n[Open Command Palette](command:workbench.action.showCommands)", None, EMPTY),
-            step("keybindingsAccessibility", "Customize your keyboard shortcuts", "Once you have discovered your favorite commands, create custom keyboard shortcuts for instant access.\n[Keyboard Shortcuts](command:toSide:workbench.action.openGlobalKeybindings)", None, EMPTY),
-            step("accessibilitySignals", "Fine tune which accessibility signals you want to receive via audio or a braille device", "Accessibility sounds and announcements are played around the workbench for different events.\n These can be discovered and configured using the List Signal Sounds and List Signal Announcements commands.\n[List Signal Sounds](command:signals.sounds.help)\n[List Signal Announcements](command:accessibility.announcement.help)", None, EMPTY),
-            step("hover", "Access the hover in the editor to get more information on a variable or symbol", "While focus is in the editor on a variable or symbol, a hover can be focused with the Show or Open Hover command.\n[Show or Focus Hover](command:editor.action.showHover)", None, EMPTY),
-            step("goToSymbol", "Navigate to symbols in a file", "The Go to Symbol command is useful for navigating between important landmarks in a document.\n[Go to Symbol](command:editor.action.goToSymbol)", None, EMPTY),
-            step("codeFolding", "Use code folding to collapse blocks of code and focus on the code you're interested in.", "Fold or unfold a code section with the Toggle Fold command.\n[Toggle Fold](command:editor.toggleFold)\n Fold or unfold recursively with the Toggle Fold Recursively Command\n[Toggle Fold Recursively](command:editor.toggleFoldRecursively)\n", None, EMPTY),
-            step("intellisense", "Use Intellisense to improve coding efficiency", "Intellisense suggestions can be opened with the Trigger Intellisense command.\n[Trigger Intellisense](command:editor.action.triggerSuggest)\n Inline intellisense suggestions can be triggered with Trigger Inline Suggestion\n[Trigger Inline Suggestion](command:editor.action.inlineSuggest.trigger)\n Useful settings include editor.inlineCompletionsAccessibilityVerbose and editor.screenReaderAnnounceInlineSuggestion.", None, EMPTY),
-            step("accessibilitySettings", "Configure accessibility settings", "Accessibility settings can be configured by running the Open Accessibility Settings command.\n[Open Accessibility Settings](command:workbench.action.openAccessibilitySettings)", None, EMPTY),
-            step("dictation", "Use dictation to write code and text in the editor and terminal", "Dictation allows you to write code and text using your voice. It can be activated with the Voice: Start Dictation in Editor command.\n[Voice: Start Dictation in Editor](command:workbench.action.editorDictation.start)\n For dictation in the terminal, use the Voice: Start Dictation in Terminal and Voice: Stop Dictation in Terminal commands.\n[Terminal: Start Dictation in Terminal](command:workbench.action.terminal.startVoice)\n[Terminal: Stop Dictation in Terminal](command:workbench.action.terminal.stopVoice)", Some("hasSpeechProvider"), EMPTY),
+            step("accessibilityHelp", "Use the accessibility help dialog to learn about features", description("gettingStarted.accessibilityHelp.description.interpolated", "The accessibility help dialog provides information about what to expect from a feature and the commands/keybindings to operate them.\n With focus in an editor, terminal, notebook, chat response, comment, or debug console, the relevant dialog can be opened with the Open Accessibility Help command.\n{0}", &[("openAccessibilityHelp", "Open Accessibility Help", "command:editor.action.accessibilityHelp")]), None, EMPTY),
+            step("accessibleView", "Screen reader users can inspect content line by line, character by character in the accessible view.", description("gettingStarted.accessibleView.description.interpolated", "The accessible view is available for the terminal, hovers, notifications, comments, notebook output, chat responses, inline completions, and debug console output.\n With focus in any of those features, it can be opened with the Open Accessible View command.\n{0}", &[("openAccessibleView", "Open Accessible View", "command:editor.action.accessibleView")]), None, EMPTY),
+            step("verbositySettings", "Control the verbosity of aria labels", description("gettingStarted.verbositySettings.description.interpolated", "Screen reader verbosity settings exist for features around the workbench so that once a user is familiar with a feature, they can avoid hearing hints about how to operate it. For example, features for which an accessibility help dialog exists will indicate how to open the dialog until the verbosity setting for that feature has been disabled.\n These and other accessibility settings can be configured by running the Open Accessibility Settings command.\n{0}", &[("openVerbositySettings", "Open Accessibility Settings", "command:workbench.action.openAccessibilitySettings")]), None, EMPTY),
+            step("commandPaletteTaskAccessibility", "Unlock productivity with the Command Palette ", description("gettingStarted.commandPaletteAccessibility.description.interpolated", "Run commands without reaching for your mouse to accomplish any task in VS Code.\n{0}", &[("commandPalette", "Open Command Palette", "command:workbench.action.showCommands")]), None, EMPTY),
+            step("keybindingsAccessibility", "Customize your keyboard shortcuts", description("gettingStarted.keyboardShortcuts.description.interpolated", "Once you have discovered your favorite commands, create custom keyboard shortcuts for instant access.\n{0}", &[("keyboardShortcuts", "Keyboard Shortcuts", "command:toSide:workbench.action.openGlobalKeybindings")]), None, EMPTY),
+            step("accessibilitySignals", "Fine tune which accessibility signals you want to receive via audio or a braille device", description("gettingStarted.accessibilitySignals.description.interpolated", "Accessibility sounds and announcements are played around the workbench for different events.\n These can be discovered and configured using the List Signal Sounds and List Signal Announcements commands.\n{0}\n{1}", &[("listSignalSounds", "List Signal Sounds", "command:signals.sounds.help"), ("listSignalAnnouncements", "List Signal Announcements", "command:accessibility.announcement.help")]), None, EMPTY),
+            step("hover", "Access the hover in the editor to get more information on a variable or symbol", description("gettingStarted.hover.description.interpolated", "While focus is in the editor on a variable or symbol, a hover can be focused with the Show or Open Hover command.\n{0}", &[("showOrFocusHover", "Show or Focus Hover", "command:editor.action.showHover")]), None, EMPTY),
+            step("goToSymbol", "Navigate to symbols in a file", description("gettingStarted.goToSymbol.description.interpolated", "The Go to Symbol command is useful for navigating between important landmarks in a document.\n{0}", &[("openGoToSymbol", "Go to Symbol", "command:editor.action.goToSymbol")]), None, EMPTY),
+            step("codeFolding", "Use code folding to collapse blocks of code and focus on the code you're interested in.", description("gettingStarted.codeFolding.description.interpolated", "Fold or unfold a code section with the Toggle Fold command.\n{0}\n Fold or unfold recursively with the Toggle Fold Recursively Command\n{1}\n", &[("toggleFold", "Toggle Fold", "command:editor.toggleFold"), ("toggleFoldRecursively", "Toggle Fold Recursively", "command:editor.toggleFoldRecursively")]), None, EMPTY),
+            step("intellisense", "Use Intellisense to improve coding efficiency", description("gettingStarted.intellisense.description.interpolated", "Intellisense suggestions can be opened with the Trigger Intellisense command.\n{0}\n Inline intellisense suggestions can be triggered with Trigger Inline Suggestion\n{1}\n Useful settings include editor.inlineCompletionsAccessibilityVerbose and editor.screenReaderAnnounceInlineSuggestion.", &[("triggerIntellisense", "Trigger Intellisense", "command:editor.action.triggerSuggest"), ("triggerInlineSuggestion", "Trigger Inline Suggestion", "command:editor.action.inlineSuggest.trigger")]), None, EMPTY),
+            step("accessibilitySettings", "Configure accessibility settings", description("gettingStarted.accessibilitySettings.description.interpolated", "Accessibility settings can be configured by running the Open Accessibility Settings command.\n{0}", &[("openAccessibilitySettings", "Open Accessibility Settings", "command:workbench.action.openAccessibilitySettings")]), None, EMPTY),
+            step("dictation", "Use dictation to write code and text in the editor and terminal", description("gettingStarted.dictation.description.interpolated", "Dictation allows you to write code and text using your voice. It can be activated with the Voice: Start Dictation in Editor command.\n{0}\n For dictation in the terminal, use the Voice: Start Dictation in Terminal and Voice: Stop Dictation in Terminal commands.\n{1}\n{2}", &[("toggleDictation", "Voice: Start Dictation in Editor", "command:workbench.action.editorDictation.start"), ("terminalStartDictation", "Terminal: Start Dictation in Terminal", "command:workbench.action.terminal.startVoice"), ("terminalStopDictation", "Terminal: Stop Dictation in Terminal", "command:workbench.action.terminal.stopVoice")]), Some("hasSpeechProvider"), EMPTY),
         ],
     },
     BuiltIn {
@@ -547,23 +568,23 @@ const BUILT_INS: [BuiltIn; 4] = [
         next: None,
         page_title: "Essential Features",
         steps: &[
-            step("extensions", "Code with extensions", "Extensions are VS Code's power-ups. They range from handy productivity hacks, expanding out-of-the-box features, to adding completely new capabilities.\n[Browse Popular Extensions](command:workbench.extensions.action.showPopularExtensions)", Some("workspacePlatform != 'webworker'"), ("svg:extensions.svg", "VS Code extension marketplace with featured language extensions")),
-            step("terminal", "Built-in terminal", "Quickly run shell commands and monitor build output, right next to your code.\n[Open Terminal](command:workbench.action.terminal.toggleTerminal)", Some("workspacePlatform != 'webworker' && remoteName != codespaces && !terminalIsOpen"), ("svg:terminal.svg", "Integrated terminal running a few npm commands")),
-            step("debugging", "Watch your code in action", "Accelerate your edit, build, test, and debug loop by setting up a launch configuration.\n[Run your Project](command:workbench.action.debug.selectandstart)", Some("workspacePlatform != 'webworker' && workspaceFolderCount != 0"), ("svg:debug.svg", "Run and debug view.")),
-            step("scmClone", "Track your code with Git", "Set up the built-in version control for your project to track your changes and collaborate with others.\n[Clone Repository](command:git.clone)", Some("config.git.enabled && !git.missing && workspaceFolderCount == 0"), ("svg:git.svg", "Source Control view.")),
-            step("scmSetup", "Track your code with Git", "Set up the built-in version control for your project to track your changes and collaborate with others.\n[Initialize Git Repository](command:git.init)", Some("config.git.enabled && !git.missing && workspaceFolderCount != 0 && gitOpenRepositoryCount == 0"), ("svg:git.svg", "Source Control view.")),
-            step("scm", "Track your code with Git", "No more looking up Git commands! Git and GitHub workflows are seamlessly integrated.\n[Open Source Control](command:workbench.view.scm)", Some("config.git.enabled && !git.missing && workspaceFolderCount != 0 && gitOpenRepositoryCount != 0 && activeViewlet != 'workbench.view.scm'"), ("svg:git.svg", "Source Control view.")),
+            step("extensions", "Code with extensions", description("gettingStarted.extensions.description.interpolated", "Extensions are VS Code's power-ups. They range from handy productivity hacks, expanding out-of-the-box features, to adding completely new capabilities.\n{0}", &[("browsePopular", "Browse Popular Extensions", "command:workbench.extensions.action.showPopularExtensions")]), Some("workspacePlatform != 'webworker'"), ("svg:extensions.svg", "VS Code extension marketplace with featured language extensions")),
+            step("terminal", "Built-in terminal", description("gettingStarted.terminal.description.interpolated", "Quickly run shell commands and monitor build output, right next to your code.\n{0}", &[("showTerminal", "Open Terminal", "command:workbench.action.terminal.toggleTerminal")]), Some("workspacePlatform != 'webworker' && remoteName != codespaces && !terminalIsOpen"), ("svg:terminal.svg", "Integrated terminal running a few npm commands")),
+            step("debugging", "Watch your code in action", description("gettingStarted.debug.description.interpolated", "Accelerate your edit, build, test, and debug loop by setting up a launch configuration.\n{0}", &[("runProject", "Run your Project", "command:workbench.action.debug.selectandstart")]), Some("workspacePlatform != 'webworker' && workspaceFolderCount != 0"), ("svg:debug.svg", "Run and debug view.")),
+            step("scmClone", "Track your code with Git", description("gettingStarted.scmClone.description.interpolated", "Set up the built-in version control for your project to track your changes and collaborate with others.\n{0}", &[("cloneRepo", "Clone Repository", "command:git.clone")]), Some("config.git.enabled && !git.missing && workspaceFolderCount == 0"), ("svg:git.svg", "Source Control view.")),
+            step("scmSetup", "Track your code with Git", description("gettingStarted.scmSetup.description.interpolated", "Set up the built-in version control for your project to track your changes and collaborate with others.\n{0}", &[("initRepo", "Initialize Git Repository", "command:git.init")]), Some("config.git.enabled && !git.missing && workspaceFolderCount != 0 && gitOpenRepositoryCount == 0"), ("svg:git.svg", "Source Control view.")),
+            step("scm", "Track your code with Git", description("gettingStarted.scm.description.interpolated", "No more looking up Git commands! Git and GitHub workflows are seamlessly integrated.\n{0}", &[("openSCM", "Open Source Control", "command:workbench.view.scm")]), Some("config.git.enabled && !git.missing && workspaceFolderCount != 0 && gitOpenRepositoryCount != 0 && activeViewlet != 'workbench.view.scm'"), ("svg:git.svg", "Source Control view.")),
             BuiltInStep {
                 id: "installGit",
                 title: "Install Git",
-                description: "Install Git to track changes in your projects.\n[Install Git](https://aka.ms/vscode-install-git)\n[Reload window](command:workbench.action.reloadWindow) after installation to complete Git setup.",
+                description: description("gettingStarted.installGit.description.interpolated", "Install Git to track changes in your projects.\n{0}\n{1}Reload window{2} after installation to complete Git setup.", &[("gettingStarted.installGit.title", "Install Git", "https://aka.ms/vscode-install-git")]),
                 when: Some("git.missing"),
                 completion_events: &["onContext:git.state == initialized"],
                 media: ("svg:git.svg", "Install Git."),
             },
-            step("tasks", "Automate your project tasks", "Create tasks for your common workflows and enjoy the integrated experience of running scripts and automatically checking results.\n[Run Auto-detected Tasks](command:workbench.action.tasks.runTask)", Some("workspaceFolderCount != 0 && workspacePlatform != 'webworker'"), ("svg:runTask.svg", "Task runner.")),
-            step("shortcuts", "Customize your shortcuts", "Once you have discovered your favorite commands, create custom keyboard shortcuts for instant access.\n[Keyboard Shortcuts](command:toSide:workbench.action.openGlobalKeybindings)", None, ("svg:shortcuts.svg", "Interactive shortcuts.")),
-            step("workspaceTrust", "Safely browse and edit code", "[Workspace Trust](https://code.visualstudio.com/docs/editor/workspace-trust) lets you decide whether your project folders should **allow or restrict** automatic code execution __(required for extensions, debugging, etc)__.\nOpening a file/folder will prompt to grant trust. You can always [enable trust](command:toSide:workbench.trust.manage) later.", Some("workspacePlatform != 'webworker' && !isWorkspaceTrusted && workspaceFolderCount == 0"), ("svg:workspaceTrust.svg", "Workspace Trust editor in Restricted mode and a primary button for switching to Trusted mode.")),
+            step("tasks", "Automate your project tasks", description("gettingStarted.tasks.description.interpolated", "Create tasks for your common workflows and enjoy the integrated experience of running scripts and automatically checking results.\n{0}", &[("runTasks", "Run Auto-detected Tasks", "command:workbench.action.tasks.runTask")]), Some("workspaceFolderCount != 0 && workspacePlatform != 'webworker'"), ("svg:runTask.svg", "Task runner.")),
+            step("shortcuts", "Customize your shortcuts", description("gettingStarted.shortcuts.description.interpolated", "Once you have discovered your favorite commands, create custom keyboard shortcuts for instant access.\n{0}", &[("keyboardShortcuts", "Keyboard Shortcuts", "command:toSide:workbench.action.openGlobalKeybindings")]), None, ("svg:shortcuts.svg", "Interactive shortcuts.")),
+            step("workspaceTrust", "Safely browse and edit code", description("gettingStarted.workspaceTrust.description.interpolated", "{0} lets you decide whether your project folders should **allow or restrict** automatic code execution __(required for extensions, debugging, etc)__.\nOpening a file/folder will prompt to grant trust. You can always {1} later.", &[("workspaceTrust", "Workspace Trust", "https://code.visualstudio.com/docs/editor/workspace-trust"), ("enableTrust", "enable trust", "command:toSide:workbench.trust.manage")]), Some("workspacePlatform != 'webworker' && !isWorkspaceTrusted && workspaceFolderCount == 0"), ("svg:workspaceTrust.svg", "Workspace Trust editor in Restricted mode and a primary button for switching to Trusted mode.")),
         ],
     },
     BuiltIn {
@@ -578,7 +599,7 @@ const BUILT_INS: [BuiltIn; 4] = [
         steps: &[BuiltInStep {
             id: "notebookProfile",
             title: "Select the layout for your notebooks",
-            description: "Get notebooks to feel just the way you prefer",
+            description: description("gettingStarted.notebookProfile.description", "Get notebooks to feel just the way you prefer", &[]),
             when: Some("userHasOpenedNotebook"),
             completion_events: &["onCommand:notebook.setProfile"],
             media: ("markdown:notebookProfile", ""),
@@ -619,18 +640,69 @@ fn built_in_step(step: &BuiltInStep, media_root: &Path) -> Step {
     Step {
         id: step.id.into(),
         title: branded(step.title),
-        description: parse_description(&branded(step.description)),
+        description: built_in_description(step),
         when: step.when.map(Into::into),
         completion_events: step.completion_events.iter().map(|event| event.to_string()).collect(),
         media,
     }
 }
 
+fn built_in_description(step: &BuiltInStep) -> Vec<LinkedText> {
+    let localized = |key: &str, source: &str| {
+        let key = format!("vs/workbench/contrib/welcomeGettingStarted/common/gettingStartedContent#{key}");
+        crate::nls::localize_key(Some(&key), source).into_owned()
+    };
+    let description = &step.description;
+    let template = localized(description.key, description.template);
+    // Labels can contain literal brackets (Japanese Show Hover). Build the link nodes directly
+    // so translated text never becomes Markdown syntax or supplies a command destination.
+    static SLOT: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| Regex::new(r"\{([0-9]+)\}").unwrap());
+    let parse = |text: &str| -> Option<Vec<LinkedText>> {
+        let mut links: Vec<_> = description.buttons.iter().map(|&(key, label, href)| {
+            Some(Node::Link { label: localized(key, label), href: href.into(), title: None })
+        }).collect();
+        let text = brand_name(text);
+        let text = if step.id == "installGit" {
+            // The reload label is embedded between markup placeholders in this paragraph.
+            let (prefix, rest) = text.split_once("{1}")?;
+            let (label, suffix) = rest.split_once("{2}")?;
+            links.push(Some(Node::Link { label: label.to_owned(), href: "command:workbench.action.reloadWindow".into(), title: None }));
+            format!("{prefix}{{1}}{suffix}")
+        } else {
+            text
+        };
+        let mut lines = Vec::new();
+        for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+            let mut nodes = Vec::new();
+            let mut start = 0;
+            for slot in SLOT.captures_iter(line) {
+                let span = slot.get(0)?;
+                if start < span.start() {
+                    nodes.push(Node::Text(line[start..span.start()].into()));
+                }
+                nodes.push(links.get_mut(slot[1].parse::<usize>().ok()?)?.take()?);
+                start = span.end();
+            }
+            if start < line.len() {
+                nodes.push(Node::Text(line[start..].into()));
+            }
+            lines.push(nodes);
+        }
+        links.iter().all(Option::is_none).then_some(lines)
+    };
+    parse(&template).or_else(|| parse(description.template)).expect("built-in description uses every link once")
+}
+
 /// Upstream's built-in texts name the app "VS Code" outright; the port names itself.
 fn branded(text: &str) -> String {
-    let label = crate::nls::ui(text);
+    brand_name(&crate::nls::ui(text))
+}
+
+fn brand_name(label: &str) -> String {
     // French and German walkthroughs also use a non-breaking space inside the name.
-    let label = if label.contains("VS\u{a0}Code") { label.replace("VS\u{a0}Code", crate::product::name_long()) } else { label };
+    if label.contains("VS\u{a0}Code") {
+        return label.replace("VS\u{a0}Code", crate::product::name_long()).replace("VS Code", crate::product::name_long());
+    }
     label.replace("VS Code", crate::product::name_long())
 }
 

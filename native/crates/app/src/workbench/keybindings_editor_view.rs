@@ -384,7 +384,7 @@ impl Workbench {
     /// `TableColumnResizeQuickPick.show`: the columns with a label, by index.
     fn show_resize_column_pick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut input = QuickInput::new(0, Kind::QuickPick);
-        input.placeholder = Some("Select the column to resize, type to filter.".into());
+        input.placeholder = Some(crate::nls::ui("Select the column to resize, type to filter."));
         input.set_items(COLUMN_LABELS.iter().enumerate().map(|(index, label)| PickEntry::Item(Item { handle: index as i64 + 1, label: column_title(label), ..Item::default() })).collect());
         let id = self.quick_inputs.add(input, Owner::ResizeColumn(None));
         self.show_quick_input(id, window, cx);
@@ -434,8 +434,8 @@ impl Workbench {
 
     fn show_resize_column_input(&mut self, column: usize, window: &mut Window, cx: &mut Context<Self>) {
         let mut input = QuickInput::new(0, Kind::InputBox);
-        input.placeholder = Some("i.e. 20, 60, 100...".into());
-        input.prompt = Some(format!("Please enter a width in percentage for the '{}' column.", COLUMN_LABELS[column - 1]));
+        input.placeholder = Some(crate::nls::ui("i.e. 20, 60, 100..."));
+        input.prompt = Some(crate::nls::format_message("Please enter a width in percentage for the '{0}' column.", &[&column_title(COLUMN_LABELS[column - 1])]));
         let id = self.quick_inputs.add(input, Owner::ResizeColumn(Some(column)));
         self.show_quick_input(id, window, cx);
         self.flush_quick_input_events(window, cx);
@@ -801,7 +801,7 @@ impl Workbench {
         let options = config::service::formatting_options(content.as_deref().unwrap_or_default(), &self.settings.lock().unwrap().configuration, &file);
         let edited = keybinding_editing::apply(content.as_deref(), &entry.row, change, &options)?;
         let written = config::service::write_user_data_file(&file, edited.as_bytes());
-        written.map_err(|error| format!("Error '{error}' while editing the keybinding. Please open 'keybindings.json' file and check for errors."))?;
+        written.map_err(|error| crate::nls::format_message("Error '{0}' while editing the keybinding. Please open 'keybindings.json' file and check for errors.", &[&error.to_string()]))?;
         // The open editor's text model is the file's: it shows the edit.
         if model_open.is_some() {
             self.revert_text_file(files::user_data::SCHEME, &file, cx)?;
@@ -1541,13 +1541,13 @@ impl Workbench {
         };
         let existing_text = match existing {
             0 => None,
-            1 => Some("1 existing command has this keybinding".to_string()),
-            count => Some(format!("{count} existing commands have this keybinding")),
+            1 => Some(crate::nls::ui("1 existing command has this keybinding")),
+            count => Some(crate::nls::format_message("{0} existing commands have this keybinding", &[&count.to_string()])),
         };
         let mut output = div().mt(px(10.)).w(px(DEFINE_WIDTH)).h(px(18.)).flex().justify_center().items_center();
         for (index, chord) in define.chords.iter().enumerate() {
             if index > 0 {
-                output = output.child("chord to");
+                output = output.child(crate::nls::ui("chord to"));
             }
             output = output.child(div().mx(px(4.)).flex().children(chord.key_caps().into_iter().map(|label| self.key_cap(&label, false))));
         }
@@ -1609,8 +1609,8 @@ fn table_columns() -> SplitView {
 /// `_validateColumnResizeValue`: `parseInt` must give an integer from 0 to 100.
 fn column_resize_validation(value: &str) -> Option<String> {
     match parse_int(value) {
-        None if !value.is_empty() => Some("Please enter an integer.".into()),
-        Some(percentage) if !(0..=100).contains(&percentage) => Some("Please enter a number greater than 0 and less than or equal to 100.".into()),
+        None if !value.is_empty() => Some(crate::nls::ui("Please enter an integer.")),
+        Some(percentage) if !(0..=100).contains(&percentage) => Some(crate::nls::ui("Please enter a number greater than 0 and less than or equal to 100.")),
         _ => None,
     }
 }

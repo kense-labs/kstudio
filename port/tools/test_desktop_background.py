@@ -95,6 +95,30 @@ class BackgroundChecks(unittest.TestCase):
                 harness["check_close_conflict"](source, keys.append, capture, lambda: False, lambda: False)
             self.assertEqual(keys, ["f2", "f3"])
 
+    def test_walkthroughs_use_localized_steps_in_a_disposable_profile(self):
+        check = harness["check"]
+        locales = json.loads((harness["ROOT"] / "native/crates/app/src/nls/settings.json").read_text())
+        for locale in locales:
+            with self.subTest(locale=locale), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                with patch.dict(check.__globals__, {"launch": Mock()}) as globals_:
+                    check(locale, root, walkthroughs=True)
+                    args, kwargs = globals_["launch"].call_args
+                self.assertTrue(kwargs["walkthroughs"])
+                bindings = json.loads((root / "profile/User/keybindings.json").read_text())
+                self.assertEqual([b["key"] for b in bindings], ["f2", "f3", "f4"])
+                video, theme, back = args[4]
+                self.assertEqual(video[2:], back[2:])
+                self.assertNotEqual(video[2], theme[2])
+                for _, _, button, status in args[4]:
+                    self.assertNotIn("{0}", status)
+                    tree = {"children": [{"name": button}, {"name": status}]}
+                    harness["verify_walkthrough"](tree, button, status)
+                    with self.assertRaises(AssertionError):
+                        harness["verify_walkthrough"](tree, "wrong button", status)
+                    with self.assertRaises(AssertionError):
+                        harness["verify_walkthrough"](tree, button, "wrong status")
+
     @patch.dict(os.environ)
     @patch("subprocess.run")
     def test_old_build_is_rejected_before_launch(self, run):

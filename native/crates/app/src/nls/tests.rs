@@ -311,3 +311,44 @@ fn mixed_language_pack_keeps_supported_messages() {
     }
     assert!(Pack::parse("{broken").is_none());
 }
+
+#[test]
+fn walkthrough_text_and_buttons_follow_every_display_language() {
+    use crate::walkthroughs::{Node, Step, built_in};
+    let app = Path::new(env!("VSCODE_SRC"));
+    let empty = std::env::temp_dir().join(format!("studio-walkthrough-{}", std::process::id()));
+    let module = "vs/workbench/contrib/welcomeGettingStarted/common/gettingStartedContent";
+    let locales: Value = serde_json::from_str(include_str!("settings.json")).unwrap();
+    let english = built_in(app);
+    let destinations = |step: &Step| {
+        let mut links = step.description.iter().flatten().filter_map(|node| match node {
+            Node::Link { href, .. } => Some(href.clone()),
+            _ => None,
+        }).collect::<Vec<_>>();
+        links.sort();
+        links
+    };
+    for locale in locales.as_object().unwrap().keys() {
+        let language = resolve_display_language(app, &empty, locale);
+        let pack: Value = serde_json::from_slice(&std::fs::read(language.translations["vscode"].as_str().unwrap()).unwrap()).unwrap();
+        let messages = &pack["contents"][module];
+        let _guard = test_pack::set(serde_json::json!({(module):messages}));
+        let translated = built_in(app);
+        let theme = &translated[0].steps[0];
+        let expected = messages["gettingStarted.pickColor.description.interpolated"].as_str().unwrap().lines().next().unwrap();
+        assert!(matches!(&theme.description[0][0], Node::Text(value) if value == expected), "{locale} {:?}", theme.description);
+        let button = crate::walkthroughs::as_button(theme.description.last().unwrap()).unwrap();
+        assert_eq!(button.0, messages["titleID"].as_str().unwrap(), "{locale}");
+        for (before, after) in english.iter().flat_map(|w| &w.steps).zip(translated.iter().flat_map(|w| &w.steps)) {
+            assert_eq!(destinations(before), destinations(after), "{locale} {}", after.id);
+            if !destinations(before).is_empty() {
+                assert_ne!(before.description, after.description, "{locale} {}", after.id);
+            }
+            for node in after.description.iter().flatten() {
+                if let Node::Text(text) = node {
+                    assert!(!text.contains(['\r', '{']), "{locale} {} {text}", after.id);
+                }
+            }
+        }
+    }
+}

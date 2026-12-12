@@ -1251,6 +1251,8 @@ impl Workbench {
     /// `.drop-overlay-label`: body1 type, 4px by 8px padding, the small radius and the `dropIntoPrompt` colors.
     fn drop_into_prompt(&self) -> Div {
         let key = if matches!(crate::keybindings::OS, crate::keybindings::Os::Macintosh) { "⇧" } else { "Shift" };
+        let prompt = crate::nls::ui("Hold __{0}__ to drop into editor");
+        let (prefix, suffix) = prompt.split_once("__{0}__").unwrap_or(("Hold ", " to drop into editor"));
         // dnd.css `.drop-overlay-label i`: the key as a keybinding.
         let key = div().px(px(8.)).mx(px(1.)).border_1().border_color(gpui::hsla(0., 0., 0.8, 0.4)).rounded(px(5.)).bg(gpui::rgba(0xffffff0d)).child(key);
         div()
@@ -1268,9 +1270,9 @@ impl Workbench {
             .when_some(self.theme.color("editorGroup.dropIntoPromptBorder"), |prompt, border| prompt.border_color(border))
             .bg(self.color("editorGroup.dropIntoPromptBackground"))
             .text_color(self.color("editorGroup.dropIntoPromptForeground"))
-            .child("Hold ")
+            .child(prefix.to_owned())
             .child(key)
-            .child(" to drop into editor")
+            .child(suffix.to_owned())
     }
 
     /// editordroptarget.css, paneview.css: drop overlay `key` with `fill` at `rect` (left, top, width and height as

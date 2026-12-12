@@ -247,7 +247,7 @@ impl Workbench {
     pub(super) fn walkthrough_editor_name(&self, path: &Path) -> String {
         // editorWalkThrough.ts `inputOptions.name`.
         if path == self.playground_path() {
-            return "Editor Playground".into();
+            return crate::nls::ui("Editor Playground");
         }
         if path != Path::new(GETTING_STARTED_PATH) {
             return path.to_string_lossy().into_owned();
@@ -458,7 +458,7 @@ impl Workbench {
     /// opens that walkthrough; without one the page opens as it was.
     fn open_walkthrough(&mut self, walkthrough: Option<&Value>, window: &mut Window, cx: &mut Context<Self>) {
         let category = walkthrough.and_then(|value| value.as_str().or(value["category"].as_str())).map(str::to_owned);
-        let step = walkthrough.and_then(|value| Some(format!("{}#{}", value["category"].as_str()?, value["step"].as_str()?)));
+        let step = walkthrough.and_then(|value| value.get("step")?.as_str()).map(str::to_owned);
         if let Some(step) = step.as_deref().filter(|_| self.welcome_page_active() && self.welcome.category == category) {
             self.select_step_loose(step, window, cx);
             return;
@@ -477,7 +477,8 @@ impl Workbench {
         };
         let context = self.welcome_context(window);
         let first_open = walkthrough.steps.iter().find(|step| walkthroughs::when_holds(step.when.as_deref(), &context) && !self.walkthroughs().is_done(&step.id));
-        let Some(to_expand) = step.or_else(|| first_open.or(walkthrough.steps.first()).map(|step| step.id.clone())) else { return };
+        let requested = step.as_deref().and_then(|id| Self::resolve_step(walkthrough, id));
+        let Some(to_expand) = requested.or(first_open).or(walkthrough.steps.first()).map(|step| step.id.clone()) else { return };
         // buildCategorySlide activates the walkthrough's extension with the id after its extension prefix.
         let walkthrough_id = category.split_once('#').map_or(category, |(_, id)| id).to_owned();
         drop(self.host.activate_by_event(&format!("onWalkthrough:{walkthrough_id}")));
@@ -495,12 +496,20 @@ impl Workbench {
         }
     }
 
+    /// Built-in steps store a short id. Extension steps include their category prefix.
+    fn resolve_step<'a>(walkthrough: &'a Walkthrough, id: &str) -> Option<&'a walkthroughs::Step> {
+        fn short<'a>(value: &'a str, category: &str) -> &'a str {
+            value.strip_prefix(category).and_then(|s| s.strip_prefix('#')).unwrap_or(value)
+        }
+        let requested = short(id, &walkthrough.id);
+        walkthrough.steps.iter().find(|step| short(&step.id, &walkthrough.id) == requested)
+    }
+
     /// `selectStepLoose`: a step id with or without its category prefix.
     fn select_step_loose(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(category) = self.welcome.category.clone() else { return };
-        let prefix = format!("{category}#");
-        let id = if id.starts_with(&prefix) { id.to_owned() } else { format!("{prefix}{id}") };
-        self.select_step(&id, window);
+        let Some(walkthrough) = self.welcome.category.as_deref().and_then(|category| self.walkthroughs().get(category)) else { return };
+        let Some(step) = Self::resolve_step(walkthrough, id).map(|step| step.id.clone()) else { return };
+        self.select_step(&step, window);
         cx.notify();
     }
 
@@ -572,7 +581,7 @@ impl Workbench {
                 self.hide_category(&category);
             }
             if self.welcome.category.as_deref() == Some(category.as_str()) {
-                self.aria_alert(&format!("Step {title} completed"));
+                self.aria_alert(&crate::nls::format_message("Step {0} completed", &[&title]));
             }
         }
     }
@@ -632,8 +641,8 @@ impl Workbench {
             .map(|(handle, walkthrough)| Entry::Item(Item { handle: handle as i64, label: walkthrough.title.clone(), detail: Some(walkthrough.description.clone()), description: Some(walkthrough.source.clone()), ..Item::default() }))
             .collect();
         let mut input = QuickInput::new(0, Kind::QuickPick);
-        input.placeholder = placeholder.map(Into::into);
-        input.title = title.map(Into::into);
+        input.placeholder = placeholder.map(crate::nls::ui);
+        input.title = title.map(crate::nls::ui);
         input.match_on_description = true;
         input.match_on_detail = true;
         input.set_items(items);
@@ -800,7 +809,7 @@ impl Workbench {
                     self.welcome_link(SharedString::from(format!("welcome-start-{}", entry.id)))
                         .role(Role::Button)
                         .aria_label(crate::nls::ui(entry.title))
-                        .aria_description(format!("{} {shortcut}", entry.description).trim_end().to_owned())
+                        .aria_description(format!("{} {shortcut}", crate::nls::ui(entry.description)).trim_end().to_owned())
                         .m(px(2.))
                         .flex()
                         .items_center()
@@ -842,7 +851,7 @@ impl Workbench {
                     .child(
                         self.welcome_link(SharedString::from(format!("welcome-recent-open-{index}")))
                             .role(Role::Button)
-                            .aria_label(format!("Open folder {name} with path {parent}"))
+                            .aria_label(crate::nls::format_message("Open folder {0} with path {1}", &[&name, &parent]))
                             .flex_none()
                             .m(px(2.))
                             .child(name.clone())
@@ -856,7 +865,7 @@ impl Workbench {
                         self.icon("close", 24., 16., self.foreground_or("icon.foreground"))
                             .id(SharedString::from(format!("welcome-recent-remove-{index}")))
                             .role(Role::Button)
-                            .aria_label(format!("Remove {name} from Recently Opened"))
+                            .aria_label(crate::nls::format_message("Remove {0} from Recently Opened", &[&name]))
                             .absolute()
                             .right_0()
                             .rounded(px(3.))
@@ -881,7 +890,7 @@ impl Workbench {
                     self.welcome_link("welcome-recent-more".into())
                         .role(Role::Button)
                         .aria_label(crate::nls::ui("More..."))
-                        .aria_description(format!("Show All Recent Folders {shortcut}").trim_end().to_owned())
+                        .aria_description(crate::nls::format_message("Show All Recent Folders {0}", &[&shortcut]).trim_end().to_owned())
                         .m(px(2.))
                         .child(crate::nls::ui("More..."))
                         .on_click(cx.listener(|workbench, _: &ClickEvent, window, cx| {
@@ -939,7 +948,11 @@ impl Workbench {
             .child(self.walkthrough_icon(&walkthrough.icon, featured))
             .child(div().my(px(4.)).font_weight(FontWeight::SEMIBOLD).overflow_hidden().text_ellipsis().whitespace_nowrap().child(walkthrough.title.clone()));
         if (new_entry || new_items) && !featured {
-            main = main.child(div().m(px(4.)).px(px(4.)).py(px(2.)).rounded(px(2.)).text_size(px(11.)).whitespace_nowrap().bg(badge_background).text_color(badge_foreground).child(if new_entry { "New" } else { "Updated" }));
+            main = main.child(div().m(px(4.)).px(px(4.)).py(px(2.)).rounded(px(2.)).text_size(px(11.)).whitespace_nowrap().bg(badge_background).text_color(badge_foreground).child(if new_entry {
+                crate::nls::localize_key(Some("vs/workbench/contrib/welcomeGettingStarted/browser/gettingStarted#new"), "New").into_owned()
+            } else {
+                crate::nls::localize_key(Some("vs/workbench/contrib/welcomeGettingStarted/browser/gettingStarted#newItems"), "Updated").into_owned()
+            }));
         }
         main = main.child(
             self.icon("close", 22., 16., self.foreground_or("icon.foreground"))
@@ -960,8 +973,8 @@ impl Workbench {
                 })),
         );
         let progress_label = match done == total {
-            true => format!("All {done} steps complete!"),
-            false => format!("{done} of {total} steps complete"),
+            true => crate::nls::format_message("All {0} steps complete!", &[&done.to_string()]),
+            false => crate::nls::format_message("{0} of {1} steps complete", &[&done.to_string(), &total.to_string()]),
         };
         let progress = div()
             .id(SharedString::from(format!("welcome-progress-{}", walkthrough.id)))
@@ -1125,7 +1138,7 @@ impl Workbench {
                 .icon(if done { "pass-filled" } else { "circle-large" }, 16., 16., check_color)
                 .id(SharedString::from(format!("welcome-step-check-{}", step.id)))
                 .role(Role::CheckBox)
-                .aria_label(if done { format!("{}: Completed", step.title) } else { format!("{}: Not completed", step.title) })
+                .aria_label(crate::nls::format_message(if done { "{0}: Completed" } else { "{0}: Not completed" }, &[&step.title]))
                 .aria_toggled(if done { Toggled::True } else { Toggled::False })
                 .flex_none()
                 .mr(px(8.))
@@ -1253,7 +1266,7 @@ impl Workbench {
                 .text_color(self.color("keybindingLabel.foreground"))
                 .border_color(self.color("keybindingLabel.border"))
                 .child(shortcut);
-            container = container.child(div().mt(px(12.)).flex().items_center().text_size(px(12.)).text_color(self.color("descriptionForeground")).child("Tip: Use keyboard shortcut\u{a0}").child(key));
+            container = container.child(div().mt(px(12.)).flex().items_center().text_size(px(12.)).text_color(self.color("descriptionForeground")).child(format!("{}\u{a0}", crate::nls::ui("Tip: Use keyboard shortcut ").trim_end())).child(key));
         }
         container
     }
@@ -1312,7 +1325,7 @@ impl Workbench {
             div()
                 .id("welcome-media-image")
                 .role(Role::Image)
-                .aria_label(format!("Image showing {alt_text}"))
+                .aria_label(crate::nls::format_message("Image showing {0}", &[alt_text]))
                 .when(single_http.is_some(), |image| image.cursor_pointer())
                 .child(image.max_w_full())
                 .on_click(cx.listener(move |workbench, _: &ClickEvent, window, cx| {
@@ -1405,7 +1418,7 @@ impl Workbench {
             }
             Media::Markdown { path, module, base, root } => {
                 let text = match module {
-                    Some(module) => walkthroughs::module_content(module).to_owned(),
+                    Some(module) => walkthroughs::module_content(module, super::markdown_document::escape),
                     None => std::fs::read_to_string(path).unwrap_or_else(|error| {
                         eprintln!("Error reading markdown document at `{}`: {error}", path.display());
                         String::new()
@@ -1750,11 +1763,42 @@ fn render_video(nonce: &str, source: &str, poster: &str, description: &str) -> S
 mod tests {
     use super::*;
 
+    #[gpui::test]
+    fn walkthrough_command_selects_registered_steps_with_or_without_prefix(cx: &mut gpui::TestAppContext) {
+        let app_root = Path::new(env!("VSCODE_SRC")).to_path_buf();
+        let theme = crate::theme::load_theme(&[exthost::scan::scan_extension(&app_root.join("extensions/theme-defaults"), true).unwrap()], "Dark Modern").unwrap();
+        let (wb, cx) = cx.add_window_view(|_, cx| Workbench::new(theme, app_root, None, crate::languages::Languages::new(&[]), crate::default_settings(), crate::host_sync::HostSync::new(std::sync::mpsc::channel().0), cx));
+        for (command, arg, expected) in [
+            ("workbench.action.openWalkthrough", json!({"category":"Setup","step":"videoTutorial"}), "videoTutorial"),
+            ("walkthroughs.selectStep", json!("Setup#pickColorTheme"), "pickColorTheme"),
+            ("walkthroughs.selectStep", json!("videoTutorial"), "videoTutorial"),
+            ("walkthroughs.selectStep", json!("Unknown#pickColorTheme"), "videoTutorial"),
+        ] {
+            wb.update_in(cx, |wb, window, cx| drop(wb.execute_command(command, vec![arg], window, cx)));
+            cx.run_until_parked();
+            assert_eq!(wb.read_with(cx, |wb, _| wb.welcome.step.clone()).as_deref(), Some(expected));
+        }
+    }
+
+    #[test]
+    fn walkthrough_media_escapes_labels_and_keeps_theme_commands() {
+        let _guard = crate::nls::test_pack::set(json!({
+            "vs/workbench/contrib/welcomeGettingStarted/common/media/theme_picker": {
+                "dark": "深色 <测试> & {1}", "seeMore": "查看其他主题"
+            }
+        }));
+        let html = walkthroughs::module_content("theme_picker", super::super::markdown_document::escape);
+        assert!(html.contains("深色 &lt;测试&gt; &amp; {1}"));
+        assert!(html.contains("查看其他主题"));
+        assert!(html.contains("setTheme:Dark 2026"));
+        assert!(html.contains("command:workbench.action.selectTheme"));
+    }
+
     #[test]
     fn transforms_media_uris_and_reads_checked_on() {
         let html = transform_uris(r#"<img src="./dark.png"/> <img src="https://x/y.png"> ![a](img/b.png)"#, Path::new("/media"));
         assert_eq!(html, r#"<img src="https://file+.vscode-resource.vscode-cdn.net/media/dark.png"/> <img src="https://x/y.png"> ![a](https://file+.vscode-resource.vscode-cdn.net/media/img/b.png)"#);
-        let rendered = super::super::markdown_document::render_markdown_document(walkthroughs::module_content("theme_picker"), &super::WALKTHROUGH_SANITIZER, |code, _| code.to_owned());
+        let rendered = super::super::markdown_document::render_markdown_document(&walkthroughs::module_content("theme_picker", super::super::markdown_document::escape), &super::WALKTHROUGH_SANITIZER, |code, _| code.to_owned());
         assert_eq!(checked_on_expressions(&rendered), ["config.workbench.colorTheme == 'Dark 2026'", "config.workbench.colorTheme == 'Light 2026'", "config.workbench.colorTheme == 'Default High Contrast'", "config.workbench.colorTheme == 'Default High Contrast Light'", "false"]);
         assert_eq!(command_args("a.b?%5B1%2C%22x%22%5D"), ("a.b".into(), vec![json!(1), json!("x")]));
         assert_eq!(command_args("notebook.setProfile?%7B%22profile%22%3A%22jupyter%22%7D"), ("notebook.setProfile".into(), vec![json!({ "profile": "jupyter" })]));

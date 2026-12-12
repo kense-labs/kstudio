@@ -164,7 +164,7 @@ pub(super) fn highlight_markdown_code(languages: &Languages, theme: &Theme, code
     crate::editor::clipboard::tokenize_to_string(code, |lines, index| tokenization.html_tokens(theme, lines, index))
 }
 
-fn escape(text: &str) -> String {
+pub(super) fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;").replace('>', "&gt;")
 }
 

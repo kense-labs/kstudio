@@ -90,6 +90,17 @@ def verify_editor(tree, file, expected):
         raise AssertionError(f"{file} expected {expected!r} in the editor, got {values!r}")
 
 
+def verify_walkthrough(tree, button, status):
+    labels = {" ".join(node.get("name", "").split()) for node in nodes(tree)
+              if isinstance(node.get("name"), str)}
+    for expected in (button, status):
+        if " ".join(expected.split()) not in labels:
+            raise AssertionError(f"Missing walkthrough label {expected!r}")
+    for english in ("Browse Color Themes", "Watch Tutorial"):
+        if english in labels and english != button:
+            raise AssertionError(f"Unexpected English walkthrough button {english!r}")
+
+
 def check_close_conflict(source, press, capture, dialog_visible, conflict_visible):
     verify_editor(capture("close-original"), source.name, "first\nsecond")
     press("f2")
@@ -400,7 +411,7 @@ def check_save_as(locale, source, messages, capture, press, scope):
     print("ok", locale, "save-as", caption, labels["allFiles"], plain, labels["noExt"], gap, target.name, flush=True)
 
 
-def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False):
+def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False, walkthroughs=False):
     suffix = {"zh-cn": "zh-hans", "zh-tw": "zh-hant", "pt-br": "pt-BR"}.get(locale, locale)
     pack = ROOT / f"port/extensions/vscode-language-pack-{suffix}/translations/main.i18n.json"
     module = "vs/workbench/contrib/browserView/electron-browser/features/browserEditorZoomFeature"
@@ -441,6 +452,23 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         ])
     if save_as:
         bindings = [{"key": "f6", "command": "workbench.action.files.saveAs"}]
+    if walkthroughs:
+        content = messages["vs/workbench/contrib/welcomeGettingStarted/common/gettingStartedContent"]
+        page = messages["vs/workbench/contrib/welcomeGettingStarted/browser/gettingStarted"]
+        bindings = [
+            {"key": "f2", "command": "workbench.action.openWalkthrough",
+             "args": {"category": "Setup", "step": "videoTutorial"}},
+            {"key": "f3", "command": "walkthroughs.selectStep", "args": "Setup#pickColorTheme"},
+            {"key": "f4", "command": "walkthroughs.selectStep", "args": "videoTutorial"},
+        ]
+        expected = [
+            (item["key"], name, content[button], page["stepNotDone"].replace("{0}", content[title]))
+            for item, (name, title, button) in zip(bindings, [
+                ("video", "gettingStarted.videoTutorial.title", "watch"),
+                ("theme", "gettingStarted.pickColor.title", "titleID"),
+                ("video-return", "gettingStarted.videoTutorial.title", "watch"),
+            ])
+        ]
     if closing:
         bindings = [{"key": "f2", "command": "editor.action.deleteLines"},
                     {"key": "f3", "command": "workbench.action.closeActiveEditor"}]
@@ -451,6 +479,8 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
     args = [APP, "--locale", locale, "--user-data-dir", user.parent,
             "--shared-data-dir", root / "shared", "--extensions-dir", root / "extensions",
             "--skip-release-notes", "--disable-workspace-trust"]
+    if walkthroughs:
+        return launch(locale, root, args, env, expected, idea, reopen=False, walkthroughs=True)
     if closing:
         source = root / "home" / "close-check.txt"
         source.write_text("first\nsecond")
@@ -511,7 +541,7 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         launch(locale, root, args, env, expected, idea, reopen=True)
 
 
-def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None):
+def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False):
     with (root / "log").open("a") as log:
         app = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -593,6 +623,14 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     desktop("snapshot", *scope)
 
             time.sleep(1)
+            if walkthroughs:
+                for key, page, button, status in expected:
+                    scoped_key(key)
+                    capture("walkthrough-" + page)
+                    tree = desktop("snapshot", *scope, "--max-depth", "48")["tree"]
+                    verify_walkthrough(tree, button, status)
+                    print("ok", locale, "walkthrough", page, flush=True)
+                return
             if close_case:
                 def visible(message):
                     tree = desktop("snapshot", *scope, "--max-depth", "48")["tree"]
@@ -764,11 +802,16 @@ def main():
     startup = "--startup" in sys.argv[1:]
     editing = "--editing" in sys.argv[1:]
     closing = "--closing" in sys.argv[1:]
-    if sum([alerts, recommended, save_as, startup, editing, closing]) > 1:
+    walkthroughs = "--walkthroughs" in sys.argv[1:]
+    if sum([alerts, recommended, save_as, startup, editing, closing, walkthroughs]) > 1:
         raise ValueError("Choose one desktop suite per run")
-    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup", "--editing", "--closing")] or languages:
+    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup", "--editing", "--closing", "--walkthroughs")] or languages:
         if language not in languages:
             raise ValueError(language)
+        if walkthroughs:
+            with tempfile.TemporaryDirectory(prefix="kstudio-walkthrough-") as directory:
+                check(language, Path(directory), walkthroughs=True)
+            continue
         if closing:
             with tempfile.TemporaryDirectory(prefix="kstudio-closing-") as directory:
                 check(language, Path(directory), closing=True)

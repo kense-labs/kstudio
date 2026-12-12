@@ -614,7 +614,7 @@ impl Workbench {
             .line_height(px(item_height))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
         match state {
-            State::Loading => return widget.child(div().px(px(5.)).opacity(0.7).font_family(UI_FONT).child("Loading...")),
+            State::Loading => return widget.child(div().px(px(5.)).opacity(0.7).font_family(UI_FONT).child(crate::nls::localize_key(Some("vs/workbench/services/suggest/browser/simpleSuggestWidget#suggestWidget.loading"), "Loading...").into_owned())),
             State::Empty => return widget.child(div().px(px(5.)).opacity(0.7).font_family(UI_FONT).child("No suggestions.")),
             _ => {}
         }

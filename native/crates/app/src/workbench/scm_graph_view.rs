@@ -462,7 +462,7 @@ impl Workbench {
             }))
             .child(placeholder)
             .child(self.icon(icon, 16., 16., foreground).mr(px(4.)))
-            .child("Load More...")
+            .child(crate::nls::format_message("{0} Load More...", &[""]).trim_start().to_owned())
     }
 
     fn resolve_paths(&self, paths: &[GraphPath]) -> Vec<(Rgba, f32, Vec<Segment>)> {

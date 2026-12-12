@@ -703,7 +703,7 @@ impl Workbench {
                     .items_center()
                     .child(hover.text.clone())
                     .child(" (")
-                    .child(div().italic().child("preview"))
+                    .child(div().italic().child(crate::nls::localize("Preview").to_lowercase()))
                     .child(" ")
                     .child(
                         div()

@@ -120,4 +120,5 @@ studio-formal-check:
     python3 specs/smt/file-dialog.py
     python3 specs/smt/startup.py
     python3 specs/smt/recommendations.py
+    python3 specs/smt/walkthroughs.py
     python3 specs/smt/notifications.py
