@@ -13,6 +13,7 @@ use super::terminal_view::TerminalInput;
 use crate::commands::Outcome;
 use crate::editor::TextDocument;
 use crate::main_thread_quick_open::Owner;
+use crate::nls::ui_key;
 use crate::quick_input::{Button, Entry, Event, Header, Item, Kind, QuickInput};
 use crate::terminal::history::{self, ShellFileHistory, TerminalPersistedHistory};
 
@@ -132,12 +133,20 @@ impl Workbench {
         }
         let mut input = QuickInput::new(0, Kind::QuickPick);
         input.placeholder = Some(match kind {
-            RecentKind::Command => "Select a command to run (hold Option-key to edit the command)".into(),
-            RecentKind::Cwd => "Select a directory to go to (hold Option-key to edit the command)".into(),
+            RecentKind::Command => if cfg!(target_os = "macos") {
+                ui_key("vs/workbench/contrib/terminalContrib/history/browser/terminalRunRecentQuickPick#selectRecentCommandMac", "Select a command to run (hold Option-key to edit the command)")
+            } else {
+                ui_key("vs/workbench/contrib/terminalContrib/history/browser/terminalRunRecentQuickPick#selectRecentCommand", "Select a command to run (hold Alt-key to edit the command)")
+            },
+            RecentKind::Cwd => if cfg!(target_os = "macos") {
+                ui_key("vs/workbench/contrib/terminalContrib/history/browser/terminalRunRecentQuickPick#selectRecentDirectoryMac", "Select a directory to go to (hold Option-key to edit the command)")
+            } else {
+                ui_key("vs/workbench/contrib/terminalContrib/history/browser/terminalRunRecentQuickPick#selectRecentDirectory", "Select a directory to go to (hold Alt-key to edit the command)")
+            },
         });
         input.sort_by_label = false;
         input.match_on_label_contiguous = !fuzzy;
-        input.buttons = vec![Button { handle: FUZZY_BUTTON, codicon: Some("search-fuzzy".into()), tooltip: Some("Fuzzy search".into()), toggle: Some(fuzzy), location: Some(3), ..Button::default() }];
+        input.buttons = vec![Button { handle: FUZZY_BUTTON, codicon: Some("search-fuzzy".into()), tooltip: Some(ui_key("vs/workbench/contrib/terminalContrib/history/browser/terminalRunRecentQuickPick#fuzzySearch", "Fuzzy search")), toggle: Some(fuzzy), location: Some(3), ..Button::default() }];
         input.set_items(entries);
         if !value.is_empty() {
             input.set_value(value);
@@ -170,6 +179,7 @@ impl Workbench {
         let mut entries = Vec::new();
         let mut picks: Vec<RecentPick> = Vec::new();
         let mut seen: Vec<String> = Vec::new();
+        let output_label = ui_key("vs/workbench/contrib/terminalContrib/history/browser/terminalRunRecentQuickPick#viewCommandOutput", "View Command Output");
         for (index, command) in instance.commands.iter().enumerate().rev() {
             let label = command.command.trim().to_owned();
             if label.is_empty() || seen.contains(&label) {
@@ -181,27 +191,28 @@ impl Workbench {
                 Some(code) if code != 0 => description.push_str(&format!(" exitCode: {code}")),
                 _ => {}
             }
-            let buttons = if command.output.is_empty() { Vec::new() } else { vec![button(OUTPUT_BUTTON, "output", "View Command Output")] };
+            let buttons = if command.output.is_empty() { Vec::new() } else { vec![button(OUTPUT_BUTTON, "output", &output_label)] };
             entries.push(Entry::Item(Item { handle: picks.len() as i64, id: Some(command.timestamp.to_string()), label: format_label(&label), description: Some(description.trim().to_owned()).filter(|description| !description.is_empty()), buttons, ..Item::default() }));
             picks.push(RecentPick { raw_label: label.clone(), command: Some(index), previous_session: false });
             seen.push(label);
         }
         if !entries.is_empty() {
-            entries.insert(0, Entry::Header(header("current session", None, Vec::new())));
+            entries.insert(0, Entry::Header(header(&ui_key("vs/workbench/contrib/terminal/common/terminalStrings#currentSessionCategory", "current session"), None, Vec::new())));
         }
         let shell_type = instance.shell_type;
         let previous: Vec<String> = self.terminal_view.history.commands.as_ref().map_or_else(Vec::new, |history| {
             history.entries().iter().filter(|(_, info)| info["shellType"].as_str() == shell_type).map(|(label, _)| label.clone()).collect()
         });
+        let remove_label = ui_key("vs/workbench/contrib/terminalContrib/history/browser/terminalRunRecentQuickPick#removeCommand", "Remove from Command History");
         let mut previous_entries = Vec::new();
         for label in previous.into_iter().rev() {
             if seen.contains(&label) {
                 continue;
             }
-            previous_entries.push((label.clone(), vec![button(REMOVE_BUTTON, "close", "Remove from Command History")], true));
+            previous_entries.push((label.clone(), vec![button(REMOVE_BUTTON, "close", &remove_label)], true));
             seen.push(label);
         }
-        push_section(&mut entries, &mut picks, Entry::Header(header("previous session", None, Vec::new())), previous_entries);
+        push_section(&mut entries, &mut picks, Entry::Header(header(&ui_key("vs/workbench/contrib/terminal/common/terminalStrings#previousSessionCategory", "previous session"), None, Vec::new())), previous_entries);
         let file_history = shell_type.and_then(|shell_type| history::fetch_shell_file_history(shell_type, &PathBuf::from(&home), &|name| std::env::var(name).ok()).ok().flatten());
         self.terminal_view.history.shell_file = None;
         if let Some(ShellFileHistory { commands, source_label, source_resource }) = file_history {
@@ -215,8 +226,8 @@ impl Workbench {
             if !file_entries.is_empty() {
                 self.terminal_view.history.shell_file = Some(source_resource);
             }
-            let open_file = button(OPEN_FILE_BUTTON, "go-to-file", "Open File");
-            push_section(&mut entries, &mut picks, Entry::Header(Header { handle: SHELL_FILE_HEADER, ..header(&format!("{} history", shell_type.unwrap_or_default()), Some(source_label), vec![open_file]) }), file_entries);
+            let open_file = button(OPEN_FILE_BUTTON, "go-to-file", &ui_key("vs/workbench/contrib/terminalContrib/history/browser/terminalRunRecentQuickPick#openShellHistoryFile", "Open File"));
+            push_section(&mut entries, &mut picks, Entry::Header(Header { handle: SHELL_FILE_HEADER, ..header(&crate::nls::format_key("vs/workbench/contrib/terminalContrib/history/browser/terminalRunRecentQuickPick#shellFileHistoryCategory", "{0} history", &[shell_type.unwrap_or_default()]), Some(source_label), vec![open_file]) }), file_entries);
         }
         (entries, picks)
     }
@@ -227,7 +238,7 @@ impl Workbench {
         let mut picks = Vec::new();
         let mut seen: Vec<String> = Vec::new();
         if !instance.cwds.is_empty() {
-            entries.push(Entry::Separator(Some("current session".into())));
+            entries.push(Entry::Separator(Some(ui_key("vs/workbench/contrib/terminal/common/terminalStrings#currentSessionCategory", "current session"))));
             for cwd in instance.cwds.iter().rev() {
                 seen.push(cwd.clone());
                 entries.push(Entry::Item(Item { handle: picks.len() as i64, label: cwd.clone(), ..Item::default() }));
@@ -235,14 +246,15 @@ impl Workbench {
             }
         }
         let previous: Vec<String> = self.terminal_view.history.dirs.as_ref().map_or_else(Vec::new, |history| history.entries().iter().filter(|(_, info)| info.is_null() || info["remoteAuthority"].is_null()).map(|(label, _)| label.clone()).collect());
+        let remove_label = ui_key("vs/workbench/contrib/terminalContrib/history/browser/terminalRunRecentQuickPick#removeCommand", "Remove from Command History");
         let mut previous_entries = Vec::new();
         for label in previous.into_iter().rev() {
             if !seen.contains(&label) {
                 seen.push(label.clone());
-                previous_entries.push((label, vec![button(REMOVE_BUTTON, "close", "Remove from Command History")], true));
+                previous_entries.push((label, vec![button(REMOVE_BUTTON, "close", &remove_label)], true));
             }
         }
-        push_section(&mut entries, &mut picks, Entry::Separator(Some("previous session".into())), previous_entries);
+        push_section(&mut entries, &mut picks, Entry::Separator(Some(ui_key("vs/workbench/contrib/terminal/common/terminalStrings#previousSessionCategory", "previous session"))), previous_entries);
         (entries, picks)
     }
 

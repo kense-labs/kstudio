@@ -283,3 +283,38 @@ fn a_row_hovered_when_the_tabs_list_goes_shows_no_actions_when_it_comes_back(cx:
     cx.run_until_parked();
     assert_eq!(actions_shown(cx), [false, false], "after the panel closed");
 }
+
+#[gpui::test]
+fn terminal_picker_uses_the_selected_language_without_translating_profile_names(cx: &mut gpui::TestAppContext) {
+    use super::{Entry, Owner, TerminalInput};
+    let root = Path::new(env!("VSCODE_SRC"));
+    let pack = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../port/extensions/vscode-language-pack-zh-hans/translations/main.i18n.json");
+    let mut messages: serde_json::Value = serde_json::from_slice(&std::fs::read(pack).unwrap()).unwrap();
+    let mut contents = messages["contents"].take();
+    contents.as_object_mut().unwrap().retain(|module, _| module.ends_with("/terminalProfileQuickpick") || module.ends_with("/terminalInstance") || module.ends_with("/iconSelectBox"));
+    let _pack = crate::nls::test_pack::set(contents);
+    let theme = crate::theme::load_theme(&[exthost::scan::scan_extension(&root.join("extensions/theme-defaults"), true).unwrap()], "Dark Modern").unwrap();
+    let (workbench, cx) = cx.add_window_view(|_, cx| Workbench::new(theme, root.to_path_buf(), None, crate::languages::Languages::new(&[]), crate::default_settings(), crate::host_sync::HostSync::new(std::sync::mpsc::channel().0), cx));
+    workbench.update_in(cx, |wb, window, cx| {
+        let description = serde_json::json!({"contributes":{"terminal":{"profiles":[{"id":"ext.custom","title":"My Shell {0}"}]}}});
+        wb.extensions.push(exthost::scan::ScannedExtension { id: "Pub.ext".into(), location: root.into(), description: description.into() });
+        for (command, expected) in [
+            ("workbench.action.terminal.selectDefaultShell", "选择默认的终端配置文件"),
+            ("workbench.action.terminal.newWithProfile", "选择要创建的终端配置文件"),
+        ] {
+            wb.execute_command(command, Vec::new(), window, cx);
+            let id = wb.quick_inputs.find_id(|owner| matches!(owner, Owner::Terminal(TerminalInput::Profiles { .. }))).unwrap();
+            let input = wb.quick_inputs.get(id).unwrap();
+            assert_eq!(input.placeholder.as_deref(), Some(expected));
+            let items = input.items();
+            assert!(items.iter().any(|entry| matches!(entry, Entry::Separator(Some(s)) if s == "已贡献")));
+            assert!(items.iter().any(|entry| matches!(entry, Entry::Item(item) if item.label.ends_with("My Shell {0}"))));
+            wb.hide_quick_input_by_id(id, window, cx);
+        }
+        wb.show_terminal_color_picker(1, window, cx);
+        let id = wb.quick_inputs.find_id(|owner| matches!(owner, Owner::Terminal(TerminalInput::Color { .. }))).unwrap();
+        let input = wb.quick_inputs.get(id).unwrap();
+        assert_eq!(input.placeholder.as_deref(), Some("选择终端的颜色"));
+        assert!(matches!(input.items().last(), Some(Entry::Item(item)) if item.label == "重置为默认值"));
+    });
+}

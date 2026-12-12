@@ -25,6 +25,7 @@ use super::task_service::WaitOnExit;
 use crate::commands::Outcome;
 use crate::keybindings::Resolution;
 use crate::main_thread_quick_open::Owner;
+use crate::nls::ui_key;
 use crate::menus::{MenuAction, MenuId};
 use crate::quick_input::{Button, Entry, Event, Item, Kind, QuickInput, Severity};
 use crate::terminal::colors::TerminalColors;
@@ -365,7 +366,7 @@ impl Workbench {
             // `{ profileName, location? }` creates the named profile from `availableProfiles` (no contributed ones).
             if let Some(name) = args.first().and_then(|args| args.get("profileName")) {
                 let Some(profile) = workbench.terminal_profiles().into_iter().find(|profile| *name == profile.name) else {
-                    return Outcome::error(format!("Could not find terminal profile \"{}\"", name.as_str().unwrap_or_default()));
+                    return Outcome::error(crate::nls::format_message("Could not find terminal profile \"{0}\"", &[name.as_str().unwrap_or_default()]));
                 };
                 if args[0]["location"] == "editor" {
                     workbench.create_terminal_editor(Some(profile), super::terminal_editor::EditorTarget::Active, window, cx);
@@ -1053,11 +1054,16 @@ impl Workbench {
         let contributed = sort(self.contributed_terminal_profiles().into_iter().map(ProfilePick::Contributed).collect());
         let mut entries = Vec::new();
         let mut picks = Vec::new();
-        for (separator, section) in [("profiles", shell(configured)), ("contributed", contributed), ("detected", shell(detected))] {
+        let configure = ui_key("vs/workbench/contrib/terminal/browser/terminalProfileQuickpick#createQuickLaunchProfile", "Configure Terminal Profile");
+        for (key, separator, section) in [
+            ("terminalProfiles", "profiles", shell(configured)),
+            ("ICreateContributedTerminalProfileOptions", "contributed", contributed),
+            ("terminalProfiles.detected", "detected", shell(detected)),
+        ] {
             if section.is_empty() && separator != "contributed" {
                 continue;
             }
-            entries.push(Entry::Separator(Some(separator.into())));
+            entries.push(Entry::Separator(Some(ui_key(&format!("vs/workbench/contrib/terminal/browser/terminalProfileQuickpick#{key}"), separator))));
             for pick in section {
                 let handle = picks.len() as i64;
                 entries.push(Entry::Item(match &pick {
@@ -1065,7 +1071,7 @@ impl Workbench {
                         handle,
                         label: format!("$({}) {}", profile.icon.as_deref().unwrap_or("terminal"), profile.name),
                         description: Some(profile_description(profile)),
-                        buttons: vec![Button { handle: 0, codicon: Some("gear".into()), tooltip: Some("Configure Terminal Profile".into()), ..Button::default() }],
+                        buttons: vec![Button { handle: 0, codicon: Some("gear".into()), tooltip: Some(configure.clone()), ..Button::default() }],
                         ..Item::default()
                     },
                     // `ThemeIcon.fromString` for `$(id)`, else `fromId`; an id with no icon falls back to `terminal`.
@@ -1079,7 +1085,11 @@ impl Workbench {
             }
         }
         let mut input = QuickInput::new(0, Kind::QuickPick);
-        input.placeholder = Some(if set_default { "Select your default terminal profile" } else { "Select the terminal profile to create" }.into());
+        input.placeholder = Some(if set_default {
+            ui_key("vs/workbench/contrib/terminal/browser/terminalProfileQuickpick#terminal.integrated.chooseDefaultProfile", "Select your default terminal profile")
+        } else {
+            ui_key("vs/workbench/contrib/terminal/browser/terminalProfileQuickpick#terminal.integrated.selectProfileToCreate", "Select the terminal profile to create")
+        });
         input.set_items(entries);
         let id = self.quick_inputs.add(input, Owner::Terminal(TerminalInput::Profiles { profiles: picks, set_default, in_editor }));
         self.show_quick_input(id, window, cx);
@@ -1089,7 +1099,7 @@ impl Workbench {
     fn show_terminal_rename(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
         let Some(instance) = self.terminal_view.instance(id) else { return };
         let mut input = QuickInput::new(0, Kind::InputBox);
-        input.prompt = Some("Enter terminal name".into());
+        input.prompt = Some(ui_key("vs/workbench/contrib/terminal/browser/terminalActions#workbench.action.terminal.rename.prompt", "Enter terminal name"));
         input.set_value(instance.title());
         let id = self.quick_inputs.add(input, Owner::Terminal(TerminalInput::Rename(id)));
         self.show_quick_input(id, window, cx);
@@ -1105,10 +1115,10 @@ impl Workbench {
             entries.push(Entry::Item(Item { handle: handle as i64, label, description: Some((*key).into()), icon_color: Some((*key).into()), ..Item::default() }));
         }
         entries.push(Entry::Separator(None));
-        entries.push(Entry::Item(Item { handle: colors.len() as i64, label: "Reset to default".into(), ..Item::default() }));
+        entries.push(Entry::Item(Item { handle: colors.len() as i64, label: ui_key("vs/workbench/services/userDataProfile/browser/iconSelectBox#resetIcon", "Reset to default"), ..Item::default() }));
         let mut input = QuickInput::new(0, Kind::QuickPick);
         input.match_on_description = true;
-        input.placeholder = Some("Select a color for the terminal".into());
+        input.placeholder = Some(ui_key("vs/workbench/contrib/terminal/browser/terminalInstance#changeColor", "Select a color for the terminal"));
         input.set_items(entries);
         let quick_input = self.quick_inputs.add(input, Owner::Terminal(TerminalInput::Color { instance: id, colors }));
         self.show_quick_input(quick_input, window, cx);
@@ -1118,7 +1128,7 @@ impl Workbench {
     /// terminalInstance.ts `changeIcon`: iconPicker.ts `IconPicker.pickIcons` in a quick widget titled "Change icon".
     fn show_terminal_icon_picker(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
         let mut input = QuickInput::new(0, Kind::Widget);
-        input.title = Some("Change icon".into());
+        input.title = Some(ui_key("vs/workbench/services/userDataProfile/browser/iconPicker#changeIcon", "Change icon"));
         let quick_input = self.quick_inputs.add(input, Owner::Terminal(TerminalInput::Icon));
         self.show_quick_input(quick_input, window, cx);
         self.show_icon_select_box(super::icon_select_box::IconTarget::Terminal(id), window, cx);
@@ -1165,7 +1175,7 @@ impl Workbench {
                 }
             }
             (Event::ChangeValue(value), TerminalInput::ProfileName { existing, .. }) => {
-                let message = existing.contains(&value).then(|| "A terminal profile already exists with that name".to_owned());
+                let message = existing.contains(&value).then(|| ui_key("vs/workbench/contrib/terminal/browser/terminalProfileQuickpick#terminalProfileAlreadyExists", "A terminal profile already exists with that name"));
                 let Some(input) = self.quick_inputs.get_mut(id) else { return };
                 input.severity = if message.is_some() { Severity::Error } else { Severity::Ignore };
                 input.validation_message = message;
@@ -1224,7 +1234,7 @@ impl Workbench {
         let configured = self.setting(&profiles::setting("profiles"));
         let existing: Vec<String> = configured.as_object().map(|profiles| profiles.keys().cloned().collect()).unwrap_or_default();
         let mut input = QuickInput::new(0, Kind::InputBox);
-        input.prompt = Some("Enter terminal profile name".into());
+        input.prompt = Some(ui_key("vs/workbench/contrib/terminal/browser/terminalProfileQuickpick#enterTerminalProfileName", "Enter terminal profile name"));
         input.set_value(profile.name.clone());
         let id = self.quick_inputs.add(input, Owner::Terminal(TerminalInput::ProfileName { profile, existing }));
         self.show_quick_input(id, window, cx);

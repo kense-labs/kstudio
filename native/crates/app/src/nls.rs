@@ -134,6 +134,11 @@ pub fn ui(label: &str) -> String {
     localize(label).into_owned()
 }
 
+/// A UI label with an exact upstream translation key.
+pub fn ui_key(key: &str, label: &str) -> String {
+    localize_key(Some(key), label).into_owned()
+}
+
 /// The first clickable span in a VS Code formatted hint.
 pub fn marked_link(template: &str) -> Option<(&str, &str, &str)> {
     let (prefix, rest) = template.split_once("[[")?;

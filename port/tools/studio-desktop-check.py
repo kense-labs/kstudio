@@ -122,12 +122,13 @@ PAGE_LABELS = {
 }
 
 
-def verify_page(tree, page):
-    expected = PAGE_LABELS[page]
+def verify_page(tree, page, expected=None):
+    if expected is None:
+        expected = PAGE_LABELS[page]
     # macOS exposes a dialog as AXWindow with the AXDialog subrole.
     # Keep the full name for dialogs and allow a merged pane title on headings.
     sidebar = page in ("search", "extensions", "debug", "scm")
-    roles = ("heading",) if sidebar else ("group",) if page == "palette" else ("window", "dialog")
+    roles = ("heading",) if sidebar else ("group",) if page in ("palette", "terminal-profile") else ("window", "dialog")
     viewport = tree.get("bounds") or {}
     found = []
     for node in nodes(tree):
@@ -617,6 +618,17 @@ def indent_input(source):
     return f"{source}:{line}:{column}"
 
 
+def check_terminal_pickers(labels, press, capture):
+    for i, label in enumerate(labels, 2):
+        press(f"f{i}")
+        page = f"terminal-profile-{i}"
+        verify_page(capture(page, bounds=True), "terminal-profile", label)
+        press("escape")
+        closed = capture(page + "-closed", bounds=True)
+        if any(n.get("role") == "group" and n.get("name") in labels for n in nodes(closed)):
+            raise AssertionError(f"Terminal picker stayed open after Escape for {label}")
+
+
 def check_indent(source, press, capture):
     original = source.read_bytes()
     result = INDENT_CASES[source.name][1].encode()
@@ -635,7 +647,7 @@ def check_indent(source, press, capture):
             raise AssertionError(f"{source.name} {stage} expected {expected!r}, got {actual!r}")
 
 
-def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False, walkthroughs=False, search=False, indent=None):
+def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False, walkthroughs=False, search=False, indent=None, terminal=False):
     suffix = {"zh-cn": "zh-hans", "zh-tw": "zh-hant", "pt-br": "pt-BR"}.get(locale, locale)
     pack = ROOT / f"port/extensions/vscode-language-pack-{suffix}/translations/main.i18n.json"
     module = "vs/workbench/contrib/browserView/electron-browser/features/browserEditorZoomFeature"
@@ -712,6 +724,11 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
     if closing:
         bindings = [{"key": "f2", "command": "editor.action.deleteLines"},
                     {"key": "f3", "command": "workbench.action.closeActiveEditor"}]
+    if terminal:
+        bindings = [
+            {"key": "f2", "command": "workbench.action.terminal.selectDefaultShell"},
+            {"key": "f3", "command": "workbench.action.terminal.newWithProfile"},
+        ]
     (user / "keybindings.json").write_text(json.dumps(bindings))
     env = dict(os.environ, HOME=str(root / "home"), KSTUDIO_HOME=str(root / "config"),
                VSCODE_CLI="1", SHELL="/bin/sh")
@@ -719,6 +736,10 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
     args = [APP, "--locale", locale, "--user-data-dir", user.parent,
             "--shared-data-dir", root / "shared", "--extensions-dir", root / "extensions",
             "--skip-release-notes", "--disable-workspace-trust"]
+    if terminal:
+        labels = messages["vs/workbench/contrib/terminal/browser/terminalProfileQuickpick"]
+        expected = [labels["terminal.integrated." + key] for key in ("chooseDefaultProfile", "selectProfileToCreate")]
+        return launch(locale, root, [*args, "--skip-welcome"], env, expected, idea, reopen=False, terminal=True)
     if indent:
         source = root / "home" / indent
         return launch(locale, root, [*args, "--skip-welcome", "--goto", indent_input(source)],
@@ -791,7 +812,7 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         launch(locale, root, args, env, expected, idea, reopen=True, baseline=baseline)
 
 
-def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False, baseline=None, search=False, indent=None):
+def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False, baseline=None, search=False, indent=None, terminal=False):
     with (root / "log").open("a") as log:
         app = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -881,6 +902,10 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     desktop("snapshot", *scope)
 
             time.sleep(1)
+            if terminal:
+                check_terminal_pickers(expected, scoped_key, capture)
+                print("ok", locale, "terminal profile pickers and cancellation", flush=True)
+                return
             if indent:
                 check_indent(indent, scoped_key, capture)
                 print("ok", locale, indent.name, "Enter, undo, redo and saved bytes", flush=True)
@@ -1104,16 +1129,21 @@ def main():
     alerts = "--notifications" in sys.argv[1:]
     save_as = "--save-as" in sys.argv[1:]
     startup = "--startup" in sys.argv[1:]
+    terminal = "--terminal" in sys.argv[1:]
     indent = "--indent" in sys.argv[1:]
     editing = "--editing" in sys.argv[1:]
     closing = "--closing" in sys.argv[1:]
     search = "--search" in sys.argv[1:]
     walkthroughs = "--walkthroughs" in sys.argv[1:]
-    if sum([alerts, recommended, save_as, startup, editing, closing, walkthroughs, search, indent]) > 1:
+    if sum([alerts, recommended, save_as, startup, editing, closing, walkthroughs, search, indent, terminal]) > 1:
         raise ValueError("Choose one desktop suite per run")
-    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup", "--editing", "--closing", "--walkthroughs", "--search", "--indent")] or languages:
+    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup", "--editing", "--closing", "--walkthroughs", "--search", "--indent", "--terminal")] or languages:
         if language not in languages:
             raise ValueError(language)
+        if terminal:
+            with tempfile.TemporaryDirectory(prefix="kstudio-terminal-") as directory:
+                check(language, Path(directory), terminal=True)
+            continue
         if indent:
             for name in INDENT_CASES:
                 with tempfile.TemporaryDirectory(prefix="kstudio-indent-") as directory:

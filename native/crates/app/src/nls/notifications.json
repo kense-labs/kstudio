@@ -23,7 +23,10 @@
     "{0} Copying it from {1} failed: {2}": "{0} 从 {1} 复制失败：{2}",
     "Extensions from {0} that were not installed:\n{1}": "未能从 {0} 安装以下扩展：\n{1}",
     "A native exception occurred during launch ({0})": "启动时发生本机异常（{0}）",
-    "Markdown Editor": "Markdown 编辑器"
+    "Markdown Editor": "Markdown 编辑器",
+    "Could not find terminal profile \"{0}\"": "未找到终端配置文件“{0}”",
+    "Enter data (supports {0})": "输入数据（支持 {0}）",
+    "Enter sequence to send (supports {0})": "输入要发送的序列（支持 {0}）"
   },
   "zh-tw": {
     "VSIX Extensions": "VSIX 擴充功能",
@@ -49,7 +52,10 @@
     "{0} Copying it from {1} failed: {2}": "{0} 從 {1} 複製失敗：{2}",
     "Extensions from {0} that were not installed:\n{1}": "未能從 {0} 安裝下列延伸模組：\n{1}",
     "A native exception occurred during launch ({0})": "啟動時發生原生例外狀況（{0}）",
-    "Markdown Editor": "Markdown 編輯器"
+    "Markdown Editor": "Markdown 編輯器",
+    "Could not find terminal profile \"{0}\"": "找不到終端機設定檔「{0}」",
+    "Enter data (supports {0})": "輸入資料（支援 {0}）",
+    "Enter sequence to send (supports {0})": "輸入要傳送的序列（支援 {0}）"
   },
   "ja": {
     "VSIX Extensions": "VSIX 拡張機能",
@@ -75,7 +81,10 @@
     "{0} Copying it from {1} failed: {2}": "{0} {1} からコピーできませんでした：{2}",
     "Extensions from {0} that were not installed:\n{1}": "{0} からインストールできなかった拡張機能：\n{1}",
     "A native exception occurred during launch ({0})": "起動中にネイティブ例外が発生しました（{0}）",
-    "Markdown Editor": "Markdown エディター"
+    "Markdown Editor": "Markdown エディター",
+    "Could not find terminal profile \"{0}\"": "ターミナル プロファイル「{0}」が見つかりません",
+    "Enter data (supports {0})": "データを入力してください（{0} に対応）",
+    "Enter sequence to send (supports {0})": "送信するシーケンスを入力してください（{0} に対応）"
   },
   "ko": {
     "VSIX Extensions": "VSIX 확장",
@@ -101,7 +110,10 @@
     "{0} Copying it from {1} failed: {2}": "{0} {1}에서 복사하지 못했습니다. {2}",
     "Extensions from {0} that were not installed:\n{1}": "{0}에서 설치하지 못한 확장:\n{1}",
     "A native exception occurred during launch ({0})": "시작 중 네이티브 예외가 발생했습니다({0})",
-    "Markdown Editor": "Markdown 편집기"
+    "Markdown Editor": "Markdown 편집기",
+    "Could not find terminal profile \"{0}\"": "터미널 프로필 \"{0}\"을(를) 찾을 수 없습니다",
+    "Enter data (supports {0})": "데이터 입력({0} 지원)",
+    "Enter sequence to send (supports {0})": "보낼 시퀀스 입력({0} 지원)"
   },
   "de": {
     "VSIX Extensions": "VSIX-Erweiterungen",
@@ -127,7 +139,10 @@
     "{0} Copying it from {1} failed: {2}": "{0} Kopieren aus {1} fehlgeschlagen: {2}",
     "Extensions from {0} that were not installed:\n{1}": "Nicht installierte Erweiterungen aus {0}:\n{1}",
     "A native exception occurred during launch ({0})": "Beim Start ist eine native Ausnahme aufgetreten ({0})",
-    "Markdown Editor": "Markdown-Editor"
+    "Markdown Editor": "Markdown-Editor",
+    "Could not find terminal profile \"{0}\"": "Terminalprofil „{0}“ wurde nicht gefunden",
+    "Enter data (supports {0})": "Daten eingeben (unterstützt {0})",
+    "Enter sequence to send (supports {0})": "Zu sendende Sequenz eingeben (unterstützt {0})"
   },
   "fr": {
     "VSIX Extensions": "Extensions VSIX",
@@ -153,7 +168,10 @@
     "{0} Copying it from {1} failed: {2}": "{0} Échec de la copie depuis {1} : {2}",
     "Extensions from {0} that were not installed:\n{1}": "Extensions de {0} non installées :\n{1}",
     "A native exception occurred during launch ({0})": "Une exception native s’est produite au démarrage ({0})",
-    "Markdown Editor": "Éditeur Markdown"
+    "Markdown Editor": "Éditeur Markdown",
+    "Could not find terminal profile \"{0}\"": "Profil de terminal « {0} » introuvable",
+    "Enter data (supports {0})": "Saisissez les données ({0} pris en charge)",
+    "Enter sequence to send (supports {0})": "Saisissez la séquence à envoyer ({0} pris en charge)"
   },
   "es": {
     "VSIX Extensions": "Extensiones VSIX",
@@ -179,7 +197,10 @@
     "{0} Copying it from {1} failed: {2}": "{0} Error al copiar desde {1}: {2}",
     "Extensions from {0} that were not installed:\n{1}": "Extensiones de {0} que no se instalaron:\n{1}",
     "A native exception occurred during launch ({0})": "Se produjo una excepción nativa al iniciar ({0})",
-    "Markdown Editor": "Editor de Markdown"
+    "Markdown Editor": "Editor de Markdown",
+    "Could not find terminal profile \"{0}\"": "No se encontró el perfil de terminal «{0}»",
+    "Enter data (supports {0})": "Escriba los datos (admite {0})",
+    "Enter sequence to send (supports {0})": "Escriba la secuencia que se enviará (admite {0})"
   },
   "it": {
     "VSIX Extensions": "Estensioni VSIX",
@@ -205,7 +226,10 @@
     "{0} Copying it from {1} failed: {2}": "{0} Copia da {1} non riuscita: {2}",
     "Extensions from {0} that were not installed:\n{1}": "Estensioni di {0} non installate:\n{1}",
     "A native exception occurred during launch ({0})": "Si è verificata un’eccezione nativa all’avvio ({0})",
-    "Markdown Editor": "Editor Markdown"
+    "Markdown Editor": "Editor Markdown",
+    "Could not find terminal profile \"{0}\"": "Profilo del terminale \"{0}\" non trovato",
+    "Enter data (supports {0})": "Immettere i dati (sono supportati {0})",
+    "Enter sequence to send (supports {0})": "Immettere la sequenza da inviare (sono supportati {0})"
   },
   "pt-br": {
     "VSIX Extensions": "Extensões VSIX",
@@ -231,7 +255,10 @@
     "{0} Copying it from {1} failed: {2}": "{0} Falha ao copiar de {1}: {2}",
     "Extensions from {0} that were not installed:\n{1}": "Extensões de {0} que não foram instaladas:\n{1}",
     "A native exception occurred during launch ({0})": "Ocorreu uma exceção nativa na inicialização ({0})",
-    "Markdown Editor": "Editor de Markdown"
+    "Markdown Editor": "Editor de Markdown",
+    "Could not find terminal profile \"{0}\"": "Perfil de terminal “{0}” não encontrado",
+    "Enter data (supports {0})": "Insira os dados (aceita {0})",
+    "Enter sequence to send (supports {0})": "Insira a sequência a enviar (aceita {0})"
   },
   "ru": {
     "VSIX Extensions": "Расширения VSIX",
@@ -257,7 +284,10 @@
     "{0} Copying it from {1} failed: {2}": "{0} Ошибка копирования из {1}: {2}",
     "Extensions from {0} that were not installed:\n{1}": "Не установлены расширения из {0}:\n{1}",
     "A native exception occurred during launch ({0})": "При запуске возникло исключение в машинном коде ({0})",
-    "Markdown Editor": "Редактор Markdown"
+    "Markdown Editor": "Редактор Markdown",
+    "Could not find terminal profile \"{0}\"": "Профиль терминала «{0}» не найден",
+    "Enter data (supports {0})": "Введите данные (поддерживаются {0})",
+    "Enter sequence to send (supports {0})": "Введите последовательность для отправки (поддерживаются {0})"
   },
   "cs": {
     "VSIX Extensions": "Rozšíření VSIX",
@@ -283,7 +313,10 @@
     "{0} Copying it from {1} failed: {2}": "{0} Kopírování z aplikace {1} se nezdařilo: {2}",
     "Extensions from {0} that were not installed:\n{1}": "Nenainstalovaná rozšíření z aplikace {0}:\n{1}",
     "A native exception occurred during launch ({0})": "Při spuštění došlo k nativní výjimce ({0})",
-    "Markdown Editor": "Editor Markdownu"
+    "Markdown Editor": "Editor Markdownu",
+    "Could not find terminal profile \"{0}\"": "Profil terminálu „{0}“ nebyl nalezen",
+    "Enter data (supports {0})": "Zadejte data (podporuje {0})",
+    "Enter sequence to send (supports {0})": "Zadejte sekvenci k odeslání (podporuje {0})"
   },
   "pl": {
     "VSIX Extensions": "Rozszerzenia VSIX",
@@ -309,7 +342,10 @@
     "{0} Copying it from {1} failed: {2}": "{0} Nie udało się skopiować z programu {1}: {2}",
     "Extensions from {0} that were not installed:\n{1}": "Rozszerzenia z programu {0}, których nie zainstalowano:\n{1}",
     "A native exception occurred during launch ({0})": "Podczas uruchamiania wystąpił wyjątek natywny ({0})",
-    "Markdown Editor": "Edytor Markdown"
+    "Markdown Editor": "Edytor Markdown",
+    "Could not find terminal profile \"{0}\"": "Nie znaleziono profilu terminala „{0}”",
+    "Enter data (supports {0})": "Wprowadź dane (obsługiwane sekwencje: {0})",
+    "Enter sequence to send (supports {0})": "Wprowadź sekwencję do wysłania (obsługiwane sekwencje: {0})"
   },
   "tr": {
     "VSIX Extensions": "VSIX uzantıları",
@@ -335,6 +371,9 @@
     "{0} Copying it from {1} failed: {2}": "{0} {1} kaynağından kopyalanamadı: {2}",
     "Extensions from {0} that were not installed:\n{1}": "{0} kaynağından yüklenemeyen uzantılar:\n{1}",
     "A native exception occurred during launch ({0})": "Başlatma sırasında yerel bir özel durum oluştu ({0})",
-    "Markdown Editor": "Markdown Düzenleyicisi"
+    "Markdown Editor": "Markdown Düzenleyicisi",
+    "Could not find terminal profile \"{0}\"": "“{0}” terminal profili bulunamadı",
+    "Enter data (supports {0})": "Veri girin ({0} desteklenir)",
+    "Enter sequence to send (supports {0})": "Gönderilecek diziyi girin ({0} desteklenir)"
   }
 }

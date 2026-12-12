@@ -11,6 +11,34 @@ harness = runpy.run_path(str(Path(__file__).with_name("studio-desktop-check.py")
 
 
 class BackgroundChecks(unittest.TestCase):
+    def test_terminal_picker_labels_and_cancel_in_all_languages(self):
+        check = harness["check"]
+        labels = json.loads((harness["ROOT"] / "native/crates/app/src/nls/settings.json").read_text())
+        for locale in labels:
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                with patch.dict(check.__globals__, {"launch": Mock()}) as globals_:
+                    check(locale, root, terminal=True)
+                    args, kwargs = globals_["launch"].call_args
+                self.assertTrue(kwargs["terminal"])
+                keys = json.loads((root / "profile/User/keybindings.json").read_text())
+                self.assertEqual([item["command"] for item in keys],
+                                 ["workbench.action.terminal.selectDefaultShell", "workbench.action.terminal.newWithProfile"])
+                default, create = args[4]
+                self.assertTrue(default and create and default != create)
+                bounds = {"x": 0, "y": 0, "width": 320, "height": 100}
+                def picker(name):
+                    return {"bounds": bounds, "children": [{"role": "group", "name": name, "bounds": bounds}]}
+                press = Mock()
+                capture = Mock(side_effect=[picker(default), {}, picker(create), {}])
+                harness["check_terminal_pickers"](args[4], press, capture)
+                self.assertEqual([c.args[0] for c in press.call_args_list], ["f2", "escape", "f3", "escape"])
+                with self.assertRaises(AssertionError):
+                    harness["check_terminal_pickers"](args[4], Mock(), Mock(return_value=picker("Select your default terminal profile")))
+                with self.assertRaisesRegex(AssertionError, "stayed open"):
+                    harness["check_terminal_pickers"](args[4], Mock(), Mock(return_value=picker(default)))
+
+
     def test_indent_launches_one_isolated_file_at_its_caret(self):
         check = harness["check"]
         for name in harness["INDENT_CASES"]:

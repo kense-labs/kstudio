@@ -71,6 +71,7 @@ native/target/release/kstudio
 | `just studio-update-recovery-check` | Test macOS update rollback and rejection without opening windows. Set `UPDATE_CHECK_PACKAGES` to also test signed packages. |
 | `just studio-perf-check` | Measure Quick Open, large-file typing, scrolling and terminal input serially in a headless release build, excluding GPU rendering |
 | `just studio-desktop-check --search zh-cn` | Check the read-only warning, restore write access, retry a whole-word replacement after an emoji and verify both files |
+| `just studio-desktop-check --terminal zh-cn` | Check both terminal profile pickers and Escape without launching a shell |
 | `just studio-desktop-check --indent zh-cn` | Check Enter, undo, redo and exact saved whitespace in C++, HTML, Lua and Ruby |
 | `just studio-desktop-check --editing zh-cn` | IDEA shortcuts, undo and redo on disk, and editing in two groups after using the output panel |
 | `just studio-desktop-check --closing zh-cn` | Cancel a close request, then keep both versions after an external edit preserves file size and modification time |

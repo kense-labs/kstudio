@@ -56,6 +56,7 @@ KStudio 基于 [RSCode](https://github.com/rokartur/rscode)，用 Rust 和 GPUI 
 | `just studio-update-recovery-check` | 无窗口验证 macOS 更新回滚和拒绝安装。设置 `UPDATE_CHECK_PACKAGES` 可额外验证签名安装包。 |
 | `just studio-perf-check` | 无窗口串行测量快速打开、大文件输入、滚动和终端输入延迟，不含 GPU 绘制 |
 | `just studio-desktop-check --search zh-cn` | 检查只读提示，恢复写权限后重试表情符号后的整词替换，核对两个文件并重新搜索 |
+| `just studio-desktop-check --terminal zh-cn` | 检查默认终端和新建终端的配置选择器，按 Escape 取消，不启动 Shell |
 | `just studio-desktop-check --indent zh-cn` | 检查 C++、HTML、Lua 和 Ruby 的回车缩进、撤销、重做和保存后的空白字符 |
 | `just studio-desktop-check --editing zh-cn` | IDEA 快捷键、撤销与重做后的文件内容，以及从输出面板返回分屏编辑 |
 | `just studio-desktop-check --closing zh-cn` | 取消关闭标签，再模拟保留文件大小和修改时间的外部改写，核对编辑器和磁盘中的两个版本 |

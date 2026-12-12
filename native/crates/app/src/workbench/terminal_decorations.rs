@@ -9,6 +9,7 @@ use super::hover::{HoverContent, HoverOptions};
 use super::terminal_view::grid;
 use crate::commands::Outcome;
 use crate::main_thread_quick_open::Owner;
+use crate::nls::ui_key;
 use crate::menus::MenuAction;
 use crate::quick_input::{Entry, Event, Item, Kind, QuickInput};
 use crate::workbench::editor_options::FONT_FAMILY;
@@ -293,9 +294,12 @@ impl Workbench {
         input.hide_check_all = true;
         input.ok = Some(false);
         input.can_select_many = true;
-        input.title = Some("Toggle visibility".into());
-        let labels = ["Gutter command decorations", "Overview ruler command decorations"];
-        input.set_items(labels.iter().enumerate().map(|(handle, label)| Entry::Item(Item { handle: handle as i64, label: (*label).into(), ..Item::default() })).collect());
+        input.title = Some(ui_key("vs/workbench/contrib/terminal/browser/xterm/decorationAddon#toggleVisibility", "Toggle visibility"));
+        let labels = [
+            ui_key("vs/workbench/contrib/terminal/browser/xterm/decorationAddon#gutter", "Gutter command decorations"),
+            ui_key("vs/workbench/contrib/terminal/browser/xterm/decorationAddon#overviewRuler", "Overview ruler command decorations"),
+        ];
+        input.set_items(labels.into_iter().enumerate().map(|(handle, label)| Entry::Item(Item { handle: handle as i64, label, ..Item::default() })).collect());
         let mut selected = Vec::new();
         if value != "never" {
             selected.extend((value != "overviewRuler").then_some(0));
