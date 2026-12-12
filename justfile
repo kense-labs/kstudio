@@ -114,6 +114,7 @@ studio-formal-check:
     python3 specs/smt/editor-tabs.py
     python3 specs/smt/editor-focus.py
     python3 specs/smt/save-target.py
+    python3 specs/smt/save-groups.py
     python3 specs/smt/settings-write.py
     python3 specs/smt/file-dialog.py
     python3 specs/smt/startup.py

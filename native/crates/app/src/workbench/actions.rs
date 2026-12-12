@@ -34,8 +34,8 @@ impl Workbench {
                 when_saved(saves.into_iter().collect(), |_| Value::Null, cx)
             })
         });
-        // `saveAll` in fileCommands.ts (Alt+Cmd+S), the next in openEditorsView.ts, `saveFiles` in fileCommands.ts.
-        for id in ["saveAll", "workbench.action.files.saveAll", "workbench.action.files.saveFiles"] {
+        // `saveAll` in fileCommands.ts (Alt+Cmd+S), the next in openEditorsView.ts.
+        for id in ["saveAll", "workbench.action.files.saveAll"] {
             self.commands.register(id, |workbench, _, _, cx| {
                 // Settings edits do not mark the virtual editor dirty.
                 workbench.save_settings_input(cx);
@@ -43,6 +43,12 @@ impl Workbench {
                 when_saved(saves, |_| Value::Null, cx)
             });
         }
+        // fileCommands.ts Save All Files leaves untitled working copies alone.
+        self.commands.register("workbench.action.files.saveFiles", |workbench, _, _, cx| {
+            let settings = workbench.save_settings_input(cx);
+            let saves = workbench.save_all_editors(false, cx);
+            when_saved(saves, move |ok| Value::Bool(settings && ok), cx)
+        });
         self.commands.register("workbench.action.toggleAutoSave", |workbench, _, _, cx| {
             workbench.toggle_auto_save();
             cx.notify();
@@ -169,12 +175,21 @@ impl Workbench {
 
     /// mainThreadWorkspace.ts `$save`: the editors of `uri` saved even when clean (`force`); the URI once saved.
     pub(crate) fn save_resource(&mut self, uri: &Value, cx: &mut Context<Self>) -> Outcome {
+        self.save_resource_with_options(uri, false, cx)
+    }
+
+    pub(crate) fn save_resource_with_options(&mut self, uri: &Value, save_as: bool, cx: &mut Context<Self>) -> Outcome {
         let Ok((scheme, path)) = uri_parts(uri) else { return Outcome::done() };
-        let indexes: Vec<usize> = (0..self.editors.editors.len()).filter(|index| self.editors.editors[*index].document().is(scheme, &path)).collect();
-        let saves: Vec<_> = indexes.into_iter().map(|index| self.save_editor(index, cx)).collect();
-        let uri = uri.clone();
-        let saved_any = !saves.is_empty();
-        when_saved(saves, move |all_saved| if all_saved && saved_any { uri } else { Value::Null }, cx)
+        let Some((group, index)) = self.editors.group_ids_mru().into_iter().find_map(|group| {
+            self.group_editors(group).iter().position(|tab| self.editors.editor_model(tab).document().is(scheme, &path)).map(|index| (group, index))
+        }) else { return Outcome::done() };
+        let editor = self.editors.editor_model(&self.group_editors(group)[index]);
+        if (scheme == "untitled" && !editor.text_model().associated_file) || (save_as && matches!(scheme, "file" | "untitled")) {
+            return self.pick_resource_destination(group, scheme.to_owned(), path, cx);
+        }
+        let saved = self.with_group(group, |wb| wb.save_editor(index, cx));
+        let result = if scheme == "untitled" { crate::editor::uri_value("file", &path) } else { uri.clone() };
+        when_saved(vec![saved], move |ok| if ok { result } else { Value::Null }, cx)
     }
 
     /// mainThreadWorkspace.ts `$saveAll`: the dirty editors, untitled ones only with `include_untitled`; true once

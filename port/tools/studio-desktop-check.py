@@ -173,6 +173,33 @@ def check_idea(project, press, capture, explorer):
             raise AssertionError(f"{case} changed the wrong file")
     print("ok active and last group edit separate files after output panel focus", flush=True)
 
+    # Leave one dirty file in each group and an untitled buffer on top.
+    # Save All Files must write both without opening a picker or switching tabs.
+    press("cmd+up")
+    press("9")
+    verify_editor(capture("groups-other-dirty"), other.name, "98789")
+    press("f3")
+    press("cmd+up")
+    press("7")
+    verify_editor(capture("groups-doc-dirty"), doc.name, "78456")
+    press("f8")
+    press("6")
+    draft = capture("groups-untitled")
+    name = draft["name"].split(" — ", 1)[0].lstrip("● ")
+    verify_editor(draft, name, "6")
+    if not name or name in (doc.name, other.name) or (doc.read_text(), other.read_text()) != ("8456", "8789"):
+        raise AssertionError("Expected an unsaved draft and two pending file edits")
+    press("f7")
+    for _ in range(40):
+        if (doc.read_text(), other.read_text()) == ("78456", "98789"):
+            break
+        time.sleep(.1)
+    else:
+        raise AssertionError("Save All Files missed a dirty group")
+    verify_editor(capture("groups-saved-files"), name, "6")
+    print("ok Save All Files writes both groups and keeps the draft selected", flush=True)
+
+
 
 def accessible_text(node):
     if isinstance(node, dict):
@@ -361,7 +388,8 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
     if idea:
         expected = messages["vs/workbench/contrib/files/browser/views/explorerViewer"]["treeAriaLabel"]
         actions = ["splitEditorRight", "focusFirstEditorGroup", "showWindowLog",
-                   "focusActiveEditorGroup", "focusLastEditorGroup"]
+                   "focusActiveEditorGroup", "focusLastEditorGroup",
+                   "files.saveFiles", "files.newUntitledFile"]
         bindings.extend({"key": f"f{i}", "command": f"workbench.action.{action}"}
                         for i, action in enumerate(actions, 2))
     if not idea:

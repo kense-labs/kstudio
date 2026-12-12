@@ -317,3 +317,107 @@ fn user_data_models_save_and_follow_their_file(cx: &mut TestAppContext) {
     assert_eq!(active_text(&workbench, cx), ("{ \"a\": 1 }".to_string(), false));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[gpui::test]
+fn save_routing_files_excludes_untitled(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_in("files-only", "{}", cx);
+    let file = dir.join("existing.txt");
+    std::fs::write(&file, "").unwrap();
+    open(&wb, &file, cx);
+    type_text(&wb, "saved", cx);
+    let target = dir.join("draft.txt");
+    let uri = json!({"scheme":"untitled","path":target});
+    wb.update_in(cx, |wb, window, cx| wb.api_open_editor(&[uri], window, cx)).unwrap();
+    type_text(&wb, "draft", cx);
+    run(&wb, "workbench.action.files.saveFiles", vec![], cx);
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "saved");
+    assert!(!target.exists());
+    assert_eq!(active_text(&wb, cx), ("draft".into(), true));
+    run(&wb, "saveAll", vec![], cx);
+    assert_eq!(std::fs::read_to_string(target).unwrap(), "draft");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn save_routing_extension_inactive_group(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_in("extension-save", "{}", cx);
+    open(&wb, &dir.join("User/settings.json"), cx);
+    run(&wb, "workbench.action.splitEditorRight", vec![], cx);
+    let file = dir.join("other.txt");
+    std::fs::write(&file, "").unwrap();
+    open(&wb, &file, cx);
+    type_text(&wb, "saved", cx);
+    run(&wb, "workbench.action.focusFirstEditorGroup", vec![], cx);
+    let groups = wb.read_with(cx, |wb, _| wb.editors.group_ids_mru());
+    assert_eq!(groups.len(), 2);
+    wb.update(cx, |wb, cx| drop(wb.save_resource(&json!({"scheme":"file","path":file}), cx)));
+    cx.run_until_parked();
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "saved");
+    assert_eq!(groups, wb.read_with(cx, |wb, _| wb.editors.group_ids_mru()));
+    assert_eq!(active_text(&wb, cx).0, "{}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn save_routing_split_draft_preserves_shared_model(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_in("save-split", "{}", cx);
+    let target = dir.join("draft.txt");
+    let uri = json!({"scheme":"untitled","path":target});
+    wb.update_in(cx, |wb, window, cx| wb.api_open_editor(&[uri], window, cx)).unwrap();
+    type_text(&wb, "draft", cx);
+    run(&wb, "workbench.action.splitEditorRight", vec![], cx);
+    wb.update(cx, |wb, _| wb.editors.active_mut().unwrap().set_selections(vec![crate::editor::Selection::caret(Position::new(0, 2))]));
+    let groups = wb.read_with(cx, |wb, _| wb.editors.group_ids_mru());
+    run(&wb, "saveAll", vec![], cx);
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "draft");
+    wb.read_with(cx, |wb, _| {
+        assert_eq!(groups, wb.editors.group_ids_mru());
+        assert_eq!(wb.group_editors(groups[0])[0].selection().head, Position::new(0, 2));
+        assert_eq!(wb.group_editors(groups[1])[0].selection().head, Position::new(0, 5));
+        let tabs = wb.editors.all_tabs().collect::<Vec<_>>();
+        assert_eq!(tabs.len(), 2);
+        assert!(tabs.iter().all(|tab| tab.document().is("file", &target)));
+        assert!(std::rc::Rc::ptr_eq(&tabs[0].model, &tabs[1].model));
+    });
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn save_routing_returns_destination_without_selecting_background_tab(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_in("save-background", "{}", cx);
+    let target = dir.join("draft.txt");
+    let uri = json!({"scheme":"untitled","path":target});
+    wb.update_in(cx, |wb, window, cx| wb.api_open_editor(&[uri.clone()], window, cx)).unwrap();
+    type_text(&wb, "draft", cx);
+    open(&wb, &dir.join("User/settings.json"), cx);
+    let crate::commands::Outcome::Pending(mut result) = wb.update(cx, |wb, cx| wb.save_resource(&uri, cx)) else { panic!("expected a pending save") };
+    cx.run_until_parked();
+    assert_eq!(result.try_recv().unwrap().unwrap().unwrap(), crate::editor::uri_value("file", &target));
+    assert_eq!(active_text(&wb, cx), ("{}".into(), false));
+    assert_eq!(std::fs::read_to_string(target).unwrap(), "draft");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn save_routing_reuses_target_open_in_another_group(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_in("save-existing", "{}", cx);
+    let target = dir.join("existing.txt");
+    std::fs::write(&target, "old").unwrap();
+    open(&wb, &target, cx);
+    run(&wb, "workbench.action.splitEditorRight", vec![], cx);
+    run(&wb, "workbench.action.files.newUntitledFile", vec![], cx);
+    type_text(&wb, "draft", cx);
+    wb.update(cx, |wb, cx| {
+        let path = wb.editors.active().unwrap().document().path.clone();
+        wb.editors.close(0);
+        drop(wb.do_save_as("untitled", &path, target.clone(), Default::default(), cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "draft");
+    wb.read_with(cx, |wb, _| {
+        let tabs = wb.editors.all_tabs().collect::<Vec<_>>();
+        assert_eq!(tabs.len(), 2);
+        assert!(std::rc::Rc::ptr_eq(&tabs[0].model, &tabs[1].model));
+    });
+    std::fs::remove_dir_all(dir).unwrap();
+}

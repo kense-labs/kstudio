@@ -403,7 +403,7 @@ impl Workbench {
         let Some(model) = self.editors.model_mut(scheme, path) else { return Ok(saved_already(false)) };
         // textFileService.ts `save`: an untitled model saves as its associated file, or as the path the save dialog picks.
         if scheme == "untitled" && model.text_model().associated_file && (self.skip_dialogs || !path.exists()) {
-            return Ok(saved_already(self.do_save_as(scheme, path, path.clone(), Default::default(), cx)));
+            return Ok(self.do_save_as(scheme, path, path.clone(), Default::default(), cx));
         }
         Ok(self.save_model(scheme.to_string(), path.clone(), SaveReason::Explicit, cx))
     }
@@ -733,7 +733,7 @@ fn snippet_variable(name: &str, editor: &OpenEditor, languages: &Languages, star
     }
 }
 
-fn saved_already(saved: bool) -> futures::channel::oneshot::Receiver<bool> {
+pub(super) fn saved_already(saved: bool) -> futures::channel::oneshot::Receiver<bool> {
     let (sender, receiver) = futures::channel::oneshot::channel();
     _ = sender.send(saved);
     receiver

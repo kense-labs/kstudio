@@ -21,7 +21,7 @@ use super::Workbench;
 use super::actions::when_saved;
 use super::modal_editor_group::{PREFERENCES_EDITOR_SCHEME, SETTINGS_EDITOR_PATH};
 use super::auto_save::SaveReason;
-use super::host_requests::uri_parts;
+use super::host_requests::{saved_already, uri_parts};
 use super::search_editor_view::SEARCH_EDITOR_SCHEME;
 use super::text_input::SavePhase;
 use crate::commands::Outcome;
@@ -462,22 +462,43 @@ impl Workbench {
         if scheme == super::webview_panels::WEBVIEW_PANEL_SCHEME {
             return self.save_custom_document_as(&path, cx);
         }
+        let picked = self.pick_save_as(self.editors.id, scheme, path, options, cx);
         let (sender, receiver) = oneshot::channel();
+        cx.spawn(async move |_, _| {
+            let _ = sender.send(matches!(picked.await, Ok(Some(_))));
+        }).detach();
+        receiver
+    }
+
+    pub(super) fn pick_resource_destination(&mut self, group: u32, scheme: String, path: PathBuf, cx: &mut Context<Self>) -> Outcome {
+        let picked = self.pick_save_as(group, scheme, path, SaveOptions::default(), cx);
+        let (sender, receiver) = oneshot::channel();
+        cx.spawn(async move |_, _| {
+            let result = picked.await.ok().flatten().map_or(Value::Null, |path| crate::editor::uri_value("file", &path));
+            let _ = sender.send(Ok(result));
+        }).detach();
+        Outcome::Pending(receiver)
+    }
+
+    fn pick_save_as(&mut self, group: u32, scheme: String, path: PathBuf, options: SaveOptions, cx: &mut Context<Self>) -> oneshot::Receiver<Option<PathBuf>> {
+        let (sender, receiver) = oneshot::channel();
+        let Some(source) = self.editors.model(&scheme, &path).map(|editor| editor.model.clone()) else { return receiver };
         let suggested = self.suggest_save_path(&scheme, &path);
         let picked = self.pick_file_to_save(suggested, cx);
         cx.spawn(async move |workbench, cx| {
-            let Ok(Some(target)) = picked.await else {
-                let _ = sender.send(false);
-                return;
-            };
-            let saved = workbench.update(cx, |workbench, cx| workbench.save_as_to(scheme, path, target, options, cx));
-            let saved = match saved {
+            let Ok(Some(target)) = picked.await else { return };
+            let saved = workbench.update(cx, |wb, cx| {
+                if !wb.editors.group_ids_mru().contains(&group) || !wb.editors.model(&scheme, &path).is_some_and(|editor| std::rc::Rc::ptr_eq(&source, &editor.model)) {
+                    return saved_already(false);
+                }
+                wb.with_group(group, |wb| wb.save_as_to(scheme, path, target.clone(), options, cx))
+            });
+            let ok = match saved {
                 Ok(saved) => saved.await.unwrap_or(false),
                 Err(_) => false,
             };
-            let _ = sender.send(saved);
-        })
-        .detach();
+            let _ = sender.send(ok.then_some(target));
+        }).detach();
         receiver
     }
 
@@ -487,6 +508,8 @@ impl Workbench {
         if on_disk(&scheme) && path == target {
             return self.save_model_with(scheme, path, SaveReason::Explicit, SaveOptions { force: true, ..options }, cx);
         }
+        let group = self.editors.id;
+        let Some(source) = self.editors.model(&scheme, &path).map(|editor| editor.model.clone()) else { return saved_already(false) };
         let readonly = self.readonly("file", &target).is_some();
         let associated = scheme == "untitled" && self.editors.model(&scheme, &path).is_some_and(|model| model.text_model().associated_file);
         let replace = associated && target == path && target.exists();
@@ -516,12 +539,19 @@ impl Workbench {
                         }
                     }
                     let saved = this.update(cx, |workbench, cx| {
+                        if !workbench.editors.group_ids_mru().contains(&group) || !workbench.editors.model(&scheme, &path).is_some_and(|editor| std::rc::Rc::ptr_eq(&source, &editor.model)) {
+                            return saved_already(false);
+                        }
                         if readonly {
                             workbench.readonly_overrides.insert(("file".into(), target.clone()), false);
                         }
-                        workbench.do_save_as(&scheme, &path, target, options, cx)
+                        workbench.with_group(group, |wb| wb.do_save_as(&scheme, &path, target, options, cx))
                     });
-                    let _ = sender.send(saved.unwrap_or(false));
+                    let ok = match saved {
+                        Ok(saved) => saved.await.unwrap_or(false),
+                        Err(_) => false,
+                    };
+                    let _ = sender.send(ok);
                 })
                 .detach();
         });
@@ -531,11 +561,13 @@ impl Workbench {
     /// `doSaveAsTextFile` and `editorService.saveAs`: the target's model takes the source's text, encoding, more
     /// specific language, indentation and EOL and is saved; then the source reverts and the target's editor
     /// takes the source editor's place with its cursors and scroll.
-    pub(super) fn do_save_as(&mut self, scheme: &str, path: &Path, target: PathBuf, options: SaveOptions, cx: &mut Context<Self>) -> bool {
-        let Some(source) = self.editors.model(scheme, path) else { return false };
+    pub(super) fn do_save_as(&mut self, scheme: &str, path: &Path, target: PathBuf, options: SaveOptions, cx: &mut Context<Self>) -> oneshot::Receiver<bool> {
+        let Some(source) = self.editors.model(scheme, path) else { return saved_already(false) };
         let text = source.document().lines.join(source.document().eol);
         let (encoding, language, indentation, eol) = (source.document().encoding.clone(), source.document().language_id.clone(), source.document().indentation, source.document().eol);
-        let (selections, scroll) = (source.selections.clone(), source.scroll);
+        let group = self.editors.id;
+        let version = source.text_model().version_id;
+        let original = source.model.clone();
         if self.editors.model("file", &target).is_none() {
             let document = match target.exists() {
                 true => self.read_document("file", &target),
@@ -545,7 +577,7 @@ impl Workbench {
                 Ok(document) => drop(self.editors.open_model(document)),
                 Err(error) => {
                     self.show_save_error("file", &target, SaveError::Other(error.to_string()));
-                    return false;
+                    return saved_already(false);
                 }
             }
             self.editors_changed(cx);
@@ -559,49 +591,70 @@ impl Workbench {
         if language != PLAINTEXT && target_language == PLAINTEXT {
             self.set_model_language("file", &target, &language, cx);
         }
-        let saved = self.save_model_with("file".into(), target.clone(), SaveReason::Explicit, SaveOptions { force: true, ..options }, cx);
-        if saved_now(saved) != Some(true) {
-            return false;
-        }
-        let source_index = self.editors.editors.iter().position(|editor| editor.document().is(scheme, path));
-        match scheme {
-            "untitled" => {
-                self.revert_untitled(path, cx);
-                self.editors.models.retain(|model| !model.document().is("untitled", path));
+        let destination = self.editors.model("file", &target).unwrap().model.clone();
+        let mut saved = self.save_model_with("file".into(), target.clone(), SaveReason::Explicit, SaveOptions { force: true, ..options }, cx);
+        let (scheme, path) = (scheme.to_owned(), path.to_owned());
+        let finish = move |wb: &mut Self, cx: &mut Context<Self>| {
+            // Formatting and extension save participants can yield while the draft is edited or closed.
+            if !wb.editors.model(&scheme, &path).is_some_and(|editor| std::rc::Rc::ptr_eq(&editor.model, &original) && editor.text_model().version_id == version)
+                || !wb.editors.model("file", &target).is_some_and(|editor| std::rc::Rc::ptr_eq(&editor.model, &destination))
+            {
+                return false;
             }
-            _ => {
-                if let Err(error) = self.revert_text_file(scheme, path, cx) {
-                    eprintln!("reverting {}: {error}", path.display());
-                }
-            }
+            wb.finish_save_as(group, &scheme, &path, &target, destination, cx);
+            true
+        };
+        match saved.try_recv() {
+            Ok(Some(true)) => return saved_already(finish(self, cx)),
+            Ok(None) => {}
+            _ => return saved_already(false),
         }
-        if let Some(source_index) = source_index {
-            self.replace_editor_with_model(source_index, &target);
-            let editor = self.editors.active_mut().expect("just shown");
-            editor.set_selections(selections);
-            editor.scroll = scroll;
-        }
-        self.editors_changed(cx);
-        true
+        let (sender, receiver) = oneshot::channel();
+        cx.spawn(async move |wb, cx| {
+            let _ = sender.send(saved.await == Ok(true) && wb.update(cx, finish).unwrap_or(false));
+        }).detach();
+        receiver
     }
 
-    /// `replaceEditors`: the editor at `index` closes and `target`'s editor shows in its place, the one already open
-    /// moved there.
-    fn replace_editor_with_model(&mut self, index: usize, target: &Path) {
-        let pinned_target = self.editors.editors.iter().position(|editor| editor.document().is("file", target));
-        match pinned_target {
-            Some(open) => {
-                self.editors.activate(open);
-                self.editors.pin(open);
-                self.editors.close(index);
-            }
-            None => {
-                self.editors.activate(index);
-                let model = self.editors.models.iter().position(|model| model.document().is("file", target)).expect("opened by the save");
-                self.editors.show_model(model, false);
-                self.editors.close(index);
-            }
+    fn finish_save_as(&mut self, group: u32, scheme: &str, path: &Path, target: &Path, destination: crate::editor::SharedModel, cx: &mut Context<Self>) {
+        // editorService.ts replaces every split of an untitled resource. Capture each view before revert.
+        let views: Vec<_> = self.editors.group_ids_mru().into_iter().filter(|id| scheme == "untitled" || *id == group).filter_map(|id| {
+            let (index, editor) = self.group_editors(id).iter().enumerate().find(|(_, editor)| editor.document().is(scheme, path))?;
+            Some((id, index, editor.selections.clone(), editor.scroll))
+        }).collect();
+        if scheme == "untitled" {
+            self.revert_untitled(path, cx);
+        } else if let Err(error) = self.revert_text_file(scheme, path, cx) {
+            eprintln!("reverting {}: {error}", path.display());
         }
+        if !views.is_empty() {
+            self.editors.models.retain(|model| !model.document().is("file", target));
+        }
+        for (id, index, selections, scroll) in views {
+            self.with_group(id, |wb| {
+                let editors = &mut wb.editors;
+                let shown = match editors.editors.iter().position(|editor| editor.document().is("file", target)) {
+                    Some(open) => {
+                        if editors.active_index() == Some(index) {
+                            editors.activate(open);
+                        }
+                        editors.close(index);
+                        open - usize::from(open > index)
+                    }
+                    None => {
+                        editors.replace_model(index, destination.clone());
+                        index
+                    }
+                };
+                editors.pin(shown);
+                editors.editors[shown].set_selections(selections);
+                editors.editors[shown].scroll = scroll;
+            });
+        }
+        if scheme == "untitled" {
+            self.editors.models.retain(|model| !model.document().is("untitled", path));
+        }
+        self.editors_changed(cx);
     }
 
     /// `suggestSavePath`: an untitled model's associated file; else its name, with the language's extension when
@@ -951,11 +1004,6 @@ fn stat(path: &Path) -> Option<Stat> {
     files::unc::check_unc_access(path).ok()?;
     let metadata = std::fs::metadata(path).ok()?;
     Some((metadata.modified().ok()?, metadata.len()))
-}
-
-/// The answer of a save that finished without waiting, as a file save does.
-pub(super) fn saved_now(mut saved: oneshot::Receiver<bool>) -> Option<bool> {
-    saved.try_recv().ok().flatten()
 }
 
 impl Workbench {

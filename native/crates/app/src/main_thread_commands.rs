@@ -141,7 +141,7 @@ fn route(proxy: &str, method: &str) -> Option<(Path, Handler)> {
         }),
         ("MainThreadDownloadService", "$download") => (Forwarded, |workbench, request, _, cx| workbench.download_resource(&arg(&request, 0), &arg(&request, 1), cx)),
         ("MainThreadDownloadService", _) => (Forwarded, unknown_method),
-        ("MainThreadWorkspace", "$save") => (Forwarded, |workbench, request, _, cx| workbench.save_resource(&arg(&request, 0), cx)),
+        ("MainThreadWorkspace", "$save") => (Forwarded, |workbench, request, _, cx| workbench.save_resource_with_options(&arg(&request, 0), arg(&request, 1)["saveAs"] == true, cx)),
         ("MainThreadWorkspace", "$saveAll") => (Forwarded, |workbench, request, _, cx| workbench.save_all(arg(&request, 0) == true, cx)),
         ("MainThreadWorkspace", "$updateWorkspaceFolders") => (Forwarded, |workbench, request, window, cx| workbench.api_update_workspace_folders(&request.args, window, cx)),
         ("MainThreadWorkspace", "$requestWorkspaceTrust") => (Forwarded, |workbench, request, window, cx| workbench.request_workspace_trust(&arg(&request, 0), window, cx)),
