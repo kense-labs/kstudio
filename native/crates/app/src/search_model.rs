@@ -116,6 +116,23 @@ impl Match {
         lines.join("\n")
     }
 
+    /// Search previews and model positions both use zero-based UTF-16 columns.
+    pub fn still_matches(&self, lines: &[String]) -> bool {
+        let range = &self.range;
+        let Some(actual) = lines.get(range.start_line..=range.end_line).filter(|lines| !lines.is_empty()) else { return false };
+        let expected = self.full_match_text(false);
+        let mut parts = expected.split('\n');
+        for (index, line) in actual.iter().enumerate() {
+            let start = if index == 0 { range.start_column } else { 0 };
+            let end = if index + 1 == actual.len() { range.end_column } else { utf16_len(line) };
+            let Some(part) = parts.next() else { return false };
+            if start > end || end > utf16_len(line) || !line.encode_utf16().skip(start).take(end - start).eq(part.trim_end_matches('\r').encode_utf16()) {
+                return false;
+            }
+        }
+        parts.next().is_none()
+    }
+
     /// `MatchImpl.replaceString`: the replacement, retried without `\r` and then with the surrounding preview for a
     /// lookahead; the raw replace pattern when nothing matches (a multiline match).
     pub fn replace_string(&self, pattern: &ReplacePattern, preserve_case: bool) -> String {
@@ -603,38 +620,41 @@ pub fn utf16_slice(text: &str, start: usize, end: usize) -> String {
     String::from_utf16_lossy(&units[start..end])
 }
 
+pub fn search_message(key: &str, fallback: &str, args: &[&str]) -> String {
+    crate::nls::format_key(&format!("vs/workbench/contrib/search/browser/searchView#{key}"), fallback, args)
+}
+
 /// `buildResultCountMessage`.
 pub fn result_count_message(results: usize, files: usize) -> String {
-    let results_word = if results == 1 { "result" } else { "results" };
-    let files_word = if files == 1 { "file" } else { "files" };
-    format!("{results} {results_word} in {files} {files_word}")
+    let result = if results == 1 { "result" } else { "results" };
+    let file = if files == 1 { "file" } else { "files" };
+    search_message(&format!("search.{file}.{result}"), &format!("{{0}} {result} in {{1}} {file}"), &[&results.to_string(), &files.to_string()])
 }
 
 /// `buildReplaceAllConfirmationMessage`: the replace value cut to 10 lines.
 pub fn replace_all_confirmation_message(occurrences: usize, files: usize, replace_value: &str) -> String {
-    if replace_value.is_empty() {
-        return format!("Replace {}?", occurrences_across(occurrences, files));
-    }
-    let lines: Vec<&str> = replace_value.split('\n').collect();
-    let display = match lines.len() > 10 {
-        true => format!("{}\n...", lines[..10].join("\n")),
-        false => replace_value.to_string(),
+    let display = if replace_value.split('\n').nth(10).is_some() {
+        format!("{}\n...", replace_value.split('\n').take(10).collect::<Vec<_>>().join("\n"))
+    } else {
+        replace_value.to_owned()
     };
-    format!("Replace {} with '{display}'?", occurrences_across(occurrences, files))
+    replace_message(occurrences, files, &display, true)
 }
 
-/// `buildAfterReplaceAllMessage`.
 pub fn after_replace_all_message(occurrences: usize, files: usize, replace_value: &str) -> String {
-    match replace_value.is_empty() {
-        true => format!("Replaced {}.", occurrences_across(occurrences, files)),
-        false => format!("Replaced {} with '{replace_value}'.", occurrences_across(occurrences, files)),
-    }
+    replace_message(occurrences, files, replace_value, false)
 }
 
-fn occurrences_across(occurrences: usize, files: usize) -> String {
-    let occurrence_word = if occurrences == 1 { "occurrence" } else { "occurrences" };
-    let file_word = if files == 1 { "file" } else { "files" };
-    format!("{occurrences} {occurrence_word} across {files} {file_word}")
+fn replace_message(occurrences: usize, files: usize, value: &str, confirm: bool) -> String {
+    let occurrence = if occurrences == 1 { "occurrence" } else { "occurrences" };
+    let file = if files == 1 { "file" } else { "files" };
+    // searchView.ts uses removeAll for confirmations *with* a replacement,
+    // but for completed replacements *without* one.
+    let action = if confirm == value.is_empty() { "replaceAll" } else { "removeAll" };
+    let (phase, verb, end) = if confirm { (".confirmation", "Replace", "?") } else { ("", "Replaced", ".") };
+    let suffix = if value.is_empty() { "" } else { " with '{2}'" };
+    let fallback = format!("{verb} {{0}} {occurrence} across {{1}} {file}{suffix}{end}");
+    search_message(&format!("{action}.{occurrence}.{file}{phase}.message"), &fallback, &[&occurrences.to_string(), &files.to_string(), value])
 }
 
 /// What a link of the search view's message line does (`SearchLinkButton`).
@@ -650,15 +670,15 @@ pub enum MessageLink {
 }
 
 impl MessageLink {
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            MessageLink::SearchAgain => "Search again",
-            MessageLink::SearchAgainInAllFiles => "Search again in all files",
-            MessageLink::OpenSettings => "Open Settings",
-            MessageLink::EnableExcludes => "enable",
-            MessageLink::DisableOpenEditors => "disable",
-            MessageLink::OpenInEditor => "Open in editor",
-            MessageLink::OpenFolder => "Open Folder",
+            MessageLink::SearchAgain => search_message("rerunSearch.message", "Search again", &[]),
+            MessageLink::SearchAgainInAllFiles => search_message("rerunSearchInAll.message", "Search again in all files", &[]),
+            MessageLink::OpenSettings => search_message("openSettings.message", "Open Settings", &[]),
+            MessageLink::EnableExcludes => search_message("excludes.enable", "enable", &[]),
+            MessageLink::DisableOpenEditors => search_message("openEditors.disable", "disable", &[]),
+            MessageLink::OpenInEditor => search_message("openInEditor.message", "Open in editor", &[]),
+            MessageLink::OpenFolder => search_message("openFolder", "Open Folder", &[]),
         }
     }
 }
@@ -666,23 +686,23 @@ impl MessageLink {
 /// `onSearchComplete` without results: what was searched, and the link that follows the message.
 pub fn no_results_message(completed: bool, only_open_editors: bool, include: &str, exclude: &str) -> (String, MessageLink) {
     if !completed {
-        return ("Search was canceled before any results could be found - ".to_string(), MessageLink::SearchAgain);
+        return (search_message("searchCanceled", "Search was canceled before any results could be found - ", &[]), MessageLink::SearchAgain);
     }
     let link = if include.is_empty() && exclude.is_empty() { MessageLink::OpenSettings } else { MessageLink::SearchAgainInAllFiles };
     if only_open_editors {
         let message = match (include.is_empty(), exclude.is_empty()) {
-            (false, false) => format!("No results found in open editors matching '{include}' excluding '{exclude}' - "),
-            (false, true) => format!("No results found in open editors matching '{include}' - "),
-            (true, false) => format!("No results found in open editors excluding '{exclude}' - "),
-            (true, true) => "No results found in open editors. Review your configured exclusions and check your gitignore files - ".to_string(),
+            (false, false) => search_message("noOpenEditorResultsIncludesExcludes", "No results found in open editors matching '{0}' excluding '{1}' - ", &[include, exclude]),
+            (false, true) => search_message("noOpenEditorResultsIncludes", "No results found in open editors matching '{0}' - ", &[include]),
+            (true, false) => search_message("noOpenEditorResultsExcludes", "No results found in open editors excluding '{0}' - ", &[exclude]),
+            (true, true) => search_message("noOpenEditorResultsFound", "No results found in open editors. Review your configured exclusions and check your gitignore files - ", &[]),
         };
         return (message, link);
     }
     match (include.is_empty(), exclude.is_empty()) {
-        (false, false) => (format!("No results found in '{include}' excluding '{exclude}' - "), link),
-        (false, true) => (format!("No results found in '{include}' - "), link),
-        (true, false) => (format!("No results found excluding '{exclude}' - "), link),
-        (true, true) => ("No results found. Review your configured exclusions and check your gitignore files - ".to_string(), link),
+        (false, false) => (search_message("noResultsIncludesExcludes", "No results found in '{0}' excluding '{1}' - ", &[include, exclude]), link),
+        (false, true) => (search_message("noResultsIncludes", "No results found in '{0}' - ", &[include]), link),
+        (true, false) => (search_message("noResultsExcludes", "No results found excluding '{0}' - ", &[exclude]), link),
+        (true, true) => (search_message("noResultsFound", "No results found. Review your configured exclusions and check your gitignore files - ", &[]), link),
     }
 }
 

@@ -115,6 +115,8 @@ pub struct SearchView {
     /// `search.defaultViewMode` until a view action changes it: the tree view groups files by folder.
     pub tree_view: bool,
     pub result: SearchResult,
+    /// Invalidates pending confirmations and save receipts on a result change.
+    pub(super) result_revision: u64,
     /// The content pattern of the shown results, with smart case applied; models that change are searched with it.
     pub pattern: Option<search::query::PatternInfo>,
     /// The collapse state a row was given by the user or by a collapse or expand action.
@@ -164,6 +166,7 @@ impl SearchView {
             show_context: false,
             tree_view: false,
             result: SearchResult::default(),
+            result_revision: 0,
             pattern: None,
             collapsed: HashMap::new(),
             focused: None,
@@ -443,7 +446,7 @@ impl Workbench {
         let query = self.search_input_box(InputId::Search(SearchField::Query), "Search", 26., query_toggles, window, cx);
         let replace = view.replace_active.then(|| {
             let preserve_case = self.search_toggle("preserve-case", view.preserve_case, true, cx.listener(|workbench, _: &ClickEvent, window, cx| workbench.toggle_search_option(SearchOption::PreserveCase, window, cx)));
-            let replace_all = self.search_action("replace-all", "search.action.replaceAll", !view.result.is_empty(), cx);
+            let replace_all = self.search_action("replace-all", "search.action.replaceAll", view.state == SearchUiState::Idle && !view.result.is_empty(), cx);
             div()
                 .mt(px(6.))
                 .flex()
@@ -576,12 +579,20 @@ impl Workbench {
         let mut children = Vec::new();
         for (index, part) in parts.iter().enumerate() {
             match part {
-                MessagePart::Text(text) => children.extend(text.split_inclusive(' ').map(|word| div().whitespace_nowrap().child(word.to_string()).into_any_element())),
+                MessagePart::Text(text) => {
+                    let mut words = text.split_inclusive(' ');
+                    if let Some(first) = words.next() {
+                        children.push(div().id(("search-message-text", index)).role(gpui::Role::Label).aria_label(text.clone()).whitespace_nowrap().child(first.to_string()).into_any_element());
+                    }
+                    children.extend(words.map(|word| div().whitespace_nowrap().child(word.to_string()).into_any_element()));
+                }
                 MessagePart::Link(link) => {
                     let link = *link;
-                    for (word_index, word) in link.label().split_inclusive(' ').enumerate() {
+                    let label = link.label();
+                    for (word_index, word) in label.split_inclusive(' ').enumerate() {
                         let word = div()
                             .id(("search-message-link", index * 100 + word_index))
+                            .when(word_index == 0, |word| word.role(gpui::Role::Link).aria_label(label.clone()))
                             .debug_selector(move || format!("search-message-link-{word_index}"))
                             .whitespace_nowrap()
                             .cursor_pointer()

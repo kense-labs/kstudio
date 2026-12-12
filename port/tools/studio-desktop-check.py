@@ -166,6 +166,15 @@ def verify_editor(tree, file, expected):
         raise AssertionError(f"{file} expected {expected!r} in the editor, got {values!r}")
 
 
+def verify_search(tree, label, link):
+    def matches(node, expected):
+        return any((node.get(field) or "").strip() == expected.strip() for field in ("name", "value"))
+    if not any(node.get("role") == "statictext" and matches(node, label) for node in nodes(tree)):
+        raise AssertionError(f"Missing localized search status {label!r}")
+    if not any(node.get("role") == "link" and matches(node, link) for node in nodes(tree)):
+        raise AssertionError(f"Missing localized search link {link!r}")
+
+
 def verify_walkthrough(tree, button, status):
     labels = {" ".join(node.get("name", "").split()) for node in nodes(tree)
               if isinstance(node.get("name"), str)}
@@ -553,7 +562,7 @@ def check_save_as(locale, source, messages, capture, press, scope):
     print("ok", locale, "save-as", caption, labels["allFiles"], plain, labels["noExt"], gap, target.name, flush=True)
 
 
-def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False, walkthroughs=False):
+def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False, walkthroughs=False, search=False):
     suffix = {"zh-cn": "zh-hans", "zh-tw": "zh-hant", "pt-br": "pt-BR"}.get(locale, locale)
     pack = ROOT / f"port/extensions/vscode-language-pack-{suffix}/translations/main.i18n.json"
     module = "vs/workbench/contrib/browserView/electron-browser/features/browserEditorZoomFeature"
@@ -595,6 +604,17 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         ])
     if save_as:
         bindings = [{"key": "f6", "command": "workbench.action.files.saveAs"}]
+    if search:
+        page = messages["vs/workbench/contrib/search/browser/searchView"]
+        expected = [(page["search.file.result"].replace("{0}", "1").replace("{1}", "1"), page["openInEditor.message"]),
+                    (page["noResultsFound"], page["openSettings.message"])]
+        bindings = [
+            {"key": "f2", "command": "workbench.action.findInFiles",
+             "args": {"query": "beta", "replace": "delta", "isCaseSensitive": True,
+                      "matchWholeWord": True, "triggerSearch": True}},
+            {"key": "f3", "command": "search.action.focusSearchList"},
+            {"key": "f4", "command": "search.action.replace"},
+        ]
     if walkthroughs:
         content = messages["vs/workbench/contrib/welcomeGettingStarted/common/gettingStartedContent"]
         page = messages["vs/workbench/contrib/welcomeGettingStarted/browser/gettingStarted"]
@@ -622,6 +642,12 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
     args = [APP, "--locale", locale, "--user-data-dir", user.parent,
             "--shared-data-dir", root / "shared", "--extensions-dir", root / "extensions",
             "--skip-release-notes", "--disable-workspace-trust"]
+    if search:
+        project = root / "project"
+        project.mkdir()
+        (project / "notes.txt").write_text("😀 beta\n")
+        (project / "other.txt").write_text("Beta betamax\n")
+        return launch(locale, root, [*args, "--skip-welcome", project], env, expected, idea, reopen=False, search=True)
     if walkthroughs:
         return launch(locale, root, args, env, expected, idea, reopen=False, walkthroughs=True)
     if closing:
@@ -684,7 +710,7 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         launch(locale, root, args, env, expected, idea, reopen=True, baseline=baseline)
 
 
-def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False, baseline=None):
+def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False, baseline=None, search=False):
     with (root / "log").open("a") as log:
         app = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -774,6 +800,35 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     desktop("snapshot", *scope)
 
             time.sleep(1)
+            if search:
+                def search_status(stage, labels):
+                    scoped_key("f2")
+                    for attempt in range(12):
+                        tree = desktop("snapshot", *scope, "--max-depth", "48")["tree"]
+                        try:
+                            verify_search(tree, *labels)
+                            break
+                        except AssertionError:
+                            if attempt == 11:
+                                raise
+                            time.sleep(.25)
+                    verify_search(capture(stage, bounds=True), *labels)
+
+                search_status("search-found", expected[0])
+                for key in ("f3", "down", "f4"):
+                    scoped_key(key)
+                target = root / "project/notes.txt"
+                for _ in range(30):
+                    if target.read_text() == "😀 delta\n":
+                        break
+                    time.sleep(.1)
+                else:
+                    raise AssertionError("Search replacement was not saved at the UTF-16 match range")
+                search_status("search-empty", expected[1])
+                if (root / "project/other.txt").read_text() != "Beta betamax\n" or target.read_text() != "😀 delta\n":
+                    raise AssertionError("Unexpected edit outside the selected whole-word match")
+                print("ok", locale, "search, replace, disk contents and empty results", flush=True)
+                return
             if walkthroughs:
                 for key, page, button, status in expected:
                     scoped_key(key)
@@ -964,12 +1019,17 @@ def main():
     startup = "--startup" in sys.argv[1:]
     editing = "--editing" in sys.argv[1:]
     closing = "--closing" in sys.argv[1:]
+    search = "--search" in sys.argv[1:]
     walkthroughs = "--walkthroughs" in sys.argv[1:]
-    if sum([alerts, recommended, save_as, startup, editing, closing, walkthroughs]) > 1:
+    if sum([alerts, recommended, save_as, startup, editing, closing, walkthroughs, search]) > 1:
         raise ValueError("Choose one desktop suite per run")
-    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup", "--editing", "--closing", "--walkthroughs")] or languages:
+    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup", "--editing", "--closing", "--walkthroughs", "--search")] or languages:
         if language not in languages:
             raise ValueError(language)
+        if search:
+            with tempfile.TemporaryDirectory(prefix="kstudio-search-") as directory:
+                check(language, Path(directory), search=True)
+            continue
         if walkthroughs:
             with tempfile.TemporaryDirectory(prefix="kstudio-walkthrough-") as directory:
                 check(language, Path(directory), walkthroughs=True)

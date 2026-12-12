@@ -27,7 +27,7 @@ use crate::history::HistoryNavigator;
 use crate::input_box::InputBox;
 use crate::menus::MenuId;
 use crate::search_editor::SearchConfiguration;
-use crate::search_model::{MessageLink, SearchResult, after_replace_all_message, no_results_message, replace_all_confirmation_message, result_count_message};
+use crate::search_model::{MessageLink, SearchResult, after_replace_all_message, no_results_message, replace_all_confirmation_message, result_count_message, search_message};
 use crate::workbench::editor_options::{FIND_SEED_SEARCH_STRING_FROM_SELECTION, WORD_SEPARATORS};
 
 #[cfg(test)]
@@ -850,6 +850,7 @@ impl Workbench {
         self.search.warnings.clear();
         let mut result = SearchResult::default();
         let local = self.add_open_editor_matches(&query, config.only_open_editors, &mut result);
+        self.search.result_revision += 1;
         self.search.result = result;
         self.search.pattern = query.content_pattern.clone();
         self.update_result_count_message();
@@ -872,6 +873,7 @@ impl Workbench {
                 }
                 let updated = workbench.update(cx, |workbench, cx| {
                     let folders = workbench.search_folders();
+                    workbench.search.result_revision += 1;
                     for (path, results) in batch {
                         let folder = folders.iter().position(|folder| path.starts_with(folder)).unwrap_or(folders.len());
                         workbench.search.result.add(folder, &path, &results);
@@ -990,7 +992,7 @@ impl Workbench {
             let (message, link) = no_results_message(completed, self.search.only_open_editors, include, exclude);
             self.search.message = Some(vec![MessagePart::Text(message), MessagePart::Link(link)]);
             if self.folder.is_none() {
-                self.search.message = Some(vec![MessagePart::Text("You have not opened or specified a folder. Only open files are currently searched - ".into()), MessagePart::Link(MessageLink::OpenFolder)]);
+                self.search.message = Some(vec![MessagePart::Text(search_message("searchWithoutFolder", "You have not opened or specified a folder. Only open files are currently searched - ", &[])), MessagePart::Link(MessageLink::OpenFolder)]);
             }
         } else {
             self.update_result_count_message();
@@ -1008,6 +1010,7 @@ impl Workbench {
     fn show_search_error(&mut self, error: String, cx: &mut Context<Self>) {
         self.search.state = SearchUiState::Idle;
         self.search.validation = Some(error);
+        self.search.result_revision += 1;
         self.search.result = Default::default();
         cx.notify();
     }
@@ -1019,10 +1022,10 @@ impl Workbench {
         let mut parts = vec![MessagePart::Text(result_count_message(view.result.count(), files))];
         if files > 0 {
             if !view.use_excludes_and_ignore_files {
-                parts.extend([MessagePart::Text(" - exclude settings and ignore files are disabled (".into()), MessagePart::Link(MessageLink::EnableExcludes), MessagePart::Text(")".into())]);
+                parts.extend([MessagePart::Text(format!(" - {} (", search_message("useIgnoresAndExcludesDisabled", "exclude settings and ignore files are disabled", &[]))), MessagePart::Link(MessageLink::EnableExcludes), MessagePart::Text(")".into())]);
             }
             if view.only_open_editors {
-                parts.extend([MessagePart::Text(" - searching only in open files (".into()), MessagePart::Link(MessageLink::DisableOpenEditors), MessagePart::Text(")".into())]);
+                parts.extend([MessagePart::Text(format!(" - {} (", search_message("onlyOpenEditors", "searching only in open files", &[]))), MessagePart::Link(MessageLink::DisableOpenEditors), MessagePart::Text(")".into())]);
             }
             parts.extend([MessagePart::Text(" - ".into()), MessagePart::Link(MessageLink::OpenInEditor)]);
         }
@@ -1040,6 +1043,7 @@ impl Workbench {
 
     /// `clearSearchResults`: with `clear_input` the inputs empty too, the include and exclude ones once the others are.
     pub(super) fn clear_search_results(&mut self, clear_input: bool, cx: &mut Context<Self>) {
+        self.search.result_revision += 1;
         self.search.result = Default::default();
         self.search.focus_and_select(None);
         self.search.message = None;
@@ -1070,6 +1074,7 @@ impl Workbench {
         let word_separators = self.setting(WORD_SEPARATORS.key).as_str().unwrap_or_default().to_string();
         let params = SearchParams { search_string: &pattern.pattern, is_regex: pattern.is_reg_exp, match_case: pattern.is_case_sensitive, word_separators: pattern.is_word_match.then_some(word_separators.as_str()) };
         let folder = file.folder;
+        self.search.result_revision += 1;
         self.search.result.set_model_matches(folder, path, &model.document().lines, &params);
         self.update_result_count_message();
     }
@@ -1302,7 +1307,11 @@ impl Workbench {
                 if !self.search.replace_active {
                     return;
                 }
-                self.replace_search_targets(&targets, cx);
+                if let Err(error) = self.replace_search_targets(&targets, cx) {
+                    self.notify_error(error);
+                    cx.notify();
+                    return;
+                }
                 // A file or folder replaced leaves the results; a replaced match follows its model.
                 if !matches!(key, RowKey::Match(..)) {
                     self.dismiss_search_targets(&targets, cx);
@@ -1319,6 +1328,7 @@ impl Workbench {
     }
 
     fn dismiss_search_targets(&mut self, targets: &[(usize, Option<usize>)], cx: &mut Context<Self>) {
+        self.search.result_revision += 1;
         for &(file, index) in targets.iter().rev() {
             match index {
                 Some(index) => self.search.result.remove_match(file, index),
@@ -1329,21 +1339,35 @@ impl Workbench {
     }
 
     /// `ReplaceService.replace`: one bulk edit of the matches' replace strings, then every edited model saves.
-    fn replace_search_targets(&mut self, targets: &[(usize, Option<usize>)], cx: &mut Context<Self>) {
-        let Some(pattern) = self.search.replace_pattern() else { return };
+    fn replace_search_targets(&mut self, targets: &[(usize, Option<usize>)], cx: &mut Context<Self>) -> Result<Vec<futures::channel::oneshot::Receiver<bool>>, String> {
+        let retry = || search_message("rerunSearch.message", "Search again", &[]);
+        let pattern = self.search.replace_pattern().ok_or_else(retry)?;
+        let mut documents = Vec::new();
         let mut edits = Vec::new();
         let mut paths = Vec::new();
         for &(file, index) in targets {
+            let path = self.search.result.files[file].path.clone();
+            let scheme = if self.editors.model("untitled", &path).is_some() { "untitled" } else { "file" };
+            // Validate every target against the same document the bulk edit will use.
+            if self.editors.model(scheme, &path).is_none() {
+                let document = self.resolve_document(scheme, &path, &Value::Null)
+                    .map_err(|error| error["message"].as_str().map(str::to_owned).unwrap_or_else(retry))?;
+                documents.push(document);
+            }
+            let model = self.editors.model(scheme, &path);
+            let existing = model.as_ref().map(|model| model.document());
+            let document = existing.as_deref().unwrap_or_else(|| documents.last().expect("resolved above"));
+            paths.push((scheme, path));
             let file_match = &self.search.result.files[file];
-            let scheme = if self.editors.model("untitled", &file_match.path).is_some() { "untitled" } else { "file" };
-            paths.push((scheme, file_match.path.clone()));
-            let indexes: Vec<usize> = match index {
-                Some(index) => vec![index],
-                None => (0..file_match.matches.len()).collect(),
+            let matches = match index {
+                Some(index) => &file_match.matches[index..=index],
+                None => &file_match.matches[..],
             };
-            for index in indexes {
-                let found = &file_match.matches[index];
+            for found in matches {
                 let range = &found.range;
+                if !found.still_matches(&document.lines) {
+                    return Err(format!("{} — {}", file_match.path.display(), retry()));
+                }
                 edits.push(json!({
                     "resource": { "scheme": scheme, "path": file_match.path.to_string_lossy() },
                     "textEdit": {
@@ -1353,21 +1377,26 @@ impl Workbench {
                 }));
             }
         }
-        if let Err(error) = self.apply_workspace_text_edits(&Value::Array(edits), &Value::Null, files::operations::new_undo_group(), None, cx) {
-            eprintln!("search replace: {error}");
-            return;
+        if !documents.is_empty() {
+            for document in documents {
+                self.editors.open_model(document);
+            }
+            self.editors_changed(cx);
         }
-        for (scheme, path) in paths {
-            drop(self.save_model(scheme.to_string(), path, SaveReason::Explicit, cx));
-        }
+        self.apply_workspace_text_edits(&Value::Array(edits), &Value::Null, files::operations::new_undo_group(), None, cx)
+            .map_err(|error| error["message"].as_str().map(str::to_owned).unwrap_or_else(retry))?;
+        Ok(paths.into_iter().map(|(scheme, path)| self.save_model(scheme.to_string(), path, SaveReason::Explicit, cx)).collect())
     }
 
     /// `replaceAll`: confirmed, every match is replaced, the results go and the message tells what was replaced.
     fn replace_all(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Outcome {
         let result = &self.search.result;
-        if !self.search.replace_active || result.is_empty() {
+        if !self.search.replace_active || result.is_empty() || self.search.state != SearchUiState::Idle {
             return Outcome::done();
         }
+        let revision = self.search.result_revision;
+        let config = self.search.configuration();
+        let preserve_case = self.search.preserve_case;
         let (occurrences, files) = (result.count(), result.file_count());
         let replace_value = self.search.value(SearchField::Replace).to_string();
         let message = replace_all_confirmation_message(occurrences, files, &replace_value);
@@ -1375,13 +1404,37 @@ impl Workbench {
             if !confirm(&workbench, cx, PromptLevel::Info, message, None, "Replace").await {
                 return;
             }
+            let Ok(Some((receipt, saves))) = workbench.update(cx, |workbench, cx| {
+                let search = &workbench.search;
+                if search.result_revision != revision || !search.replace_active || search.configuration() != config
+                    || search.value(SearchField::Replace) != replace_value || search.preserve_case != preserve_case {
+                    return None;
+                }
+                let targets: Vec<_> = (0..files).map(|file| (file, None)).collect();
+                let saves = match workbench.replace_search_targets(&targets, cx) {
+                    Ok(saves) => saves,
+                    Err(error) => {
+                        workbench.notify_error(error);
+                        cx.notify();
+                        return None;
+                    }
+                };
+                workbench.clear_search_results(false, cx);
+                Some((workbench.search.result_revision, saves))
+            }) else { return };
+            // Each failed save has its own error and recovery actions. Never
+            // announce success on a missing receipt or over a newer query.
+            for save in saves {
+                if save.await != Ok(true) {
+                    return;
+                }
+            }
             let _ = workbench.update(cx, |workbench, cx| {
-                let targets: Vec<(usize, Option<usize>)> = (0..workbench.search.result.files.len()).map(|file| (file, None)).collect();
-                workbench.replace_search_targets(&targets, cx);
-                workbench.search.result = Default::default();
-                workbench.search.focus_and_select(None);
-                workbench.search.message = Some(vec![MessagePart::Text(after_replace_all_message(occurrences, files, &replace_value))]);
-                cx.notify();
+                if workbench.search.result_revision == receipt && workbench.search.configuration() == config
+                    && workbench.search.value(SearchField::Replace) == replace_value && workbench.search.preserve_case == preserve_case {
+                    workbench.search.message = Some(vec![MessagePart::Text(after_replace_all_message(occurrences, files, &replace_value))]);
+                    cx.notify();
+                }
             });
         })
         .detach();

@@ -95,6 +95,27 @@ class BackgroundChecks(unittest.TestCase):
                 harness["check_close_conflict"](source, keys.append, capture, lambda: False, lambda: False)
             self.assertEqual(keys, ["f2", "f3"])
 
+    def test_search_suite_has_independent_localized_status_and_action_checks(self):
+        check = harness["check"]
+        locales = json.loads((harness["ROOT"] / "native/crates/app/src/nls/settings.json").read_text())
+        for locale in locales:
+            with self.subTest(locale=locale), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                with patch.dict(check.__globals__, {"launch": Mock()}) as globals_:
+                    check(locale, root, search=True)
+                    args, kwargs = globals_["launch"].call_args
+                self.assertTrue(kwargs["search"])
+                self.assertEqual(args[2][-1], root / "project")
+                self.assertEqual((root / "project/notes.txt").read_text(), "😀 beta\n")
+                found, empty = args[4]
+                self.assertNotEqual(found, empty)
+                for label, link in (found, empty):
+                    tree = {"children": [{"role": "statictext", "value": label}, {"role": "link", "name": link}]}
+                    harness["verify_search"](tree, label, link)
+                    for wrong in (("?", link), (label, "?")):
+                        with self.assertRaises(AssertionError):
+                            harness["verify_search"](tree, *wrong)
+
     def test_walkthroughs_use_localized_steps_in_a_disposable_profile(self):
         check = harness["check"]
         locales = json.loads((harness["ROOT"] / "native/crates/app/src/nls/settings.json").read_text())

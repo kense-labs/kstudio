@@ -483,3 +483,74 @@ fn the_history_hint_follows_the_history_keybindings(cx: &mut TestAppContext) {
     assert!(!workbench.read_with(cx, |workbench, _| workbench.show_history_keybinding_hint()));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[gpui::test]
+fn replace_all_preflights_every_file_before_editing_any(cx: &mut TestAppContext) {
+    let (dir, workbench, cx) = search("search-preflight", cx);
+    let query = json!({ "query": "alpha", "replace": "omega", "isCaseSensitive": true, "matchWholeWord": true, "triggerSearch": true });
+    run(&workbench, "workbench.action.findInFiles", vec![query], cx);
+    let original = result_files(&workbench, &dir, cx);
+    assert_eq!(original.len(), 2);
+    let changed = dir.join("sub/b.txt");
+    for next in [Some("alphabet bravo\n"), None] {
+        match next {
+            Some(text) => std::fs::write(&changed, text).unwrap(),
+            None => std::fs::remove_file(&changed).unwrap(),
+        }
+        run(&workbench, "search.action.replaceAll", Vec::new(), cx);
+        assert_eq!(std::fs::read_to_string(dir.join("a.txt")).unwrap(), "alpha beta\nAlpha\n");
+        assert_eq!(std::fs::read_to_string(&changed).ok().as_deref(), next);
+        assert_eq!(result_files(&workbench, &dir, cx), original);
+        assert!(!message(&workbench, cx).contains("Replaced"));
+        assert!(workbench.read_with(cx, |workbench, _| workbench.editors.model("file", &dir.join("a.txt")).is_none()));
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn replace_all_does_not_follow_a_new_query_while_confirming(cx: &mut TestAppContext) {
+    let (dir, workbench, cx) = search("search-reconfirm", cx);
+    run(&workbench, "workbench.action.findInFiles", vec![json!({"query":"beta", "replace":"obsolete", "triggerSearch":true})], cx);
+    workbench.update_in(cx, |workbench, window, cx| {
+        workbench.execute_command("search.action.replaceAll", Vec::new(), window, cx);
+        workbench.execute_command("workbench.action.findInFiles", vec![json!({"query":"alpha", "replace":"new", "triggerSearch":true})], window, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(std::fs::read_to_string(dir.join("a.txt")).unwrap(), "alpha beta\nAlpha\n");
+    assert_eq!(std::fs::read_to_string(dir.join("sub/b.txt")).unwrap(), "alphabet alpha\n");
+    assert_eq!(result_files(&workbench, &dir, cx).len(), 2);
+    assert!(!message(&workbench, cx).contains("Replaced"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn replace_all_never_reports_success_after_a_save_conflict(cx: &mut TestAppContext) {
+    let (dir, workbench, cx) = search("search-save-conflict", cx);
+    let file = dir.join("a.txt");
+    workbench.update_in(cx, |workbench, window, cx| workbench.open_file(file.clone(), true, window, cx));
+    cx.run_until_parked();
+    run(&workbench, "workbench.action.findInFiles", vec![json!({"query":"beta", "replace":"value", "triggerSearch":true})], cx);
+    assert_eq!(result_files(&workbench, &dir, cx).len(), 1);
+    std::thread::sleep(Duration::from_millis(20));
+    std::fs::write(&file, "changed elsewhere").unwrap();
+    run(&workbench, "search.action.replaceAll", Vec::new(), cx);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "changed elsewhere");
+    assert!(!message(&workbench, cx).contains("Replaced"));
+    assert!(workbench.read_with(cx, |workbench, _| workbench.notifications.model.items.iter().any(|item| item.message.text().contains("Failed to save"))));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn focus_and_replace_one_search_result_then_search_again(cx: &mut TestAppContext) {
+    let (dir, workbench, cx) = search("search-focused-replace", cx);
+    let query = json!({"query":"beta", "replace":"delta", "triggerSearch":true});
+    run(&workbench, "workbench.action.findInFiles", vec![query.clone()], cx);
+    assert!(message(&workbench, cx).starts_with("1 result in 1 file"));
+    run(&workbench, "search.action.focusSearchList", Vec::new(), cx);
+    cx.simulate_keystrokes("down");
+    run(&workbench, "search.action.replace", Vec::new(), cx);
+    assert_eq!(std::fs::read_to_string(dir.join("a.txt")).unwrap(), "alpha delta\nAlpha\n");
+    run(&workbench, "workbench.action.findInFiles", vec![query], cx);
+    assert!(message(&workbench, cx).starts_with("No results found."));
+    std::fs::remove_dir_all(dir).unwrap();
+}

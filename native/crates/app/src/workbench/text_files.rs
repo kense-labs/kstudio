@@ -63,9 +63,14 @@ pub(super) enum SaveError {
 /// `IFileStat` of a model's file as last read or written: its modification time and size (the etag's parts).
 type Stat = (SystemTime, u64);
 
+fn fingerprint(bytes: &[u8]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes).into()
+}
+
 #[derive(Default)]
 pub(super) struct TextFiles {
-    stats: HashMap<(String, PathBuf), Stat>,
+    stats: HashMap<(String, PathBuf), (Stat, [u8; 32])>,
     /// textFileEditorModel.ts `preferredLanguageId`: models whose language was picked, which `files.associations`
     /// leaves alone.
     pub preferred_languages: HashSet<(String, PathBuf)>,
@@ -177,7 +182,7 @@ impl Workbench {
         files::unc::check_unc_access(path)?;
         let bytes = std::fs::read(path)?;
         if let Some(stat) = stat(path) {
-            self.text_files.stats.insert((scheme.to_string(), path.to_path_buf()), stat);
+            self.text_files.stats.insert((scheme.to_string(), path.to_path_buf()), (stat, fingerprint(&bytes)));
         }
         Ok(TextDocument::from_bytes(scheme, path, &bytes, None, &self.languages, &self.settings.lock().unwrap()))
     }
@@ -209,7 +214,7 @@ impl Workbench {
             return empty(OpenError::Binary(bytes.len() as u64));
         }
         if let Some(stat) = stat(path) {
-            self.text_files.stats.insert((scheme.to_string(), path.to_path_buf()), stat);
+            self.text_files.stats.insert((scheme.to_string(), path.to_path_buf()), (stat, fingerprint(&bytes)));
         }
         let document = TextDocument::from_bytes(scheme, path, &bytes, None, &self.languages, &settings);
         match as_text {
@@ -272,6 +277,7 @@ impl Workbench {
         let version = editor.alternative_version_id();
         let bytes = editor.saved_bytes();
         if scheme == "file" && options.elevated {
+            let digest = fingerprint(&bytes);
             let write = cx.background_executor().spawn({
                 let path = path.clone();
                 async move { write_elevated(&path, &bytes, options.unlock) }
@@ -280,7 +286,7 @@ impl Workbench {
                 let written = write.await;
                 let saved = workbench.update(cx, |workbench, cx| {
                     if let Some(stat) = written.is_ok().then(|| stat(&path)).flatten() {
-                        workbench.text_files.stats.insert((scheme.clone(), path.clone()), stat);
+                        workbench.text_files.stats.insert((scheme.clone(), path.clone()), (stat, digest));
                     }
                     let saved = workbench.finish_save(&scheme, &path, version, written, cx);
                     workbench.save_signal(saved, reason);
@@ -316,18 +322,25 @@ impl Workbench {
         receiver
     }
 
-    /// fileService.ts `validateWriteFile` with the model's last stat as `mtime` and `etag`, then the write: a file
-    /// changed on disk since (newer, and of another size) fails with `FILE_MODIFIED_SINCE` unless
-    /// `files.saveConflictResolution` is `overwriteFileOnDisk`.
+    /// A timestamp change may be a touch or a same-length external edit.
+    /// Compare content only when the metadata changed. Explicit overwrite
+    /// and the configured overwrite policy still bypass conflict handling.
     fn write_text_file(&mut self, scheme: &str, path: &Path, language_id: &str, bytes: &[u8], options: SaveOptions) -> Result<(), SaveError> {
         let overrides = Overrides { resource: Some(path), override_identifier: Some(language_id) };
         let resolution = self.settings.lock().unwrap().get_value(Some("files.saveConflictResolution"), &overrides);
         let prevent_conflicts = resolution != Some(json!("overwriteFileOnDisk"));
-        if let (true, false, Some(&(mtime, size)), Some((disk_mtime, disk_size))) = (prevent_conflicts, options.ignore_modified_since, self.text_files.stats.get(&(scheme.to_string(), path.to_path_buf())), stat(path))
-            && mtime < disk_mtime
-            && size != disk_size
+        if prevent_conflicts && !options.ignore_modified_since
+            && let Some((previous, digest)) = self.text_files.stats.get(&(scheme.to_string(), path.to_path_buf()))
+            && let Some(current) = stat(path)
+            && *previous != current
         {
-            return Err(SaveError::ModifiedSince);
+            if current.1 != previous.1 && current.1 != bytes.len() as u64 {
+                return Err(SaveError::ModifiedSince);
+            }
+            let disk = std::fs::read(path).map_err(|error| SaveError::Other(error.to_string()))?;
+            if disk != bytes && fingerprint(&disk) != *digest {
+                return Err(SaveError::ModifiedSince);
+            }
         }
         files::unc::check_unc_access(path).map_err(|error| SaveError::Other(files::unc::provider_message(&error)))?;
         if options.unlock {
@@ -344,7 +357,7 @@ impl Workbench {
         };
         written.map_err(|error| write_error(path, error, options.unlock))?;
         if let Some(stat) = stat(path) {
-            self.text_files.stats.insert((scheme.to_string(), path.to_path_buf()), stat);
+            self.text_files.stats.insert((scheme.to_string(), path.to_path_buf()), (stat, fingerprint(&bytes)));
         }
         Ok(())
     }
@@ -730,7 +743,7 @@ impl Workbench {
             Ok(bytes) => {
                 let sent = self.update_model(scheme, path, &encoding::decode(&bytes, &encoding), true, cx);
                 if let Some(stat) = stat(path) {
-                    self.text_files.stats.insert((scheme.to_string(), path.to_path_buf()), stat);
+                    self.text_files.stats.insert((scheme.to_string(), path.to_path_buf()), (stat, fingerprint(&bytes)));
                 }
                 sent
             }
@@ -939,13 +952,13 @@ impl Workbench {
     fn reload_model(&mut self, scheme: &str, path: &Path, cx: &mut Context<Self>) {
         let Some(disk) = stat(path) else { return };
         let key = (scheme.to_string(), path.to_path_buf());
-        if self.text_files.stats.get(&key) == Some(&disk) {
+        if self.text_files.stats.get(&key).is_some_and(|(known, _)| *known == disk) {
             return;
         }
         let Ok(bytes) = std::fs::read(path) else { return };
         let encoding = self.editors.model(scheme, path).expect("the caller found the model").document().encoding.clone();
         self.update_model(scheme, path, &encoding::decode(&bytes, &encoding), true, cx);
-        self.text_files.stats.insert(key, disk);
+        self.text_files.stats.insert(key, (disk, fingerprint(&bytes)));
         cx.notify();
     }
 }

@@ -562,3 +562,23 @@ fn save_batch_reordered_tabs_close_only_the_confirmed_editor(cx: &mut TestAppCon
     assert_eq!(active_text(&wb, cx), ("keep".into(), false));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[gpui::test]
+fn same_size_external_edit_conflicts_but_a_touch_does_not(cx: &mut TestAppContext) {
+    let (dir, workbench, cx) = workbench_in("equal-size", "{}", cx);
+    let file = dir.join("a.txt");
+    std::fs::write(&file, "one").unwrap();
+    open(&workbench, &file, cx);
+    type_text(&workbench, "x", cx);
+    std::thread::sleep(Duration::from_millis(20));
+    std::fs::write(&file, "one").unwrap();
+    run(&workbench, "workbench.action.files.save", Vec::new(), cx);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "xone");
+    type_text(&workbench, "y", cx);
+    std::thread::sleep(Duration::from_millis(20));
+    std::fs::write(&file, "four").unwrap();
+    run(&workbench, "workbench.action.files.save", Vec::new(), cx);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "four");
+    assert!(workbench.read_with(cx, |workbench, _| workbench.editors.active().unwrap().is_dirty()));
+    std::fs::remove_dir_all(dir).unwrap();
+}

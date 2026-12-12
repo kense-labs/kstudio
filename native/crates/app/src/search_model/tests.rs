@@ -322,3 +322,42 @@ fn model_context_lines() {
     assert_eq!(model_context(&[1, 2], 1), vec![1, 4]);
     assert_eq!(model_context(&[0, 99], 1), vec![2, 99]);
 }
+
+#[test]
+fn replacement_preflight_uses_utf16_and_checks_the_entire_match() {
+    let range = SearchRange { start_line: 0, start_column: 2, end_line: 1, end_column: 3 };
+    let lines = vec!["😀abc".to_string(), "def tail".to_string()];
+    let found = Match::new(lines.clone(), range.clone(), range);
+    assert!(found.still_matches(&lines));
+    assert!(!found.still_matches(&lines[..1]));
+    assert!(!found.still_matches(&["😀abc".into(), "xyz tail".into()]));
+    assert!(!found.still_matches(&["😀abc".into(), "de".into()]));
+}
+
+#[test]
+fn localized_search_messages_keep_counts_and_literal_replacements() {
+    let module = "vs/workbench/contrib/search/browser/searchView";
+    let locales: Value = serde_json::from_str(include_str!("../nls/settings.json")).unwrap();
+    let root = Path::new(env!("VSCODE_SRC"));
+    let empty = std::env::temp_dir().join(format!("kstudio-search-language-{}", std::process::id()));
+    for locale in locales.as_object().unwrap().keys() {
+        let language = crate::nls::resolve_display_language(root, &empty, locale);
+        let pack: Value = serde_json::from_slice(&std::fs::read(language.translations["vscode"].as_str().unwrap()).unwrap()).unwrap();
+        let labels = &pack["contents"][module];
+        let _guard = crate::nls::test_pack::set(json!({(module): labels}));
+        for (count, files) in [(1, 1), (1, 2), (3, 1), (3, 2)] {
+            let result = result_count_message(count, files);
+            assert!(result.contains(&count.to_string()) && result.contains(&files.to_string()), "{locale} {result}");
+            for value in ["", "x{0}🥝"] {
+                let ask = replace_all_confirmation_message(count, files, value);
+                let done = after_replace_all_message(count, files, value);
+                for text in [ask, done] {
+                    assert!(text.contains(&count.to_string()) && text.contains(&files.to_string()) && text.contains(value), "{locale} {text}");
+                    assert!(!text.starts_with("Replace "), "{locale} {text}");
+                }
+            }
+        }
+        assert_eq!(no_results_message(true, false, "", "").0, labels["noResultsFound"].as_str().unwrap());
+        assert_eq!(MessageLink::OpenInEditor.label(), labels["openInEditor.message"].as_str().unwrap());
+    }
+}
