@@ -322,14 +322,49 @@ impl Workbench {
         receiver
     }
 
+    fn prevent_save_conflicts(&self, path: &Path, language_id: &str) -> bool {
+        let overrides = Overrides { resource: Some(path), override_identifier: Some(language_id) };
+        self.settings.lock().unwrap().get_value(Some("files.saveConflictResolution"), &overrides) != Some(json!("overwriteFileOnDisk"))
+    }
+
+    /// A search replacement edits several models before saving the first.
+    /// Reject known failures before applying any edits, including changes
+    /// to open files whose size and timestamp were preserved externally.
+    pub(super) fn check_search_save(&self, scheme: &str, path: &Path) -> Result<(), String> {
+        if scheme != "file" {
+            return Ok(());
+        }
+        let failed = |reason: &str| crate::nls::format_message("Failed to save '{0}': {1}", &[&path.to_string_lossy(), reason]);
+        let io_error = |error: std::io::Error| match error.kind() {
+            std::io::ErrorKind::NotFound => failed(&crate::nls::format_key("vs/platform/files/node/diskFileSystemProvider#fileNotExists", "File does not exist", &[])),
+            _ => failed(&error.to_string()),
+        };
+        files::unc::check_unc_access(path).map_err(io_error)?;
+        let metadata = std::fs::metadata(path).map_err(io_error)?;
+        if self.readonly(scheme, path).is_some() || files::disk::write_locked(&metadata) {
+            return Err(failed(&crate::nls::format_key("vs/workbench/services/textfile/browser/textFileService#readonly", "Read-only", &[])));
+        }
+        // Newly resolved targets were read in this pass. An existing model
+        // may have unsaved edits, so compare disk with its last disk baseline.
+        if let Some(model) = self.editors.model(scheme, path)
+            && self.prevent_save_conflicts(path, &model.document().language_id)
+        {
+            let unchanged = match self.text_files.stats.get(&(scheme.to_owned(), path.to_owned())) {
+                Some((stat, digest)) => metadata.len() == stat.1 && fingerprint(&std::fs::read(path).map_err(io_error)?) == *digest,
+                None => !model.is_dirty() && model.saved_bytes() == std::fs::read(path).map_err(io_error)?,
+            };
+            if !unchanged {
+                return Err(failed(&crate::nls::format_key("vs/platform/files/common/fileService#fileModifiedError", "File Modified Since", &[])));
+            }
+        }
+        Ok(())
+    }
+
     /// A timestamp change may be a touch or a same-length external edit.
     /// Compare content only when the metadata changed. Explicit overwrite
     /// and the configured overwrite policy still bypass conflict handling.
     fn write_text_file(&mut self, scheme: &str, path: &Path, language_id: &str, bytes: &[u8], options: SaveOptions) -> Result<(), SaveError> {
-        let overrides = Overrides { resource: Some(path), override_identifier: Some(language_id) };
-        let resolution = self.settings.lock().unwrap().get_value(Some("files.saveConflictResolution"), &overrides);
-        let prevent_conflicts = resolution != Some(json!("overwriteFileOnDisk"));
-        if prevent_conflicts && !options.ignore_modified_since
+        if !options.ignore_modified_since && self.prevent_save_conflicts(path, language_id)
             && let Some((previous, digest)) = self.text_files.stats.get(&(scheme.to_string(), path.to_path_buf()))
             && let Some(current) = stat(path)
             && *previous != current

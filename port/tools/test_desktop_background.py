@@ -107,7 +107,26 @@ class BackgroundChecks(unittest.TestCase):
                 self.assertTrue(kwargs["search"])
                 self.assertEqual(args[2][-1], root / "project")
                 self.assertEqual((root / "project/notes.txt").read_text(), "😀 beta\n")
-                found, empty = args[4]
+                found, empty, failure = args[4]
+                self.assertIn("{0}", failure)
+                self.assertNotIn("{1}", failure)
+                target = root / "project/notes.txt"
+                before = target.stat().st_mode
+
+                def blocked(key):
+                    self.assertEqual(key, "f4")
+                    self.assertEqual(target.stat().st_mode & 0o222, 0)
+
+                tree = {"children": [{"role": "statictext", "name": found[0]},
+                                     {"role": "link", "name": found[1]},
+                                     {"role": "statictext", "name": failure.replace("{0}", str(target))}]}
+                capture = Mock(return_value=tree)
+                harness["check_readonly_search"](target, blocked, capture, found, failure)
+                self.assertEqual(target.stat().st_mode, before)
+                tree["children"].pop()
+                with self.assertRaisesRegex(AssertionError, "localized read-only"):
+                    harness["check_readonly_search"](target, blocked, capture, found, failure)
+                self.assertEqual(target.stat().st_mode, before)
                 self.assertNotEqual(found, empty)
                 for label, link in (found, empty):
                     tree = {"children": [{"role": "statictext", "value": label}, {"role": "link", "name": link}]}

@@ -175,6 +175,24 @@ def verify_search(tree, label, link):
         raise AssertionError(f"Missing localized search link {link!r}")
 
 
+def check_readonly_search(target, press, capture, labels, failure):
+    # Change only the generated fixture and restore it even if capture fails.
+    with target.open("rb") as source:
+        mode = os.fstat(source.fileno()).st_mode & 0o777
+        try:
+            os.fchmod(source.fileno(), mode & ~0o222)
+            press("f4")
+            tree = capture("search-readonly", bounds=True)
+            verify_search(tree, *labels)
+            if target.read_text() != "😀 beta\n":
+                raise AssertionError("Read-only search result changed on disk")
+            variants = {failure.replace("{0}", str(path)) for path in (target, target.resolve())}
+            if not any(" ".join(text.split()) in line for line in accessible_text(tree) for text in variants):
+                raise AssertionError("Missing localized read-only error for the search target")
+        finally:
+            os.fchmod(source.fileno(), mode)
+
+
 def verify_walkthrough(tree, button, status):
     labels = {" ".join(node.get("name", "").split()) for node in nodes(tree)
               if isinstance(node.get("name"), str)}
@@ -606,8 +624,10 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         bindings = [{"key": "f6", "command": "workbench.action.files.saveAs"}]
     if search:
         page = messages["vs/workbench/contrib/search/browser/searchView"]
+        readonly = messages["vs/workbench/services/textfile/browser/textFileService"]["readonly"]
+        failure = messages["vs/workbench/contrib/files/browser/editors/textFileSaveErrorHandler"]["genericSaveError"]
         expected = [(page["search.file.result"].replace("{0}", "1").replace("{1}", "1"), page["openInEditor.message"]),
-                    (page["noResultsFound"], page["openSettings.message"])]
+                    (page["noResultsFound"], page["openSettings.message"]), failure.replace("{1}", readonly)]
         bindings = [
             {"key": "f2", "command": "workbench.action.findInFiles",
              "args": {"query": "beta", "replace": "delta", "isCaseSensitive": True,
@@ -815,9 +835,11 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     verify_search(capture(stage, bounds=True), *labels)
 
                 search_status("search-found", expected[0])
-                for key in ("f3", "down", "f4"):
+                for key in ("f3", "down"):
                     scoped_key(key)
                 target = root / "project/notes.txt"
+                check_readonly_search(target, scoped_key, capture, expected[0], expected[2])
+                scoped_key("f4")
                 for _ in range(30):
                     if target.read_text() == "😀 delta\n":
                         break

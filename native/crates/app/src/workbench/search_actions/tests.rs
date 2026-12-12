@@ -554,3 +554,101 @@ fn focus_and_replace_one_search_result_then_search_again(cx: &mut TestAppContext
     assert!(message(&workbench, cx).starts_with("No results found."));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+fn blocked_open_target(reason: &str, cx: &mut TestAppContext) {
+    let (dir, workbench, cx) = search(&format!("search-blocked-{reason}"), cx);
+    let file = dir.join("sub/b.txt");
+    workbench.update_in(cx, |workbench, window, cx| workbench.open_file(file.clone(), true, window, cx));
+    cx.run_until_parked();
+    run(&workbench, "workbench.action.findInFiles", vec![json!({
+        "query":"alpha", "replace":"omega", "matchWholeWord":true, "isCaseSensitive":true, "triggerSearch":true
+    })], cx);
+    let results = result_files(&workbench, &dir, cx);
+    assert_eq!(results.len(), 2);
+    match reason {
+        "readonly" => run(&workbench, "workbench.action.files.setActiveEditorReadonlyInSession", Vec::new(), cx),
+        "deleted" => std::fs::remove_file(&file).unwrap(),
+        "changed" => {
+            let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
+            std::fs::write(&file, "external alpha\n").unwrap();
+            std::fs::File::options().write(true).open(&file).unwrap().set_modified(modified).unwrap();
+        }
+        _ => unreachable!(),
+    }
+    let before = std::fs::read(&file).ok();
+    run(&workbench, "search.action.replaceAll", Vec::new(), cx);
+    assert_eq!(std::fs::read_to_string(dir.join("a.txt")).unwrap(), "alpha beta\nAlpha\n", "{reason}");
+    assert_eq!(std::fs::read(&file).ok(), before, "{reason}");
+    assert_eq!(result_files(&workbench, &dir, cx), results);
+    assert!(!message(&workbench, cx).contains("Replaced"));
+    workbench.read_with(cx, |workbench, _| {
+        assert!(!workbench.editors.model("file", &file).unwrap().is_dirty());
+        assert!(workbench.notifications.model.items.iter().any(|item| item.message.text().contains("b.txt")));
+    });
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn replace_all_checks_open_readonly_targets_before_editing(cx: &mut TestAppContext) {
+    blocked_open_target("readonly", cx);
+}
+
+#[gpui::test]
+fn replace_all_does_not_recreate_deleted_open_targets(cx: &mut TestAppContext) {
+    blocked_open_target("deleted", cx);
+}
+
+#[gpui::test]
+fn replace_all_checks_open_content_even_when_size_and_timestamp_match(cx: &mut TestAppContext) {
+    blocked_open_target("changed", cx);
+}
+
+#[gpui::test]
+fn replace_all_uses_dirty_editor_content_when_disk_still_matches_base(cx: &mut TestAppContext) {
+    let (dir, workbench, cx) = search("search-dirty-replace", cx);
+    let path = dir.join("sub/b.txt");
+    workbench.update_in(cx, |workbench, window, cx| workbench.open_file(path.clone(), true, window, cx));
+    cx.simulate_input("gamma ");
+    run(&workbench, "workbench.action.findInFiles", vec![json!({"query":"gamma", "replace":"delta", "triggerSearch":true})], cx);
+    run(&workbench, "search.action.replaceAll", Vec::new(), cx);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "delta alphabet alpha\n");
+    assert!(message(&workbench, cx).contains("Replaced 1 occurrence"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[gpui::test]
+fn replace_all_honors_explicit_overwrite_policy(cx: &mut TestAppContext) {
+    let (dir, workbench, cx) = search("search-allow-overwrite", cx);
+    let file = dir.join("a.txt");
+    workbench.update(cx, |workbench, _| {
+        workbench.settings.lock().unwrap().update_value_derived("files.saveConflictResolution", Some(&json!("overwriteFileOnDisk"))).unwrap();
+    });
+    workbench.update_in(cx, |workbench, window, cx| workbench.open_file(file.clone(), true, window, cx));
+    run(&workbench, "workbench.action.findInFiles", vec![json!({"query":"beta", "replace":"value", "triggerSearch":true})], cx);
+    std::fs::write(&file, "new content").unwrap();
+    run(&workbench, "search.action.replaceAll", Vec::new(), cx);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "alpha value\nAlpha\n");
+    assert!(message(&workbench, cx).contains("Replaced 1 occurrence"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn replace_row_can_retry_after_write_permission_is_restored(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, workbench, cx) = search("search-readonly-retry", cx);
+    let path = dir.join("a.txt");
+    std::fs::write(&path, "😀 beta\n").unwrap();
+    run(&workbench, "workbench.action.findInFiles", vec![json!({"query":"beta", "replace":"delta", "triggerSearch":true})], cx);
+    run(&workbench, "search.action.focusSearchList", Vec::new(), cx);
+    cx.simulate_keystrokes("down");
+    let original = std::fs::metadata(&path).unwrap().permissions();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o400)).unwrap();
+    run(&workbench, "search.action.replace", Vec::new(), cx);
+    std::fs::set_permissions(&path, original).unwrap();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "😀 beta\n");
+    assert!(message(&workbench, cx).starts_with("1 result in 1 file"));
+    run(&workbench, "search.action.replace", Vec::new(), cx);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "😀 delta\n");
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -1377,6 +1377,9 @@ impl Workbench {
                 }));
             }
         }
+        for (scheme, path) in &paths {
+            self.check_search_save(scheme, path)?;
+        }
         if !documents.is_empty() {
             for document in documents {
                 self.editors.open_model(document);

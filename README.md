@@ -68,7 +68,7 @@ native/target/release/kstudio
 | Command | What it checks |
 | --- | --- |
 | `just studio-language-check` | Bundled language packs and file associations |
-| `just studio-desktop-check --search zh-cn` | Replace one whole word after an emoji, check both files on disk and rerun the search |
+| `just studio-desktop-check --search zh-cn` | Check the read-only warning, restore write access, retry a whole-word replacement after an emoji and verify both files |
 | `just studio-desktop-check --editing zh-cn` | IDEA shortcuts, undo and redo on disk, and editing in two groups after using the output panel |
 | `just studio-desktop-check --closing zh-cn` | Cancel a close request and keep unsaved changes after an external file edit |
 | `just studio-desktop-check --save-as zh-cn` | Save a copy with the native file dialog and verify both files |
