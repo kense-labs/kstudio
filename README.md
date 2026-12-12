@@ -85,6 +85,8 @@ native/target/release/kstudio
 
 For desktop tests, use a Mac with `agent-desktop`, Accessibility and Screen Recording permissions. The harness requires a background-capable build, scopes input to isolated windows and stops if semantic input fails. Omit the locale to exercise all bundled languages. The formal checks require Python with `z3-solver`. See [local verification](docs/packaging.md#local-candidate-verification).
 
+Each desktop run stores screenshots under its own directory in `native/target/studio-evidence/desktop/`. Only completed runs write `passed.json` with the tested executable and frame hashes. The notification check combines accessibility labels with a pixel check for visible text strokes.
+
 ## Coverage
 
 The following generated figures track the inherited workbench port. They measure implementation progress separately from K language features and end-to-end tests.

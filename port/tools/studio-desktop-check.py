@@ -1,4 +1,5 @@
 """Run with strict headless input on macOS after just dev --version. Requires agent-desktop."""
+import hashlib
 import json
 import plistlib
 import shutil
@@ -14,7 +15,8 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 APP = Path(os.environ.get("APP", ROOT / "native/target/release/KStudio.app/Contents/MacOS/KStudio"))
 APP_NAME = "KStudioCheck" + uuid.uuid4().hex[:16]
-OUT = ROOT / "native/target/studio-evidence/desktop"
+OUT = ROOT / "native/target/studio-evidence/desktop" / APP_NAME
+FRAME_CHECK = None
 PAGES = {
     "settings": "workbench.action.openSettings2",
     "shortcuts": "workbench.action.openGlobalKeybindings",
@@ -58,7 +60,24 @@ def desktop(*args):
     return reply["data"]
 
 
-def capture_window(scope, target):
+class FramePending(AssertionError):
+    """Retry the observation without sending the command again."""
+
+
+def visible_message(scope, message):
+    tree = desktop("snapshot", *scope, "--include-bounds", "--max-depth", "48")["tree"]
+    expected = " ".join(message.split())
+    if not any(expected in " ".join(value.split()) for node in nodes(tree)
+               for field in ("name", "value", "description", "help")
+               if isinstance(value := node.get(field), str)):
+        raise FramePending(f"Waiting for {message!r}")
+    return tree
+
+
+def capture_window(scope, target, message=None, seen=None):
+    if message:
+        before = visible_message(scope, message)
+
     # A timed-out capture may leave a partial file. Only promote a new PNG
     # after the capture returns successfully and the complete frame exists.
     with tempfile.TemporaryDirectory(dir=target.parent, prefix=".frame-") as directory:
@@ -75,7 +94,23 @@ def capture_window(scope, target):
                 or not int.from_bytes(header[16:20], "big")
                 or not int.from_bytes(header[20:24], "big")):
             raise AssertionError(f"Incomplete PNG for {target.name}")
+        if FRAME_CHECK is None:
+            raise RuntimeError("Missing frame decoder")
+        after = visible_message(scope, message) if message else None
+        if message and before.get("bounds") != after.get("bounds"):
+            raise FramePending("Window moved between snapshots")
+        width = after["bounds"]["width"] if message else 1024
+        result = subprocess.run([FRAME_CHECK, "toast" if message else "window", str(width), frame],
+                                capture_output=True, text=True, timeout=10)
+        if result.returncode:
+            raise FramePending(f"{target.name}: {result.stdout.strip()} {result.stderr.strip()}")
+        if message and seen is not None:
+            digest = hashlib.sha256(frame.read_bytes()).digest()
+            if digest in seen and seen[digest] != message:
+                raise FramePending(f"{target.name} repeats the frame for a different notification")
+            seen[digest] = message
         frame.replace(target)
+        return after
 
 
 def press_in_process(app, window_id, key):
@@ -839,7 +874,9 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                 press_in_process(app, window["id"], key)
                 time.sleep(.13)
 
-            def capture(page, bounds=False):
+            seen_alerts = {}
+
+            def capture(page, bounds=False, message=None):
                 time.sleep(.7)
                 target = OUT / f"{locale}-{page}.png"
                 # A slow screencapture can time out after writing the file. Only
@@ -848,10 +885,12 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     if app.poll() is not None:
                         raise RuntimeError("Lost isolated process before screenshot")
                     try:
-                        capture_window(scope, target)
+                        observed = capture_window(scope, target, message, seen_alerts)
+                        if message:
+                            return observed
                         options = ["--include-bounds", "--max-depth", "30"] if bounds else ["--compact"]
                         return desktop("snapshot", *scope, *options)["tree"]
-                    except (RuntimeError, subprocess.TimeoutExpired) as error:
+                    except (FramePending, RuntimeError, subprocess.TimeoutExpired) as error:
                         if attempt == 2:
                             raise
                         if isinstance(error, RuntimeError):
@@ -961,18 +1000,11 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
             if cases:
                 # Use an untitled editor in an isolated, empty window. No real file runs.
                 scoped_key("f8")
-                for index, (name, command, expected_text) in enumerate(cases, 2):
+                for index, (name, _, expected_text) in enumerate(cases, 2):
                     scoped_key(f"f{index}")
                     page = "alert-" + name
-                    # The import scan can finish after the first frame. Retry the
-                    # observation only, so the action always runs exactly once.
-                    for _ in range(3):
-                        capture(page)
-                        tree = desktop("snapshot", *scope)["tree"]
-                        if any(" ".join(expected_text.split()) in line for line in accessible_text(tree)):
-                            break
-                    else:
-                        raise AssertionError(f"{locale} {command} did not show {expected_text!r}")
+                    # Capture only when the expected label brackets the rendered frame.
+                    tree = capture(page, message=expected_text)
                     if index == 2 and not any(hint in line for line in accessible_text(tree)):
                         raise AssertionError(f"{locale} missing localized empty editor action {hint!r}")
                     print("ok", locale, page, flush=True)
@@ -1123,7 +1155,7 @@ def require_background_support():
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=False)
     languages = json.loads((ROOT / "native/crates/app/src/nls/settings.json").read_text())
     recommended = "--recommendations" in sys.argv[1:]
     alerts = "--notifications" in sys.argv[1:]
@@ -1187,5 +1219,18 @@ def main():
 if __name__ == "__main__":
     require_background_support()
     with tempfile.TemporaryDirectory(prefix="kstudio-ui-") as directory:
+        FRAME_CHECK = Path(directory) / "studio-frame"
+        subprocess.run(["swiftc", "-O", ROOT / "port/tools/studio-frame.swift", "-o", FRAME_CHECK], check=True)
         APP = private_app(APP, Path(directory))
+        with APP.open("rb") as binary:
+            digest = hashlib.sha256()
+            for block in iter(lambda: binary.read(1024 * 1024), b""):
+                digest.update(block)
+            build = digest.hexdigest()
+        print("Evidence", OUT, flush=True)
         main()
+        frames = {frame.name: hashlib.sha256(frame.read_bytes()).hexdigest() for frame in OUT.glob("*.png")}
+        if not frames:
+            raise AssertionError("No desktop frames captured")
+        evidence = {"executable_sha256": build, "arguments": sys.argv[1:], "frames": frames}
+        (OUT / "passed.json").write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n")

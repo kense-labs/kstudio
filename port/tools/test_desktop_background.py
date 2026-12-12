@@ -1,7 +1,11 @@
 """Exercise the desktop harness without launching applications or sending input."""
 import json
 import os
+import struct
+import subprocess
+import sys
 import tempfile
+import zlib
 from pathlib import Path
 import runpy
 import unittest
@@ -407,6 +411,59 @@ class BackgroundChecks(unittest.TestCase):
         for tree in ({}, english, {"children": [localized, english]}):
             with self.assertRaises(AssertionError):
                 verify(tree)
+
+    @unittest.skipUnless(sys.platform == "darwin", "ImageIO checks run on macOS")
+    def test_decoded_frame_and_notification_must_match_both_snapshots(self):
+        # Synthetic PNG fixtures have the same header and trailer. Only one
+        # has visible strokes in the toast body above the status bar.
+        def chunk(name, data):
+            return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+
+        def fixture(position):
+            width, height = 1024, 768
+            header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+            row = bytearray(b"\0" + bytes((20, 20, 20, 255)) * width)
+            pixels = row * height
+            if position:
+                for y in range(position, position + 10):
+                    for x in range(630, 730, 4):
+                        i = y * len(row) + 1 + x * 4
+                        pixels[i:i+3] = b"\xee" * 3
+            return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+                    + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
+        with tempfile.TemporaryDirectory() as directory:
+            checker = Path(directory) / "frame"
+            subprocess.run(["swiftc", Path(__file__).with_name("studio-frame.swift"), "-o", checker], check=True)
+            target = Path(directory) / "toast.png"
+            message = "没有可显示的任务结果"
+            visible = {"tree": {"name": message, "bounds": {"width": 1024, "height": 768}}}
+            absent = {"tree": {"name": "other"}}
+            capture = harness["capture_window"]
+            good = fixture(708)
+
+            seen = {}
+            def observe(data, before=visible, after=visible, toast=True, label=message):
+                snapshots = iter((before, after))
+                def desktop(action, *args):
+                    if action == "snapshot":
+                        return next(snapshots)
+                    self.assertEqual(action, "screenshot")
+                    Path(args[-1]).write_bytes(data)
+                with patch.dict(capture.__globals__, {"desktop": desktop, "FRAME_CHECK": checker}):
+                    return capture([], target, label if toast else None, seen)
+
+            self.assertEqual(observe(good), visible["tree"])
+            other = {"tree": {"name": "different message", "bounds": visible["tree"]["bounds"]}}
+            with self.assertRaisesRegex(harness["FramePending"], "repeats"):
+                observe(good, before=other, after=other, label="different message")
+            for invalid in (lambda: observe(fixture(None), toast=False),
+                            lambda: observe(fixture(748)), lambda: observe(good, before=absent),
+                            lambda: observe(good, after=absent),
+                            lambda: observe(good[:33] + good[-12:])):
+                with self.assertRaises(harness["FramePending"]):
+                    invalid()
+                self.assertEqual(target.read_bytes(), good)
 
     def test_screenshot_cannot_reuse_an_old_frame_or_promote_a_partial_capture(self):
         capture = harness["capture_window"]

@@ -83,6 +83,7 @@ pub(crate) struct NotificationsUi {
 
 struct Toast {
     key: u64,
+    animate: bool,
     timer: PurgeTimer,
 }
 
@@ -466,15 +467,20 @@ impl Workbench {
     fn sync_toasts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let now = Instant::now();
         let active = window.is_window_active();
+        // Inactive windows may stop receiving frames before a fade-in paints
+        // the text. Show the final state and never replay it on activation.
+        let animate = active && (!self.notifications.new_toasts.is_empty() || self.notifications.toasts.iter().any(|toast| toast.animate))
+            && !self.is_motion_reduced();
         let ui = &mut self.notifications;
         for key in std::mem::take(&mut ui.new_toasts) {
             let Some(item) = ui.model.item(key) else { continue };
-            ui.toasts.insert(0, Toast { key, timer: PurgeTimer::Running(now + purge_timeout(item.severity)) });
+            ui.toasts.insert(0, Toast { key, animate, timer: PurgeTimer::Running(now + purge_timeout(item.severity)) });
         }
         let focused = ui.focus.is_focused(window).then_some(ui.focused).flatten();
         let mut removed = false;
         let model = &ui.model;
         ui.toasts.retain_mut(|toast| {
+            toast.animate &= animate;
             let Some(item) = model.item(toast.key) else { return false };
             let kept = item.sticky() || focused == Some(toast.key) || ui.hovered == Some(toast.key);
             match next_purge_timer(toast.timer, now, active, kept, purge_timeout(item.severity)) {
@@ -515,10 +521,9 @@ impl Workbench {
         if self.notifications.toasts.is_empty() {
             return None;
         }
-        let keys: Vec<u64> = self.notifications.toasts.iter().take(MAX_TOASTS).map(|toast| toast.key).collect();
+        let keys: Vec<_> = self.notifications.toasts.iter().take(MAX_TOASTS).map(|toast| (toast.key, toast.animate)).collect();
         let last = keys.len() - 1;
-        let animate = !self.is_motion_reduced();
-        let toasts = keys.into_iter().enumerate().filter_map(|(index, key)| {
+        let toasts = keys.into_iter().enumerate().filter_map(|(index, (key, animate))| {
             let item = self.notifications.model.item(key)?.clone();
             let height = self.notification_height(&item, window) + 2.;
             let toast = self.notification_row(&item, false, false, window, cx);

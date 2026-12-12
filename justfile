@@ -86,6 +86,7 @@ studio-ui-check:
     port/tools/cargo-test icon_theme_follows_workbench_icon_theme
     port/tools/cargo-test 'workbench::title_bar_actions::tests::'
     port/tools/cargo-test nls::tests
+    port/tools/cargo-test workbench::notifications_view::tests
     port/tools/cargo-test workbench::terminal_view::tests workbench::terminal_history::tests workbench::terminal_contrib::tests
     port/tools/cargo-test settings_editor::tests
     port/tools/cargo-test workbench::settings_editor_view::tests

@@ -224,3 +224,28 @@ fn window_progress_moves_into_the_open_center_and_back(cx: &mut TestAppContext) 
     cx.run_until_parked();
     assert!(entry(cx).is_some());
 }
+
+#[gpui::test]
+fn background_toasts_skip_the_transparent_frame_and_do_not_replay(cx: &mut TestAppContext) {
+    let (workbench, cx) = workbench(cx);
+    workbench.update_in(cx, |wb, _, _| {
+        wb.settings.lock().unwrap().update_value_derived("workbench.reduceMotion", Some(&json!("off"))).unwrap();
+    });
+    let states = |cx: &mut VisualTestContext| workbench.read_with(cx, |wb, _| {
+        wb.notifications.toasts.iter().map(|toast| toast.animate).collect::<Vec<_>>()
+    });
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    cx.deactivate_window();
+    cx.run_until_parked();
+    drop(show_message(&workbench, vec![json!(1), json!("Background"), json!({}), json!([])], cx));
+    assert_eq!(states(cx), [false]);
+    assert!(cx.debug_bounds("notification-toasts").is_some());
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    drop(show_message(&workbench, vec![json!(1), json!("Foreground"), json!({}), json!([])], cx));
+    assert_eq!(states(cx), [true, false]);
+    cx.deactivate_window();
+    cx.run_until_parked();
+    assert_eq!(states(cx), [false, false]);
+}

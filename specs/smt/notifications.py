@@ -83,3 +83,20 @@ solver.add(priority >= default, priority <= urgent, severity >= 1, severity <= e
 if solver.check((actual != silent) != visible) != unsat or solver.check(And(dnd, priority == default, visible)) != sat:
     raise AssertionError("Alert priority or its error control failed")
 print("Notification priority model checked for every severity, priority and mute state")
+
+# An entrance animation is permitted only while a toast has continuously
+# been displayed in an active window with motion allowed. Induction step
+# over retained toast state, independent of the purge timer.
+active, reduced, previous, fresh = Bools("active reduced previous fresh")
+can_animate = And(active, Not(reduced))
+animate = If(fresh, can_animate, And(previous, can_animate))
+motion = Solver()
+if motion.check(And(animate, Or(Not(active), reduced))) != unsat:
+    raise AssertionError("An inactive or reduced-motion toast can start transparent")
+if motion.check(And(Not(fresh), Not(previous), animate)) != unsat:
+    raise AssertionError("A settled toast can start animating again")
+if motion.check(And(fresh, active, Not(reduced), animate)) != sat:
+    raise AssertionError("Active entrance unreachable")
+if motion.check(And(Not(active), Not(reduced), Not(animate))) != sat:
+    raise AssertionError("Old motion-only rule no longer distinguishes inactive windows")
+print("Background notification visibility and non-replay transition checked")

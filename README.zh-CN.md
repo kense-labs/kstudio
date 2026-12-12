@@ -70,6 +70,8 @@ KStudio 基于 [RSCode](https://github.com/rokartur/rscode)，用 Rust 和 GPUI 
 
 桌面测试需要安装 `agent-desktop`，并授予辅助功能和屏幕录制权限。测试要求应用支持后台启动，使用独立配置和限定窗口的后台输入。后台操作失败时会停止，不会切换到物理输入。省略语言参数可覆盖全部内置语言包。形式化检查需要在 Python 环境安装 `z3-solver`。
 
+每次桌面测试在 `native/target/studio-evidence/desktop/` 下使用独立目录。仅在整轮通过后生成 `passed.json`，记录被测程序和截图的哈希。通知测试同时核对无障碍文本和通知区域的可见笔画。
+
 开发前可查阅[架构说明](ARCHITECTURE.md)、[打包文档](docs/packaging.md)和[贡献指南](CONTRIBUTING.md)。普通问题请在 [Issues](https://github.com/kense-labs/kstudio/issues) 提供复现步骤，安全问题请按[安全策略](SECURITY.md)反馈。
 
 ## 许可证
