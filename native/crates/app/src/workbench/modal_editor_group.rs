@@ -27,6 +27,15 @@ pub(super) const PROFILES_EDITOR_PATH: &str = "/profileseditor";
 pub(super) const WORKSPACE_TRUST_EDITOR_PATH: &str = "/workspacetrusteditor";
 const PREFERENCES_EDITOR_PATHS: [&str; 4] = [SETTINGS_EDITOR_PATH, KEYBINDINGS_EDITOR_PATH, PROFILES_EDITOR_PATH, WORKSPACE_TRUST_EDITOR_PATH];
 
+/// Keep the visual header, accessibility dialog name and editor tab on the same input label.
+pub(super) fn localized_title(title: &str) -> String {
+    match title {
+        "Settings" => crate::nls::ui_key("vs/workbench/services/preferences/common/preferencesEditorInput#settingsEditor2InputName", "Settings"),
+        "Keyboard Shortcuts" => crate::nls::ui_key("vs/workbench/services/preferences/browser/keybindingsEditorInput#keybindingsInputName", "Keyboard Shortcuts"),
+        _ => crate::nls::ui(title),
+    }
+}
+
 impl Workbench {
     /// `getEditorGroupFromOptions`: the modal group unless `workbench.editor.useModal` is `off` or extension tests run.
     pub(super) fn open_preferences_file(&mut self, scheme: &str, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {

@@ -152,7 +152,7 @@ impl Provider {
 
     fn placeholder(self) -> Option<String> {
         match self {
-            Provider::Commands => Some(crate::nls::ui("Type the name of a command to run.")),
+            Provider::Commands => Some(crate::nls::ui_key("vs/workbench/contrib/quickaccess/browser/quickAccess.contribution#commandsQuickAccessPlaceholder", "Type the name of a command to run.")),
             Provider::Files => Some(crate::nls::format_message(quick_open::PLACEHOLDER, &[goto_line::GO_TO_LINE_PREFIX, goto_symbol::PREFIX])),
             Provider::GotoLine | Provider::GotoOffset => Some(crate::nls::ui(goto_line::PLACEHOLDER)),
             Provider::Help => Some(crate::nls::format_message("Type '{0}' to get help on the actions you can take from here.", &[HELP_PREFIX])),

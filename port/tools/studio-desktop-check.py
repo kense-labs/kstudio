@@ -193,15 +193,27 @@ def nodes(tree):
         yield from nodes(child)
 
 
-PAGE_LABELS = {
-    "search": "搜索", "extensions": "扩展", "debug": "运行和调试", "scm": "源代码管理",
-    "palette": "键入要运行的命令的名称。", "shortcuts": "键盘快捷方式", "settings": "设置",
-}
+def workbench_labels(messages):
+    base = "vs/workbench/contrib/"
+    inputs = "vs/workbench/services/preferences/"
+    progress = messages[base + "welcomeGettingStarted/browser/gettingStarted"]
+    return {
+        "search": messages[base + "search/browser/search.contribution"]["search"],
+        "extensions": messages[base + "extensions/browser/extensions.contribution"]["extensions"],
+        "debug": messages[base + "debug/browser/debug.contribution"]["run and debug"],
+        "scm": messages[base + "scm/browser/scm.contribution"]["source control"],
+        "palette": messages[base + "quickaccess/browser/quickAccess.contribution"]["commandsQuickAccessPlaceholder"],
+        "shortcuts": messages[inputs + "browser/keybindingsEditorInput"]["keybindingsInputName"],
+        "settings": messages[inputs + "common/preferencesEditorInput"]["settingsEditor2InputName"],
+        "manage": messages["vs/workbench/browser/parts/globalCompositeBar"]["manage"],
+        "some": progress["gettingStarted.someStepsComplete"],
+        "all": progress["gettingStarted.allStepsComplete"],
+        "browser": messages[base + "browserView/electron-browser/features/browserEditorZoomFeature"]["browser.pageZoom"],
+        "zoom": re.split("[。.]", messages["vs/workbench/electron-browser/desktop.contribution"]["zoomLevel"], 1)[0],
+    }
 
 
-def verify_page(tree, page, expected=None):
-    if expected is None:
-        expected = PAGE_LABELS[page]
+def verify_page(tree, page, expected):
     # macOS exposes a dialog as AXWindow with the AXDialog subrole.
     # Keep the full name for dialogs and allow a merged pane title on headings.
     sidebar = page in ("search", "extensions", "debug", "scm")
@@ -220,17 +232,17 @@ def verify_page(tree, page, expected=None):
             continue
         name = node.get("name") or ""
         if sidebar:
-            name = name.partition(": ")[0]
+            name = name.partition(": ")[0].casefold()
         if name:
             found.append(name)
-    if expected not in found:
+    if (expected.casefold() if sidebar else expected) not in found:
         raise AssertionError(f"Expected {page} named {expected!r}, found {found}")
 
 
-def zoom_dimensions(tree, baseline=None):
+def zoom_dimensions(tree, manage, baseline=None):
     # A fixed-size workbench button scales with the UI, unlike the OS titlebar.
     buttons = [n.get("bounds", {}) for n in nodes(tree)
-               if n.get("role") == "button" and n.get("name") == "管理"]
+               if n.get("role") == "button" and n.get("name") == manage]
     if len(buttons) != 1:
         raise AssertionError(f"Expected one Manage button, got {buttons}")
     size = tuple(buttons[0].get(axis, 0) for axis in ("width", "height"))
@@ -243,11 +255,39 @@ def zoom_dimensions(tree, baseline=None):
     return size
 
 
-def verify_progress(tree):
-    labels = [n.get("name", "") for n in nodes(tree) if n.get("role") == "progressbar"]
-    if not any(re.fullmatch(r"已完成 [0-9]+ 个步骤，共 [0-9]+ 个步骤|所有 [0-9]+ 个步骤均已完成!", s)
-               for s in labels) or any("steps complete" in s for s in labels):
-        raise AssertionError(f"Missing localized walkthrough progress in {labels}")
+def verify_progress(tree, labels):
+    names = [n.get("name") or "" for n in nodes(tree) if n.get("role") == "progressbar"]
+    partial = re.escape(labels["some"]).replace(re.escape("{0}"), "(?P<done>[0-9]+)")
+    partial = partial.replace(re.escape("{1}"), "(?P<total>[0-9]+)")
+    complete = re.escape(labels["all"]).replace(re.escape("{0}"), "([0-9]+)")
+    valid = False
+    for name in names:
+        if "steps complete" in name:
+            raise AssertionError(f"English walkthrough progress {name}")
+        match = re.fullmatch(partial, name)
+        if match:
+            if int(match["done"]) >= int(match["total"]):
+                raise AssertionError(f"Invalid partial progress {name}")
+            valid = True
+        elif re.fullmatch(complete, name):
+            valid = True
+    if not valid:
+        raise AssertionError(f"Missing localized walkthrough progress in {names}")
+
+
+def verify_zoom(tree, labels, settings, baseline=None):
+    verify_page(tree, "settings", labels["settings"])
+    lines = list(accessible_text(tree))
+    if any("ENOPRO" in line for line in lines) or not any(labels["zoom"] in line for line in lines):
+        raise AssertionError("Missing window zoom setting or save failed")
+    data = json.loads(settings.read_text())
+    for key, value in DEFAULT_PROFILE.items():
+        if data.get(key) != value:
+            raise AssertionError(f"Changed unrelated setting {key}")
+    level = data.get("window.zoomLevel", 0)
+    if isinstance(level, bool) or level != (0 if baseline is None else 1):
+        raise AssertionError(f"Unexpected window.zoomLevel {level!r}")
+    return zoom_dimensions(tree, labels["manage"], baseline)
 
 
 def verify_editor(tree, file, expected):
@@ -724,18 +764,22 @@ def check_indent(source, press, capture):
             raise AssertionError(f"{source.name} {stage} expected {expected!r}, got {actual!r}")
 
 
+DEFAULT_PROFILE = {
+    "editor.accessibilitySupport": "off", "update.mode": "none",
+    "workbench.startupEditor": "welcomePage",
+}
+
+
 def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False, walkthroughs=False, search=False, indent=None, terminal=False):
     suffix = {"zh-cn": "zh-hans", "zh-tw": "zh-hant", "pt-br": "pt-BR"}.get(locale, locale)
     pack = ROOT / f"port/extensions/vscode-language-pack-{suffix}/translations/main.i18n.json"
-    module = "vs/workbench/contrib/browserView/electron-browser/features/browserEditorZoomFeature"
     messages = json.loads(pack.read_text())["contents"]
-    expected = messages[module]["browser.pageZoom"]
+    expected = None
     user = root / "profile/User"
     user.mkdir(parents=True)
     (root / "home").mkdir()
     (user / "settings.json").write_text(json.dumps({
-        "editor.accessibilitySupport": "off", "update.mode": "none",
-        "workbench.startupEditor": "welcomePage",
+        **DEFAULT_PROFILE,
         **({"editor.detectIndentation": False, "editor.tabSize": 4, "editor.insertSpaces": True,
             "files.trimTrailingWhitespace": False, "files.autoSave": "off"} if indent else {}),
         **({"window.dialogStyle": "custom", "files.autoSave": "off"} if closing else {}),
@@ -886,8 +930,10 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         # Reuse the same profile to prove that the CLI opt-out lasts one launch.
         disabled = [*args, "--disable-extension", "kense-labs.idea-keymap"]
         launch(locale, root, disabled, env, expected, idea, reopen=False)
+    else:
+        expected = workbench_labels(messages)
     baseline = launch(locale, root, args, env, expected, idea, reopen=False)
-    if not idea and locale == "zh-cn":
+    if not idea:
         launch(locale, root, args, env, expected, idea, reopen=True, baseline=baseline)
 
 
@@ -1150,44 +1196,34 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                 tree = capture(page, bounds=True)
                 if baseline is None:
                     raise AssertionError("Missing original UI measurements")
-                verify_page(tree, "settings")
-                zoom_dimensions(tree, baseline)
-                text = json.dumps(tree, ensure_ascii=False)
-                if "ENOPRO" in text or "调整所有窗口" not in text:
-                    raise AssertionError(f"{page} missing zoom setting or save failed")
-                data = json.loads((root / "profile/User/settings.json").read_text())
-                if data.get("window.zoomLevel") != 1 or data.get("update.mode") != "none":
-                    raise AssertionError(f"{page} did not preserve the saved settings")
+                verify_zoom(tree, expected, root / "profile/User/settings.json", baseline)
 
             if reopen:
                 capture("zoom-restart")
-                press("f10")
+                scoped_key("f10")
                 check_saved_zoom("zoom-reopened")
                 print("ok saved window zoom after restart", flush=True)
                 return
             capture("welcome")
-            if locale == "zh-cn":
-                for page in ("search", "extensions", "debug", "scm", "palette", "shortcuts"):
-                    press(KEYS[page])
-                    verify_page(capture(page, bounds=True), page)
-                    if page in ("palette", "shortcuts"):
-                        press("escape")
-            press(KEYS["settings"])
+            for page in ("search", "extensions", "debug", "scm", "palette", "shortcuts"):
+                scoped_key(KEYS[page])
+                verify_page(capture(page, bounds=True), page, expected[page])
+                if page in ("palette", "shortcuts"):
+                    scoped_key("escape")
+            scoped_key(KEYS["settings"])
             time.sleep(.45)
-            tree = capture("zoom")
-            if expected not in json.dumps(tree, ensure_ascii=False):
+            tree = capture("zoom", bounds=True)
+            verify_page(tree, "settings", expected["settings"])
+            if expected["browser"] not in json.dumps(tree, ensure_ascii=False):
                 raise AssertionError(f"{locale} missing translated page zoom description in settings")
-            print("ok", locale, expected, flush=True)
-            if locale == "zh-cn":
-                press("f10")
-                before = capture("zoom-before", bounds=True)
-                verify_page(before, "settings")
-                verify_progress(before)
-                baseline = zoom_dimensions(before)
-                for key in ("return", "return", "1", "cmd+s"):
-                    press(key)
-                check_saved_zoom("zoom-saved")
-                return baseline
+            scoped_key("f10")
+            before = capture("zoom-before", bounds=True)
+            verify_progress(before, expected)
+            baseline = verify_zoom(before, expected, root / "profile/User/settings.json")
+            for key in ("return", "return", "1", "cmd+s"):
+                scoped_key(key)
+            check_saved_zoom("zoom-saved")
+            return baseline
         finally:
             if app.poll() is None:
                 app.terminate()

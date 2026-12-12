@@ -329,6 +329,23 @@ fn the_workspace_trust_editor_moves_to_the_main_part(cx: &mut TestAppContext) {
     workbench.read_with(cx, |workbench, _| assert!(!workbench.trust_editor.open && workbench.settings_editor.open));
 }
 
+#[gpui::test]
+fn preference_titles_use_the_editor_input_translation(cx: &mut TestAppContext) {
+    let _pack = crate::nls::test_pack::set(serde_json::json!({
+        "vs/workbench/contrib/extensions/browser/extensions.contribution": {"workbench.extensions.action.configureKeybindings": "Scelte rapide da tastiera"},
+        "vs/workbench/services/preferences/browser/keybindingsEditorInput": {"keybindingsInputName": "Tasti di scelta rapida"},
+        "vs/workbench/services/preferences/common/preferencesEditorInput": {"settingsEditor2InputName": "Impostazioni"}
+    }));
+    let (workbench, cx, _dir) = preferences_window(cx, "localized-inputs");
+    for (command, expected) in [
+        ("workbench.action.openGlobalKeybindings", "Tasti di scelta rapida"),
+        ("workbench.action.openSettings2", "Impostazioni"),
+    ] {
+        run(&workbench, command, cx);
+        workbench.read_with(cx, |wb, _| assert_eq!(wb.editor_name(wb.editors.active().unwrap()), expected));
+    }
+}
+
 /// The Keyboard Shortcuts and Settings editors share the modal group: opening one keeps the other behind it.
 #[gpui::test]
 fn the_settings_editor_joins_the_keyboard_shortcuts_editor(cx: &mut TestAppContext) {

@@ -960,7 +960,7 @@ impl Workbench {
         }).collect();
         let modal = div()
             .id("modal-editor")
-            .when(!header.title.is_empty(), |modal| modal.role(gpui::Role::Dialog).aria_label(crate::nls::ui(header.title)))
+            .when(!header.title.is_empty(), |modal| modal.role(gpui::Role::Dialog).aria_label(super::modal_editor_group::localized_title(header.title)))
             .debug_selector(|| "modal-editor".into())
             .track_focus(focus)
             .absolute()
@@ -1041,7 +1041,7 @@ impl Workbench {
             }))
             .map(|row| match header.resource {
                 Some(resource) => row.child(div().flex_1().min_w_0().flex().items_center().text_size(px(12.)).child(resource)),
-                None => row.child(self.icon(header.icon, 16., 16., foreground).mr(px(6.))).child(div().flex_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).truncate().child(crate::nls::ui(header.title))),
+                None => row.child(self.icon(header.icon, 16., 16., foreground).mr(px(6.))).child(div().flex_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).truncate().child(super::modal_editor_group::localized_title(header.title))),
             })
             // `ModalEditorEditorTitle`, then a separator and `ModalEditorTitle`, 4px apart; the separator only
             // follows editor actions.

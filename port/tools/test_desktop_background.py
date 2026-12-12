@@ -14,6 +14,11 @@ from unittest.mock import Mock, patch
 harness = runpy.run_path(str(Path(__file__).with_name("studio-desktop-check.py")))
 
 
+def chinese_labels():
+    pack = harness["ROOT"] / "port/extensions/vscode-language-pack-zh-hans/translations/main.i18n.json"
+    return harness["workbench_labels"](json.loads(pack.read_text())["contents"])
+
+
 class BackgroundChecks(unittest.TestCase):
     def test_center_dismiss_reopen_and_clear_do_not_repeat_the_action(self):
         press = Mock()
@@ -416,7 +421,7 @@ class BackgroundChecks(unittest.TestCase):
 
     def test_navigation_requires_the_requested_accessible_surface(self):
         verify = harness["verify_page"]
-        labels = harness["PAGE_LABELS"]
+        labels = {k: v for k, v in chinese_labels().items() if k in harness["PAGES"]}
         self.assertEqual(set(labels), set(harness["PAGES"]))
         window = {"x": -1150, "y": 100, "width": 1024, "height": 768}
         bounds = {"x": -1100, "y": 120, "width": 200, "height": 32}
@@ -427,35 +432,72 @@ class BackgroundChecks(unittest.TestCase):
 
         for page, label in labels.items():
             role = {"palette": "group", "shortcuts": "window", "settings": "dialog"}.get(page, "heading")
-            verify(snapshot(role, label), page)
+            verify(snapshot(role, label), page, label)
             other = labels["debug" if page == "search" else "search"]
             for bad in (snapshot("button", label), snapshot(role, "Welcome"), snapshot(role, other),
                         snapshot(role, label, {}), snapshot(role, label, dict(bounds, width=0)),
                         snapshot(role, label, dict(bounds, x=-126)), snapshot(role, label, dict(bounds, y=868))):
                 with self.assertRaises(AssertionError):
-                    verify(bad, page)
-        verify(snapshot("heading", "扩展: 已安装"), "extensions")
+                    verify(bad, page, label)
+        verify(snapshot("heading", "扩展: 已安装"), "extensions", labels["extensions"])
 
     def test_zoom_requires_both_axes_to_change_after_save_and_restart(self):
         measure = harness["zoom_dimensions"]
         def button(w, h):
             return {"role": "button", "name": "管理", "bounds": {"width": w, "height": h}}
-        baseline = measure(button(36, 36))
-        self.assertEqual(measure(button(43, 44), baseline), (43, 44))
+        baseline = measure(button(36, 36), "管理")
+        self.assertEqual(measure(button(43, 44), "管理", baseline), (43, 44))
         for bad in ({}, button(0, 0), button(36, 36), button(36, 43), button(52, 52),
                     {"children": [button(43, 43), button(43, 43)]}):
             with self.assertRaises(AssertionError):
-                measure(bad, baseline)
+                measure(bad, "管理", baseline)
 
     def test_progress_rejects_mixed_or_missing_translations(self):
         verify = harness["verify_progress"]
         localized = {"role": "progressbar", "name": "已完成 1 个步骤，共 4 个步骤"}
         english = {"role": "progressbar", "name": "1 of 4 steps complete"}
-        verify(localized)
-        verify({"role": "progressbar", "name": "所有 4 个步骤均已完成!"})
+        labels = chinese_labels()
+        verify(localized, labels)
+        verify({"role": "progressbar", "name": "所有 4 个步骤均已完成!"}, labels)
         for tree in ({}, english, {"children": [localized, english]}):
             with self.assertRaises(AssertionError):
-                verify(tree)
+                verify(tree, labels)
+
+    def test_all_packs_check_settings_on_both_launches(self):
+        check = harness["check"]
+        languages = json.loads((harness["ROOT"] / "native/crates/app/src/nls/settings.json").read_text())
+        self.assertGreaterEqual(len(languages), 13)
+        for locale in languages:
+            launch = Mock(return_value=(36, 36))
+            with self.subTest(locale=locale), tempfile.TemporaryDirectory() as folder, patch.dict(check.__globals__, {"launch": launch}):
+                check(locale, Path(folder))
+                first, second = launch.call_args_list
+                self.assertFalse(first.kwargs["reopen"])
+                self.assertEqual(second.kwargs, {"reopen": True, "baseline": (36, 36)})
+                self.assertEqual(first.args, second.args)
+                labels = first.args[4]
+                for key in harness["PAGES"]:
+                    self.assertTrue(labels[key].strip())
+                for template, values in [("some", (1, 4)), ("all", (4,))]:
+                    harness["verify_progress"]({"role": "progressbar", "name": labels[template].format(*values)}, labels)
+                with self.assertRaises(AssertionError):
+                    harness["verify_progress"]({"role": "progressbar", "name": labels["some"].format(5, 4)}, labels)
+                rect = {"x": 10, "y": 10, "width": 400, "height": 300}
+                button = {"role": "button", "name": labels["manage"], "bounds": {"width": 36, "height": 36}}
+                dialog = {"role": "dialog", "name": labels["settings"], "bounds": rect, "value": labels["zoom"]}
+                tree = {"bounds": rect, "children": [button, dialog]}
+                settings = Path(folder) / "profile/User/settings.json"
+                baseline = harness["verify_zoom"](tree, labels, settings)
+                saved = {**json.loads(settings.read_text()), "window.zoomLevel": 1}
+                settings.write_text(json.dumps(saved))
+                with self.assertRaises(AssertionError):
+                    harness["verify_zoom"](tree, labels, settings, baseline)
+                button["bounds"] = {"width": 43, "height": 43}
+                harness["verify_zoom"](tree, labels, settings, baseline)
+                for change in [{"window.zoomLevel": True}, {"window.zoomLevel": 0}, {"update.mode": "default"}]:
+                    settings.write_text(json.dumps({**saved, **change}))
+                    with self.assertRaises(AssertionError):
+                        harness["verify_zoom"](tree, labels, settings, baseline)
 
     @unittest.skipUnless(sys.platform == "darwin", "ImageIO checks run on macOS")
     def test_decoded_frame_and_notification_must_match_both_snapshots(self):

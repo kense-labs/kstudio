@@ -1,4 +1,4 @@
-; Run z3 specs/smt/window-zoom.smt2. Expected unsat, unsat, unsat, unsat, unsat, sat.
+; Run z3 specs/smt/window-zoom.smt2. Expected unsat, unsat, unsat, unsat, unsat, unsat, sat.
 ; One axis, in exact real arithmetic. Rust tests cover floating point conversion.
 (set-logic QF_NRA)
 (declare-const zoom Real)
@@ -41,6 +41,11 @@
 ; A correct 120% extent passes for every permitted rounding.
 (push)
 (assert (and (rounded (* 1.2 width) after) (not accepted)))
+(check-sat)
+(pop)
+; Applying the saved level twice on restart must also fail.
+(push)
+(assert (and (rounded (* 1.44 width) after) accepted))
 (check-sat)
 (pop)
 ; An unchanged extent cannot pass even if rounding changes on restart.
