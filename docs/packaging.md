@@ -85,7 +85,7 @@ What must pass before the installed app is replaced, in order:
 
 **Invariant:** the helper verifies again because the staged bundle waits in a cache folder the user can write, for as long as the app keeps running. Do not pass the result of step 4 to the helper instead.
 
-**Invariant:** a failed update leaves the installed app as it was. `app/src/update/install.rs::replace` moves the installed bundle aside first, and on any failure after that moves it back. A helper started with `--relaunch` starts the app again whether the swap passed or not.
+**Recovery.** On macOS, `app/src/update/install.rs::replace` reserves each destination with an exclusive rename. A previous recovery copy blocks the update and stays in place. Across volumes, the helper verifies the copied bundle before moving the original. If publishing fails, it tries to restore the original. If the replacement process cannot spawn, `restart_after_swap` restores and restarts the original. A failed rollback retains the original at the backup path. A crash after a successful spawn is outside this check.
 
 The helper is the app's own executable: `app/src/main.rs` hands `app/src/update/install.rs::APPLY_UPDATE` to `apply_update` before it starts anything else. `spawn_helper` puts it in its own process group so it outlives the app. It starts on app quit, from `Ready` (a plain Quit, no relaunch) and from `Restarting` (Restart to Update). Its log is `ShipIt_stderr.log` in `app/src/update/install.rs::shipit_dir`.
 

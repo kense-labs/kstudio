@@ -146,15 +146,34 @@ pub fn apply_update(args: &[String]) -> anyhow::Result<()> {
         Ok(()) => log(format!("installed {} at {}", staged.display(), installed.display())),
         Err(error) => log(format!("update not installed: {error:#}")),
     }
-    if let Some(args) = relaunch {
-        let executable = bundle_executable(installed)?;
+    let Some(args) = relaunch else {
+        swapped?;
+        return std::fs::remove_dir_all(&aside).context("Removing the previous version");
+    };
+    let start = |bundle: &Path| -> anyhow::Result<()> {
+        let executable = bundle_executable(bundle)?;
         Command::new(&executable).args(args).spawn().with_context(|| format!("relaunching {}", executable.display()))?;
         log(format!("relaunched {}", executable.display()));
+        Ok(())
+    };
+    if let Err(error) = swapped {
+        start(installed).with_context(|| format!("Update failed ({error:#}) and the original app could not restart"))?;
+        return Err(error);
     }
-    if swapped.is_ok() {
-        std::fs::remove_dir_all(&aside)?;
+    restart_after_swap(installed, &aside, start)
+}
+
+/// Keep the original until the replacement process has actually spawned.
+fn restart_after_swap(installed: &Path, aside: &Path, start: impl Fn(&Path) -> anyhow::Result<()>) -> anyhow::Result<()> {
+    if let Err(error) = start(installed) {
+        let failed = aside.with_extension("failed.app");
+        replace_local(aside, installed, &failed)
+            .with_context(|| format!("Relaunch failed ({error:#}), could not restore {}", aside.display()))?;
+        start(installed).with_context(|| format!("Relaunch failed ({error:#}), the restored app also could not restart"))?;
+        std::fs::remove_dir_all(&failed).context("Removing the unlaunchable update")?;
+        return Err(error).context("Could not start the update; the installed app was put back");
     }
-    swapped
+    std::fs::remove_dir_all(aside).context("Removing the previous version")
 }
 
 /// Windows updates are a download link (port/ledger.md decision "Windows updates"): no update is ever staged.
@@ -186,18 +205,63 @@ fn bundle_executable(bundle: &Path) -> anyhow::Result<PathBuf> {
     Ok(bundle.join("Contents/MacOS").join(name.trim()))
 }
 
-/// Moves `installed` to `aside`, then `new` to `installed` (a copy with ditto across volumes); any failure after the
-/// first move puts the installed app back, so a failed update never leaves a broken install.
+/// A previous interrupted update may have left the only working bundle at
+/// the destination. Never remove it or let rename replace even an empty folder.
+#[cfg(target_os = "macos")]
+fn move_bundle(source: &Path, target: &Path) -> std::io::Result<()> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    let source = CString::new(source.as_os_str().as_bytes())?;
+    let target = CString::new(target.as_os_str().as_bytes())?;
+    // SAFETY: Both NUL-terminated paths remain alive throughout renamex_np.
+    if unsafe { libc::renamex_np(source.as_ptr(), target.as_ptr(), libc::RENAME_EXCL) } == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+// Only macOS installs in place. Other targets also build the helper tests.
+#[cfg(not(target_os = "macos"))]
+fn move_bundle(source: &Path, target: &Path) -> std::io::Result<()> {
+    if target.try_exists()? {
+        return Err(std::io::ErrorKind::AlreadyExists.into());
+    }
+    std::fs::rename(source, target)
+}
+
+/// Copy across volumes before moving the installed app. Verify the actual
+/// destination copy, then publish it by a same-volume rename.
+#[cfg(target_os = "macos")]
+fn replace_from_copy(new: &Path, installed: &Path, aside: &Path) -> anyhow::Result<()> {
+    let incoming = aside.with_extension("incoming.app");
+    std::fs::create_dir(&incoming).with_context(|| format!("Could not reserve {}", incoming.display()))?;
+    let result = run(Command::new("/usr/bin/ditto").arg(new).arg(&incoming))
+        .and_then(|_| verify_signature(&incoming, installed))
+        .and_then(|()| replace_local(&incoming, installed, aside));
+    if result.is_err() {
+        let _ = std::fs::remove_dir_all(&incoming);
+    }
+    result
+}
+
 pub fn replace(new: &Path, installed: &Path, aside: &Path) -> anyhow::Result<()> {
-    let _ = std::fs::remove_dir_all(aside);
-    std::fs::rename(installed, aside).with_context(|| format!("Could not move {} aside", installed.display()))?;
-    let moved = match std::fs::rename(new, installed) {
-        Err(error) if error.raw_os_error() == Some(libc::EXDEV) => run(Command::new("/usr/bin/ditto").arg(new).arg(installed)).map(drop),
-        moved => moved.map_err(anyhow::Error::from),
-    };
-    let Err(error) = moved else { return Ok(()) };
-    let _ = std::fs::remove_dir_all(installed);
-    std::fs::rename(aside, installed).with_context(|| format!("Could not move the update in ({error:#}), nor {} back", aside.display()))?;
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let Ok(source) = new.metadata()
+            && source.dev() != installed.metadata()?.dev()
+        {
+            return replace_from_copy(new, installed, aside);
+        }
+    }
+    replace_local(new, installed, aside)
+}
+
+fn replace_local(new: &Path, installed: &Path, aside: &Path) -> anyhow::Result<()> {
+    move_bundle(installed, aside).with_context(|| format!("Could not move {} aside to {}", installed.display(), aside.display()))?;
+    let Err(error) = move_bundle(new, installed) else { return Ok(()) };
+    move_bundle(aside, installed).with_context(|| format!("Could not move the update in ({error:#}), nor {} back", aside.display()))?;
     Err(error).context("Could not move the update in; the installed app was put back")
 }
 

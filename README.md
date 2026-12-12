@@ -68,6 +68,7 @@ native/target/release/kstudio
 | Command | What it checks |
 | --- | --- |
 | `just studio-language-check` | Bundled language packs and file associations |
+| `just studio-update-recovery-check` | Test macOS update rollback and rejection without opening windows. Set `UPDATE_CHECK_PACKAGES` to also test signed packages. |
 | `just studio-perf-check` | Measure Quick Open, large-file typing, scrolling and terminal input serially in a headless release build, excluding GPU rendering |
 | `just studio-desktop-check --search zh-cn` | Check the read-only warning, restore write access, retry a whole-word replacement after an emoji and verify both files |
 | `just studio-desktop-check --indent zh-cn` | Check Enter, undo, redo and exact saved whitespace in C++, HTML, Lua and Ruby |

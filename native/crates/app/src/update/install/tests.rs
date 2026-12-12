@@ -178,3 +178,91 @@ fn the_packaged_builds_verify_as_the_update_check_expects() {
     assert_eq!(String::from_utf8_lossy(&version.stdout).trim(), "1.148.0");
     assert!(!dir.join("Applications/.KStudio.app.old").exists());
 }
+
+#[test]
+fn replace_preserves_a_previous_recovery_copy_even_if_install_is_missing() {
+    let dir = scratch("interrupted");
+    let installed = dir.join("KStudio.app");
+    let aside = app_with(&dir, ".KStudio.app.old", "N-1");
+    let new = app_with(&dir.join("staging"), "KStudio.app", "N+1");
+    assert!(replace(&new, &installed, &aside).is_err());
+    assert_eq!(marker(&aside), "N-1");
+    assert_eq!(marker(&new), "N+1");
+}
+
+#[test]
+fn replace_leaves_all_three_versions_intact_when_the_backup_name_is_taken() {
+    let dir = scratch("collision");
+    let installed = app_with(&dir, "KStudio.app", "N");
+    let aside = app_with(&dir, ".KStudio.app.old", "N-1");
+    let new = app_with(&dir.join("staging"), "KStudio.app", "N+1");
+    assert!(replace(&new, &installed, &aside).is_err());
+    assert_eq!(marker(&aside), "N-1");
+    assert_eq!(marker(&installed), "N");
+    assert_eq!(marker(&new), "N+1");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_cross_volume_copy_is_verified_before_moving_the_installed_app() {
+    let dir = scratch("copy");
+    let installed = bundle(&dir.join("installed"), "com.kense.kstudio");
+    let other = std::env::var_os("KSTUDIO_TEST_SECOND_VOLUME").map(PathBuf::from);
+    let staging = other.as_deref().unwrap_or(&dir).join("staged");
+    std::fs::create_dir(&staging).unwrap();
+    let new = bundle(&staging, "com.kense.kstudio");
+    let aside = installed.with_file_name(".KStudio.app.old");
+    let incoming = aside.with_extension("incoming.app");
+    let original = std::fs::read(installed.join("Contents/Info.plist")).unwrap();
+    let error = if other.is_some() {
+        use std::os::unix::fs::MetadataExt;
+        assert_ne!(new.metadata().unwrap().dev(), installed.metadata().unwrap().dev());
+        replace(&new, &installed, &aside)
+    } else {
+        replace_from_copy(&new, &installed, &aside)
+    }.unwrap_err();
+    assert!(format!("{error:#}").contains("not signed with a Developer ID"), "{error:#}");
+    assert_eq!(std::fs::read(installed.join("Contents/Info.plist")).unwrap(), original);
+    assert!(new.exists() && !aside.exists() && !incoming.exists());
+    std::fs::create_dir(&incoming).unwrap();
+    std::fs::write(incoming.join("owner"), "another update").unwrap();
+    assert!(replace_from_copy(&new, &installed, &aside).is_err());
+    assert_eq!(std::fs::read_to_string(incoming.join("owner")).unwrap(), "another update");
+    assert!(!aside.exists());
+}
+
+#[test]
+fn a_failed_restart_restores_and_starts_the_original_before_cleanup() {
+    let dir = scratch("restart");
+    let installed = app_with(&dir, "KStudio.app", "N+1");
+    let aside = app_with(&dir, ".KStudio.app.old", "N");
+    let attempts = std::cell::RefCell::new(Vec::new());
+    let result = restart_after_swap(&installed, &aside, |path| {
+        let version = marker(path);
+        attempts.borrow_mut().push(version.clone());
+        if version == "N+1" {
+            assert_eq!(marker(&aside), "N");
+            bail!("spawn failed")
+        }
+        assert_eq!(marker(&aside.with_extension("failed.app")), "N+1");
+        Ok(())
+    });
+    assert!(format!("{:#}", result.unwrap_err()).contains("spawn failed"));
+    assert_eq!(attempts.into_inner(), ["N+1", "N"]);
+    assert_eq!(marker(&installed), "N");
+    assert!(!aside.exists() && !aside.with_extension("failed.app").exists());
+}
+
+#[test]
+fn restart_cleans_the_previous_version_only_after_spawn() {
+    let dir = scratch("restart-ok");
+    let installed = app_with(&dir, "KStudio.app", "N+1");
+    let aside = app_with(&dir, ".KStudio.app.old", "N");
+    restart_after_swap(&installed, &aside, |path| {
+        assert_eq!(marker(path), "N+1");
+        assert_eq!(marker(&aside), "N");
+        Ok(())
+    }).unwrap();
+    assert!(!aside.exists());
+    assert_eq!(marker(&installed), "N+1");
+}

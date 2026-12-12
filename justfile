@@ -94,6 +94,16 @@ studio-ui-check:
     port/tools/cargo-test a_checkout_run_scans
     port/tools/cargo-test -p exthost language_packs::tests
 
+# 用临时应用包验证 macOS 更新、拒绝安装和回滚，不打开图形窗口。
+studio-update-recovery-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just dev --version
+    tools="$PWD/native/target/dev-tools"
+    export PATH="$tools/bin:$tools/node_modules/.bin:$tools/zig-$(uname -m):$PATH"
+    source port/tools/vscode-src.sh
+    python3 port/tools/studio-update-recovery.py
+
 # 使用无窗口测试环境，串行测量发布版的文件搜索、编辑和滚动延迟。
 studio-perf-check:
     #!/usr/bin/env bash
@@ -128,6 +138,7 @@ studio-formal-check:
     python3 specs/smt/editor-tabs.py
     python3 specs/smt/paste-indent.py
     python3 specs/smt/enter-indent.py
+    python3 specs/smt/update-install.py
     python3 specs/smt/editor-focus.py
     python3 specs/smt/save-target.py
     python3 specs/smt/file-version.py
