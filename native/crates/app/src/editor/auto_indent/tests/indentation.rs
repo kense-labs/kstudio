@@ -1,6 +1,6 @@
 //! The 'Auto Indent On Paste' suites and the Ruby, PHP, Go, CPP, HTML, Visual Basic, Latex and Lua 'Auto Indent
 //! On Type' suites of indentation.test.ts, on the language configurations of
-//! editor/test/common/modes/supports. Positions are upstream's 1-based (line, column).
+//! editor/test/common/modes/supports. Ruby, Lua, C++ and HTML use their bundled configurations and grammars. Positions are upstream's 1-based (line, column).
 
 use super::*;
 use crate::syntax::Tokenization;
@@ -47,13 +47,6 @@ fn typescript() -> Value {
     })
 }
 
-fn ruby() -> Value {
-    json!({ "brackets": standard_brackets(), "indentationRules": {
-        "decreaseIndentPattern": r"^\s*([}\]]([,)]?\s*(#|$)|\.[a-zA-Z_]\w*\b)|(end|rescue|ensure|else|elsif)\b|(in|when)\s)",
-        "increaseIndentPattern": r#"^\s*((begin|class|(private|protected)\s+def|def|else|elsif|ensure|for|if|module|rescue|unless|until|when|in|while|case)|([^#]*\sdo\b)|([^#]*=\s*(case|if|unless)))\b([^#\{;]|(\"|'|\/).*\4)*(#.*)?$"#,
-    } })
-}
-
 fn php() -> Value {
     json!({
         "brackets": standard_brackets(),
@@ -77,27 +70,6 @@ fn go() -> Value {
         "decreaseIndentPattern": r"^\s*(\bcase\b.*:|\bdefault\b:|}[)}]*[),]?|\)[,]?)$",
         "increaseIndentPattern": r#"^.*(\bcase\b.*:|\bdefault\b:|(\b(func|if|else|switch|select|for|struct)\b.*)?{[^}"'`]*|\([^)"'`]*)$"#,
     } })
-}
-
-fn cpp() -> Value {
-    json!({ "brackets": standard_brackets(), "onEnterRules": [
-        { "previousLineText": r"^\s*(((else ?)?if|for|while)\s*\(.*\)\s*|else\s*)$", "beforeText": r"^\s+([^{i\s]|i(?!f\b))", "action": { "indent": "outdent" } },
-    ] })
-}
-
-fn html() -> Value {
-    let open_tag = r#"<(?!(?:area|base|br|col|embed|hr|img|input|keygen|link|menuitem|meta|param|source|track|wbr))([_:\w][_:\w\-.\d]*)(?:(?:[^'"/>]|"[^"]*"|'[^']*')*?(?!\/)>)[^<]*$"#;
-    json!({
-        "brackets": [["<!--", "-->"], ["{", "}"], ["(", ")"]],
-        "indentationRules": {
-            "decreaseIndentPattern": r"^\s*(<\/(?!html)[-_\.A-Za-z0-9]+\b[^>]*>|-->|\})",
-            "increaseIndentPattern": r#"<(?!\?|(?:area|base|br|col|frame|hr|html|img|input|keygen|link|menuitem|meta|param|source|track|wbr)\b|[^>]*\/>)([-_\.A-Za-z0-9]+)(?=\s|>)\b[^>]*>(?!.*<\/\1>)|<!--(?!.*-->)|\{[^}"']*$"#,
-        },
-        "onEnterRules": [
-            { "beforeText": { "pattern": open_tag, "flags": "i" }, "afterText": { "pattern": r"^<\/([_:\w][_:\w\-.\d]*)\s*>", "flags": "i" }, "action": { "indent": "indentOutdent" } },
-            { "beforeText": { "pattern": open_tag, "flags": "i" }, "action": { "indent": "indent" } },
-        ],
-    })
 }
 
 fn visual_basic() -> Value {
@@ -141,14 +113,18 @@ fn latex() -> Value {
     })
 }
 
-fn lua() -> Value {
-    json!({ "brackets": standard_brackets(), "indentationRules": {
-        "decreaseIndentPattern": r"^\s*((\b(elseif|else|end|until)\b)|(\})|(\)))",
-        "increaseIndentPattern": r"^((?!(\-\-)).)*((\b(else|function|then|do|repeat)\b((?!\b(end|until)\b).)*)|(\{\s*))$",
-    } })
-}
-
 impl Cursor {
+    fn bundled(id: &str, lines: &[&str]) -> Self {
+        let root = std::path::Path::new(env!("VSCODE_SRC")).join("extensions").join(id);
+        let extension = exthost::scan::scan_extension(&root, true).unwrap();
+        let languages = Languages::new(&[extension]);
+        let mut editor = editor(&lines.join("\n"), "\n");
+        editor.document_mut().language_id = id.into();
+        let grammar = languages.grammars.grammar(id).unwrap();
+        editor.document_mut().tokens = Tokenization::new(Some(grammar));
+        Cursor { editor, languages, strategy: Strategy::Full }
+    }
+
     /// `registerTokenizationSupport`: comments and strings tokenized by tests/grammar.json.
     fn tokenized(mut self) -> Self {
         let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/editor/auto_indent/tests");
@@ -275,22 +251,21 @@ mod paste_typescript {
 
 #[test]
 fn ruby_issue_198350_in_or_when_incorrectly_match_non_keywords() {
-    let mut cursor = Cursor::new(ruby(), &[""]);
+    let mut cursor = Cursor::bundled("ruby", &[""]);
     cursor.type_plain("def foo\n        i");
     cursor.type_text("n");
     assert_eq!(cursor.value(), "def foo\n        in");
     cursor.type_text(" ");
     assert_eq!(cursor.value(), "def foo\nin ");
-    let mut cursor = Cursor::new(ruby(), &[""]);
+    let mut cursor = Cursor::bundled("ruby", &[""]);
     cursor.type_plain("  # in");
     cursor.type_text(" ");
     assert_eq!(cursor.value(), "  # in ");
 }
 
 #[test]
-#[ignore = "test.skip upstream"]
 fn ruby_issue_199846_in_or_when_incorrectly_match_non_keywords() {
-    let mut cursor = Cursor::new(ruby(), &[""]);
+    let mut cursor = Cursor::bundled("ruby", &[""]);
     cursor.type_plain("method('#foo') do");
     cursor.type_text("\n");
     assert_eq!(cursor.value(), "method('#foo') do\n    ");
@@ -314,18 +289,16 @@ fn go_issue_199050_should_not_indent_after_brace_detected_in_a_string() {
 }
 
 #[test]
-#[ignore = "test.skip upstream"]
 fn cpp_issue_178334_incorrect_outdent_of_brace_when_signature_spans_multiple_lines() {
-    let mut cursor = Cursor::new(cpp(), &["int WINAPI WinMain(bool instance,", "    int nshowcmd) {}"]);
+    let mut cursor = Cursor::bundled("cpp", &["int WINAPI WinMain(bool instance,", "    int nshowcmd) {}"]);
     cursor.move_to(2, 20);
     cursor.type_text("\n");
     assert_eq!(cursor.value(), "int WINAPI WinMain(bool instance,\n    int nshowcmd) {\n    \n}");
 }
 
 #[test]
-#[ignore = "test.skip upstream"]
 fn cpp_issue_118929_incorrect_indent_when_comment_follows_curly_brace() {
-    let mut cursor = Cursor::new(cpp(), &["if (true) { // jaja", "}"]);
+    let mut cursor = Cursor::bundled("cpp", &["if (true) { // jaja", "}"]);
     cursor.move_to(1, 20);
     cursor.type_text("\n");
     assert_eq!(cursor.value(), "if (true) { // jaja\n    \n}");
@@ -333,16 +306,15 @@ fn cpp_issue_118929_incorrect_indent_when_comment_follows_curly_brace() {
 
 #[test]
 fn cpp_issue_111265_auto_indentation_set_to_none_still_changes_the_indentation() {
-    let mut cursor = Cursor::new(cpp(), &["int func() {", "\t\t"]).strategy(Strategy::None);
+    let mut cursor = Cursor::bundled("cpp", &["int func() {", "\t\t"]).strategy(Strategy::None);
     cursor.move_to(2, 3);
     cursor.type_text("}");
     assert_eq!(cursor.value(), "int func() {\n\t\t}");
 }
 
 #[test]
-#[ignore = "test.skip upstream"]
 fn html_issue_61510_incorrect_indentation_after_comment_in_html_file() {
-    let mut cursor = Cursor::new(html(), &["<pre>", "  foo //I press <Enter> at the end of this line", "</pre>"]);
+    let mut cursor = Cursor::bundled("html", &["<pre>", "  foo //I press <Enter> at the end of this line", "</pre>"]);
     cursor.move_to(2, 48);
     cursor.type_text("\n");
     assert_eq!(cursor.value(), "<pre>\n  foo //I press <Enter> at the end of this line\n  \n</pre>");
@@ -357,12 +329,41 @@ fn latex_issue_178075_no_auto_closing_pair_when_indentation_done() {
 }
 
 #[test]
-#[ignore = "test.skip upstream"]
 fn lua_issue_178075_no_auto_closing_pair_when_indentation_done() {
-    let mut cursor = Cursor::new(lua(), &["print(\"asdf function asdf\")"]);
+    let mut cursor = Cursor::bundled("lua", &["print(\"asdf function asdf\")"]);
     cursor.move_to(1, 28);
     cursor.type_text("\n");
     assert_eq!(cursor.value(), "print(\"asdf function asdf\")\n");
+}
+
+#[test]
+fn html_pre_preserves_whitespace_only_inside_a_real_pre_element() {
+    for (prefix, expected) in [
+        ("<PRE class=\"code\">", "  "),
+        ("<pre></pre>", "    "),
+        ("<!-- <pre> -->", "    "),
+        ("<div title=\"<pre>\">", "    "),
+    ] {
+        let mut cursor = Cursor::bundled("html", &[prefix, "  <span>"]);
+        cursor.move_to(2, 9);
+        cursor.type_text("\n");
+        assert_eq!(cursor.line(3), expected, "{prefix}");
+    }
+}
+
+#[test]
+fn cpp_continuation_excludes_comments_and_strings_and_respects_local_calls() {
+    for (header, expected) in [
+        ("        int b /* ( */) {", "    "),
+        ("        const char *b = \"(\") {", "    "),
+        ("        if (ok) {", "        "),
+    ] {
+        let mut cursor = Cursor::bundled("cpp", &["    void f(int a,", &format!("{header}}}")]);
+        cursor.move_to(2, header.len() + 1);
+        cursor.type_text("\n");
+        assert_eq!(cursor.line(3), format!("{expected}    "), "{header}");
+        assert_eq!(cursor.line(4), format!("{expected}}}"), "{header}");
+    }
 }
 
 /// 'Auto Indent On Type - Visual Basic', issue #118932.

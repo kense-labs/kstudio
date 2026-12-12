@@ -938,6 +938,46 @@ impl Model<'_> {
         cursor::normalize_indentation(indent, self.indentation)
     }
 
+    /// A continuation indent belongs to the parameter list, not the body.
+    /// Walk only the local signature, ignoring parentheses in strings and comments.
+    fn cpp_block_indent(&self, at: Position) -> Option<&str> {
+        if !matches!(self.language_id, "cpp" | "c") || at.line == 0 {
+            return None;
+        }
+        let text = &self.lines[at.line];
+        let offset = byte_offset(text, at.column);
+        let signature = text[..offset].strip_suffix('{')?.trim_end();
+        if !signature.ends_with(')') || !text[offset..].trim_start().starts_with('}') {
+            return None;
+        }
+        let mut depth = 0usize;
+        let mut budget = 8192usize;
+        for row in (at.line.saturating_sub(63)..=at.line).rev() {
+            let line = &self.lines[row];
+            budget = budget.checked_sub(line.len())?;
+            let limit = if row == at.line { signature.len() } else { line.len() };
+            for (start, end, kind, _) in self.line_tokens(row).0.into_iter().rev() {
+                if start >= limit || kind != StandardTokenType::Other {
+                    continue;
+                }
+                for byte in line.as_bytes()[start..end.min(limit)].iter().rev() {
+                    match byte {
+                        b')' => depth += 1,
+                        b'(' => {
+                            depth = depth.checked_sub(1)?;
+                            if depth == 0 {
+                                return (row < at.line).then(|| leading_whitespace(line));
+                            }
+                        }
+                        b'{' | b'}' | b';' => return None,
+                        _ => {}
+                    }
+                }
+            }
+        }
+        None
+    }
+
     /// `EnterOperation._enter` without `keepPosition`: a line break replacing `start..end`, indented by
     /// the onEnter rules, else by the indentation rules, else as the line.
     pub fn enter_edit(&self, start: Position, end: Position) -> Edit {
@@ -952,7 +992,17 @@ impl Model<'_> {
         if self.strategy == Strategy::Keep {
             return typed(format!("\n{}", self.normalize(&indentation)));
         }
-        if let Some(action) = self.enter_action(start, end) {
+        if self.language_id == "html" && start == end && start.column == self.lines[start.line].chars().count()
+            && self.tokens.inside_html_pre(self.lines, start.line)
+        {
+            return typed(format!("\n{indentation}"));
+        }
+        if let Some(mut action) = self.enter_action(start, end) {
+            if start == end && action.indent == IndentAction::IndentOutdent && self.strategy == Strategy::Full
+                && let Some(base) = self.cpp_block_indent(start)
+            {
+                action.indentation = base.to_string();
+            }
             return match action.indent {
                 IndentAction::None | IndentAction::Indent => typed(format!("\n{}", self.normalize(&(action.indentation + &action.append_text)))),
                 IndentAction::IndentOutdent => {

@@ -355,6 +355,37 @@ impl Tokenization {
         tokens
     }
 
+    /// Find the nearest completed HTML pre boundary in the cached grammar.
+    /// Reading scopes avoids treating quoted markup and comments as tags.
+    pub fn inside_html_pre(&self, lines: &[String], line: usize) -> bool {
+        if self.grammar.is_none() {
+            return false;
+        }
+        self.tokenize_to(lines, line);
+        let cache = self.lines.borrow();
+        let mut budget = 8192;
+        for row in (line.saturating_sub(63)..=line).rev() {
+            for token in cache.tokens[row].iter().rev() {
+                if budget == 0 {
+                    return false;
+                }
+                budget -= 1;
+                if token.scopes.scope_name != "punctuation.definition.tag.end.html" {
+                    continue;
+                }
+                if let Some(parent) = &token.scopes.parent {
+                    if parent.scope_name.eq_ignore_ascii_case("meta.tag.structure.pre.end.html") {
+                        return false;
+                    }
+                    if parent.scope_name.eq_ignore_ascii_case("meta.tag.structure.pre.start.html") {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
     /// `findMatchingBracketUp`: the line of the opening bracket that `close` closes in the innermost pair
     /// around (line, byte), its closing bracket typed or not.
     pub fn matching_bracket_up(&self, languages: &Languages, lines: &[String], language: &str, close: &str, line: usize, offset: usize) -> Option<usize> {

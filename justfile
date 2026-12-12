@@ -127,6 +127,7 @@ studio-formal-check:
     python3 specs/smt/idea-keymap.py
     python3 specs/smt/editor-tabs.py
     python3 specs/smt/paste-indent.py
+    python3 specs/smt/enter-indent.py
     python3 specs/smt/editor-focus.py
     python3 specs/smt/save-target.py
     python3 specs/smt/file-version.py

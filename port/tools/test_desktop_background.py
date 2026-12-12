@@ -11,6 +11,75 @@ harness = runpy.run_path(str(Path(__file__).with_name("studio-desktop-check.py")
 
 
 class BackgroundChecks(unittest.TestCase):
+    def test_indent_launches_one_isolated_file_at_its_caret(self):
+        check = harness["check"]
+        for name in harness["INDENT_CASES"]:
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                with patch.dict(check.__globals__, {"launch": Mock()}) as globals_:
+                    check("zh-cn", root, indent=name)
+                    args, kwargs = globals_["launch"].call_args
+                source = kwargs["indent"]
+                self.assertEqual(source, root / "home" / name)
+                self.assertEqual(args[2][-2], "--goto")
+                self.assertEqual(args[2][-1].rsplit(":", 2)[0], str(source))
+                self.assertEqual(args[3]["HOME"], str(root / "home"))
+                settings = json.loads((root / "profile/User/settings.json").read_text())
+                self.assertFalse(settings["editor.detectIndentation"])
+                self.assertFalse(settings["files.trimTrailingWhitespace"])
+                self.assertEqual(settings["editor.tabSize"], 4)
+
+    def test_indent_fixtures_and_saved_versions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for name, (marked, expected) in harness["INDENT_CASES"].items():
+                source = Path(directory) / name
+                target = harness["indent_input"](source)
+                path, row, column = target.rsplit(":", 2)
+                self.assertEqual(path, str(source))
+                original = source.read_text()
+                lines = original.split("\n")
+                offset = sum(len(line) + 1 for line in lines[:int(row) - 1]) + int(column) - 1
+                self.assertEqual(original[:offset] + "|" + original[offset:], marked)
+                events = []
+                versions = iter([expected, original, expected])
+
+                def press(key):
+                    events.append(key)
+                    if key == "cmd+s":
+                        source.write_text(next(versions))
+
+                def capture(page):
+                    events.append(page)
+                    value = original if page.endswith(("-original", "-undo")) else expected
+                    return {"name": name, "children": [{"role": "textfield", "value": value}]}
+
+                harness["check_indent"](source, press, capture)
+                self.assertEqual(events, [f"indent-{name}-original",
+                                          "return", f"indent-{name}-enter", "cmd+s",
+                                          "cmd+z", f"indent-{name}-undo", "cmd+s",
+                                          "cmd+shift+z", f"indent-{name}-redo", "cmd+s"])
+
+    @patch("time.sleep")
+    def test_indent_rejects_missing_whitespace_without_repeating_input(self, sleep):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "body.cpp"
+            harness["indent_input"](source)
+            press = Mock()
+            def tree(value):
+                return {"name": source.name, "children": [{"role": "textfield", "value": value}]}
+
+            original = tree(source.read_text())
+            result = harness["INDENT_CASES"][source.name][1]
+            missing = tree(result.replace("\n    \n", "\n\n"))
+            with self.assertRaisesRegex(AssertionError, "in the editor"):
+                harness["check_indent"](source, press, Mock(side_effect=[original, missing]))
+            press.assert_called_once_with("return")
+            press.reset_mock()
+            with self.assertRaisesRegex(AssertionError, "body.cpp enter"):
+                harness["check_indent"](source, press, Mock(side_effect=[original, tree(result)]))
+            self.assertEqual(press.call_count, 2)
+
+
     @patch("subprocess.run")
     def test_no_physical_or_unscoped_input(self, run):
         for args in [("press", "return"), ("press", "--app", "KStudio", "return"), ("focus-window", "--window-id", "w-1"),

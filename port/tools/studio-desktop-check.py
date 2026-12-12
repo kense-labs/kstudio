@@ -598,7 +598,44 @@ def check_save_as(locale, source, messages, capture, press, scope):
     print("ok", locale, "save-as", caption, labels["allFiles"], plain, labels["noExt"], gap, target.name, flush=True)
 
 
-def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False, walkthroughs=False, search=False):
+# A vertical bar marks the initial caret in each isolated file.
+INDENT_CASES = {
+    "body.cpp": ("int sum(int a,\n    int b) {|}", "int sum(int a,\n    int b) {\n    \n}"),
+    "comment.cpp": ("if (true) { // note|\n}", "if (true) { // note\n    \n}"),
+    "example.html": ("<pre>\n  foo //I press <Enter> at the end of this line|\n</pre>",
+                     "<pre>\n  foo //I press <Enter> at the end of this line\n  \n</pre>"),
+    "quoted.rb": ("method('#foo') do|", "method('#foo') do\n    "),
+    "quoted.lua": ('print("asdf function asdf")|', 'print("asdf function asdf")\n'),
+}
+
+
+def indent_input(source):
+    left, right = INDENT_CASES[source.name][0].split("|")
+    source.write_text(left + right)
+    line = left.count("\n") + 1
+    column = len(left.rsplit("\n", 1)[-1]) + 1
+    return f"{source}:{line}:{column}"
+
+
+def check_indent(source, press, capture):
+    original = source.read_bytes()
+    result = INDENT_CASES[source.name][1].encode()
+    verify_editor(capture(f"indent-{source.name}-original"), source.name, original.decode())
+    for key, stage, expected in [("return", "enter", result), ("cmd+z", "undo", original),
+                                 ("cmd+shift+z", "redo", result)]:
+        press(key)
+        verify_editor(capture(f"indent-{source.name}-{stage}"), source.name, expected.decode())
+        press("cmd+s")
+        for _ in range(60):
+            if source.read_bytes() == expected:
+                break
+            time.sleep(.1)
+        actual = source.read_bytes()
+        if actual != expected:
+            raise AssertionError(f"{source.name} {stage} expected {expected!r}, got {actual!r}")
+
+
+def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False, walkthroughs=False, search=False, indent=None):
     suffix = {"zh-cn": "zh-hans", "zh-tw": "zh-hant", "pt-br": "pt-BR"}.get(locale, locale)
     pack = ROOT / f"port/extensions/vscode-language-pack-{suffix}/translations/main.i18n.json"
     module = "vs/workbench/contrib/browserView/electron-browser/features/browserEditorZoomFeature"
@@ -610,6 +647,8 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
     (user / "settings.json").write_text(json.dumps({
         "editor.accessibilitySupport": "off", "update.mode": "none",
         "workbench.startupEditor": "welcomePage",
+        **({"editor.detectIndentation": False, "editor.tabSize": 4, "editor.insertSpaces": True,
+            "files.trimTrailingWhitespace": False, "files.autoSave": "off"} if indent else {}),
         **({"window.dialogStyle": "custom", "files.autoSave": "off"} if closing else {}),
     }))
     bindings = [{"key": "cmd+shift+a", "command": "editor.action.deleteLines"}] if idea else [
@@ -680,6 +719,10 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
     args = [APP, "--locale", locale, "--user-data-dir", user.parent,
             "--shared-data-dir", root / "shared", "--extensions-dir", root / "extensions",
             "--skip-release-notes", "--disable-workspace-trust"]
+    if indent:
+        source = root / "home" / indent
+        return launch(locale, root, [*args, "--skip-welcome", "--goto", indent_input(source)],
+                      env, expected, idea, reopen=False, indent=source)
     if search:
         project = root / "project"
         project.mkdir()
@@ -748,7 +791,7 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         launch(locale, root, args, env, expected, idea, reopen=True, baseline=baseline)
 
 
-def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False, baseline=None, search=False):
+def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False, baseline=None, search=False, indent=None):
     with (root / "log").open("a") as log:
         app = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -838,6 +881,10 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     desktop("snapshot", *scope)
 
             time.sleep(1)
+            if indent:
+                check_indent(indent, scoped_key, capture)
+                print("ok", locale, indent.name, "Enter, undo, redo and saved bytes", flush=True)
+                return
             if search:
                 def search_status(stage, labels):
                     scoped_key("f2")
@@ -1057,15 +1104,21 @@ def main():
     alerts = "--notifications" in sys.argv[1:]
     save_as = "--save-as" in sys.argv[1:]
     startup = "--startup" in sys.argv[1:]
+    indent = "--indent" in sys.argv[1:]
     editing = "--editing" in sys.argv[1:]
     closing = "--closing" in sys.argv[1:]
     search = "--search" in sys.argv[1:]
     walkthroughs = "--walkthroughs" in sys.argv[1:]
-    if sum([alerts, recommended, save_as, startup, editing, closing, walkthroughs, search]) > 1:
+    if sum([alerts, recommended, save_as, startup, editing, closing, walkthroughs, search, indent]) > 1:
         raise ValueError("Choose one desktop suite per run")
-    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup", "--editing", "--closing", "--walkthroughs", "--search")] or languages:
+    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup", "--editing", "--closing", "--walkthroughs", "--search", "--indent")] or languages:
         if language not in languages:
             raise ValueError(language)
+        if indent:
+            for name in INDENT_CASES:
+                with tempfile.TemporaryDirectory(prefix="kstudio-indent-") as directory:
+                    check(language, Path(directory), indent=name)
+            continue
         if search:
             with tempfile.TemporaryDirectory(prefix="kstudio-search-") as directory:
                 check(language, Path(directory), search=True)

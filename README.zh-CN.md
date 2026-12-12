@@ -55,6 +55,7 @@ KStudio 基于 [RSCode](https://github.com/rokartur/rscode)，用 Rust 和 GPUI 
 | `just studio-language-check` | 内置语言包和文件关联 |
 | `just studio-perf-check` | 无窗口串行测量快速打开、大文件输入、滚动和终端输入延迟，不含 GPU 绘制 |
 | `just studio-desktop-check --search zh-cn` | 检查只读提示，恢复写权限后重试表情符号后的整词替换，核对两个文件并重新搜索 |
+| `just studio-desktop-check --indent zh-cn` | 检查 C++、HTML、Lua 和 Ruby 的回车缩进、撤销、重做和保存后的空白字符 |
 | `just studio-desktop-check --editing zh-cn` | IDEA 快捷键、撤销与重做后的文件内容，以及从输出面板返回分屏编辑 |
 | `just studio-desktop-check --closing zh-cn` | 取消关闭标签，再模拟保留文件大小和修改时间的外部改写，核对编辑器和磁盘中的两个版本 |
 | `just studio-desktop-check --save-as zh-cn` | 通过原生对话框另存副本，核对原文件与副本内容 |
