@@ -64,19 +64,61 @@ class FramePending(AssertionError):
     """Retry the observation without sending the command again."""
 
 
-def visible_message(scope, message):
+def center_labels(messages):
+    prefix = "vs/workbench/browser/parts/notifications/"
+    actions = messages[prefix + "notificationsActions"]
+    return (messages[prefix + "notificationsCenter"]["notificationsCenterWidgetAriaLabel"],
+            *(actions[key] for key in ("clearNotifications", "configureDoNotDisturbMode",
+                                       "configureNotificationsPosition", "hideNotificationsCenter")))
+
+
+def verify_center(tree, labels, opened):
+    centers = [node for node in nodes(tree) if node.get("name") == labels[0]]
+    if len(centers) != int(opened):
+        raise FramePending(f"Expected {int(opened)} notification centers, found {len(centers)}")
+    if opened:
+        buttons = {n.get("name") for n in nodes(centers[0]) if n.get("role") == "button"}
+        missing = set(labels[1:]) - buttons
+        if missing:
+            raise FramePending(f"Notification center missing controls {sorted(missing)}")
+        return centers[0]
+    return tree
+
+
+def check_alert_center(press, capture, message, labels):
+    for stage in ("open", "reopen"):
+        press("f12")
+        capture("alert-center-" + stage, message=message, mode="compact-center")
+        # Dismissing retains the item. Clearing removes it.
+        press("escape" if stage == "open" else "f10")
+        tree = capture("alert-center-" + ("hidden" if stage == "open" else "cleared"), bounds=True)
+        verify_center(tree, labels, False)
+        if any(" ".join(message.split()) in line for line in accessible_text(tree)):
+            raise AssertionError("A dismissed notification is still visible")
+    # Clearing and hiding both close the panel. Reopen to distinguish them.
+    press("f12")
+    empty = verify_center(capture("alert-center-empty", bounds=True), labels, True)
+    if any(" ".join(message.split()) in line for line in accessible_text(empty)):
+        raise AssertionError("Cleared notification returned on reopen")
+    press("escape")
+    verify_center(capture("alert-center-closed", bounds=True), labels, False)
+
+
+def visible_message(scope, message, center=None, opened=False):
     tree = desktop("snapshot", *scope, "--include-bounds", "--max-depth", "48")["tree"]
+    contents = verify_center(tree, center, opened) if center else tree
     expected = " ".join(message.split())
-    if not any(expected in " ".join(value.split()) for node in nodes(tree)
+    if not any(expected in " ".join(value.split()) for node in nodes(contents)
                for field in ("name", "value", "description", "help")
                if isinstance(value := node.get(field), str)):
         raise FramePending(f"Waiting for {message!r}")
     return tree
 
 
-def capture_window(scope, target, message=None, seen=None):
+def capture_window(scope, target, message=None, seen=None, center=None, mode="toast"):
+    opened = mode in ("center", "compact-center")
     if message:
-        before = visible_message(scope, message)
+        before = visible_message(scope, message, center, opened)
 
     # A timed-out capture may leave a partial file. Only promote a new PNG
     # after the capture returns successfully and the complete frame exists.
@@ -96,19 +138,19 @@ def capture_window(scope, target, message=None, seen=None):
             raise AssertionError(f"Incomplete PNG for {target.name}")
         if FRAME_CHECK is None:
             raise RuntimeError("Missing frame decoder")
-        after = visible_message(scope, message) if message else None
+        after = visible_message(scope, message, center, opened) if message else None
         if message and before.get("bounds") != after.get("bounds"):
             raise FramePending("Window moved between snapshots")
         width = after["bounds"]["width"] if message else 1024
-        result = subprocess.run([FRAME_CHECK, "toast" if message else "window", str(width), frame],
+        result = subprocess.run([FRAME_CHECK, mode if message else "window", str(width), frame],
                                 capture_output=True, text=True, timeout=10)
         if result.returncode:
             raise FramePending(f"{target.name}: {result.stdout.strip()} {result.stderr.strip()}")
         if message and seen is not None:
             digest = hashlib.sha256(frame.read_bytes()).digest()
-            if digest in seen and seen[digest] != message:
+            if digest in seen and seen[digest] != (message, mode):
                 raise FramePending(f"{target.name} repeats the frame for a different notification")
-            seen[digest] = message
+            seen[digest] = (message, mode)
         frame.replace(target)
         return after
 
@@ -723,6 +765,7 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
             {"key": "f9", "command": PAGES["settings"], "args": "@id:window.zoomLevel"},
             {"key": "f10", "command": "notifications.clearAll"},
             {"key": "f11", "command": "workbench.action.clearEditorHistory"},
+            {"key": "f12", "command": "notifications.showList"},
         ])
     if save_as:
         bindings = [{"key": "f6", "command": "workbench.action.files.saveAs"}]
@@ -808,7 +851,7 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         dialog = [editor["confirmClearEditorHistoryMessage"], editor["confirmClearDetail"], editor["clearButtonLabel"], cancel]
         hints = messages["vs/workbench/contrib/codeEditor/browser/emptyTextEditorHint/emptyEditorHintActions"]
         return launch(locale, root, [*args, "--skip-welcome"], env, expected, idea, reopen=False,
-                      cases=cases, dialog=dialog, close_label=messages["vs/base/browser/ui/dialog/dialog"]["dialogClose"], hint=hints["emptyEditorHintActions.selectLanguage"])
+                      cases=cases, center=center_labels(messages), dialog=dialog, close_label=messages["vs/base/browser/ui/dialog/dialog"]["dialogClose"], hint=hints["emptyEditorHintActions.selectLanguage"])
     if recommendations:
         # Opt-in. This sends public extension IDs to Open VSX, never installs them.
         project = root / "project"
@@ -823,10 +866,11 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         # "notification" is also French. Check the localized hint in context.
         hint = max(aria["notificationAccessibleViewHint"].split("{0}"), key=len).strip()
         required = [texts["install"], actions["clearNotification"], actions["configureNotification"], hint]
-        required.extend(["当前仓库推荐的扩展", "查看推荐"] if locale == "zh-cn"
-                        else [texts["this repository"], texts["show recommendations"]])
+        overrides = json.loads((ROOT / "native/crates/app/src/nls/recommendations.json").read_text())
+        wording = overrides.get(locale, texts)
+        required.extend([wording["this repository"], wording["show recommendations"]])
         args.extend(["--skip-welcome", project])
-        return launch(locale, root, args, env, expected, idea, reopen=False, required=required)
+        return launch(locale, root, args, env, expected, idea, reopen=False, required=required, center=center_labels(messages))
     if idea:
         project = root / "project"
         project.mkdir()
@@ -847,7 +891,7 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         launch(locale, root, args, env, expected, idea, reopen=True, baseline=baseline)
 
 
-def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False, baseline=None, search=False, indent=None, terminal=False):
+def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False, baseline=None, search=False, indent=None, terminal=False, center=None):
     with (root / "log").open("a") as log:
         app = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -876,7 +920,7 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
 
             seen_alerts = {}
 
-            def capture(page, bounds=False, message=None):
+            def capture(page, bounds=False, message=None, mode="toast"):
                 time.sleep(.7)
                 target = OUT / f"{locale}-{page}.png"
                 # A slow screencapture can time out after writing the file. Only
@@ -885,7 +929,7 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     if app.poll() is not None:
                         raise RuntimeError("Lost isolated process before screenshot")
                     try:
-                        observed = capture_window(scope, target, message, seen_alerts)
+                        observed = capture_window(scope, target, message, seen_alerts, center, mode)
                         if message:
                             return observed
                         options = ["--include-bounds", "--max-depth", "30"] if bounds else ["--compact"]
@@ -1007,8 +1051,11 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     tree = capture(page, message=expected_text)
                     if index == 2 and not any(hint in line for line in accessible_text(tree)):
                         raise AssertionError(f"{locale} missing localized empty editor action {hint!r}")
+                    if index == 2:
+                        check_alert_center(scoped_key, capture, expected_text, center)
+                    else:
+                        scoped_key("f10")
                     print("ok", locale, page, flush=True)
-                    scoped_key("f10")
                 # A malformed user file must be reported in the display language and left intact.
                 settings = root / "profile/User/settings.json"
                 original = json.loads(settings.read_text())
@@ -1073,8 +1120,9 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                 for page in ["recommendations", "notification-center"]:
                     if page == "notification-center":
                         scoped_key("f9")
-                    capture(page)
-                    text = json.dumps(desktop("snapshot", *scope)["tree"], ensure_ascii=False)
+                    mode = "center" if page == "notification-center" else "recommendation"
+                    tree = capture(page, message=required[-2], mode=mode)
+                    text = json.dumps(verify_center(tree, center, mode == "center"), ensure_ascii=False)
                     missing = [part for part in required if part not in text]
                     if missing or any(english in text for english in [
                         "Do you want to install the recommended", "Show Recommendations",

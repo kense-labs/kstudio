@@ -1,0 +1,22 @@
+{
+  "zh-cn": {
+    "recommended": "是否安装{1}推荐的{0}？",
+    "this repository": "当前仓库",
+    "extensionFromPublisher": "扩展“{0}”（来自 {1}）",
+    "extensionsFromPublisher": "扩展（来自 {0}）",
+    "extensionsFromPublishers": "扩展（来自 {0} 和 {1}）",
+    "extensionsFromMultiplePublishers": "扩展（来自 {0}、{1} 等发布者）",
+    "show recommendations": "查看推荐",
+    "donotShowAgain": "不再为此仓库显示此提示"
+  },
+  "zh-tw": {
+    "recommended": "是否安裝{1}建議的{0}？",
+    "this repository": "此存放庫",
+    "extensionFromPublisher": "延伸模組「{0}」（由 {1} 發行）",
+    "extensionsFromPublisher": "延伸模組（由 {0} 發行）",
+    "extensionsFromPublishers": "延伸模組（由 {0} 和 {1} 發行）",
+    "extensionsFromMultiplePublishers": "延伸模組（由 {0}、{1} 等發行者提供）",
+    "show recommendations": "查看建議",
+    "donotShowAgain": "不再顯示此存放庫的建議"
+  }
+}

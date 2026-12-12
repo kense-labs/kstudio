@@ -215,6 +215,15 @@ fn recommendation_notifications_use_each_bundled_pack() {
             if items.len() == 4 && locale == "zh-cn" {
                 assert_eq!(text, "是否安装当前仓库推荐的扩展（来自 ms-vscode、oxc 等发布者）？");
             }
+            if locale == "zh-tw" {
+                let expected = match items.len() {
+                    1 => "是否安裝此存放庫建議的延伸模組「Tool {1}」（由 ms-vscode 發行）？",
+                    2 => "是否安裝此存放庫建議的延伸模組（由 ms-vscode 發行）？",
+                    3 => "是否安裝此存放庫建議的延伸模組（由 ms-vscode 和 oxc 發行）？",
+                    _ => "是否安裝此存放庫建議的延伸模組（由 ms-vscode、oxc 等發行者提供）？",
+                };
+                assert_eq!(text, expected);
+            }
             items.push(item("Other", publisher));
         }
         for (key, source) in [("install", "Install"), ("show recommendations", "Show Recommendations"), ("donotShowAgain", "Don't Show Again for this Repository")] {

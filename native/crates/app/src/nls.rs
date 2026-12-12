@@ -82,7 +82,7 @@ pub fn init(nls: &Nls) {
     }
     let _ = TRANSLATIONS.set(translations);
     let _ = SETTING_LABELS.set(setting_labels(&nls.language));
-    if nls.language == "zh-cn" {
+    if matches!(nls.language.as_str(), "zh-cn" | "zh-tw") {
         // Keep scoped overrides out of the shared English-message lookup.
         let mut scoped = serde_json::json!({});
         scoped[RECOMMENDATION_MODULE] = serde_json::json!(contents.contents.get(RECOMMENDATION_MODULE));
@@ -92,20 +92,11 @@ pub fn init(nls: &Nls) {
 }
 
 fn customize_notifications(contents: &mut Value, language: &str) {
-    // Keep the more natural repository wording local to this notification.
-    if language == "zh-cn" && let Some(messages) = contents.get_mut(RECOMMENDATION_MODULE).and_then(Value::as_object_mut) {
-        for (key, text) in [
-            ("recommended", "是否安装{1}推荐的{0}？"),
-            ("this repository", "当前仓库"),
-            ("extensionFromPublisher", "扩展“{0}”（来自 {1}）"),
-            ("extensionsFromPublisher", "扩展（来自 {0}）"),
-            ("extensionsFromPublishers", "扩展（来自 {0} 和 {1}）"),
-            ("extensionsFromMultiplePublishers", "扩展（来自 {0}、{1} 等发布者）"),
-            ("show recommendations", "查看推荐"),
-            ("donotShowAgain", "不再为此仓库显示此提示"),
-        ] {
-            messages.insert(key.into(), Value::from(text));
-        }
+    let mut labels: Value = serde_json::from_str(include_str!("nls/recommendations.json")).expect("bundled recommendation labels");
+    if let Some(messages) = contents.get_mut(RECOMMENDATION_MODULE).and_then(Value::as_object_mut)
+        && let Value::Object(entries) = labels[language].take()
+    {
+        messages.extend(entries);
     }
 }
 

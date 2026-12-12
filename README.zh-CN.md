@@ -62,7 +62,7 @@ KStudio 基于 [RSCode](https://github.com/rokartur/rscode)，用 Rust 和 GPUI 
 | `just studio-desktop-check --closing zh-cn` | 取消关闭标签，再模拟保留文件大小和修改时间的外部改写，核对编辑器和磁盘中的两个版本 |
 | `just studio-desktop-check --save-as zh-cn` | 通过原生对话框另存副本，核对原文件与副本内容 |
 | `just studio-desktop-check --walkthroughs zh-cn` | 在视频教程和主题选择之间切换，检查本地化按钮和完成状态 |
-| `just studio-desktop-check --notifications zh-cn` | 工作台通知、配置错误和确认框 |
+| `just studio-desktop-check --notifications zh-cn` | 工作台通知、通知中心的打开、隐藏、重新打开与清除，以及配置错误和确认框 |
 | `just studio-desktop-check --recommendations zh-cn` | 使用 Open VSX 公开信息验证仓库扩展推荐和按钮 |
 | `just studio-desktop-check --startup zh-cn` | 指定目录和未指定目录时的窗口恢复 |
 | `just studio-formal-check` | 使用 Z3 检查编辑器、启动、保存和本地化的部分性质 |

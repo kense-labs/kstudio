@@ -566,7 +566,7 @@ impl Workbench {
                 }
             }).into_any_element())
         }).collect::<Vec<_>>();
-        let container = div().id("notification-toasts").debug_selector(|| "notification-toasts".into()).role(gpui::Role::List).aria_label(translated("Notifications")).flex().flex_col().occlude().track_focus(&self.notifications.focus).children(toasts);
+        let container = div().id("notification-toasts").debug_selector(|| "notification-toasts".into()).role(gpui::Role::List).aria_label(crate::nls::ui_key("vs/workbench/browser/parts/notifications/notificationsCenter#notifications", "Notifications")).flex().flex_col().occlude().track_focus(&self.notifications.focus).children(toasts);
         Some(place(container, position, TOASTS_OFFSET, self.is_status_bar_visible()).into_any_element())
     }
 
@@ -588,7 +588,7 @@ impl Workbench {
         let title = if items.is_empty() {
             crate::nls::localize_key(Some("vs/workbench/browser/parts/notifications/notificationsCenter#notificationsEmpty"), "No New Notifications").into_owned()
         } else {
-            translated("Notifications")
+            crate::nls::ui_key("vs/workbench/browser/parts/notifications/notificationsCenter#notifications", "Notifications")
         };
         let dnd = self.notifications.model.do_not_disturb;
         let header = div()
@@ -635,7 +635,7 @@ impl Workbench {
             .text_color(self.color("notifications.foreground"))
             .occlude()
             .role(gpui::Role::List)
-            .aria_label(translated("Notifications List"))
+            .aria_label(crate::nls::ui_key("vs/workbench/browser/parts/notifications/notificationsCenter#notificationsCenterWidgetAriaLabel", "Notifications Center"))
             .track_focus(&self.notifications.focus)
             .child(header)
             .child(self.scrollable("notifications-center-list", None, div().id("notifications-center-list").children(rows), cx).h(px(list_height)))

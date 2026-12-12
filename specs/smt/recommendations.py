@@ -39,10 +39,16 @@ def verify(messages, expected):
         raise AssertionError((messages, solver.sexpr()))
 
 
+overrides = json.loads((root / "native/crates/app/src/nls/recommendations.json").read_text())
+if set(overrides) != {"zh-cn", "zh-tw"}:
+    raise AssertionError("Expected both scoped Chinese overrides")
+
 for locale in locales:
     suffix = {'zh-cn': 'zh-hans', 'zh-tw': 'zh-hant', 'pt-br': 'pt-BR'}.get(locale, locale)
     path = root / f'port/extensions/vscode-language-pack-{suffix}/translations/main.i18n.json'
-    messages = json.loads(path.read_text())['contents'][module]
+    messages = json.loads(path.read_text())["contents"][module]
+    verify(messages, unsat)
+    messages.update(overrides.get(locale, {}))
     for key, n in arity.items():
         if sorted(re.findall(r'\{(\d+)\}', messages[key])) != list(map(str, range(n))):
             raise AssertionError((locale, key, messages[key]))

@@ -15,6 +15,51 @@ harness = runpy.run_path(str(Path(__file__).with_name("studio-desktop-check.py")
 
 
 class BackgroundChecks(unittest.TestCase):
+    def test_center_dismiss_reopen_and_clear_do_not_repeat_the_action(self):
+        press = Mock()
+        capture = Mock(side_effect=[{}, {}, {}, {}, {"name": "center"}, {}])
+        harness["check_alert_center"](press, capture, "sample", ["center"])
+        self.assertEqual([c.args[0] for c in press.call_args_list], ["f12", "escape", "f12", "f10", "f12", "escape"])
+        self.assertEqual([c.kwargs.get("mode") for c in capture.call_args_list],
+                         ["compact-center", None, "compact-center", None, None, None])
+        retained = {"name": "center", "children": [{"name": "sample"}]}
+        with self.assertRaisesRegex(AssertionError, "returned on reopen"):
+            harness["check_alert_center"](Mock(), Mock(side_effect=[{}, {}, {}, {}, retained]), "sample", ["center"])
+        press.reset_mock()
+        with self.assertRaisesRegex(AssertionError, "still visible"):
+            harness["check_alert_center"](press, Mock(return_value={"name": "sample"}), "sample", ["center"])
+        self.assertEqual([c.args[0] for c in press.call_args_list], ["f12", "escape"])
+
+    def test_recommendation_center_needs_its_own_controls_and_message(self):
+        check = harness["check"]
+        locales = json.loads((harness["ROOT"] / "native/crates/app/src/nls/settings.json").read_text())
+        for locale in locales:
+            with tempfile.TemporaryDirectory() as directory:
+                with patch.dict(check.__globals__, {"launch": Mock()}) as globals_:
+                    check(locale, Path(directory), recommendations=True)
+                    options = globals_["launch"].call_args.kwargs
+                title, *actions = options["center"]
+                self.assertEqual(len(set(actions)), 4)
+                if locale == "zh-tw":
+                    self.assertEqual(options["required"][-2:], ["此存放庫", "查看建議"])
+                message = options["required"][-2]
+                toast = {"name": message}
+                center = {"name": title, "children": [{"role": "button", "name": name} for name in actions]}
+                with self.assertRaises(harness["FramePending"]):
+                    harness["verify_center"](toast, options["center"], True)
+                with self.assertRaises(harness["FramePending"]):
+                    harness["verify_center"](center, options["center"], False)
+                read = harness["visible_message"]
+                tree = {"children": [toast, center]}
+                with patch.dict(read.__globals__, {"desktop": Mock(return_value={"tree": tree})}):
+                    with self.assertRaises(harness["FramePending"]):
+                        read([], message, options["center"], True)
+                    center["children"].append(toast)
+                    self.assertIs(read([], message, options["center"], True), tree)
+                    center["children"].pop(0)
+                    with self.assertRaises(harness["FramePending"]):
+                        read([], message, options["center"], True)
+
     def test_terminal_picker_labels_and_cancel_in_all_languages(self):
         check = harness["check"]
         labels = json.loads((harness["ROOT"] / "native/crates/app/src/nls/settings.json").read_text())
@@ -419,7 +464,7 @@ class BackgroundChecks(unittest.TestCase):
         def chunk(name, data):
             return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
 
-        def fixture(position):
+        def fixture(position, toolbar=None):
             width, height = 1024, 768
             header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
             row = bytearray(b"\0" + bytes((20, 20, 20, 255)) * width)
@@ -427,6 +472,11 @@ class BackgroundChecks(unittest.TestCase):
             if position:
                 for y in range(position, position + 10):
                     for x in range(630, 730, 4):
+                        i = y * len(row) + 1 + x * 4
+                        pixels[i:i+3] = b"\xee" * 3
+            if toolbar:
+                for y in range(toolbar, toolbar + 10):
+                    for x in range(590, 1012, 4):
                         i = y * len(row) + 1 + x * 4
                         pixels[i:i+3] = b"\xee" * 3
             return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
@@ -441,6 +491,12 @@ class BackgroundChecks(unittest.TestCase):
             absent = {"tree": {"name": "other"}}
             capture = harness["capture_window"]
             good = fixture(708)
+            for mode, header in (("compact-center", 674), ("center", 640)):
+                sample = Path(directory) / "sample.png"
+                for frame, expected in [(good, 1), (fixture(708, header), 0)]:
+                    sample.write_bytes(frame)
+                    actual = subprocess.run([checker, mode, "1024", sample], capture_output=True)
+                    self.assertEqual(actual.returncode, expected, actual.stdout)
 
             seen = {}
             def observe(data, before=visible, after=visible, toast=True, label=message):

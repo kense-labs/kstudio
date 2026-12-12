@@ -100,3 +100,25 @@ if motion.check(And(fresh, active, Not(reduced), animate)) != sat:
 if motion.check(And(Not(active), Not(reduced), Not(animate))) != sat:
     raise AssertionError("Old motion-only rule no longer distinguishes inactive windows")
 print("Background notification visibility and non-replay transition checked")
+
+# notifications_view.rs show_notifications_center, hide_notifications_center
+# and clear_all_notifications for one persistent recommendation, no progress.
+# A hidden center retains the item until cleared, but the toast is consumed.
+show, hide, clear = range(3)
+event, = Ints("event")
+item, toast, center = Bools("item toast center")
+state = And(Or(Not(toast), item), Not(And(center, toast)))
+after_center = event == show
+after_item = And(item, event != clear)
+after_toast = And(toast, event == hide)
+transition = Solver()
+transition.add(state, event >= show, event <= clear)
+bad = Or(And(after_center, after_toast),
+         And(event == show, item, Not(And(after_item, after_center))),
+         And(event == hide, center, Or(after_toast, after_center, after_item != item)),
+         And(event == clear, Or(after_toast, after_item, after_center)))
+if transition.check(bad) != unsat:
+    raise AssertionError("Notification center transition")
+if transition.check(And(event == show, toast, after_center, after_item)) != sat:
+    raise AssertionError("No transition from a visible toast to the center")
+print("Notification center open, dismiss and clear checked for one recommendation")

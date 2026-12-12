@@ -77,7 +77,7 @@ native/target/release/kstudio
 | `just studio-desktop-check --closing zh-cn` | Cancel a close request, then keep both versions after an external edit preserves file size and modification time |
 | `just studio-desktop-check --save-as zh-cn` | Save a copy with the native file dialog and verify both files |
 | `just studio-desktop-check --walkthroughs zh-cn` | Switch between the video and theme steps and check localized buttons and completion labels |
-| `just studio-desktop-check --notifications zh-cn` | Alerts, settings errors and confirmation dialogs |
+| `just studio-desktop-check --notifications zh-cn` | Alerts, opening and dismissing the notification center, clearing messages, settings errors and confirmation dialogs |
 | `just studio-desktop-check --recommendations zh-cn` | Repository prompts and buttons using public Open VSX metadata |
 | `just studio-desktop-check --startup zh-cn` | Window restoration with and without a folder argument |
 | `just studio-formal-check` | Selected editor, startup, save and localization properties with Z3 |
