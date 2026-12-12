@@ -27,6 +27,10 @@ PAGES = {
 KEYS = {page: "f" + str(i) for i, page in enumerate(PAGES, 2)}
 
 
+# Only the most recent scoped accessibility tree may supply action targets.
+_snapshot_refs = set()
+
+
 def desktop(*args):
     if args[0] not in {"list-windows", "snapshot", "screenshot", "set-value", "click", "press"} or "--headed" in args:
         raise ValueError("Only background desktop actions are permitted")
@@ -35,6 +39,12 @@ def desktop(*args):
     if args[0] in {"snapshot", "screenshot"} and (
             args[1:4] != ("--app", APP_NAME, "--window-id") or len(args) < 5 or not args[4]):
         raise ValueError("Desktop action needs the private app and an isolated window")
+    if args[0] in {"snapshot", "press"}:
+        _snapshot_refs.clear()
+    if args[0] in {"click", "set-value"}:
+        expected = 2 if args[0] == "click" else 3
+        if len(args) != expected or args[1] not in _snapshot_refs:
+            raise ValueError("Action requires a control from the latest private window snapshot")
     # Inventory and tree reads can take longer on a busy desktop. Never
     # extend a key sequence by repeating an input after an unknown outcome.
     if args[0] in {"list-windows", "snapshot"}:
@@ -43,6 +53,8 @@ def desktop(*args):
     reply = json.loads(result.stdout)
     if not reply["ok"]:
         raise RuntimeError(reply["error"])
+    if args[0] == "snapshot":
+        _snapshot_refs.update({n["ref_id"] for n in nodes(reply["data"]["tree"]) if n.get("ref_id")})
     return reply["data"]
 
 

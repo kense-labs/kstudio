@@ -23,6 +23,30 @@ class BackgroundChecks(unittest.TestCase):
         run.assert_not_called()
 
     @patch("subprocess.run")
+    def test_controls_require_current_private_snapshot(self, run):
+        desktop = harness["desktop"]
+        scope = ("--app", harness["APP_NAME"], "--window-id", "w-1")
+        def snapshot(ref):
+            tree = {"children": [{"ref_id": ref}]}
+            run.return_value.stdout = json.dumps({"ok": True, "data": {"tree": tree}})
+            desktop("snapshot", *scope)
+
+        snapshot("@first:e1")
+        desktop("set-value", "@first:e1", "copy")
+        desktop("click", "@first:e1")
+        snapshot("@second:e1")
+        with self.assertRaises(ValueError):
+            desktop("click", "@first:e1")
+        with self.assertRaises(ValueError):
+            desktop("set-value", "@foreign:e1", "copy")
+        run.return_value.stdout = '{"ok":false,"error":{"code":"ACTION_NOT_SUPPORTED"}}'
+        with self.assertRaises(RuntimeError):
+            desktop("snapshot", *scope)
+        with self.assertRaises(ValueError):
+            desktop("click", "@second:e1")
+        self.assertEqual(run.call_count, 5)
+
+    @patch("subprocess.run")
     def test_failure_never_falls_back_to_foreground(self, run):
         run.return_value.stdout = '{"ok":false,"error":{"code":"ACTION_FAILED"}}'
         with self.assertRaises(RuntimeError):

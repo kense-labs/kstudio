@@ -233,7 +233,6 @@ mod paste_typescript {
     }
 
     #[test]
-    #[ignore = "test.skip upstream"]
     fn issue_181065_incorrect_paste_of_object_within_comment() {
         let mut cursor = Cursor::new(typescript(), &[""]).tokenized();
         let text = "/**\n * @typedef {\n * }\n */";
@@ -242,7 +241,6 @@ mod paste_typescript {
     }
 
     #[test]
-    #[ignore = "test.skip upstream"]
     fn issue_86301_preserve_cursor_at_inserted_indentation_level() {
         let mut cursor = Cursor::new(typescript(), &["() => {", "", "}"]);
         cursor.move_to(2, 1);
@@ -251,7 +249,6 @@ mod paste_typescript {
     }
 
     #[test]
-    #[ignore = "test.skip upstream"]
     fn issue_85781_indent_line_with_extra_white_space() {
         let mut cursor = Cursor::new(typescript(), &["() => {", "    console.log(\"a\");", "}"]);
         cursor.move_to(2, 5);
@@ -260,7 +257,6 @@ mod paste_typescript {
     }
 
     #[test]
-    #[ignore = "test.skip upstream"]
     fn issue_29589_incorrect_indentation_of_closing_brace_on_paste() {
         let mut cursor = Cursor::new(typescript(), &[""]);
         let text = "function makeSub(a,b) {\nsubsent = sent.substring(a,b);\nreturn subsent;\n}";
@@ -269,7 +265,6 @@ mod paste_typescript {
     }
 
     #[test]
-    #[ignore = "test.skip upstream"]
     fn issue_201420_incorrect_indentation_when_first_line_is_comment() {
         let mut cursor = Cursor::new(typescript(), &["function bar() {", "", "}"]).tokenized();
         cursor.move_to(2, 1);
@@ -311,7 +306,6 @@ fn php_issue_199050_should_not_indent_after_brace_detected_in_a_string() {
 }
 
 #[test]
-#[ignore = "test.skip upstream"]
 fn go_issue_199050_should_not_indent_after_brace_detected_in_a_string() {
     let mut cursor = Cursor::new(go(), &["var s = `", "quick  brown", "fox", "`"]);
     cursor.move_to(3, 1);
@@ -338,7 +332,6 @@ fn cpp_issue_118929_incorrect_indent_when_comment_follows_curly_brace() {
 }
 
 #[test]
-#[ignore = "test.skip upstream"]
 fn cpp_issue_111265_auto_indentation_set_to_none_still_changes_the_indentation() {
     let mut cursor = Cursor::new(cpp(), &["int func() {", "\t\t"]).strategy(Strategy::None);
     cursor.move_to(2, 3);
@@ -356,7 +349,6 @@ fn html_issue_61510_incorrect_indentation_after_comment_in_html_file() {
 }
 
 #[test]
-#[ignore = "test.skip upstream"]
 fn latex_issue_178075_no_auto_closing_pair_when_indentation_done() {
     let mut cursor = Cursor::new(latex(), &["\\begin{theorem}", "    \\end"]);
     cursor.move_to(2, 9);

@@ -73,6 +73,7 @@ studio-ui-check:
     export PATH="$tools/bin:$tools/node_modules/.bin:$tools/zig-$(uname -m):$PATH"
     source port/tools/vscode-src.sh
     port/tools/cargo-test bundled_fira_code_faces
+    port/tools/cargo-test editor::auto_indent::tests workbench::paste_edits::tests
     port/tools/cargo-test workbench::editor_view::font_info::tests
     port/tools/cargo-test workbench::context_menu::tests
     port/tools/cargo-test workbench::hover::tests
@@ -93,6 +94,19 @@ studio-ui-check:
     port/tools/cargo-test a_checkout_run_scans
     port/tools/cargo-test -p exthost language_packs::tests
 
+# 使用无窗口测试环境，串行测量发布版的文件搜索、编辑和滚动延迟。
+studio-perf-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tools="$PWD/native/target/dev-tools"
+    export PATH="$tools/bin:$tools/node_modules/.bin:$tools/zig-$(uname -m):$PATH"
+    source port/tools/vscode-src.sh
+    cd native
+    log=$(mktemp)
+    trap 'rm -f "$log"' EXIT
+    cargo gc test --release -p app -- --ignored scroll_frame_time typing_latency_on_a_large_file quick_open_keystroke_time --nocapture --test-threads=1 2>&1 | tee "$log"
+    grep -Eq '^test result: ok[.] ([89]|[1-9][0-9]+) passed;' "$log" || { echo 'Expected at least eight performance tests' >&2; exit 1; }
+
 # 生成 macOS 本机候选包，验证解压后的应用、清单与启动行为。
 studio-candidate:
     port/tools/studio-candidate
@@ -112,6 +126,7 @@ studio-formal-check:
     [[ "$results" == $'unsat\nunsat\nunsat\nunsat\nunsat\nsat' ]]
     python3 specs/smt/idea-keymap.py
     python3 specs/smt/editor-tabs.py
+    python3 specs/smt/paste-indent.py
     python3 specs/smt/editor-focus.py
     python3 specs/smt/save-target.py
     python3 specs/smt/file-version.py

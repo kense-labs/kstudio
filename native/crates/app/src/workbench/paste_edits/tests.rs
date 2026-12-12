@@ -173,3 +173,37 @@ fn pasted_files_reach_the_providers_as_file_items(cx: &mut TestAppContext) {
     assert_eq!(calls.len(), 1, "mergeInDataFromCopy adds the resources Explorer copied as a uri list");
     assert_eq!(calls[0].args[4]["items"][1][1]["asString"], json!(crate::editor_history::file_uri_string(&image)));
 }
+
+/// Use the GPUI test platform's in-memory clipboard and the bundled TypeScript
+/// rules, including the undo boundary between insert and automatic indent.
+#[gpui::test]
+fn multiline_typescript_paste_tracks_the_indent_through_undo_and_save(cx: &mut TestAppContext) {
+    let (workbench, cx, _receiver, dir) = open(cx, "paste-ts-indent", "");
+    let file = dir.join("entry.ts");
+    let original = "function f() {\n\n}";
+    std::fs::write(&file, original).unwrap();
+    let extension = std::path::Path::new(env!("VSCODE_SRC")).join("extensions/typescript-basics");
+    let typescript = exthost::scan::scan_extension(&extension, true).unwrap();
+    workbench.update_in(cx, |workbench, window, cx| {
+        workbench.languages = crate::languages::Languages::new(&[typescript]);
+        workbench.settings.lock().unwrap().update_value_derived("editor.autoIndentOnPaste", Some(&json!(true))).unwrap();
+        workbench.open_file(file.clone(), true, window, cx);
+        window.focus(&workbench.editor_focus, cx);
+    });
+    cx.run_until_parked();
+    run(&workbench, cx, "cursorDown");
+    cx.write_to_clipboard(ClipboardItem::new_string("() => {\n\n}\n".into()));
+    run(&workbench, cx, "editor.action.clipboardPasteAction");
+    let expected = "function f() {\n    () => {\n    \n    }\n    \n}";
+    assert_eq!(text(&workbench, cx), expected);
+    assert_eq!(workbench.read_with(cx, |wb, _| wb.editors.active().unwrap().selection().head), Position::new(4, 4));
+    run(&workbench, cx, "undo");
+    assert_eq!(text(&workbench, cx), "function f() {\n() => {\n\n}\n\n}");
+    run(&workbench, cx, "undo");
+    assert_eq!(text(&workbench, cx), original);
+    run(&workbench, cx, "redo");
+    run(&workbench, cx, "redo");
+    run(&workbench, cx, "workbench.action.files.save");
+    assert_eq!(std::fs::read_to_string(file).unwrap(), expected);
+    std::fs::remove_dir_all(dir).unwrap();
+}

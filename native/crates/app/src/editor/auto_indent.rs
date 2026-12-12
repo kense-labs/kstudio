@@ -661,7 +661,22 @@ impl<'a> Model<'a> {
     /// The edits of `AutoIndentOnPaste.trigger` as `reindent_edits` gives them: the first pasted line takes
     /// its good indentation, and the lines after it move by the offset the next non-blank line needs.
     pub fn paste_edits(&self, start: Position, end: Position, within_string: bool) -> Vec<(usize, usize, String)> {
-        if self.only_whitespace(start, end) || (!within_string && (self.in_string(start) || self.in_string(end))) || !self.tokens.is_cheap_to_tokenize(self.lines, start.line) {
+        // A whole document pasted at the origin has no surrounding block
+        // to align to. In particular, keep its closing delimiters intact.
+        if start == Position::new(0, 0) && end.line + 1 == self.lines.len() && end.column == self.lines[end.line].chars().count() {
+            return Vec::new();
+        }
+        if self.only_whitespace(start, end) {
+            return Vec::new();
+        }
+        // A paste can arrive before the preceding line's first background
+        // tokenization. Catch up at most one cheap line, never the full file.
+        if start.line < end.line && start.line > 0 && !self.tokens.is_cheap_to_tokenize(self.lines, start.line)
+            && self.tokens.is_cheap_to_tokenize(self.lines, start.line - 1)
+        {
+            self.tokens.line_tokens(self.lines, start.line - 1);
+        }
+        if !self.tokens.is_cheap_to_tokenize(self.lines, start.line) || (!within_string && (self.in_string(start) || self.in_string(end))) {
             return Vec::new();
         }
         let tab_size = self.indentation.tab_size;
@@ -694,9 +709,18 @@ impl<'a> Model<'a> {
         if offset == 0 {
             return edits;
         }
-        for line in line + 1..=end.line {
+        // Blank lines skipped when calculating the offset still move with
+        // their block. A suffix from the original line already had its
+        // indentation before the paste and must not inherit trailing spaces.
+        for line in start.line + 1..=end.line {
             let old_indent = leading_whitespace(&self.lines[line]);
-            let new_indent = generate_indent(space_count(old_indent, tab_size) as isize + offset, self.indentation);
+            let suffix = line == end.line && end.column <= old_indent.len() && old_indent.len() < self.lines[line].len()
+                && start.column > 0 && is_blank(&substring(&self.lines[start.line], 0, start.column));
+            let new_indent = if suffix {
+                substring(&self.lines[start.line], 0, start.column) + &old_indent[end.column..]
+            } else {
+                generate_indent(space_count(old_indent, tab_size) as isize + offset, self.indentation)
+            };
             if new_indent != old_indent {
                 edits.push((line, old_indent.len(), new_indent));
             }
@@ -777,10 +801,12 @@ impl OpenEditor {
         if self.selections.len() > 1 || auto.strategy < Strategy::Full {
             return None;
         }
-        let edits = auto.model(&self.document()).paste_edits(start, end, within_string);
         let selection = self.selection();
+        let end = if start.line < end.line && selection.is_empty() && selection.head.line == end.line && selection.head.column < end.column { selection.head } else { end };
+        let edits = auto.model(&self.document()).paste_edits(start, end, within_string);
         // `AutoIndentOnPasteCommand`: one edit touching an empty selection decides which side it sticks to.
         let track_previous_on_empty = match edits.as_slice() {
+            [.., (line, 0, _)] if *line > start.line && Position::new(*line, 0) == selection.end() => Some(false),
             [(line, _, _)] if Position::new(*line, 0) == selection.end() => Some(true),
             [(line, indent_len, _)] if Position::new(*line, *indent_len) == selection.start() => Some(false),
             _ => None,
@@ -977,6 +1003,9 @@ impl Model<'_> {
     /// `InterceptorElectricCharOperation`: a closing bracket typed as the first text of its line takes
     /// the indentation of the line of its opening bracket.
     pub fn electric_edit(&self, position: Position, ch: &str) -> Option<Edit> {
+        if self.strategy == Strategy::None {
+            return None;
+        }
         let typed = ch.chars().next()?;
         if !self.rules(self.language_id).is_some_and(|rules| rules.electric_chars().contains(&typed)) {
             return None;
