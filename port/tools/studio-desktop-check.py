@@ -104,6 +104,39 @@ def nodes(tree):
         yield from nodes(child)
 
 
+PAGE_LABELS = {
+    "search": "搜索", "extensions": "扩展", "debug": "运行和调试", "scm": "源代码管理",
+    "palette": "键入要运行的命令的名称。", "shortcuts": "键盘快捷方式", "settings": "设置",
+}
+
+
+def verify_page(tree, page):
+    expected = PAGE_LABELS[page]
+    # macOS exposes a dialog as AXWindow with the AXDialog subrole.
+    # Keep the full name for dialogs and allow a merged pane title on headings.
+    sidebar = page in ("search", "extensions", "debug", "scm")
+    roles = ("heading",) if sidebar else ("group",) if page == "palette" else ("window", "dialog")
+    viewport = tree.get("bounds") or {}
+    found = []
+    for node in nodes(tree):
+        if node is tree or node.get("role") not in roles:
+            continue
+        rect = node.get("bounds") or {}
+        if not all(viewport.get(size, 0) > 0 and rect.get(size, 0) > 0
+                   and axis in viewport and axis in rect
+                   and viewport[axis] < rect[axis] + rect[size]
+                   and rect[axis] < viewport[axis] + viewport[size]
+                   for axis, size in (("x", "width"), ("y", "height"))):
+            continue
+        name = node.get("name") or ""
+        if sidebar:
+            name = name.partition(": ")[0]
+        if name:
+            found.append(name)
+    if expected not in found:
+        raise AssertionError(f"Expected {page} named {expected!r}, found {found}")
+
+
 def zoom_dimensions(tree, baseline=None):
     # A fixed-size workbench button scales with the UI, unlike the OS titlebar.
     buttons = [n.get("bounds", {}) for n in nodes(tree)
@@ -870,6 +903,7 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                 tree = capture(page, bounds=True)
                 if baseline is None:
                     raise AssertionError("Missing original UI measurements")
+                verify_page(tree, "settings")
                 zoom_dimensions(tree, baseline)
                 text = json.dumps(tree, ensure_ascii=False)
                 if "ENOPRO" in text or "调整所有窗口" not in text:
@@ -888,7 +922,7 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
             if locale == "zh-cn":
                 for page in ("search", "extensions", "debug", "scm", "palette", "shortcuts"):
                     press(KEYS[page])
-                    capture(page)
+                    verify_page(capture(page, bounds=True), page)
                     if page in ("palette", "shortcuts"):
                         press("escape")
             press(KEYS["settings"])
@@ -900,6 +934,7 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
             if locale == "zh-cn":
                 press("f10")
                 before = capture("zoom-before", bounds=True)
+                verify_page(before, "settings")
                 verify_progress(before)
                 baseline = zoom_dimensions(before)
                 for key in ("return", "return", "1", "cmd+s"):

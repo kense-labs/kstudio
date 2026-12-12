@@ -960,6 +960,7 @@ impl Workbench {
         }).collect();
         let modal = div()
             .id("modal-editor")
+            .when(!header.title.is_empty(), |modal| modal.role(gpui::Role::Dialog).aria_label(crate::nls::ui(header.title)))
             .debug_selector(|| "modal-editor".into())
             .track_focus(focus)
             .absolute()

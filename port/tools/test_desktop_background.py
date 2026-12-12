@@ -173,6 +173,28 @@ class BackgroundChecks(unittest.TestCase):
                 self.assertEqual([call.args[0] for call in press.call_args_list],
                                  ["f9", "f10", "f5", "cmd+backspace", "cmd+s"])
 
+    def test_navigation_requires_the_requested_accessible_surface(self):
+        verify = harness["verify_page"]
+        labels = harness["PAGE_LABELS"]
+        self.assertEqual(set(labels), set(harness["PAGES"]))
+        window = {"x": -1150, "y": 100, "width": 1024, "height": 768}
+        bounds = {"x": -1100, "y": 120, "width": 200, "height": 32}
+
+        def snapshot(role, name, rect=bounds):
+            return {"role": "window", "bounds": window,
+                    "children": [{"role": role, "name": name, "bounds": rect}]}
+
+        for page, label in labels.items():
+            role = {"palette": "group", "shortcuts": "window", "settings": "dialog"}.get(page, "heading")
+            verify(snapshot(role, label), page)
+            other = labels["debug" if page == "search" else "search"]
+            for bad in (snapshot("button", label), snapshot(role, "Welcome"), snapshot(role, other),
+                        snapshot(role, label, {}), snapshot(role, label, dict(bounds, width=0)),
+                        snapshot(role, label, dict(bounds, x=-126)), snapshot(role, label, dict(bounds, y=868))):
+                with self.assertRaises(AssertionError):
+                    verify(bad, page)
+        verify(snapshot("heading", "扩展: 已安装"), "extensions")
+
     def test_zoom_requires_both_axes_to_change_after_save_and_restart(self):
         measure = harness["zoom_dimensions"]
         def button(w, h):

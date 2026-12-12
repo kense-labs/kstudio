@@ -543,3 +543,54 @@ fn a_side_bar_left_empty_by_a_removed_container_shows_extensions_again(cx: &mut 
     });
     assert!(cx.debug_bounds("pane-header-portPanes.first").is_none());
 }
+
+/// Language and accessibility capture are process-wide. Render in a private
+/// test process so other tests can keep their default language and fast path.
+#[gpui::test]
+fn accessible_page_names_follow_navigation(cx: &mut TestAppContext) {
+    if std::env::var_os("KSTUDIO_PAGE_TEST_CHILD").is_none() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "workbench::view_containers::tests::accessible_page_names_follow_navigation"])
+            .env("KSTUDIO_PAGE_TEST_CHILD", "1")
+            .env("GPUI_A11Y_ACTIVE", "1")
+            .output().unwrap();
+        let report = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success() && report.contains("1 passed"), "{report}\n{}", String::from_utf8_lossy(&output.stderr));
+        return;
+    }
+    let app_root = Path::new(env!("VSCODE_SRC")).to_path_buf();
+    let empty = std::env::temp_dir().join(format!("kstudio-pages-{}", std::process::id()));
+    crate::nls::init(&crate::nls::resolve_display_language(&app_root, &empty, "zh-cn"));
+    let themes = scan_extension(&app_root.join("extensions/theme-defaults"), true).unwrap();
+    let theme = load_theme(&[themes], "Dark Modern").unwrap();
+    let (workbench, cx) = cx.add_window_view(|_, cx| {
+        let mut workbench = Workbench::new(theme, app_root, None, Languages::new(&[]), crate::default_settings(), HostSync::new(std::sync::mpsc::channel().0), cx);
+        let storage = Arc::new(Mutex::new(storage::Storage::in_memory()));
+        workbench.restore_profile_state(storage.clone(), storage);
+        workbench
+    });
+    cx.run_until_parked();
+    for (command, role, label) in [
+        ("workbench.view.search", "Heading", "搜索"),
+        ("workbench.view.extensions", "Heading", "扩展"),
+        ("workbench.view.debug", "Heading", "运行和调试"),
+        ("workbench.view.scm", "Heading", "源代码管理"),
+        ("workbench.action.showCommands", "Group", "键入要运行的命令的名称。"),
+        ("workbench.action.openGlobalKeybindings", "Dialog", "键盘快捷方式"),
+        ("workbench.action.openSettings2", "Dialog", "设置"),
+    ] {
+        workbench.update_in(cx, |workbench, window, cx| _ = workbench.execute_command(command, vec![], window, cx));
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            drop(window.draw(cx));
+            let tree: serde_json::Value = serde_json::from_str(&window.debug_a11y_tree_json().expect("accessible frame")).unwrap();
+            let names: Vec<_> = tree["nodes"].as_object().unwrap().values()
+                .filter(|node| node["aria"]["role"] == role)
+                .filter_map(|node| node["aria"]["label"].as_str()).collect();
+            assert!(names.iter().any(|name| name.split(": ").next() == Some(label)), "{command} {role}: {names:?}");
+        });
+        if matches!(role, "Group" | "Dialog") {
+            cx.simulate_keystrokes("escape");
+        }
+    }
+}

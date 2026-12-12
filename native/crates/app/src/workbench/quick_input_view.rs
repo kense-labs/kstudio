@@ -384,8 +384,11 @@ impl Workbench {
             Some((top, left)) => (top.map_or(TOP, |top| (f32::from(viewport.height) * top).round()), (f32::from(viewport.width) * left.unwrap_or(0.5) - width / 2.).round()),
             None => (TOP, ((f32::from(viewport.width) - width) / 2.).round()),
         };
+        let title = input.title_text();
+        let label = if title.is_empty() { input.placeholder.as_deref().unwrap_or_default() } else { &title };
         let widget = div()
             .id("quick-input-widget")
+            .when(interactive && !label.is_empty(), |widget| widget.role(gpui::Role::Group).aria_label(label.to_owned()))
             .absolute()
             // quickInput.css `-webkit-app-region: no-drag`: the widget can lie over the title bar.
             .occlude()
