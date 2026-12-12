@@ -1,0 +1,9 @@
+# model-check-design freeze: spec=TriggerDelivery.tla config=FreshTriggerLarge.cfg at 2026-12-12T08:54Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 8f919e6ba77886a5107667bf355256ace0cda105fb451d8a5ecfadb0da5ccce3 FreshTrigger
+const N 4
+size Windows 2
+action Claim
+action Idle
+action Observe
+deadlock on

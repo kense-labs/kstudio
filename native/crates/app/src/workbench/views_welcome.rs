@@ -28,30 +28,35 @@ pub struct ViewContent {
     pub order: Option<f64>,
 }
 
-const OPEN_FOLDER: &str = "[Open Folder](command:workbench.action.files.openFolder)";
-
 /// explorerViewlet.ts and scm.contribution.ts registrations for a local desktop window (the remote one is left out).
 fn workbench_contents(view: &str) -> Vec<ViewContent> {
     let content = |content: String, when: &str, group: Option<&str>| ViewContent { content, when: Some(when.into()), precondition: None, group: group.map(str::to_owned), order: group.map(|_| 1.) };
     match view {
-        EXPLORER_EMPTY_VIEW => vec![
-            content("You have not yet added a folder to the workspace.\n[Open Folder](command:workbench.action.addRootFolder)".into(), "workbenchState == 'workspace' && openFolderWorkspaceSupport", Some("2_open")),
-            content(
-                "You have not yet opened a folder.\n[Open Folder](command:workbench.action.files.openFolderViaWorkspace)\n[Open Recent](command:workbench.action.openRecent)".into(),
-                "workbenchState == 'workspace' && !openFolderWorkspaceSupport",
-                Some("2_open"),
-            ),
-            content(
-                format!("You have not yet opened a folder.\n{OPEN_FOLDER}\nOpening a folder will close all currently open editors. To keep them open, [add a folder](command:workbench.action.addRootFolder) instead."),
-                "editorIsOpen && (workbenchState != 'workspace' && remoteName == '' || workbenchState != 'workspace' && isWeb)",
-                Some("2_open"),
-            ),
-            content(format!("You have not yet opened a folder.\n{OPEN_FOLDER}"), "!editorIsOpen && (workbenchState != 'workspace' && remoteName == '' || workbenchState != 'workspace' && isWeb)", Some("2_open")),
-        ],
+        EXPLORER_EMPTY_VIEW => {
+            let label = |key: &str, source: &str| {
+                crate::nls::localize_key(Some(&format!("vs/workbench/contrib/files/browser/explorerViewlet#{key}")), source).replace("\r\n", "\n")
+            };
+            let open = label("openFolder", "Open Folder");
+            let button = format!("[{open}](command:workbench.action.files.openFolder)");
+            let recent = label("openRecent", "Open Recent");
+            let add = label("addAFolder", "add a folder");
+            vec![
+                content(label("noWorkspaceHelp", "You have not yet added a folder to the workspace.\n{0}")
+                    .replace("{0}", &format!("[{open}](command:workbench.action.addRootFolder)")), "workbenchState == 'workspace' && openFolderWorkspaceSupport", Some("2_open")),
+                content(label("noFolderHelpWeb", "You have not yet opened a folder.\n{0}\n{1}")
+                    .replace("{0}", &format!("[{open}](command:workbench.action.files.openFolderViaWorkspace)"))
+                    .replace("{1}", &format!("[{recent}](command:workbench.action.openRecent)")), "workbenchState == 'workspace' && !openFolderWorkspaceSupport", Some("2_open")),
+                content(label("noFolderButEditorsHelp", "You have not yet opened a folder.\n{0}\nOpening a folder will close all currently open editors. To keep them open, {1} instead.")
+                    .replace("{0}", &button).replace("{1}", &format!("[{add}](command:workbench.action.addRootFolder)")),
+                    "editorIsOpen && (workbenchState != 'workspace' && remoteName == '' || workbenchState != 'workspace' && isWeb)", Some("2_open")),
+                content(label("noFolderHelp", "You have not yet opened a folder.\n{0}").replace("{0}", &button),
+                    "!editorIsOpen && (workbenchState != 'workspace' && remoteName == '' || workbenchState != 'workspace' && isWeb)", Some("2_open")),
+            ]
+        }
         SCM_VIEW => vec![
-            content("No source control providers registered.".into(), "default", None),
-            content("None of the registered source control providers work in Restricted Mode.".into(), "scm.providerCount == 0 && isWorkspaceTrustEnabled && !isWorkspaceTrusted", None),
-            content("[Manage Workspace Trust](command:workbench.trust.manage)".into(), "scm.providerCount == 0 && isWorkspaceTrustEnabled && !isWorkspaceTrusted", None),
+            content(crate::nls::ui("No source control providers registered."), "default", None),
+            content(crate::nls::ui("None of the registered source control providers work in Restricted Mode."), "scm.providerCount == 0 && isWorkspaceTrustEnabled && !isWorkspaceTrusted", None),
+            content(format!("[{}](command:workbench.trust.manage)", crate::nls::ui("Manage Workspace Trust")), "scm.providerCount == 0 && isWorkspaceTrustEnabled && !isWorkspaceTrusted", None),
         ],
         _ => Vec::new(),
     }
@@ -246,7 +251,7 @@ mod tests {
     fn explorer_help_follows_open_editors() {
         let contents = view_contents(EXPLORER_EMPTY_VIEW, &[]);
         let shown = |open: bool| visible_contents(&contents, &context(&[("editorIsOpen", json!(open)), ("workbenchState", json!("empty")), ("remoteName", json!("")), ("openFolderWorkspaceSupport", json!(true))]));
-        assert!(shown(false)[0].content.ends_with(OPEN_FOLDER));
+        assert!(shown(false)[0].content.ends_with("[Open Folder](command:workbench.action.files.openFolder)"));
         assert!(shown(true)[0].content.contains("add a folder"));
         assert_eq!(shown(true).len(), 1);
     }

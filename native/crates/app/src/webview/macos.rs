@@ -229,7 +229,24 @@ impl Drop for Native {
 }
 
 /// Shows `view` over `bounds`, in GPUI window coordinates.
-pub fn place(view: &NSView, window: &Window, bounds: Bounds<Pixels>, _cx: &mut App) {
+pub fn place(view: &WKWebView, window: &Window, bounds: Bounds<Pixels>, _cx: &mut App) {
+    zoom_webview(view, window);
+    place_frame(view, window, bounds);
+}
+
+fn zoom_webview(view: &WKWebView, window: &Window) {
+    let zoom = f64::from(window.ui_zoom());
+    // SAFETY: placement runs on the AppKit main thread with a live WKWebView
+    // and a positive finite page scale. WebKit owns the page and its layout.
+    unsafe {
+        if view.pageZoom() != zoom {
+            view.setPageZoom(zoom);
+        }
+    }
+}
+
+fn place_frame(view: &NSView, window: &Window, bounds: Bounds<Pixels>) {
+    let bounds = bounds.map(|v| v * window.ui_zoom());
     let parent = gpui_view(window);
     let (x, width, height) = (f64::from(f32::from(bounds.origin.x)), f64::from(f32::from(bounds.size.width)), f64::from(f32::from(bounds.size.height)));
     let top = f64::from(f32::from(bounds.origin.y));
@@ -306,14 +323,16 @@ impl ClipView {
 
     /// Shows the clip over `bounds` in GPUI window coordinates, its webview at `webview` (relative to the clip's
     /// origin, as `hit_rects` are).
-    pub fn place(&self, webview: &WKWebView, window: &Window, bounds: Bounds<Pixels>, webview_frame: Bounds<Pixels>, hit_rects: Vec<Bounds<Pixels>>, hole: Option<Bounds<Pixels>>, cx: &mut App) {
-        place(self, window, bounds, cx);
-        let frame = ns_rect(webview_frame);
+    pub fn place(&self, webview: &WKWebView, window: &Window, bounds: Bounds<Pixels>, webview_frame: Bounds<Pixels>, hit_rects: Vec<Bounds<Pixels>>, hole: Option<Bounds<Pixels>>, _cx: &mut App) {
+        place_frame(self, window, bounds);
+        zoom_webview(webview, window);
+        let zoom = window.ui_zoom();
+        let frame = ns_rect(webview_frame.map(|v| v * zoom));
         if webview.frame() != frame {
             webview.setFrame(frame);
         }
-        *self.ivars().hit_rects.borrow_mut() = hit_rects.into_iter().map(ns_rect).collect();
-        self.set_hole(hole.map(|hole| (ns_rect(hole), self.frame().size)));
+        *self.ivars().hit_rects.borrow_mut() = hit_rects.into_iter().map(|rect| ns_rect(rect.map(|v| v * zoom))).collect();
+        self.set_hole(hole.map(|hole| (ns_rect(hole.map(|v| v * zoom)), self.frame().size)));
     }
 
     /// Masks the clip's layer to all of it but `hole`: the part above the hole's bottom left and right of it, and the

@@ -19,7 +19,7 @@ use exthost::main_thread_storage::MainThreadStorage;
 use exthost::main_thread_workspace::MainThreadWorkspace;
 use exthost::rpc::Arg;
 use exthost::scan::ScannedExtension;
-use exthost::session::{ForwardedRequest, Session, SessionPaths, init_data, workspace_data};
+use exthost::session::{ForwardedRequest, Session, SessionPaths, init_payload, workspace_data};
 use exthost::{ExtensionHost, HostOptions, Inbox, Runtime, WakingSender};
 use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
@@ -192,7 +192,8 @@ fn run_extension_host(
     let user_data = launch.user_data;
     let paths = SessionPaths { app_root: &app_root, user_data: &user_data, workspace: workspace.as_ref() };
     let extension_tests = development.as_ref().is_some_and(|development| development.tests_path.is_some());
-    let mut init = init_data(&paths, &extensions, &crate::VERSION);
+    let mut payload = init_payload(&paths, &extensions, &crate::VERSION);
+    let init = &mut payload.fields;
     init["quality"] = json!(product::quality());
     // localProcessExtensionHost.ts: console stacks are forwarded unless a packaged (built) stable build runs.
     init["consoleForward"]["includeStack"] = json!(!(product::is_bundled(&app_root) && product::is_stable()));
@@ -201,9 +202,10 @@ fn run_extension_host(
     std::fs::create_dir_all(&global_storage)?;
     init["telemetryInfo"] = storage.telemetry_info(&mut FileStorage::open(&global_storage.join("storage.json")));
     if let Some(development) = &development {
-        development.add_to_init_data(&mut init);
+        development.add_to_init_data(init);
     }
     init["environment"]["isExtensionDevelopmentDebug"] = json!(host_debug.port.is_some());
+    let workspace_init = workspace.as_ref().map(|workspace| workspace_data(init, workspace));
     let waker = inbox.waker();
     let host = match launch.process {
         HostProcess::Runtime(runtime) => {
@@ -212,15 +214,16 @@ fn run_extension_host(
                 Some(port) => (Runtime::Node, host_debug.node_args(port)),
                 None => (runtime, Vec::new()),
             };
-            ExtensionHost::start(HostOptions { runtime, entry: &entry, extra_env: host_debug.env.into_iter().chain(files::unc::utility_process_env()).collect(), extra_args, inbox }, &init)?
+            ExtensionHost::start(HostOptions { runtime, entry: &entry, extra_env: host_debug.env.into_iter().chain(files::unc::utility_process_env()).collect(), extra_args, inbox }, &payload)?
         }
         #[cfg(test)]
         HostProcess::Silent(opened) => {
             let (host, peer) = ExtensionHost::silent(inbox);
-            opened.send((init.clone(), peer))?;
+            opened.send((json!(payload), peer))?;
             host
         }
     };
+    drop(payload);
     let _ = status.unbounded_send(format!("{HANDSHAKE_PREFIX}{}", host.child.id()));
     let mut session = Session::new(host);
     let folders: Vec<WorkspaceFolder> = workspace.iter().flat_map(|workspace| workspace.folders.clone()).collect();
@@ -244,10 +247,8 @@ fn run_extension_host(
     session.main_thread = Some(Box::new(main_thread));
     session.notify("ExtHostStatusBar", "$acceptStaticEntries", vec![json!(main_thread_status_bar::static_entry_dtos(&extensions))]);
     perf::mark("code/willStartExtensionHost");
-    session.start(&extensions, workspace.as_ref().map(|workspace| workspace_data(&init, workspace)))?;
+    session.start(&extensions, workspace_init)?;
     perf::mark("code/didStartExtensionHost");
-    // A copy of every manifest (3 MB for the built-ins); the loop below runs for the window's life.
-    drop(init);
     // No timeout: a host paused in a debugger answers once it runs on.
     let reply = session.request("ExtHostExtensionService", "$test_latency", vec![Arg::Json(json!(7))], None)?;
     let _ = status.unbounded_send(format!("main -> host: $test_latency(7) = {reply:?}"));

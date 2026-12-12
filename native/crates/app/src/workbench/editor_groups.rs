@@ -192,6 +192,7 @@ fn copies_into_split(scheme: &str) -> bool {
 impl Workbench {
     pub(super) fn register_editor_group_actions(&mut self) {
         self.register_locked_group_commands();
+        self.register_tab_navigation();
         self.commands.register("workbench.action.closeEditorsInOtherGroups", |workbench, _, window, cx| {
             workbench.leave_panel_group();
             let keep = workbench.editors.id;
@@ -405,6 +406,80 @@ impl Workbench {
         context.insert("activeEditorGroupLast".into(), json!(index + 1 == groups.len()));
         context.insert("activeEditorGroupLocked".into(), json!(self.editors.locked.contains(&self.editor_group_id())));
         context.insert("groupEditorsCount".into(), json!(self.editors.group_tabs(self.editor_group_id()).0.len()));
+    }
+
+    /// editorActions.ts OpenNextEditor / OpenPreviousEditor and the group-local variants.
+    /// Sequential tab order is independent of the history service's recently-used order.
+    fn register_tab_navigation(&mut self) {
+        for (id, forward, local) in [
+            ("workbench.action.nextEditor", true, false),
+            ("workbench.action.previousEditor", false, false),
+            ("workbench.action.nextEditorInGroup", true, true),
+            ("workbench.action.previousEditorInGroup", false, true),
+        ] {
+            self.commands.register(id, move |workbench, _, window, cx| {
+                workbench.leave_panel_group();
+                if let Some((group, index)) = workbench.adjacent_tab(forward, local) {
+                    workbench.activate_group(group);
+                    workbench.open_tab_index(index, window, cx);
+                }
+                Outcome::done()
+            });
+        }
+        for (id, first) in [("workbench.action.firstEditorInGroup", true), ("workbench.action.lastEditorInGroup", false)] {
+            self.commands.register(id, move |workbench, _, window, cx| {
+                workbench.leave_panel_group();
+                let index = if first { 0 } else { workbench.editors.editors.len().saturating_sub(1) };
+                workbench.open_tab_index(index, window, cx);
+                Outcome::done()
+            });
+        }
+        // editorCommands.ts openEditorAtIndex takes a zero-based index, numbered commands start at one.
+        self.commands.register("workbench.action.openEditorAtIndex", |workbench, args, window, cx| {
+            if let Some(index) = args.first().and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok()) {
+                workbench.leave_panel_group();
+                workbench.open_tab_index(index, window, cx);
+            }
+            Outcome::done()
+        });
+        for index in 0..9 {
+            self.commands.register(format!("workbench.action.openEditorAtIndex{}", index + 1), move |workbench, _, window, cx| {
+                workbench.leave_panel_group();
+                workbench.open_tab_index(index, window, cx);
+                Outcome::done()
+            });
+        }
+    }
+
+    fn open_tab_index(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if index < self.editors.editors.len() {
+            self.editors.activate(index);
+            self.focus_group(self.editors.id, window, cx);
+        }
+    }
+
+    fn adjacent_tab(&self, forward: bool, local: bool) -> Option<(u32, usize)> {
+        let group = self.editors.id;
+        let count = self.editors.editors.len();
+        let index = self.editors.active_index();
+        let adjacent = if forward { Some(index.map_or(0, |i| i + 1)).filter(|i| *i < count) } else { index.and_then(|i| i.checked_sub(1)) };
+        if let Some(index) = adjacent {
+            return Some((group, index));
+        }
+        let edge = |id| {
+            let last = self.editors.group_tabs(id).0.len().checked_sub(1)?;
+            Some((id, if forward { 0 } else { last }))
+        };
+        if local {
+            return edge(group);
+        }
+        // Only allocate the grid order at a group boundary. Visit every group at most once.
+        let groups = self.groups_in_grid_order();
+        let start = groups.iter().position(|id| *id == group)?;
+        (1..=groups.len()).find_map(|step| {
+            let offset = if forward { step } else { groups.len() - step };
+            edge(groups[(start + offset) % groups.len()])
+        })
     }
 
     /// editorParts.ts `getGroups(GroupsOrder.GRID_APPEARANCE)`: the main part's groups, then each auxiliary part's in

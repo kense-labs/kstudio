@@ -1,0 +1,10 @@
+# model-check-design freeze: spec=ParallelWave.tla config=ReadyWave.cfg at 2026-12-12T08:39Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 5c3a1c8f931cd63a9abff7a813f4e23c60be73a9b8a0e67aaf56903d440b1e8e ReadyWave
+const N 3
+action Dispatch
+action Expire
+action Fail
+action Idle
+action Stage
+deadlock on

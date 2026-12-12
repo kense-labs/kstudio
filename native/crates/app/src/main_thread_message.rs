@@ -32,9 +32,9 @@ impl Workbench {
             Some(id) => {
                 notification.source = Some(options["source"]["label"].as_str().unwrap_or(id).to_owned());
                 notification.source_id = Some(id.to_owned());
-                notification.secondary = vec![Action { id: id.to_owned(), label: "Manage Extension".into(), run: Run::Command(MANAGE_EXTENSION_COMMAND_ID.into(), vec![json!(id)]) }];
+                notification.secondary = vec![Action { id: id.to_owned(), label: crate::nls::ui("Manage Extension"), run: Run::Command(MANAGE_EXTENSION_COMMAND_ID.into(), vec![json!(id)]) }];
             }
-            None => notification.source = Some("Extension".into()),
+            None => notification.source = Some(crate::nls::ui("Extension")),
         }
         let Some(key) = self.notify(notification) else { return Outcome::done() };
         let (sender, receiver) = oneshot::channel();
@@ -55,15 +55,16 @@ fn show_modal_message(severity: Severity, message: &str, detail: Option<&str>, c
             false => buttons.push(button),
         }
     }
-    let cancel_label = if buttons.is_empty() { "OK" } else { "Cancel" };
+    let fallback = crate::nls::ui(if buttons.is_empty() { "OK" } else { "Cancel" });
+    let cancel_label = fallback.as_str();
     buttons.push(cancel.unwrap_or((cancel_label, Value::Null)));
     let level = match severity {
         Severity::Info => PromptLevel::Info,
         Severity::Warning => PromptLevel::Warning,
         Severity::Error => PromptLevel::Critical,
     };
-    let labels: Vec<&str> = buttons.iter().map(|(label, _)| *label).collect();
-    let picked = dialog::show_message_box(window, dialog::InTests::Refuse, level, message, detail, &labels, None, cx);
+    let labels = buttons.iter().map(|(label, _)| (*label).to_owned()).collect();
+    let picked = dialog::show_extension_message_box(window, level, message, detail, labels, cx);
     let refused = format!("DialogService: refused to show dialog in tests. Contents: {message}");
     let handles: Vec<Value> = buttons.into_iter().map(|(_, handle)| handle).collect();
     let (sender, receiver) = oneshot::channel();

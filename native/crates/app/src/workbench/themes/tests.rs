@@ -122,7 +122,8 @@ fn the_picker_previews_the_focused_theme_writes_the_accepted_one_and_escape_rest
 #[gpui::test]
 fn the_file_icon_theme_picker_previews_writes_and_restores(cx: &mut TestAppContext) {
     let app_root = Path::new(env!("VSCODE_SRC")).to_path_buf();
-    let extensions: Vec<_> = ["theme-seti", "theme-defaults", "theme-modern-icons"].iter().map(|name| scan_extension(&app_root.join("extensions").join(name), true).unwrap()).collect();
+    let mut extensions: Vec<_> = ["theme-seti", "theme-defaults", "theme-modern-icons"].iter().map(|name| scan_extension(&app_root.join("extensions").join(name), true).unwrap()).collect();
+    extensions.push(scan_extension(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../port/extensions/material-icon-theme"), true).unwrap());
     let theme = load_theme(&extensions, "Dark 2026").unwrap();
     let dir = std::env::temp_dir().join(format!("code-gpui-icon-themes-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -131,7 +132,7 @@ fn the_file_icon_theme_picker_previews_writes_and_restores(cx: &mut TestAppConte
     let (workbench, cx) = cx.add_window_view(|_, cx| {
         let mut workbench = Workbench::new(theme, app_root.clone(), None, Languages::new(&[]), settings.clone(), HostSync::new(std::sync::mpsc::channel().0), cx);
         workbench.load_keybindings(crate::keybindings::default_keybindings(&[]), dir.join("User/keybindings.json"));
-        workbench.file_icons = crate::file_icons::FileIconTheme::load(&extensions, "vs-seti").ok();
+        workbench.file_icons = crate::file_icons::FileIconTheme::load(&extensions, crate::file_icons::DEFAULT_ICON_THEME).ok();
         workbench.extensions = extensions.clone();
         workbench
     });
@@ -142,18 +143,20 @@ fn the_file_icon_theme_picker_previews_writes_and_restores(cx: &mut TestAppConte
 
     run(cx);
     let rows = workbench.read_with(cx, rows);
-    assert_eq!(rows[..2], ["--file icon themes--None (Disable File Icons)".to_string(), "Minimal (Visual Studio Code) (vs-minimal)".into()]);
+    assert_eq!(rows[0], "--file icon themes--None (Disable File Icons)");
+    assert!(rows.contains(&"Minimal (Visual Studio Code) (vs-minimal)".to_string()));
+    assert!(rows.contains(&"Material Icon Theme (material-icon-theme)".to_string()));
     assert!(rows.contains(&"Seti (Visual Studio Code) (vs-seti)".to_string()), "{rows:?}");
     let active = workbench.read_with(cx, |workbench, _| workbench.quick_inputs.current().unwrap().active_handles());
-    let seti = rows.iter().position(|row| row.starts_with("Seti")).unwrap() as i64;
-    assert_eq!(active, [seti], "the current theme is focused");
+    let material = rows.iter().position(|row| row.starts_with("Material")).unwrap() as i64;
+    assert_eq!(active, [material], "the current theme is focused");
 
-    cx.simulate_keystrokes(&vec!["up"; seti as usize].join(" "));
+    cx.simulate_keystrokes(&vec!["up"; material as usize].join(" "));
     cx.executor().advance_clock(Duration::from_millis(200));
     cx.run_until_parked();
     assert_eq!(icon_theme(cx), None, "None previews without icons");
     cx.simulate_keystrokes("escape");
-    assert_eq!(icon_theme(cx).as_deref(), Some("vs-seti"));
+    assert_eq!(icon_theme(cx).as_deref(), Some("material-icon-theme"));
     assert_eq!(user_settings(), None);
 
     run(cx);

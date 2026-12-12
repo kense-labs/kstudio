@@ -1,0 +1,10 @@
+{
+  "command.check": "Проверить программу",
+  "command.run": "Запустить с JIT",
+  "command.build": "Собрать исполняемый файл",
+  "command.generateC": "Создать код на C",
+  "command.showOutput": "Показать вывод компилятора",
+  "command.restartServer": "Перезапустить языковой сервер",
+  "debug": "K: Отладка",
+  "run": "K: Запустить с JIT"
+}

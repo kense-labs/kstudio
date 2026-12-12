@@ -279,8 +279,8 @@ impl Workbench {
                     None => return,
                 },
                 None => match editor.document().word_at(&self.languages, head.line, head.column) {
-                    Some(word) => action.kind.no_result_word.replace("{0}", &line.chars().skip(word.start).take(word.len()).collect::<String>()),
-                    None => action.kind.no_result.to_string(),
+                    Some(word) => crate::nls::format_message(action.kind.no_result_word, &[&line.chars().skip(word.start).take(word.len()).collect::<String>()]),
+                    None => crate::nls::ui(action.kind.no_result),
                 },
             };
             return self.show_editor_message(vec![MessagePart::text(message)], cx);

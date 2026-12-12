@@ -1,0 +1,10 @@
+{
+  "command.check": "Vérifier le programme",
+  "command.run": "Exécuter avec le JIT",
+  "command.build": "Générer l’exécutable",
+  "command.generateC": "Générer du code C",
+  "command.showOutput": "Afficher la sortie du compilateur",
+  "command.restartServer": "Redémarrer le serveur de langage",
+  "debug": "K: Déboguer",
+  "run": "K: Exécuter avec le JIT"
+}

@@ -273,7 +273,7 @@ impl Workbench {
     }
 
     fn merge_info(&mut self, message: &str) -> Outcome {
-        self.notify(crate::notifications::Notification::new(crate::notifications::Severity::Info, message));
+        self.notify(crate::notifications::Notification::new(crate::notifications::Severity::Info, crate::nls::ui(message)));
         Outcome::done()
     }
 
@@ -1222,7 +1222,7 @@ const CLOSE_WITH_CONFLICTS_KEY: &str = "mergeEditorCloseWithConflicts";
 /// `JSON.stringify(contents, undefined, 4)`.
 /// devCommands.ts's folder picker, of both commands.
 fn select_folder_dialog() -> crate::file_dialog::FileDialog {
-    crate::file_dialog::FileDialog { title: Some("Select folder to save to".into()), folders: true, ..Default::default() }
+    crate::file_dialog::FileDialog { title: Some(crate::nls::ui("Select folder to save to")), folders: true, ..Default::default() }
 }
 
 fn pretty_json(value: &Value) -> String {

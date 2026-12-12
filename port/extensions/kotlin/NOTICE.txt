@@ -1,0 +1,2 @@
+Language configuration and TextMate grammars from https://github.com/fwcd/vscode-kotlin/tree/4a7c1538754828c1d22a8bee8ff3400045b4352a
+See LICENSE for the MIT license.

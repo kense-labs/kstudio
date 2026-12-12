@@ -1,0 +1,10 @@
+{
+  "command.check": "Programı denetle",
+  "command.run": "JIT ile çalıştır",
+  "command.build": "Yürütülebilir dosya oluştur",
+  "command.generateC": "C kodu oluştur",
+  "command.showOutput": "Derleyici çıktısını göster",
+  "command.restartServer": "Dil sunucusunu yeniden başlat",
+  "debug": "K: Hata ayıkla",
+  "run": "K: JIT ile çalıştır"
+}

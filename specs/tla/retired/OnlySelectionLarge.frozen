@@ -1,0 +1,13 @@
+# model-check-design freeze: spec=SelectedChanges.tla config=OnlySelectionLarge.cfg at 2026-12-12T08:39Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 2cc7f6e0e271ccfee6920723eae6630898ccf9e90a469b6fc121c959f39bd329 OnlySelection
+const N 4
+size Flags 5
+action Change
+action Done
+action Publish
+action Replay
+action Revise
+action Select
+action Undo
+deadlock on

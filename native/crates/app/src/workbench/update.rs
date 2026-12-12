@@ -116,7 +116,7 @@ impl Workbench {
                 return;
             }
             let Ok(reply) = workbench.update(cx, |workbench, cx| {
-                let message = format!("Welcome to {} v{current}! Would you like to read the Release Notes?", crate::product::name_long());
+                let message = crate::nls::format_message("Welcome to {0} v{1}! Would you like to read the Release Notes?", &[crate::product::name_long(), &current]);
                 let reply = workbench.prompt_notification(Severity::Info, message, &["Release Notes"]);
                 cx.notify();
                 reply

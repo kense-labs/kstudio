@@ -418,3 +418,58 @@ fn the_welcome_page_opened_over_a_modal_opens_in_the_main_part(cx: &mut TestAppC
     });
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[gpui::test]
+fn implicit_save_targets_settings_even_when_the_grid_is_active(cx: &mut TestAppContext) {
+    let (workbench, cx, dir) = preferences_window(cx, "save-background");
+    let file = dir.join("draft.txt");
+    std::fs::write(&file, "").unwrap();
+    workbench.update_in(cx, |workbench, window, cx| workbench.open_file(file.clone(), true, window, cx));
+    cx.run_until_parked();
+    cx.simulate_input("draft");
+    cx.run_until_parked();
+    let grid = workbench.read_with(cx, |workbench, _| {
+        assert!(workbench.editors.active().unwrap().is_dirty());
+        workbench.editors.id
+    });
+    run(&workbench, "workbench.action.openSettings2", cx);
+    for command in ["workbench.action.files.save", "workbench.action.files.saveWithoutFormatting", "workbench.action.files.saveAs"] {
+        workbench.update_in(cx, |workbench, window, cx| {
+            workbench.activate_group(grid);
+            assert!(workbench.modal_shows(super::SETTINGS_EDITOR_PATH));
+            drop(workbench.execute_command(command, vec![], window, cx));
+            assert_eq!(workbench.editors.id, grid);
+            assert!(workbench.editors.active().unwrap().is_dirty());
+        });
+        cx.run_until_parked();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "");
+    }
+    workbench.update_in(cx, |workbench, window, cx| {
+        workbench.activate_group(grid);
+        drop(workbench.execute_command("workbench.action.files.save", vec![serde_json::json!({"editorIndex": 0})], window, cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "draft");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[gpui::test]
+fn saving_welcome_or_settings_above_it_never_writes_a_walkthrough(cx: &mut TestAppContext) {
+    let (workbench, cx, dir) = preferences_window(cx, "save-welcome");
+    run(&workbench, "workbench.action.openWalkthrough", cx);
+    let grid = workbench.read_with(cx, |workbench, _| {
+        assert_eq!(workbench.editors.active().unwrap().document().scheme, crate::workbench::welcome_page::WALKTHROUGH_SCHEME);
+        workbench.editors.id
+    });
+    run(&workbench, "workbench.action.files.save", cx);
+    run(&workbench, "workbench.action.openSettings2", cx);
+    workbench.update_in(cx, |workbench, window, cx| {
+        workbench.activate_group(grid);
+        assert!(workbench.modal_shows(super::SETTINGS_EDITOR_PATH));
+        drop(workbench.execute_command("workbench.action.files.save", vec![], window, cx));
+    });
+    cx.run_until_parked();
+    let messages = workbench.read_with(cx, |workbench, _| workbench.notifications.model.items.iter().map(|item| item.message.text()).collect::<Vec<_>>());
+    assert!(!messages.iter().any(|text| text.contains("walkThrough") || text.contains("ENOPRO")), "{messages:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}

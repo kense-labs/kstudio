@@ -1,0 +1,2 @@
+Language configuration and TextMate grammars from https://github.com/ziglang/vscode-zig/tree/38309f0b1dc0c1bdc4b23e78594302bf28ef43d1
+See LICENSE for the MIT license.

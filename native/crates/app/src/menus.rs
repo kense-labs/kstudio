@@ -354,8 +354,12 @@ const WORKBENCH_MENUS: &[Row] = &[
     (MenuId::MenubarGoMenu, None, "workbench.action.navigateForward", "&&Forward", "1_history_nav", 2., None, Some("canNavigateForward")),
     (MenuId::MenubarGoMenu, None, "workbench.action.navigateToLastEditLocation", "&&Last Edit Location", "1_history_nav", 3., None, Some("canNavigateToLastEditLocation")),
     (MenuId::MenubarGoMenu, Some(MenuId::MenubarSwitchEditorMenu), "", "Switch &&Editor", "2_editor_nav", 1., None, None),
+    (MenuId::MenubarSwitchEditorMenu, None, "workbench.action.nextEditor", "&&Next Editor", "2_any", 1., None, None),
+    (MenuId::MenubarSwitchEditorMenu, None, "workbench.action.previousEditor", "&&Previous Editor", "2_any", 2., None, None),
     (MenuId::MenubarSwitchEditorMenu, None, "workbench.action.openNextRecentlyUsedEditor", "&&Next Used Editor", "3_any_used", 1., None, None),
     (MenuId::MenubarSwitchEditorMenu, None, "workbench.action.openPreviousRecentlyUsedEditor", "&&Previous Used Editor", "3_any_used", 2., None, None),
+    (MenuId::MenubarSwitchEditorMenu, None, "workbench.action.nextEditorInGroup", "&&Next Editor in Group", "4_group", 1., None, None),
+    (MenuId::MenubarSwitchEditorMenu, None, "workbench.action.previousEditorInGroup", "&&Previous Editor in Group", "4_group", 2., None, None),
     (MenuId::MenubarSwitchEditorMenu, None, "workbench.action.openNextRecentlyUsedEditorInGroup", "&&Next Used Editor in Group", "5_group_used", 1., None, None),
     (MenuId::MenubarSwitchEditorMenu, None, "workbench.action.openPreviousRecentlyUsedEditorInGroup", "&&Previous Used Editor in Group", "5_group_used", 2., None, None),
     (MenuId::MenubarGoMenu, Some(MenuId::MenubarSwitchGroupMenu), "", "Switch &&Group", "2_editor_nav", 2., None, None),
@@ -407,6 +411,9 @@ const WORKBENCH_MENUS: &[Row] = &[
     (MenuId::MenubarViewMenu, Some(MenuId::MenubarAppearanceMenu), "", "&&Appearance", "2_appearance", 1., Some("!isSessionsWindow"), None),
     (MenuId::MenubarAppearanceMenu, None, "workbench.action.toggleSidebarPosition", "&&Move Primary Side Bar Right", "3_workbench_layout_move", 2., Some("config.workbench.sideBar.location != 'right' && !isSessionsWindow"), None),
     (MenuId::MenubarAppearanceMenu, None, "workbench.action.toggleSidebarPosition", "&&Move Primary Side Bar Left", "3_workbench_layout_move", 2., Some("config.workbench.sideBar.location == 'right' && !isSessionsWindow"), None),
+    (MenuId::MenubarAppearanceMenu, None, "workbench.action.zoomIn", "&&Zoom In", "5_zoom", 1., None, None),
+    (MenuId::MenubarAppearanceMenu, None, "workbench.action.zoomOut", "&&Zoom Out", "5_zoom", 2., None, None),
+    (MenuId::MenubarAppearanceMenu, None, "workbench.action.zoomReset", "&&Reset Zoom", "5_zoom", 3., None, None),
     (MenuId::MenubarAppearanceMenu, Some(MenuId::ActivityBarPositionMenu), "", "Activity Bar Position", "3_workbench_layout_move", 2., Some("!isSessionsWindow"), None),
     // panelActions.ts
     (MenuId::MenubarAppearanceMenu, Some(MenuId::PanelPositionMenu), "", "Panel Position", "3_workbench_layout_move", 4., Some("!isSessionsWindow"), None),
@@ -1409,6 +1416,7 @@ pub fn menu_group_actions(registry: &[MenuItem], menu: MenuId, context: &dyn Con
     // The main menu's titles name its menus: electron-main/menubar.ts labels them with its own `localize` calls.
     let localize = |title: String| match menu {
         MenuId::MenubarMainMenu => title,
+        MenuId::MenubarHelpMenu if title == "Show &&Release Notes" && crate::nls::has_translations() => crate::nls::ui("Show Release Notes"),
         _ => crate::nls::localize_in(&format!("{menu:?}"), &title).into_owned(),
     };
     let mut actions = Vec::new();

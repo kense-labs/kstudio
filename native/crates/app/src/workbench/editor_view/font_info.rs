@@ -110,7 +110,7 @@ const MONOSPACE_FAMILIES: &[&str] = if cfg!(target_os = "linux") {
 } else if cfg!(target_os = "windows") {
     &["Consolas", "Courier New"]
 } else {
-    &[EDITOR_FONT]
+    &["Menlo", "Monaco"]
 };
 const LINUX_MONOSPACE_FAMILIES: &[&str] = &["DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", "Ubuntu Mono", "Droid Sans Mono"];
 
@@ -137,7 +137,7 @@ pub(in crate::workbench) fn resolve_family(list: &str, window: &Window) -> &'sta
         text_system.get_font_for_id(font_id).is_some_and(|font| font.family == name)
     };
     // Every macOS ships Menlo: no lookup. Elsewhere it is probed like any other family.
-    let family = first_installed(list, MONOSPACE_FAMILIES, |name| (cfg!(target_os = "macos") && name == EDITOR_FONT) || installed(name));
+    let family = first_installed(list, MONOSPACE_FAMILIES, |name| (cfg!(target_os = "macos") && name == "Menlo") || installed(name));
     let family = intern(family);
     RESOLVED.lock().unwrap().insert(list.to_string(), family);
     family

@@ -362,3 +362,36 @@ fn invalid_views_and_view_containers_are_extension_messages() {
         (Error, "property `when` can be omitted or must be of type `string`"),
     ]));
 }
+
+/// extHostTreeViews.ts cancels an outstanding root lookup at refresh. Its empty response cannot end the new lookup.
+#[gpui::test]
+fn studio_activity_bar_refresh_during_initial_fetch_requests_fresh_roots(cx: &mut TestAppContext) {
+    let (workbench, cx, receiver) = workbench_with("pending-root", cx);
+    request(&workbench, cx, "$registerTreeViewDataProvider", json!([VIEW, {}]));
+    workbench.update(cx, |workbench, cx| workbench.expand_pane(crate::workbench::view_panes::PaneContainer::Explorer, VIEW, cx));
+    draw(cx);
+    let pending = receiver.try_iter().find(|m| m.method == "$getChildren").expect("initial root lookup");
+    request(&workbench, cx, "$refresh", json!([VIEW]));
+    pending.reply.unwrap().send(Ok(json!([]))).unwrap();
+    draw(cx);
+    let fresh = sent(&receiver, cx, &[(Value::Null, json!([[0, item("current", None, 0)]]))]);
+    assert!(fresh.iter().any(|message| message.starts_with("$getChildren")), "fresh request after a cancelled root lookup");
+    assert_eq!(rows(&workbench, cx), vec![("current".into(), 0)]);
+}
+
+#[gpui::test]
+fn studio_activity_bar_fetches_expanded_groups_without_waiting_for_another_draw(cx: &mut TestAppContext) {
+    let (workbench, cx, receiver) = workbench_with("expanded-roots", cx);
+    request(&workbench, cx, "$registerTreeViewDataProvider", json!([VIEW, {}]));
+    workbench.update(cx, |workbench, cx| workbench.expand_pane(crate::workbench::view_panes::PaneContainer::Explorer, VIEW, cx));
+    draw(cx);
+    let pending = receiver.try_iter().find(|m| m.method == "$getChildren").unwrap();
+    pending.reply.unwrap().send(Ok(json!([[0, item("agents", None, 2), item("other", None, 1)]]))).unwrap();
+    cx.run_until_parked();
+    let children = receiver.try_iter().find(|m| m.method == "$getChildren").expect("expanded group request");
+    assert_eq!(children.args, vec![json!(VIEW), json!(["agents"])]);
+    children.reply.unwrap().send(Ok(json!([[0, item("tasks", Some("agents"), 0)]]))).unwrap();
+    draw(cx);
+    assert_eq!(rows(&workbench, cx), vec![("agents".into(), 0), ("tasks".into(), 1), ("other".into(), 0)]);
+    assert!(cx.debug_bounds("tree-row-tasks").is_some());
+}

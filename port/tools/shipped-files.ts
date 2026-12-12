@@ -91,7 +91,7 @@ export function runtimeFiles(dir: string): string[] {
 			if (!skippedFolder.has(entry.name)) {
 				files.push(...runtimeFiles(path));
 			}
-		} else if (!skippedFile.test(entry.name)) {
+		} else if (entry.name.endsWith('.svg') || !skippedFile.test(entry.name)) {
 			files.push(path);
 		}
 	}

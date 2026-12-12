@@ -138,12 +138,12 @@ impl Workbench {
                 let mut notification = Notification::new(Severity::Info, recommendations::prompt_message(&named));
                 notification.sticky = true;
                 notification.primary = vec![
-                    Action { id: "workbench.notification.choice.0".into(), label: "Install".into(), run: Run::Command("_extensions.workspaceRecommendations.install".into(), ids) },
-                    Action { id: "workbench.notification.choice.1".into(), label: "Show Recommendations".into(), run: Run::Command("workbench.extensions.action.showRecommendedExtensions".into(), Vec::new()) },
+                    Action { id: "workbench.notification.choice.0".into(), label: recommendations::notification_text("install", "Install", &[]), run: Run::Command("_extensions.workspaceRecommendations.install".into(), ids) },
+                    Action { id: "workbench.notification.choice.1".into(), label: recommendations::notification_text("show recommendations", "Show Recommendations", &[]), run: Run::Command("workbench.extensions.action.showRecommendedExtensions".into(), Vec::new()) },
                 ];
                 notification.secondary = vec![Action {
                     id: "workbench.notification.choice.2".into(),
-                    label: "Don't Show Again for this Repository".into(),
+                    label: recommendations::notification_text("donotShowAgain", "Don't Show Again for this Repository", &[]),
                     run: Run::Command("_extensions.workspaceRecommendations.dontShowAgain".into(), Vec::new()),
                 }];
                 workbench.notify(notification);
@@ -167,7 +167,7 @@ impl Workbench {
     fn install_workspace_recommendations(&mut self, cx: &mut Context<Self>) {
         let ids = self.uninstalled_workspace_recommendations();
         if ids.is_empty() {
-            self.notify(Notification::new(Severity::Info, "There are no extensions to install."));
+            self.notify(Notification::new(Severity::Info, crate::nls::ui("There are no extensions to install.")));
             cx.notify();
             return;
         }
@@ -184,7 +184,7 @@ impl Workbench {
         if created {
             let written = std::fs::create_dir_all(path.parent().expect("a config dir")).and_then(|()| std::fs::write(&path, EXTENSIONS_CONFIGURATION_INITIAL_CONTENT.replace("{product}", crate::product::name_long())));
             if let Err(error) = written {
-                return Outcome::error(format!("Unable to create 'extensions.json' file inside the '.vscode' folder ({error})."));
+                return Outcome::error(crate::nls::format_message("Unable to create 'extensions.json' file inside the '.vscode' folder ({0}).", &[&error.to_string()]));
             }
         }
         self.open_at_recommendations(path, &[Segment::Key("recommendations".into())], created, window, cx);
@@ -236,7 +236,7 @@ impl Workbench {
         let mut items: Vec<Entry> = folders.iter().enumerate().map(|(handle, (folder, _))| Entry::Item(Item { handle: handle as i64, label: folder.name.clone(), description: Some("Workspace Folder".into()), ..Item::default() })).collect();
         if targets.len() > folders.len() {
             items.push(Entry::Separator(None));
-            items.push(Entry::Item(Item { handle: folders.len() as i64, label: "Workspace".into(), ..Item::default() }));
+            items.push(Entry::Item(Item { handle: folders.len() as i64, label: crate::nls::ui("Workspace"), ..Item::default() }));
         }
         let mut input = QuickInput::new(0, Kind::QuickPick);
         input.placeholder = Some(placeholder.into());

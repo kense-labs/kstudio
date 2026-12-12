@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=TaskInbox.tla config=OpenOnce.cfg at 2026-12-12T09:30Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 28a4c68399de113f494298de8ec7caace9802c415920085604b259e222bacc8e OpenOnce
+const N 2
+size Bad 2
+size Reasons 4
+action Begin
+action Click
+action Idle
+action Invalidate
+action Publish
+deadlock on

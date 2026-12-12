@@ -170,8 +170,8 @@ impl Workbench {
             (true, _) => "You trust this workspace",
         };
         let description = match trusted {
-            true => "All features are enabled because trust has been granted to the workspace.".to_owned(),
-            false => format!("{} is in a restricted mode intended for safe code browsing.", crate::product::get("nameShort").as_str().unwrap_or_default()),
+            true => crate::nls::ui("All features are enabled because trust has been granted to the workspace."),
+            false => crate::nls::ui("{0} is in a restricted mode intended for safe code browsing.").replace("{0}", crate::product::get("nameShort").as_str().unwrap_or_default()),
         };
         let actions = "[Configure your settings](command:workbench.trust.configure) or [learn more](https://aka.ms/vscode-workspace-trust).";
         div()
@@ -189,7 +189,7 @@ impl Workbench {
                     .line_height(px(32.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(self.icon("shield", 32., 32., self.color("button.background")).mr(px(8.)))
-                    .child(title),
+                    .child(crate::nls::ui(title)),
             )
             .child(
                 div()
@@ -266,9 +266,9 @@ impl Workbench {
                             .text_size(px(16.))
                             .line_height(px(24.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(title.to_owned()),
+                            .child(crate::nls::ui(title)),
                     )
-                    .child(div().w_full().line_height(px(18.)).child(subtitle.to_owned())),
+                    .child(div().w_full().line_height(px(18.)).child(crate::nls::ui(subtitle))),
             )
     }
 
@@ -280,7 +280,7 @@ impl Workbench {
                     .pb(px(4.))
                     .flex()
                     .child(self.icon(icon, 16., 16., color).h(px(24.)).mr(px(6.)))
-                    .child(self.trust_linked_text(&format!("{id}-{index}"), item, cx).text_size(px(14.)).line_height(px(24.))),
+                    .child(self.trust_linked_text(&format!("{id}-{index}"), &crate::nls::ui(item), cx).text_size(px(14.)).line_height(px(24.))),
             );
         }
         list
@@ -311,7 +311,7 @@ impl Workbench {
                     .hover(|button| button.bg(self.color("button.hoverBackground")))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |workbench, _: &ClickEvent, window, cx| workbench.set_workspace_trust(trust, window, cx)))
-                    .child(label),
+                    .child(crate::nls::ui(label)),
             )
             .child(div().px(px(20.)).py(px(4.)).text_size(px(11.)).italic().child("\u{2318}Enter"));
         div().mt_auto().pt(px(5.)).pb(px(10.)).flex().items_center().justify_center().child(button)
@@ -352,7 +352,7 @@ impl Workbench {
         };
         let header_background = self.color("keybindingTable.headerBackground");
         let mut table = div().mt(px(16.)).flex().flex_col().child(
-            div().h(px(HEADER_ROW_HEIGHT)).flex().items_center().bg(header_background).font_weight(FontWeight::SEMIBOLD).child(div().w_1_5().pl(px(5.)).child("Host")).child(div().flex_1().pl(px(5.)).child("Path")),
+            div().h(px(HEADER_ROW_HEIGHT)).flex().items_center().bg(header_background).font_weight(FontWeight::SEMIBOLD).child(div().w_1_5().pl(px(5.)).child(crate::nls::ui("Host"))).child(div().flex_1().pl(px(5.)).child(crate::nls::ui("Path"))),
         );
         for (index, (path, related)) in entries.iter().enumerate() {
             table = table.child(self.trusted_folder_row(index, path, *related, window, cx));
@@ -363,8 +363,8 @@ impl Workbench {
             .py(px(24.))
             .border_t_1()
             .border_color(self.color("editorWidget.border"))
-            .child(div().font_weight(FontWeight::SEMIBOLD).child("Trusted Folders & Workspaces"))
-            .child(div().child(description))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(crate::nls::ui("Trusted Folders & Workspaces")))
+            .child(div().child(crate::nls::ui(description)))
             .when(!entries.is_empty(), |settings| settings.child(table))
             .child(div().mt(px(8.)).flex().child(self.trust_text_button("trust-add-folder", "Add Folder", cx, |workbench, window, cx| workbench.add_trusted_folders(window, cx)).mx(px(4.)).my(px(8.))))
     }
@@ -405,7 +405,7 @@ impl Workbench {
                 }
                 cx.notify();
             }))
-            .child(div().w_1_5().pl(px(5.)).truncate().child("Local"))
+            .child(div().w_1_5().pl(px(5.)).truncate().child(crate::nls::ui("Local")))
             .child(match editing {
                 // `.path.input-mode`: the input replaces the label and the cell loses its 5px padding.
                 true => self.trusted_path_input(window, cx).into_any_element(),
@@ -441,13 +441,13 @@ impl Workbench {
             .hover(|button| button.bg(self.color("button.hoverBackground")))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |workbench, _: &ClickEvent, window, cx| run(workbench, window, cx)))
-            .child(label)
+            .child(crate::nls::ui(label))
     }
 
     /// Add Folder: "Select Folders to Trust", trusted together (`setUrisTrust`), the topmost row selected.
     fn add_trusted_folders(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let default_path = self.workspace().and_then(|workspace| workspace.folders.first()).and_then(|folder| folder.local_path()).map_or_else(|| PathBuf::from("/"), Path::to_path_buf);
-        let dialog = FileDialog { title: Some("Select Folders to Trust".into()), button_label: Some("Trust Folders".into()), default_path: Some(default_path), folders: true, multiple: true, ..FileDialog::default() };
+        let dialog = FileDialog { title: Some(crate::nls::ui("Select Folders to Trust")), button_label: Some(crate::nls::ui("Trust Folders")), default_path: Some(default_path), folders: true, multiple: true, ..FileDialog::default() };
         let picked = self.show_open_dialog(dialog, cx);
         cx.spawn_in(window, async move |workbench, cx| {
             let Ok(paths) = picked.await else { return };
@@ -467,7 +467,7 @@ impl Workbench {
 
     /// `edit(item, true)`: the picked folder replaces the row's (`acceptEdit`).
     fn pick_trusted_folder(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let dialog = FileDialog { title: Some("Select Folder To Trust".into()), button_label: Some("Trust Folder".into()), default_path: Some(path.clone()), folders: true, ..FileDialog::default() };
+        let dialog = FileDialog { title: Some(crate::nls::ui("Select Folder To Trust")), button_label: Some(crate::nls::ui("Trust Folder")), default_path: Some(path.clone()), folders: true, ..FileDialog::default() };
         let picked = self.show_open_dialog(dialog, cx);
         cx.spawn_in(window, async move |workbench, cx| {
             let Ok(paths) = picked.await else { return };

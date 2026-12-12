@@ -1,0 +1,9 @@
+# model-check-design freeze: spec=TriggerDelivery.tla config=SingleClaimLarge.cfg at 2026-12-12T08:54Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv e91f9ee217bb569215269c3dc66155c8d417a9f90975883439ff963b7e3410cb SingleClaim
+const N 4
+size Windows 2
+action Claim
+action Idle
+action Observe
+deadlock on

@@ -770,6 +770,17 @@ mod tests {
     }
 
     #[test]
+    fn bundled_programming_languages_tokenize_source() {
+        let extensions = crate::scan_system_extensions(Path::new(env!("VSCODE_SRC"))).unwrap();
+        let languages = Languages::new(&extensions);
+        for (id, text) in [("kotlin", "val answer = 42"), ("zig", "const answer = 42;"), ("elixir", "def hello(), do: :world"), ("eex", "<%= 42 %>")] {
+            let grammar = languages.grammars.grammar(id).unwrap();
+            let (tokens, _) = grammar.tokenize_line(text, None).unwrap();
+            assert!(tokens.len() > 1, "{id}");
+        }
+    }
+
+    #[test]
     fn force_retokenize_tokenizes_every_line_again() {
         let extensions = exthost::scan::scan_builtin_extensions(&Path::new(env!("VSCODE_SRC")).join("extensions")).unwrap();
         let languages = Languages::new(&extensions);

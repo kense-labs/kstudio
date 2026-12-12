@@ -72,7 +72,7 @@ impl Workbench {
         };
         let cancellable = match &options["cancellable"] {
             Value::String(label) => Some(label.clone()),
-            Value::Bool(true) => Some("Cancel".to_owned()),
+            Value::Bool(true) => Some(crate::nls::ui("Cancel")),
             _ => None,
         };
         let task = ProgressTask {
@@ -192,7 +192,7 @@ impl Workbench {
             notification.primary.push(Action { id: "progress.cancel".into(), label: label.clone(), run: Run::Reply(0) });
         }
         if let Some(id) = &task.extension_id {
-            notification.secondary.push(Action { id: id.clone(), label: "Manage Extension".into(), run: Run::Command("_extensions.manage".into(), vec![json!(id)]) });
+            notification.secondary.push(Action { id: id.clone(), label: crate::nls::ui("Manage Extension"), run: Run::Command("_extensions.manage".into(), vec![json!(id)]) });
         }
         let Some(key) = self.notify(notification) else { return };
         let (sender, receiver) = oneshot::channel();

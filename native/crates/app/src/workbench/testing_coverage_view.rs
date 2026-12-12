@@ -99,7 +99,7 @@ impl Workbench {
             let task = workbench.testing.results.first().and_then(|result| result.tasks.iter().position(|task| task.coverage.is_some()).map(|task| (result.id.clone(), task)));
             match task {
                 Some((result, task)) => workbench.open_coverage(&result, task, true, cx),
-                None => drop(workbench.notify(crate::notifications::Notification::new(crate::notifications::Severity::Info, "No coverage information available on the last test run."))),
+                None => drop(workbench.notify(crate::notifications::Notification::new(crate::notifications::Severity::Info, crate::nls::ui("No coverage information available on the last test run.")))),
             }
             cx.notify();
             Outcome::done()
@@ -464,7 +464,7 @@ impl Workbench {
             if let Some(uri) = &open {
                 let uri = json!({ "scheme": uri.scheme, "authority": uri.authority, "path": uri.path });
                 if let Err(error) = workbench.try_show_text_document(&uri, &options, window, cx) {
-                    workbench.notify_error(error["message"].as_str().unwrap_or("Unable to open the editor").to_owned());
+                    workbench.notify_error(error["message"].as_str().map(str::to_owned).unwrap_or_else(|| crate::nls::ui("Unable to open the editor")));
                 }
             }
             cx.notify();

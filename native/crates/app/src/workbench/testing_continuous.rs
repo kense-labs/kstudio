@@ -314,7 +314,7 @@ impl Workbench {
             items.push((profile.clone(), controller));
         }
         if items.is_empty() {
-            self.notify(Notification::new(Severity::Info, "No test continuous run-enabled profiles were found"));
+            self.notify(Notification::new(Severity::Info, crate::nls::ui("No test continuous run-enabled profiles were found")));
             return Task::ready(Vec::new());
         }
         let key = |profile: &Profile| (profile.controller_id.clone(), profile.profile_id);

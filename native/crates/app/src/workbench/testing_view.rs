@@ -239,7 +239,7 @@ impl Workbench {
     /// The command's tests, else testExplorerActions.ts's "No tests found here" notification.
     pub(super) fn run_or_notify(&mut self, ids: &[String], group: u64, window: &mut Window, cx: &mut Context<Self>) {
         if self.run_tests(ids, None, group, window, cx).is_none() {
-            self.notify_error("No tests found here");
+            self.notify_error(crate::nls::ui("No tests found here"));
         }
         cx.notify();
     }

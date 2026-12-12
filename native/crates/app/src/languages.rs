@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use exthost::scan::ScannedExtension;
 use files::glob::{self, Glob};
@@ -35,6 +35,13 @@ pub struct Comments<'a> {
     pub block: Option<(&'a str, &'a str)>,
 }
 
+// The patterns for indentation, Enter and auto-closing are needed by an
+// editor, not by file detection. A new configuration replaces both fields.
+struct EditorRules {
+    config: Arc<Value>,
+    compiled: OnceLock<LanguageRules>,
+}
+
 pub struct Languages {
     /// In registration order: the core plaintext language first (modesRegistry.ts), then the extensions.
     associations: Vec<Association>,
@@ -52,9 +59,9 @@ pub struct Languages {
     first_lines: Vec<(String, onig::Regex)>,
     pub grammars: textmate::Registry,
     pub brackets: HashMap<String, LanguageBrackets>,
-    rules: HashMap<String, LanguageRules>,
+    rules: HashMap<String, EditorRules>,
     /// Each language's configuration file, the priority 0 entry of languageConfigurationRegistry.ts.
-    file_configurations: HashMap<String, Value>,
+    file_configurations: HashMap<String, Arc<Value>>,
     /// `setLanguageConfiguration`s by handle in registration order, priority 100: each wins over the file and
     /// the ones before it.
     api_configurations: Vec<(u64, String, Value)>,
@@ -179,13 +186,19 @@ impl Languages {
                 .ok()
                 .and_then(|text| serde_json::from_str::<Value>(&strip_jsonc(&text)).ok())
                 .unwrap_or_default();
-            self.configure(id, &config);
+            let config = Arc::new(config);
+            self.apply_configuration(id, config.clone());
             self.file_configurations.insert(id.into(), config);
         }
     }
 
-    /// `LanguageConfigurationFileHandler._handleConfig`: the language configuration file of a language.
+    #[cfg(test)]
     pub(crate) fn configure(&mut self, id: &str, config: &Value) {
+        self.apply_configuration(id, Arc::new(config.clone()));
+    }
+
+    /// `LanguageConfigurationFileHandler._handleConfig`: the language configuration file of a language.
+    fn apply_configuration(&mut self, id: &str, config: Arc<Value>) {
         self.block_comments.remove(id);
         self.line_comments.remove(id);
         self.folding_markers.remove(id);
@@ -208,8 +221,8 @@ impl Languages {
                 Err(error) => eprintln!("[{id}]: Invalid regular expression in `folding.markers`: {error}"),
             }
         }
-        self.brackets.insert(id.into(), LanguageBrackets::new(id, config));
-        self.rules.insert(id.into(), LanguageRules::new(id, config));
+        self.brackets.insert(id.into(), LanguageBrackets::new(id, &config));
+        self.rules.insert(id.into(), EditorRules { config, compiled: OnceLock::new() });
     }
 
     /// mainThreadLanguageFeatures.ts `$setLanguageConfiguration`: an extension's configuration over the file's, false
@@ -233,7 +246,7 @@ impl Languages {
 
     /// `combineLanguageConfigurations`: key by key, the last entry that sets it.
     fn combine_configurations(&mut self, id: &str) {
-        let mut combined = self.file_configurations.get(id).filter(|config| config.is_object()).cloned().unwrap_or_else(|| serde_json::json!({}));
+        let mut combined = self.file_configurations.get(id).map(Arc::as_ref).filter(|config| config.is_object()).cloned().unwrap_or_else(|| serde_json::json!({}));
         for (_, language, config) in &self.api_configurations {
             if language != id {
                 continue;
@@ -244,7 +257,7 @@ impl Languages {
                 }
             }
         }
-        self.configure(id, &combined);
+        self.apply_configuration(id, Arc::new(combined));
     }
 
     /// The language of a file by its path, else by the `firstLine` pattern its first line matches. No
@@ -394,7 +407,8 @@ impl Languages {
 
     /// The onEnter, indentation and electric character rules of the language configuration.
     pub fn rules(&self, id: &str) -> Option<&LanguageRules> {
-        self.rules.get(id)
+        let rules = self.rules.get(id)?;
+        Some(rules.compiled.get_or_init(|| LanguageRules::new(id, &rules.config)))
     }
 
     /// `getLanguageConfiguration(id).comments`.
@@ -472,6 +486,23 @@ const IGNORE_CASE: glob::Options = glob::Options { trim_for_exclusions: false, i
 mod tests {
     use super::*;
 
+    #[test]
+    fn editor_rules_compile_once_and_reset_on_language_changes() {
+        let mut languages = Languages::new(&[]);
+        let file = Arc::new(serde_json::json!({ "brackets": [["(", ")"]] }));
+        languages.apply_configuration(PLAINTEXT, file.clone());
+        languages.file_configurations.insert(PLAINTEXT.into(), file);
+        assert!(languages.rules[PLAINTEXT].compiled.get().is_none());
+        let rules = languages.rules(PLAINTEXT).unwrap();
+        assert!(rules.electric_chars().contains(&')'));
+        assert!(std::ptr::eq(rules, languages.rules(PLAINTEXT).unwrap()));
+        assert!(languages.set_extension_configuration(1, PLAINTEXT, &serde_json::json!({ "brackets": [["[", "]"]] })));
+        assert!(languages.rules[PLAINTEXT].compiled.get().is_none());
+        assert!(languages.rules(PLAINTEXT).unwrap().electric_chars().contains(&']'));
+        languages.remove_extension_configuration(1);
+        assert!(languages.rules(PLAINTEXT).unwrap().electric_chars().contains(&')'));
+    }
+
     /// languageConfigurationRegistry.ts `combineLanguageConfigurations`: an extension's configuration replaces only
     /// the keys it sets, the latest registration wins, and disposing one goes back to what remains.
     #[test]
@@ -479,7 +510,7 @@ mod tests {
         let mut languages = Languages::new(&[]);
         let file = serde_json::json!({ "comments": { "lineComment": "#" }, "folding": { "offSide": true } });
         languages.configure(PLAINTEXT, &file);
-        languages.file_configurations.insert(PLAINTEXT.into(), file);
+        languages.file_configurations.insert(PLAINTEXT.into(), Arc::new(file));
         let line = |languages: &Languages| languages.comments(PLAINTEXT).line.map(str::to_owned);
 
         assert!(languages.set_extension_configuration(1, PLAINTEXT, &serde_json::json!({ "comments": { "lineComment": "//" } })));

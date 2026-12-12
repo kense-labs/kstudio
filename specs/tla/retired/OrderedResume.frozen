@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=ManagedPlan.tla config=OrderedResume.cfg at 2026-12-12T06:09Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 766f00192f84ece6fa20fd7f19cb238a32a8efbf71542fe2a957f263080bb841 OrderedResume
+const N 2
+action Dispatch
+action Done
+action Finish
+action Interrupt
+action Pause
+action Resume
+action Stop
+deadlock on

@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 
 use super::Workbench;
 use super::actions::when_saved;
+use super::modal_editor_group::{PREFERENCES_EDITOR_SCHEME, SETTINGS_EDITOR_PATH};
 use super::auto_save::SaveReason;
 use super::host_requests::uri_parts;
 use super::search_editor_view::SEARCH_EDITOR_SCHEME;
@@ -91,21 +92,25 @@ impl Workbench {
             Outcome::done()
         });
         self.commands.register("workbench.action.files.saveAs", |workbench, args, _, cx| {
-            if let Some(key) = workbench.active_notebook_editor().map(|editor| editor.notebook.clone()) {
-                let saved = workbench.save_notebook_as(&key, cx);
-                return when_saved(vec![saved], |_| Value::Null, cx);
-            }
-            // The editor a tab menu passes, else the active one.
-            let Some(editor) = workbench.context_editor(&args).map(|index| workbench.editors.tab_model(index)) else { return Outcome::done() };
-            let (scheme, path) = (editor.document().scheme.clone(), editor.document().path.clone());
-            let saved = workbench.save_as(scheme, path, SaveOptions { force: true, ..SaveOptions::default() }, cx);
-            when_saved(vec![saved], |_| Value::Null, cx)
+            workbench.with_save_target(&args, |workbench| {
+                if let Some(key) = workbench.active_notebook_editor().map(|editor| editor.notebook.clone()) {
+                    let saved = workbench.save_notebook_as(&key, cx);
+                    return when_saved(vec![saved], |_| Value::Null, cx);
+                }
+                // The editor a tab menu passes, else the active one.
+                let Some(editor) = workbench.context_editor(&args).map(|index| workbench.editors.tab_model(index)) else { return Outcome::done() };
+                let (scheme, path) = (editor.document().scheme.clone(), editor.document().path.clone());
+                let saved = workbench.save_as(scheme, path, SaveOptions { force: true, ..SaveOptions::default() }, cx);
+                when_saved(vec![saved], |_| Value::Null, cx)
+            })
         });
-        self.commands.register("workbench.action.files.saveWithoutFormatting", |workbench, _, _, cx| {
-            let Some(editor) = workbench.editors.active() else { return Outcome::done() };
-            let (scheme, path) = (editor.document().scheme.clone(), editor.document().path.clone());
-            let saved = workbench.save_model_with(scheme, path, SaveReason::Explicit, SaveOptions { force: true, skip_participants: true, ..SaveOptions::default() }, cx);
-            when_saved(vec![saved], |_| Value::Null, cx)
+        self.commands.register("workbench.action.files.saveWithoutFormatting", |workbench, args, _, cx| {
+            workbench.with_save_target(&args, |workbench| {
+                let Some(editor) = workbench.editors.active() else { return Outcome::done() };
+                let (scheme, path) = (editor.document().scheme.clone(), editor.document().path.clone());
+                let saved = workbench.save_model_with(scheme, path, SaveReason::Explicit, SaveOptions { force: true, skip_participants: true, ..SaveOptions::default() }, cx);
+                when_saved(vec![saved], |_| Value::Null, cx)
+            })
         });
         // The actions of the save error message, on the model of the URI they carry.
         self.commands.register("workbench.files.action.saveModel", |workbench, args, _, cx| {
@@ -218,6 +223,13 @@ impl Workbench {
     /// clean one is written only with `force`; save participants run first unless skipped. The receiver answers
     /// whether the model was saved.
     pub(super) fn save_model_with(&mut self, scheme: String, path: PathBuf, reason: SaveReason, options: SaveOptions, cx: &mut Context<Self>) -> oneshot::Receiver<bool> {
+        // Preferences and walkthrough pages are UI inputs. Only the settings form has a delayed write,
+        // which belongs to its configuration target, never to the virtual document.
+        if scheme == PREFERENCES_EDITOR_SCHEME || scheme == super::welcome_page::WALKTHROUGH_SCHEME {
+            let (sender, receiver) = oneshot::channel();
+            let _ = sender.send(scheme != PREFERENCES_EDITOR_SCHEME || path != Path::new(SETTINGS_EDITOR_PATH) || self.settings_write_now(cx));
+            return receiver;
+        }
         if scheme == SEARCH_EDITOR_SCHEME {
             return self.save_search_editor(path, cx);
         }
@@ -371,37 +383,37 @@ impl Workbench {
             None => json!({ "$mid": 1, "scheme": scheme, "authority": "", "path": path, "query": "", "fragment": "" }),
         };
         let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
-        let action = |id: &str, label: &str| Action { id: id.into(), label: label.into(), run: Run::Command(id.into(), vec![uri_value.clone()]) };
+        let action = |id: &str, label: &str| Action { id: id.into(), label: crate::nls::ui(label), run: Run::Command(id.into(), vec![uri_value.clone()]) };
         let mut notification = match error {
             // A save from the opened conflict editor shows its help again (`activeConflictResolutionResource`).
             SaveError::ModifiedSince if self.active_conflict_resolution_path().is_some_and(|conflict| conflict == path) => {
                 return self.show_conflict_editor_help(&uri, true);
             }
             SaveError::ModifiedSince => {
-                let message = format!("Failed to save '{name}': The content of the file is newer. Please compare your version with the file contents or overwrite the content of the file with your changes.");
+                let message = crate::nls::format_message("Failed to save '{0}': The content of the file is newer. Please compare your version with the file contents or overwrite the content of the file with your changes.", &[&name]);
                 let mut notification = Notification::new(Severity::Error, message);
                 notification.primary = vec![action("workbench.files.action.resolveConflict", "Compare"), action("workbench.files.action.saveIgnoreModifiedSince", "Overwrite")];
                 let configure = Run::Command("workbench.action.openSettings".into(), vec![json!("files.saveConflictResolution")]);
-                notification.secondary = vec![Action { id: "workbench.files.action.configureSaveConflict".into(), label: "Configure".into(), run: configure }];
+                notification.secondary = vec![Action { id: "workbench.files.action.configureSaveConflict".into(), label: crate::nls::ui("Configure"), run: configure }];
                 notification
             }
             error => {
                 let elevated = |label: &str, unlock: bool| Action {
                     id: "workbench.files.action.saveModelElevated".into(),
-                    label: label.into(),
+                    label: crate::nls::ui(label),
                     run: Run::Command("workbench.files.action.saveModelElevated".into(), vec![uri_value.clone(), json!(unlock)]),
                 };
                 let (message, first) = match error {
                     SaveError::WriteLocked { tried_unlock: true } => {
-                        (format!("Failed to save '{name}': File is read-only. Select 'Overwrite as Sudo' to retry as superuser."), elevated("Overwrite as Sudo...", true))
+                        (crate::nls::format_message("Failed to save '{0}': File is read-only. Select 'Overwrite as Sudo' to retry as superuser.", &[&name]), elevated("Overwrite as Sudo...", true))
                     }
                     SaveError::WriteLocked { tried_unlock: false } => {
-                        (format!("Failed to save '{name}': File is read-only. Select 'Overwrite' to attempt to make it writeable."), action("workbench.files.action.unlock", "Overwrite"))
+                        (crate::nls::format_message("Failed to save '{0}': File is read-only. Select 'Overwrite' to attempt to make it writeable.", &[&name]), action("workbench.files.action.unlock", "Overwrite"))
                     }
                     SaveError::PermissionDenied => {
-                        (format!("Failed to save '{name}': Insufficient permissions. Select 'Retry as Sudo' to retry as superuser."), elevated("Retry as Sudo...", false))
+                        (crate::nls::format_message("Failed to save '{0}': Insufficient permissions. Select 'Retry as Sudo' to retry as superuser.", &[&name]), elevated("Retry as Sudo...", false))
                     }
-                    SaveError::Other(message) => (format!("Failed to save '{name}': {message}"), action("workbench.files.action.saveModel", "Retry")),
+                    SaveError::Other(message) => (crate::nls::format_message("Failed to save '{0}': {1}", &[&name, &message]), action("workbench.files.action.saveModel", "Retry")),
                     SaveError::ModifiedSince => unreachable!("matched above"),
                 };
                 let mut notification = Notification::new(Severity::Error, message);
@@ -444,6 +456,9 @@ impl Workbench {
 
     /// `saveAs` without a target: the save dialog at `suggestSavePath`, then the save to the picked path.
     pub(super) fn save_as(&mut self, scheme: String, path: PathBuf, options: SaveOptions, cx: &mut Context<Self>) -> oneshot::Receiver<bool> {
+        if scheme == PREFERENCES_EDITOR_SCHEME || scheme == super::welcome_page::WALKTHROUGH_SCHEME {
+            return self.save_model_with(scheme, path, SaveReason::Explicit, options, cx);
+        }
         if scheme == super::webview_panels::WEBVIEW_PANEL_SCHEME {
             return self.save_custom_document_as(&path, cx);
         }
@@ -481,10 +496,10 @@ impl Workbench {
         let skip_dialogs = self.skip_dialogs;
         let this = cx.entity().downgrade();
         self.in_window(cx, move |_, window, cx| {
-            let readonly_message = (readonly && !skip_dialogs).then(|| (format!("'{name}' is marked as read-only. Do you want to save anyway?"), "Paths can be configured as read-only via settings.".to_owned(), "Save Anyway"));
+            let readonly_message = (readonly && !skip_dialogs).then(|| (crate::nls::format_message("'{0}' is marked as read-only. Do you want to save anyway?", &[&name]), "Paths can be configured as read-only via settings.".to_owned(), "Save Anyway"));
             let replace_message = (replace && !skip_dialogs).then(|| {
-                let detail = format!("A file or folder with the name '{name}' already exists in the folder '{folder}'. Replacing it will overwrite its current contents.");
-                (format!("'{name}' already exists. Do you want to replace it?"), detail, "Replace")
+                let detail = crate::nls::format_message("A file or folder with the name '{0}' already exists in the folder '{1}'. Replacing it will overwrite its current contents.", &[&name, &folder]);
+                (crate::nls::format_message("'{0}' already exists. Do you want to replace it?", &[&name]), detail, "Replace")
             });
             window
                 .spawn(cx, async move |cx| {

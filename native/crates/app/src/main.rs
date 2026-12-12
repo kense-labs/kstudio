@@ -237,7 +237,6 @@ fn main() -> anyhow::Result<()> {
     let development = ExtensionDevelopment::from_args(&args)?;
     // An unbundled build gets no `open-url` event: `--open-url <url>` hands the url in.
     let open_url = flag_value("--open-url");
-    let shell_env_error = apply_shell_env(args.iter().any(|arg| arg == "--force-disable-user-env"), &user_data);
     // main.ts: `--export-default-keybindings [folder]`, a folder relative to the working directory, else `<appRoot>/doc`.
     // keybindingsExport.contribution.ts ignores it on a stable build.
     let export_default_keybindings = (args.iter().any(|arg| arg == "--export-default-keybindings") && !product::is_stable()).then(|| {
@@ -247,10 +246,12 @@ fn main() -> anyhow::Result<()> {
     let home = home_dir().unwrap_or_default();
     let locale = nls::user_locale(flag_value("--locale").as_deref(), &output::log_levels::argv_file(&home));
     perf::mark("code/willGenerateNls");
-    let resolved = exthost::language_packs::resolve_nls(&user_data, &locale);
+    let resolved = nls::resolve_display_language(&app_root, &user_data, &locale);
     nls::init(&resolved);
     exthost::language_packs::set_nls(&user_data, resolved);
     perf::mark("code/didGenerateNls");
+    // Shell resolution errors are user-facing. Initialize NLS before creating them.
+    let shell_env_error = apply_shell_env(args.iter().any(|arg| arg == "--force-disable-user-env"), &user_data);
     perf::mark("code/willLoadExtensions");
     let builtins = scan_system_extensions(&app_root)?;
     perf::mark("code/didScanExtensions");
@@ -285,6 +286,10 @@ fn main() -> anyhow::Result<()> {
     let no_cli_paths = positional.is_empty() && parsed.strings("folder-uri").is_empty();
     application.run(move |cx: &mut App| {
         perf::mark("code/mainAppReady");
+        // Register before any window can cache a fallback for the editor or terminal.
+        if let Err(error) = cx.text_system().add_fonts(bundled_code_fonts()) {
+            eprintln!("Unable to register Fira Code: {error}");
+        }
         workbench::accessibility::watch_assistive_apps(cx);
         #[cfg(target_os = "linux")]
         webview::pump_gtk(cx);
@@ -384,6 +389,7 @@ pub(crate) struct CliProfile {
     pub temp: bool,
     /// `hasSessionArguments(window.config)`.
     pub session_arguments: bool,
+    pub disabled_extensions: workbench::extensions_view::DisabledExtensions,
     /// `isLaunchedFromCli(window.config.userEnv)`.
     pub launched_from_cli: bool,
 }
@@ -394,7 +400,8 @@ impl CliProfile {
         let name = args.iter().position(|arg| arg == "--profile").and_then(|i| args.get(i + 1)).cloned();
         let parsed = argv::parse_and_validate(args.get(1..).unwrap_or_default()).map(|(parsed, _)| parsed).unwrap_or_default();
         let session_arguments = workbench::unattended_restart::SESSION_ARGUMENTS.iter().any(|id| parsed.flag(id));
-        CliProfile { name, temp: args.iter().any(|arg| arg == "--profile-temp"), session_arguments, launched_from_cli }
+        let disabled_extensions = workbench::extensions_view::DisabledExtensions::from_args(&parsed);
+        CliProfile { name, temp: args.iter().any(|arg| arg == "--profile-temp"), session_arguments, disabled_extensions, launched_from_cli }
     }
 
     pub fn is_forced(&self) -> bool {
@@ -460,12 +467,13 @@ pub(crate) fn open_window(request: WindowRequest, cx: &mut App) -> anyhow::Resul
     let disabled = {
         let mut profile = storage.profile.lock().unwrap();
         let mut workspace_storage = storage.workspace.lock().unwrap();
-        workbench::extensions_view::disabled_at_startup(&installed, &mut profile, workspace.is_some().then_some(&mut *workspace_storage), &developed, bisect.as_ref(), None)
+        workbench::extensions_view::disabled_at_startup(&installed, &mut profile, workspace.is_some().then_some(&mut *workspace_storage), &developed, &cli_profile.disabled_extensions, bisect.as_ref(), None)
     };
     extensions.retain(|extension| !disabled.contains(&extension.id));
     let load_settings = |extensions: &[ScannedExtension]| {
         let described: Vec<(&str, &serde_json::Value)> = extensions.iter().map(|extension| (extension.id.as_str(), &*extension.description)).collect();
         let mut settings = Settings::load_with_profile(Registry::with_extensions(&described), user_data.join("User"), user_data_profile::user_files(&profile.current, &default_profile), workspace.clone());
+        settings.set_message_formatter(nls::format_message);
         settings.set_policy_values(policy::read_native_policies(&settings.registry, policy::BUNDLE_IDENTIFIER));
         settings
     };
@@ -503,7 +511,7 @@ pub(crate) fn open_window(request: WindowRequest, cx: &mut App) -> anyhow::Resul
     if let Some(configured) = &virtual_workspace {
         let disabled = {
             let mut profile = storage.profile.lock().unwrap();
-            workbench::extensions_view::disabled_at_startup(&extensions, &mut profile, Some(&mut *storage.workspace.lock().unwrap()), &developed, bisect.as_ref(), Some(configured))
+            workbench::extensions_view::disabled_at_startup(&extensions, &mut profile, Some(&mut *storage.workspace.lock().unwrap()), &developed, &cli_profile.disabled_extensions, bisect.as_ref(), Some(configured))
         };
         if !disabled.is_empty() {
             extensions.retain(|extension| !disabled.contains(&extension.id));
@@ -545,7 +553,7 @@ pub(crate) fn open_window(request: WindowRequest, cx: &mut App) -> anyhow::Resul
     let (display_id, window_bounds) = ui.and_then(|ui| windows_state::window_bounds(ui, cx)).map_or((None, default_bounds), |(display, bounds)| (Some(display), bounds));
     // window.ts `WindowMinimumSize`.
     let window_min_size = Some(size(px(400.), px(270.)));
-    let options = WindowOptions { window_bounds: Some(window_bounds), display_id, titlebar: Some(titlebar), app_owns_titlebar_drag: true, window_min_size, app_id: crate::product::linux_desktop_name(), focus: !minimized, window_decorations, ..Default::default() };
+    let options = WindowOptions { window_bounds: Some(window_bounds), display_id, titlebar: Some(titlebar), app_owns_titlebar_drag: !cfg!(target_os = "macos"), window_min_size, app_id: crate::product::linux_desktop_name(), focus: !minimized, window_decorations, ..Default::default() };
     perf::mark("code/willOpenNewWindow");
     perf::mark("code/willCreateCodeWindow");
     let window = {
@@ -557,6 +565,7 @@ pub(crate) fn open_window(request: WindowRequest, cx: &mut App) -> anyhow::Resul
                 host.configuration_scopes = development.is_some();
                 perf::mark("code/willCreateWorkbenchContributions/1");
                 let mut workbench = Workbench::new(theme, app_root.clone(), workspace.clone(), languages, settings.clone(), host, cx);
+                window.set_ui_zoom(workbench.window_zoom_factor(), cx);
                 perf::mark("code/didCreateWorkbench");
                 perf::mark("code/didCreateWorkbenchContributions/2");
                 cx.observe_window_appearance(window, |workbench, _, cx| workbench.host_color_scheme_changed(cx)).detach();
@@ -592,6 +601,7 @@ pub(crate) fn open_window(request: WindowRequest, cx: &mut App) -> anyhow::Resul
                 workbench.file_icons = file_icons;
                 workbench.product_icons = product_icons::settings_product_icons(&extensions, &settings.lock().unwrap());
                 workbench.color_themes = color_themes;
+                workbench.workspace_trust = workspace_trust;
                 workbench.set_tree_views(&extensions, cx);
                 extension_point_messages::report(&extensions);
                 workbench.host.set_running_extensions(&extensions);
@@ -606,7 +616,6 @@ pub(crate) fn open_window(request: WindowRequest, cx: &mut App) -> anyhow::Resul
                 }
                 workbench.restore_profile_state(storage.profile.clone(), application_storage);
                 workbench.restore_workspace_state(storage.workspace.clone());
-                workbench.workspace_trust = workspace_trust;
                 workbench.shared_storage = shared_storage;
                 workbench.watch_recently_opened(window, cx);
                 workbench.watch_window_focus(window, cx);
@@ -795,29 +804,73 @@ fn vfs(path: &Path) -> uri::Uri {
 
 #[test]
 fn icon_theme_follows_workbench_icon_theme() {
-    let extensions = scan_builtin_extensions(&PathBuf::from(env!("VSCODE_SRC")).join("extensions")).unwrap();
+    let extensions = scan_system_extensions(Path::new(env!("VSCODE_SRC"))).unwrap();
     let user_home = std::env::temp_dir().join(format!("code-gpui-icon-theme-{}", std::process::id()));
     std::fs::create_dir_all(&user_home).unwrap();
     let icons_with = |settings_json: &str| {
         std::fs::write(user_home.join("settings.json"), settings_json).unwrap();
         let settings = Settings::load(Registry::with_extensions(&[]), user_home.clone(), None);
-        settings_file_icons(&extensions, &settings).unwrap().is_some()
+        settings_file_icons(&extensions, &settings).unwrap().map(|theme| theme.id)
     };
-    assert!(icons_with("{}"));
-    assert!(!icons_with(r#"{ "workbench.iconTheme": null }"#));
-    assert!(icons_with(r#"{ "workbench.iconTheme": "no-such-theme" }"#));
+    assert_eq!(icons_with("{}").as_deref(), Some("material-icon-theme"));
+    assert_eq!(icons_with(r#"{ "workbench.iconTheme": "vs-seti" }"#).as_deref(), Some("vs-seti"));
+    assert_eq!(icons_with(r#"{ "workbench.iconTheme": null }"#), None);
+    assert_eq!(icons_with(r#"{ "workbench.iconTheme": "no-such-theme" }"#).as_deref(), Some("material-icon-theme"));
     std::fs::remove_dir_all(&user_home).unwrap();
+}
+
+/// Before a window opens only the default user's unfiltered settings.json
+/// layer applies. Use the same JSONC parser as Settings::load_user, without
+/// constructing the entire schema registry and default model for each read.
+/// Each caller supplies the core default for its own key. The window still
+/// loads the complete configuration with the chosen profile and extensions.
+fn startup_user_settings(user_data: &Path) -> config::model::ConfigurationModel {
+    let files = config::service::UserFiles::default_profile(&user_data.join("User"));
+    let Ok(content) = std::fs::read_to_string(files.settings) else { return Default::default() };
+    config::model::parse_content(&content, None, &Default::default()).model
+}
+
+#[test]
+fn startup_reads_match_the_default_profile() {
+    let root = std::env::temp_dir().join(format!("kstudio-early-settings-{}", std::process::id()));
+    let home = root.join("User");
+    std::fs::create_dir_all(&home).unwrap();
+    for text in [
+        "{}",
+        r#"{ // settings.json accepts comments
+            "window.restoreWindows": "preserve", "window.restoreFullscreen": true,
+            "application.shellEnvironmentResolutionTimeout": 35,
+            "security.restrictUNCAccess": false, "security.allowedUNCHosts": ["example.invalid"],
+            "[rust]": { "window.restoreWindows": "none" },
+        }"#,
+        r#"{ "window.restoreWindows": "one", "window.restoreWindows": "folders", "window.restoreFullscreen": false }"#,
+        r#"{ "window.restoreWindows": "none", "broken":"#,
+    ] {
+        std::fs::write(home.join("settings.json"), text).unwrap();
+        let early = startup_user_settings(&root);
+        let full = Settings::load(Registry::with_extensions(&[]), home.clone(), None);
+        for (key, default) in [
+            ("window.restoreWindows", Some(json!("all"))),
+            ("window.restoreFullscreen", Some(json!(false))),
+            ("application.shellEnvironmentResolutionTimeout", Some(json!(10))),
+            ("security.restrictUNCAccess", cfg!(windows).then(|| json!(true))),
+            ("security.allowedUNCHosts", cfg!(windows).then(|| json!([]))),
+        ] {
+            assert_eq!(early.get_value(Some(key)).or(default), full.get_value(Some(key), &Overrides::default()), "{key} in {text}");
+        }
+    }
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 /// windowsMainService.ts `getPathsToOpen` at startup: the last session's windows open for a start without paths, and
 /// next to the command line's paths or the documents Finder hands the app with `window.restoreWindows` `preserve`.
 fn last_session_windows(user_data: &Path, cli_paths: bool, opens_documents: bool) -> Vec<windows_state::WindowState> {
-    let user_settings = Settings::load(Registry::with_extensions(&[]), user_data.join("User"), None);
-    let setting = user_settings.get_value(Some("window.restoreWindows"), &Overrides::default()).and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "all".into());
+    let user_settings = startup_user_settings(user_data);
+    let setting = user_settings.get_value(Some("window.restoreWindows")).and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_else(|| "all".into());
     if (cli_paths || opens_documents) && setting != "preserve" {
         return Vec::new();
     }
-    let restore_fullscreen = user_settings.get_value(Some("window.restoreFullscreen"), &Overrides::default()) == Some(json!(true));
+    let restore_fullscreen = user_settings.get_value(Some("window.restoreFullscreen")) == Some(json!(true));
     let (last_active, opened) = windows_state::load(user_data);
     let mut windows = windows_state::to_restore(&setting, last_active, opened);
     // windowsStateHandler.ts `getNewWindowState`: fullscreen comes back only with `window.restoreFullscreen`.
@@ -894,8 +947,8 @@ fn open_shared_storage(shared_data: Option<PathBuf>) -> anyhow::Result<storage::
 
 /// app.ts "UNC Host Allowlist" from the user's settings, and main.ts `allowWindowsUNCPath` of the extensions folder.
 fn configure_unc_access(user_data: &Path, extensions_folder: &Path) {
-    let user_settings = Settings::load(Registry::with_extensions(&[]), user_data.join("User"), None);
-    let setting = |key: &str| user_settings.get_value(Some(key), &Overrides::default());
+    let user_settings = startup_user_settings(user_data);
+    let setting = |key: &str| user_settings.get_value(Some(key));
     if setting("security.restrictUNCAccess") == Some(json!(false)) {
         files::unc::disable_unc_access_restrictions();
     } else {
@@ -911,8 +964,8 @@ fn configure_unc_access(user_data: &Path, extensions_folder: &Path) {
 #[cfg(unix)]
 fn apply_shell_env(force_disable: bool, user_data: &Path) -> Option<String> {
     let env: std::collections::HashMap<String, String> = std::env::vars_os().filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?))).collect();
-    let user_settings = Settings::load(Registry::with_extensions(&[]), user_data.join("User"), None);
-    let timeout = shell_env::resolution_timeout(user_settings.get_value(Some("application.shellEnvironmentResolutionTimeout"), &Overrides::default()));
+    let user_settings = startup_user_settings(user_data);
+    let timeout = shell_env::resolution_timeout(user_settings.get_value(Some("application.shellEnvironmentResolutionTimeout")));
     match shell_env::resolve_shell_env(&env, force_disable, timeout) {
         Some(Ok(resolved)) => {
             for (key, value) in resolved {
@@ -952,7 +1005,7 @@ pub(crate) fn scan_system_extensions(app_root: &Path) -> anyhow::Result<Vec<Scan
 #[test]
 fn a_checkout_run_scans_the_port_extensions() {
     let ids: Vec<String> = scan_system_extensions(Path::new(env!("VSCODE_SRC"))).unwrap().into_iter().map(|extension| extension.id).collect();
-    for expected in ["kstudio.apache", "kstudio.dotenv-intellisense", "kense-labs.klang-language"] {
+    for expected in ["kense-labs.material-icon-theme", "kstudio.apache", "kstudio.dotenv-intellisense", "kense-labs.klang-language", "kstudio.zig", "kstudio.kotlin", "kstudio.elixir"] {
         assert_eq!(ids.iter().filter(|id| id.as_str() == expected).count(), 1, "{expected} in {ids:?}");
     }
 }
@@ -965,4 +1018,28 @@ pub(crate) fn home_dir() -> Option<PathBuf> {
 fn default_user_data() -> anyhow::Result<PathBuf> {
     let home = home_dir().ok_or_else(|| anyhow::anyhow!("HOME or USERPROFILE is not set"))?;
     Ok(home.join(product::get("dataFolderName").as_str().unwrap_or(".kstudio")))
+}
+
+fn bundled_code_fonts() -> Vec<std::borrow::Cow<'static, [u8]>> {
+    use std::borrow::Cow;
+    let faces: &[&'static [u8]] = &[
+        include_bytes!("../../../../port/assets/fira-code/FiraCode-Regular.ttf"),
+        include_bytes!("../../../../port/assets/fira-code/FiraCode-Bold.ttf"),
+        include_bytes!("../../../../port/assets/fira-code/FiraCode-Light.ttf"),
+        include_bytes!("../../../../port/assets/fira-code/FiraCode-Medium.ttf"),
+        include_bytes!("../../../../port/assets/fira-code/FiraCode-Retina.ttf"),
+        include_bytes!("../../../../port/assets/fira-code/FiraCode-SemiBold.ttf"),
+    ];
+    faces.iter().copied().map(Cow::Borrowed).collect()
+}
+
+#[test]
+fn bundled_fira_code_faces_have_fixed_cell_width() {
+    for bytes in bundled_code_fonts() {
+        let face = ttf_parser::Face::parse(&bytes, 0).unwrap();
+        let width = |c| face.glyph_hor_advance(face.glyph_index(c).unwrap()).unwrap();
+        assert_eq!(width('i'), width('W'));
+        assert_eq!(width('0'), width(' '));
+        assert!(face.names().into_iter().any(|name| name.to_string().is_some_and(|s| s == "Fira Code")));
+    }
 }

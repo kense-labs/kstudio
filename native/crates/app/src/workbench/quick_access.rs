@@ -152,16 +152,16 @@ impl Provider {
 
     fn placeholder(self) -> Option<String> {
         match self {
-            Provider::Commands => Some("Type the name of a command to run.".into()),
-            Provider::Files => Some(quick_open::PLACEHOLDER.into()),
-            Provider::GotoLine | Provider::GotoOffset => Some(goto_line::PLACEHOLDER.into()),
-            Provider::Help => Some("Type '?' to get help on the actions you can take from here.".into()),
-            Provider::Terminal => Some(terminal_quick_access::PLACEHOLDER.into()),
-            Provider::Editors(_) => Some(editor_quick_access::PLACEHOLDER.into()),
-            Provider::Symbols => Some(goto_symbol::PLACEHOLDER.into()),
-            Provider::WorkspaceSymbols => Some(workspace_symbols::PLACEHOLDER.into()),
-            Provider::Views => Some(views::PLACEHOLDER.into()),
-            Provider::Debug => Some(start_debug::PLACEHOLDER.into()),
+            Provider::Commands => Some(crate::nls::ui("Type the name of a command to run.")),
+            Provider::Files => Some(crate::nls::format_message(quick_open::PLACEHOLDER, &[goto_line::GO_TO_LINE_PREFIX, goto_symbol::PREFIX])),
+            Provider::GotoLine | Provider::GotoOffset => Some(crate::nls::ui(goto_line::PLACEHOLDER)),
+            Provider::Help => Some(crate::nls::format_message("Type '{0}' to get help on the actions you can take from here.", &[HELP_PREFIX])),
+            Provider::Terminal => Some(crate::nls::ui(terminal_quick_access::PLACEHOLDER)),
+            Provider::Editors(_) => Some(crate::nls::ui(editor_quick_access::PLACEHOLDER)),
+            Provider::Symbols => Some(crate::nls::ui(goto_symbol::PLACEHOLDER)),
+            Provider::WorkspaceSymbols => Some(crate::nls::ui(workspace_symbols::PLACEHOLDER)),
+            Provider::Views => Some(crate::nls::ui(views::PLACEHOLDER)),
+            Provider::Debug => Some(crate::nls::ui(start_debug::PLACEHOLDER)),
         }
     }
 }
@@ -366,7 +366,7 @@ impl Workbench {
             let keybinding = command.and_then(|command| self.keybindings.resolver.lookup_primary_keybinding(command, &context));
             entries.push(Entry::Item(Item {
                 handle: accepts.len() as i64,
-                label: label.into(),
+                label: crate::nls::ui(label),
                 description: Some(provider.prefix().into()).filter(|prefix: &String| !prefix.is_empty()),
                 keybinding: keybinding.map(|item| item.keybinding.iter().map(|chord| chord.key_caps()).collect()).unwrap_or_default(),
                 ..Item::default()
@@ -391,7 +391,7 @@ impl Workbench {
             entries.push(Entry::Item(Item {
                 handle: accepts.len() as i64,
                 label: label.into(),
-                description: Some(description.into()),
+                description: Some(crate::nls::ui(description)),
                 keybinding: keybinding.map(|item| item.keybinding.iter().map(|chord| chord.key_caps()).collect()).unwrap_or_default(),
                 ..Item::default()
             }));
@@ -419,9 +419,9 @@ impl Workbench {
                 PaletteEntry::Pick(pick) => pick,
             };
             let keybinding = self.keybindings.resolver.lookup_primary_keybinding(&pick.id, &context);
-            let mut buttons = vec![Button { handle: 0, codicon: Some("gear".into()), tooltip: Some("Configure Keybinding".into()), ..Button::default() }];
+            let mut buttons = vec![Button { handle: 0, codicon: Some("gear".into()), tooltip: Some(crate::nls::ui("Configure Keybinding")), ..Button::default() }];
             if pick.recently_used {
-                buttons.push(Button { handle: 1, codicon: Some("close".into()), tooltip: Some("Remove from Recently Used".into()), ..Button::default() });
+                buttons.push(Button { handle: 1, codicon: Some("close".into()), tooltip: Some(crate::nls::ui("Remove from Recently Used")), ..Button::default() });
             }
             entries.push(Entry::Item(Item {
                 handle: accepts.len() as i64,
@@ -436,7 +436,7 @@ impl Workbench {
             accepts.push(Accept::Command { id: pick.id, label: pick.label });
         }
         if accepts.is_empty() && !filter.is_empty() {
-            entries = vec![Entry::Item(Item { handle: 0, label: "No matching commands".into(), ..Item::default() })];
+            entries = vec![Entry::Item(Item { handle: 0, label: crate::nls::ui("No matching commands"), ..Item::default() })];
             accepts = vec![Accept::Nothing];
         }
         (entries, accepts)

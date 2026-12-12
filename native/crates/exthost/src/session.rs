@@ -41,6 +41,28 @@ pub fn window_logs_path(user_data: &Path) -> PathBuf {
 /// `IExtensionHostInitData` for a desktop window. Telemetry identifiers are placeholders the app replaces with
 /// `MainThreadStorage::telemetry_info`; exthost-probe keeps them.
 pub fn init_data(paths: &SessionPaths, extensions: &[ScannedExtension], version: &str) -> Value {
+    json!(init_payload(paths, extensions, version))
+}
+
+/// Keep the manifests borrowed through serialization. Putting them inside
+/// json! would materialize a second copy of every nested contribution.
+#[derive(serde::Serialize)]
+pub struct InitPayload<'a> {
+    #[serde(flatten)]
+    pub fields: Value,
+    extensions: InitExtensions<'a>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct InitExtensions<'a> {
+    version_id: u32,
+    all_extensions: Vec<&'a Value>,
+    activation_events: serde_json::Map<String, Value>,
+    my_extensions: Vec<Value>,
+}
+
+pub fn init_payload<'a>(paths: &SessionPaths, extensions: &'a [ScannedExtension], version: &str) -> InitPayload<'a> {
     let descriptions: Vec<&Value> = extensions.iter().map(|e| &*e.description).collect();
     let ids: Vec<Value> = extensions.iter().map(|e| extension_identifier(&e.id)).collect();
     // ImplicitActivationEvents.createActivationEventsMap: lowercase ids, extensions without events left out.
@@ -52,7 +74,7 @@ pub fn init_data(paths: &SessionPaths, extensions: &[ScannedExtension], version:
         }
     }
     let workspace = paths.workspace.map(workspace_identity);
-    json!({
+    let fields = json!({
         "version": version,
         "quality": null,
         "parentPid": std::process::id(),
@@ -69,12 +91,6 @@ pub fn init_data(paths: &SessionPaths, extensions: &[ScannedExtension], version:
             "extensionLogLevel": [],
         },
         "workspace": workspace,
-        "extensions": {
-            "versionId": 1,
-            "allExtensions": descriptions,
-            "activationEvents": activation_events,
-            "myExtensions": ids,
-        },
         "telemetryInfo": {
             "sessionId": "someValue.sessionId",
             "machineId": "someValue.machineId",
@@ -92,7 +108,8 @@ pub fn init_data(paths: &SessionPaths, extensions: &[ScannedExtension], version:
         // tests turn both off.
         "consoleForward": { "includeStack": true, "logNative": false },
         "uiKind": 1,
-    })
+    });
+    InitPayload { fields, extensions: InitExtensions { version_id: 1, all_extensions: descriptions, activation_events, my_extensions: ids } }
 }
 
 /// workspace.ts WorkbenchMode.Editor. MainThreadWorkspace passes it before the trust flag since 1.150.
@@ -912,6 +929,27 @@ mod tests {
     use super::*;
 
     /// workspaces.test.ts 'workspace identifiers are stable' (the local workspace file).
+    #[test]
+    fn handshake_borrows_manifests_and_preserves_wire_fields() {
+        let paths = SessionPaths { app_root: Path::new("/app"), user_data: Path::new("/data"), workspace: None };
+        let extensions = [ScannedExtension {
+            id: "Publisher.Sample".into(),
+            location: "/app/sample".into(),
+            description: json!({ "main": "main.js", "activationEvents": ["onStartupFinished"], "displayName": "示例" }).into(),
+        }];
+        let mut payload = init_payload(&paths, &extensions, "1.150.0");
+        assert!(std::ptr::eq(payload.extensions.all_extensions[0], &*extensions[0].description));
+        payload.fields["environment"]["isExtensionDevelopmentDebug"] = json!(true);
+        let wire: Value = serde_json::from_slice(&serde_json::to_vec(&payload).unwrap()).unwrap();
+        assert_eq!(wire["environment"]["isExtensionDevelopmentDebug"], true);
+        assert_eq!(wire["extensions"], json!({
+            "versionId": 1,
+            "allExtensions": [extensions[0].description],
+            "activationEvents": { "publisher.sample": ["onStartupFinished"] },
+            "myExtensions": [{ "value": "Publisher.Sample", "_lower": "publisher.sample" }]
+        }));
+    }
+
     #[test]
     fn workspace_file_identifiers_are_stable() {
         let workspace = Workspace { file: Some(PathBuf::from("/hello/test")), folders: Vec::new(), transient: false };

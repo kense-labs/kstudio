@@ -166,7 +166,7 @@ impl Workbench {
         self.commands.register("workbench.action.toggleMaximizedPanel", |workbench, _, _, cx| {
             let arrangement = workbench.arrangement();
             if arrangement.alignment != Alignment::Center && arrangement.panel.is_horizontal() {
-                workbench.notify_warning("Maximizing the panel is only supported when it is center aligned.");
+                workbench.notify_warning(crate::nls::ui("Maximizing the panel is only supported when it is center aligned."));
                 return Outcome::done();
             }
             if !workbench.is_part_visible(Part::Panel) {
@@ -993,7 +993,7 @@ impl Workbench {
             .justify_center()
             .text_color(self.foreground_or("foreground"))
             .when(drop_feedback, |message| message.bg(self.color("editorGroup.dropBackground")))
-            .child("Drag a view here to display.")
+            .child(crate::nls::ui("Drag a view here to display."))
     }
 }
 

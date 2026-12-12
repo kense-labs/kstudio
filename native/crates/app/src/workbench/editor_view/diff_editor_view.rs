@@ -374,7 +374,7 @@ impl Workbench {
             .bg(background)
             .text_color(foreground)
             .when_some(self.theme.color("contrastBorder"), |widget, border| widget.border_1().border_color(border))
-            .child("Show Whitespace Differences")
+            .child(crate::nls::ui("Show Whitespace Differences"))
             // The editor under the widget would take the press and move its cursor.
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|workbench, _, _, cx| {
@@ -386,8 +386,8 @@ impl Workbench {
 
     /// diffEditorHelper.ts `hintTimeout`: Remove Limit sets `diffEditor.maxComputationTime` to 0.
     fn prompt_diff_quit_early(&mut self, max_computation_time_ms: u64) {
-        let mut notification = Notification::new(Severity::Warning, format!("The diff algorithm was stopped early (after {max_computation_time_ms} ms.)"));
-        notification.primary = vec![Action { id: REMOVE_DIFF_LIMIT.into(), label: "Remove Limit".into(), run: Run::Command(REMOVE_DIFF_LIMIT.into(), Vec::new()) }];
+        let mut notification = Notification::new(Severity::Warning, crate::nls::format_message("The diff algorithm was stopped early (after {0} ms.)", &[&max_computation_time_ms.to_string()]));
+        notification.primary = vec![Action { id: REMOVE_DIFF_LIMIT.into(), label: crate::nls::ui("Remove Limit"), run: Run::Command(REMOVE_DIFF_LIMIT.into(), Vec::new()) }];
         self.notify(notification);
     }
 

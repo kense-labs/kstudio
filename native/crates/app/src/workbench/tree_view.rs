@@ -243,8 +243,9 @@ impl Workbench {
         previous.extend(self.tree_views.views.iter().map(|view| format!("{}.focus", view.id)));
         self.quick_access.menu.retain(|item| !previous.contains(&item.id));
         let containers = super::view_containers::contributed_view_containers(extensions);
+        let views = contributed_views(extensions);
         let removed = self.removed_view_containers(&containers);
-        self.tree_views.views = contributed_views(extensions);
+        self.tree_views.views = views;
         self.tree_views.containers = containers;
         self.dispose_removed_view_commands();
         self.register_view_container_commands();
@@ -308,7 +309,10 @@ impl Workbench {
                     for parent in parents {
                         if let Some(tree) = self.tree_views.trees.get_mut(&id) {
                             match &parent {
-                                None => tree.roots = None,
+                                None => {
+                                    tree.refresh_generation += 1;
+                                    tree.roots = None;
+                                }
                                 Some(parent) => drop(tree.children.remove(parent)),
                             }
                         }
@@ -432,6 +436,7 @@ impl Workbench {
             None => vec![None],
             Some(parents) => parents.iter().cloned().map(Some).collect(),
         };
+        let generation = tree.refresh_generation;
         tree.fetching.extend(keys.iter().cloned());
         let reply = self.host.call("ExtHostTreeViews", "$getChildren", vec![json!(id), json!(parents)]);
         cx.spawn(async move |workbench, cx| {
@@ -454,6 +459,12 @@ impl Workbench {
                 for key in &keys {
                     tree.fetching.remove(key);
                 }
+                // extHostTreeViews.ts _refresh cancels older children requests. Never cache their empty response.
+                if generation != tree.refresh_generation {
+                    workbench.fetch_missing_children(cx);
+                    cx.notify();
+                    return;
+                }
                 let mut children: Vec<Vec<Value>> = vec![Vec::new(); keys.len()];
                 for group in groups {
                     let Value::Array(mut group) = group else { continue };
@@ -464,6 +475,13 @@ impl Workbench {
                 let mut checked = Vec::new();
                 for (key, items) in keys.iter().zip(children) {
                     checked.extend(tree.set_children(key.as_deref(), items));
+                }
+                // treeView.ts getChildrenBatch can return expanded descendants at any depth.
+                if !tree.expanded.is_empty() && workbench.tree_views.visible.contains(&id) {
+                    let pending = tree.pending_expansions(&keys);
+                    if !pending.is_empty() {
+                        workbench.fetch_tree_children(id.clone(), Some(pending), cx).detach();
+                    }
                 }
                 if !checked.is_empty() {
                     workbench.send_checkbox_states(&id, &checked);

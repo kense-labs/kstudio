@@ -595,7 +595,7 @@ impl Workbench {
         }
         let cells: Vec<&notebook::Cell> = indices.iter().map(|index| &model.cells[*index]).collect();
         if cells.iter().any(|cell| cell.kind != cells[0].kind) {
-            self.notify_warning("Cannot join cells of different kinds");
+            self.notify_warning(crate::nls::ui("Cannot join cells of different kinds"));
             return;
         }
         let mut data = self.cell_data(cells[0]);

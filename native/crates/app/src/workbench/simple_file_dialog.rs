@@ -138,8 +138,8 @@ impl Workbench {
         pick.sort_by_label = false;
         pick.ignore_focus_out = true;
         pick.placeholder = Some(match pick.can_select_many {
-            true => "Folder path (use Space to select items)".into(),
-            false => "Folder path".into(),
+            true => crate::nls::ui("Folder path (use Space to select items)"),
+            false => crate::nls::ui("Folder path"),
         });
         pick.ok = Some(true);
         pick.ok_label = dialog.button_label;
@@ -223,7 +223,7 @@ impl Workbench {
         prompt.title = Some(message);
         prompt.ignore_focus_out = true;
         prompt.ok = Some(true);
-        prompt.custom_label = Some("Cancel".into());
+        prompt.custom_label = Some(crate::nls::ui("Cancel"));
         prompt.custom_secondary = true;
         prompt.set_value(path_from(&path, false));
         prompt.events.clear();
@@ -247,7 +247,7 @@ impl Workbench {
                     Ok(()) => self.resolve_simple_file_dialog(dialog, vec![path], window, cx),
                     Err(error) => {
                         if let Some(pick) = self.quick_inputs.get_mut(dialog) {
-                            pick.validation_message = Some(format!("Could not create folder: {error}"));
+                            pick.validation_message = Some(crate::nls::format_message("Could not create folder: {0}", &[&error.to_string()]));
                         }
                         self.show_simple_file_dialog_again(dialog, window, cx);
                     }
@@ -288,7 +288,7 @@ impl SimpleFileDialog {
             true => ("eye", "Hide dot files"),
             false => ("eye-closed", "Show dot files"),
         };
-        Button { handle: DOT_FILES_BUTTON, codicon: Some(codicon.into()), tooltip: Some(tooltip.into()), always_visible: true, ..Button::default() }
+        Button { handle: DOT_FILES_BUTTON, codicon: Some(codicon.into()), tooltip: Some(crate::nls::ui(tooltip)), always_visible: true, ..Button::default() }
     }
 
     /// The `remoteFileDialog.showDotFiles` storage listener: the folder lists again with the value kept.
@@ -486,7 +486,7 @@ impl SimpleFileDialog {
                 return updated(self.update_items(pick, &folder, false, None));
             } else if ends_with_slash(value) {
                 // A stat for every typed character is slow; more typing after a bad path is compared against it.
-                pick.validation_message = Some("The path does not exist. Use ~ to go to your home directory.".into());
+                pick.validation_message = Some(crate::nls::ui("The path does not exist. Use ~ to go to your home directory."));
                 self.bad_path = Some(value.to_owned());
                 return UpdateResult::InvalidPath;
             }
@@ -626,28 +626,28 @@ impl SimpleFileDialog {
 
     fn validate(&self, pick: &mut QuickInput, uri: Option<&str>) -> Validation {
         let Some(uri) = uri else {
-            pick.validation_message = Some("Please enter a valid path.".into());
+            pick.validation_message = Some(crate::nls::ui("Please enter a valid path."));
             return Validation::Invalid;
         };
         let stat_dirname = std::fs::metadata(dirname(uri)).ok();
         let stat = std::fs::metadata(uri).ok();
         let invalid = |pick: &mut QuickInput, message: &str| {
-            pick.validation_message = Some(message.into());
+            pick.validation_message = Some(crate::nls::ui(message));
             Validation::Invalid
         };
         if self.requires_trailing {
             return match (stat, stat_dirname) {
                 (Some(stat), _) if stat.is_dir() => invalid(pick, "The folder already exists. Please use a new file name."),
-                (Some(_), _) => Validation::Prompt { message: format!("{} already exists. Are you sure you want to overwrite it?", basename(uri)), create: false },
+                (Some(_), _) => Validation::Prompt { message: crate::nls::format_message("{0} already exists. Are you sure you want to overwrite it?", &[&basename(uri)]), create: false },
                 _ if !crate::file_actions::is_valid_basename(&basename(uri)) => invalid(pick, "Please enter a valid file name."),
-                (None, None) => Validation::Prompt { message: format!("The folder {} does not exist. Would you like to create it?", basename(&dirname(uri))), create: false },
+                (None, None) => Validation::Prompt { message: crate::nls::format_message("The folder {0} does not exist. Would you like to create it?", &[&basename(&dirname(uri))]), create: false },
                 (None, Some(parent)) if !parent.is_dir() => invalid(pick, "Please enter a path that exists."),
                 (None, Some(_)) => Validation::Valid,
             };
         }
         match stat {
             None if self.allow_folders && !self.allow_files && can_create_folder(uri) => {
-                Validation::Prompt { message: format!("The folder {} does not exist. Would you like to create it?", basename(uri)), create: true }
+                Validation::Prompt { message: crate::nls::format_message("The folder {0} does not exist. Would you like to create it?", &[&basename(uri)]), create: true }
             }
             None => invalid(pick, "Please enter a path that exists."),
             Some(stat) if stat.is_dir() && !self.allow_folders => invalid(pick, "Please select a file."),

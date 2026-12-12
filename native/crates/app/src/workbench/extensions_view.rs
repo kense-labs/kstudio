@@ -242,9 +242,6 @@ pub struct ExtensionsViewlet {
     pub gallery: HashMap<String, GalleryExtension>,
     pub installing: Vec<String>,
     pub uninstalling: Vec<String>,
-    /// The `--disable-extension` ids and `--disable-extensions`.
-    pub disabled_in_env: Vec<String>,
-    pub disable_all_in_env: bool,
     /// The extension under development (`--extensionDevelopmentPath`).
     pub development: Vec<String>,
     /// The extension bisect this window started in, read once as `ExtensionBisectService` does.
@@ -275,8 +272,6 @@ impl ExtensionsViewlet {
             gallery: HashMap::new(),
             installing: Vec::new(),
             uninstalling: Vec::new(),
-            disabled_in_env: Vec::new(),
-            disable_all_in_env: false,
             development: Vec::new(),
             bisect: None,
             icons: HashMap::new(),
@@ -295,28 +290,54 @@ impl ExtensionsViewlet {
     }
 }
 
+/// environmentService.ts disableExtensions. Window arguments never change stored preferences.
+#[derive(Clone, Default)]
+pub(crate) enum DisabledExtensions {
+    #[default]
+    None,
+    AllUser,
+    Named(Vec<String>),
+}
+
+impl DisabledExtensions {
+    pub(crate) fn from_args(args: &crate::argv::ParsedArgs) -> Self {
+        if args.flag("disable-extensions") {
+            return Self::AllUser;
+        }
+        let names = args.strings("disable-extension");
+        if names.is_empty() { Self::None } else { Self::Named(names.into_iter().map(str::to_owned).collect()) }
+    }
+
+    fn contains(&self, extension: &ScannedExtension) -> bool {
+        match self {
+            Self::None => false,
+            Self::AllUser => extension.description["isBuiltin"] != true,
+            Self::Named(names) => names.iter().any(|name| name.eq_ignore_ascii_case(&extension.id)),
+        }
+    }
+}
+
 /// The ids main.rs leaves out of the host at startup: what the user disabled, globally or in this workspace, and
 /// what a running extension bisect disables, and in a virtual workspace (`virtual_workspace`, the
 /// `extensions.supportVirtualWorkspaces` value) what does not support it.
-pub fn disabled_at_startup(extensions: &[ScannedExtension], profile: &mut storage::Storage, workspace: Option<&mut storage::Storage>, development: &[String], bisect: Option<&BisectState>, virtual_workspace: Option<&Value>) -> Vec<String> {
+pub(crate) fn disabled_at_startup(extensions: &[ScannedExtension], profile: &mut storage::Storage, workspace: Option<&mut storage::Storage>, development: &[String], disabled: &DisabledExtensions, bisect: Option<&BisectState>, virtual_workspace: Option<&Value>) -> Vec<String> {
     let enablement = Enablement { profile, workspace, virtual_workspace: virtual_workspace.is_some() };
-    let inputs = enablement_inputs(extensions, &[], false, development, bisect, virtual_workspace);
+    let inputs = enablement_inputs(extensions, disabled, development, bisect, virtual_workspace);
     (0..inputs.len()).filter(|&index| !enablement.state(&inputs, index).is_enabled()).map(|index| extensions[index].id.clone()).collect()
 }
 
-fn enablement_inputs<'a>(extensions: &'a [ScannedExtension], disabled_in_env: &[String], disable_all: bool, development: &[String], bisect: Option<&BisectState>, virtual_workspace: Option<&Value>) -> Vec<EnablementInput<'a>> {
+fn enablement_inputs<'a>(extensions: &'a [ScannedExtension], disabled: &DisabledExtensions, development: &[String], bisect: Option<&BisectState>, virtual_workspace: Option<&Value>) -> Vec<EnablementInput<'a>> {
     let configured = virtual_workspace.cloned().unwrap_or_default();
     extensions
         .iter()
         .map(|extension| {
             let id = &extension.id;
-            let is_builtin = extension.description["isBuiltin"] == true;
             // `isDisabledByBisect` gives the same DisabledByEnvironment state.
             let disabled_by_bisect = bisect.is_some_and(|bisect| bisect.is_disabled(id));
             EnablementInput {
                 identifier: identifier(extension),
                 manifest: &extension.description,
-                disabled_in_env: disabled_by_bisect || disabled_in_env.iter().any(|disabled| disabled.eq_ignore_ascii_case(id)) || (disable_all && !is_builtin),
+                disabled_in_env: disabled_by_bisect || disabled.contains(extension),
                 enabled_in_env: development.iter().any(|developed| developed.eq_ignore_ascii_case(id)),
                 is_valid: true,
                 virtual_workspace_support: crate::extension_enablement::virtual_workspace_support(id, &extension.description, &configured),
@@ -396,7 +417,7 @@ impl Workbench {
     fn local_extensions_where(&self, keep: impl Fn(&ScannedExtension) -> bool) -> Vec<Extension> {
         let viewlet = &self.extensions_viewlet;
         let virtual_workspace = self.virtual_workspace_configuration();
-        let inputs = enablement_inputs(&viewlet.installed, &viewlet.disabled_in_env, viewlet.disable_all_in_env, &viewlet.development, viewlet.bisect.as_ref(), virtual_workspace.as_ref());
+        let inputs = enablement_inputs(&viewlet.installed, &self.cli_profile.disabled_extensions, &viewlet.development, viewlet.bisect.as_ref(), virtual_workspace.as_ref());
         let mut profile = self.profile_storage.lock().unwrap();
         let mut workspace = self.workspace_storage.lock().unwrap();
         let enablement = Enablement { profile: &mut profile, workspace: self.folder.is_some().then_some(&mut *workspace), virtual_workspace: virtual_workspace.is_some() };
@@ -441,7 +462,7 @@ impl Workbench {
         let viewlet = &self.extensions_viewlet;
         let Some(index) = viewlet.installed.iter().position(|extension| extension.id.eq_ignore_ascii_case(id)) else { return false };
         let virtual_workspace = self.virtual_workspace_configuration();
-        let inputs = enablement_inputs(&viewlet.installed, &viewlet.disabled_in_env, viewlet.disable_all_in_env, &viewlet.development, viewlet.bisect.as_ref(), virtual_workspace.as_ref());
+        let inputs = enablement_inputs(&viewlet.installed, &self.cli_profile.disabled_extensions, &viewlet.development, viewlet.bisect.as_ref(), virtual_workspace.as_ref());
         let mut profile = self.profile_storage.lock().unwrap();
         let mut workspace = self.workspace_storage.lock().unwrap();
         let enablement = Enablement { profile: &mut profile, workspace: self.folder.is_some().then_some(&mut *workspace), virtual_workspace: virtual_workspace.is_some() };
@@ -1137,7 +1158,7 @@ impl Workbench {
     pub(crate) fn set_extension_enablement(&mut self, ids: &[String], state: EnablementState, cx: &mut Context<Self>) -> Outcome {
         let viewlet = &self.extensions_viewlet;
         let virtual_workspace = self.virtual_workspace_configuration();
-        let inputs = enablement_inputs(&viewlet.installed, &viewlet.disabled_in_env, viewlet.disable_all_in_env, &viewlet.development, viewlet.bisect.as_ref(), virtual_workspace.as_ref());
+        let inputs = enablement_inputs(&viewlet.installed, &self.cli_profile.disabled_extensions, &viewlet.development, viewlet.bisect.as_ref(), virtual_workspace.as_ref());
         let changed: Result<Vec<usize>, String> = {
             let mut profile = self.profile_storage.lock().unwrap();
             let mut workspace = self.workspace_storage.lock().unwrap();
@@ -1269,9 +1290,9 @@ impl Workbench {
             let _ = workbench.update(cx, |workbench, cx| {
                 let outdated = workbench.outdated_extensions();
                 let message = match outdated.len() {
-                    0 => "All extensions are up to date.".to_owned(),
-                    1 => "1 extension has an update available.".to_owned(),
-                    count => format!("{count} extensions have updates available."),
+                    0 => crate::nls::ui("All extensions are up to date."),
+                    1 => crate::nls::ui("1 extension has an update available."),
+                    count => crate::nls::format_message("{0} extensions have updates available.", &[&count.to_string()]),
                 };
                 drop(workbench.prompt_notification(Severity::Info, message, &[]));
                 cx.notify();

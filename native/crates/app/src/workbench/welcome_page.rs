@@ -255,7 +255,7 @@ impl Workbench {
         let title = self.welcome.category.as_deref().and_then(|id| self.welcome.model.as_ref()?.get(id)).map(|walkthrough| walkthrough.page_title.clone());
         match title {
             Some(title) => format!("Walkthrough: {title}"),
-            None => "Welcome".into(),
+            None => crate::nls::ui("Welcome"),
         }
     }
 
@@ -751,7 +751,7 @@ impl Workbench {
             .justify_end()
             .overflow_hidden()
             .child(div().pt(px(5.)).text_size(px(35.1)).line_height(px(42.)).whitespace_nowrap().child(crate::product::name_long()))
-            .child(div().mt(px(10.92)).mb(px(18.2)).text_size(px(18.2)).line_height(px(25.48)).text_color(self.color("descriptionForeground")).child("Editing evolved"));
+            .child(div().mt(px(10.92)).mb(px(18.2)).text_size(px(18.2)).line_height(px(25.48)).text_color(self.color("descriptionForeground")).child(crate::nls::ui("Editing evolved")));
         let footer = div().flex().justify_center().child(self.welcome_show_on_startup(cx));
         // media/gettingStarted.css `.gettingStartedCategoriesContainer`: columns 1fr 6fr 1fr 6fr 1fr, at most 1200px.
         // `height-constrained` hides the header; its `grid-template-areas` has rows of unequal length, which the browser
@@ -780,8 +780,8 @@ impl Workbench {
     fn welcome_index_list(&self, id: &str, title: &str, items: Vec<AnyElement>) -> Div {
         div()
             .mb(px(32.))
-            .child(div().mb(px(5.)).text_size(px(19.5)).line_height(px(24.)).child(title.to_owned()))
-            .child(div().id(SharedString::from(format!("welcome-{id}-list"))).role(Role::List).aria_label(title.to_owned()).flex().flex_col().line_height(px(24.)).children(items))
+            .child(div().mb(px(5.)).text_size(px(19.5)).line_height(px(24.)).child(crate::nls::ui(title)))
+            .child(div().id(SharedString::from(format!("welcome-{id}-list"))).role(Role::List).aria_label(crate::nls::ui(title)).flex().flex_col().line_height(px(24.)).children(items))
     }
 
     fn welcome_link(&self, id: SharedString) -> Stateful<Div> {
@@ -799,13 +799,13 @@ impl Workbench {
                 div().id(SharedString::from(format!("welcome-start-item-{}", entry.id))).role(Role::ListItem).child(
                     self.welcome_link(SharedString::from(format!("welcome-start-{}", entry.id)))
                         .role(Role::Button)
-                        .aria_label(entry.title)
+                        .aria_label(crate::nls::ui(entry.title))
                         .aria_description(format!("{} {shortcut}", entry.description).trim_end().to_owned())
                         .m(px(2.))
                         .flex()
                         .items_center()
                         .child(self.icon(entry.icon, 28., 20., icon_color).w(px(28.)).justify_start())
-                        .child(entry.title)
+                        .child(crate::nls::ui(entry.title))
                         .on_click(cx.listener(move |workbench, _: &ClickEvent, window, cx| {
                             workbench.keep_welcome_page(window, cx);
                             workbench.run_step_command(command, window, cx);
@@ -880,10 +880,10 @@ impl Workbench {
                 div().child(
                     self.welcome_link("welcome-recent-more".into())
                         .role(Role::Button)
-                        .aria_label("More...")
+                        .aria_label(crate::nls::ui("More..."))
                         .aria_description(format!("Show All Recent Folders {shortcut}").trim_end().to_owned())
                         .m(px(2.))
-                        .child("More...")
+                        .child(crate::nls::ui("More..."))
                         .on_click(cx.listener(|workbench, _: &ClickEvent, window, cx| {
                             workbench.keep_welcome_page(window, cx);
                             drop(workbench.execute_command("workbench.action.openRecent", Vec::new(), window, cx));
@@ -897,12 +897,12 @@ impl Workbench {
                 div()
                     .flex()
                     .flex_wrap()
-                    .child("You have no recent folders,\u{a0}")
-                    .child(self.welcome_link("welcome-recent-open-folder".into()).role(Role::Button).aria_label("open a folder").child("open a folder").on_click(cx.listener(move |workbench, _: &ClickEvent, window, cx| {
+                    .child(crate::nls::ui("You have no recent folders,") + "\u{a0}")
+                    .child(self.welcome_link("welcome-recent-open-folder".into()).role(Role::Button).aria_label(crate::nls::ui("open a folder")).child(crate::nls::ui("open a folder")).on_click(cx.listener(move |workbench, _: &ClickEvent, window, cx| {
                         workbench.keep_welcome_page(window, cx);
                         drop(workbench.execute_command(open_folder, Vec::new(), window, cx));
                     })))
-                    .child("\u{a0}to start.")
+                    .child(format!("\u{a0}{}", crate::nls::ui("to start.")))
                     .into_any_element(),
             );
         }
@@ -912,7 +912,7 @@ impl Workbench {
     fn welcome_walkthrough_list(&self, shown: &[&Walkthrough], some_hidden: bool, context: &HashMap<String, Value>, cx: &mut Context<Self>) -> Div {
         let mut items: Vec<AnyElement> = shown.iter().map(|walkthrough| self.walkthrough_tile(walkthrough, context, cx).into_any_element()).collect();
         if some_hidden {
-            items.push(div().child(self.welcome_link("welcome-walkthroughs-more".into()).role(Role::Button).aria_label("More...").child("More...").on_click(cx.listener(|workbench, _: &ClickEvent, window, cx| {
+            items.push(div().child(self.welcome_link("welcome-walkthroughs-more".into()).role(Role::Button).aria_label(crate::nls::ui("More...")).child(crate::nls::ui("More...")).on_click(cx.listener(|workbench, _: &ClickEvent, window, cx| {
                 workbench.keep_welcome_page(window, cx);
                 workbench.show_walkthrough_picker(None, Some("Open Walkthrough..."), window, cx);
             }))).into_any_element());
@@ -945,7 +945,7 @@ impl Workbench {
             self.icon("close", 22., 16., self.foreground_or("icon.foreground"))
                 .id(SharedString::from(format!("welcome-hide-{}", walkthrough.id)))
                 .role(Role::Button)
-                .aria_label("Hide")
+                .aria_label(crate::nls::ui("Hide"))
                 .ml_auto()
                 .rounded(px(5.))
                 .cursor_pointer()
@@ -1016,7 +1016,7 @@ impl Workbench {
         div()
             .id("welcome-show-on-startup")
             .role(Role::CheckBox)
-            .aria_label("Show welcome page on startup")
+            .aria_label(crate::nls::ui("Show welcome page on startup"))
             .aria_toggled(if checked { Toggled::True } else { Toggled::False })
             .cursor_pointer()
             .p(px(4.))
@@ -1036,7 +1036,7 @@ impl Workbench {
                     .justify_center()
                     .when(checked, |checkbox| checkbox.child(self.icon("check", 16., 16., self.foreground_or("checkbox.foreground")))),
             )
-            .child("Show welcome page on startup")
+            .child(crate::nls::ui("Show welcome page on startup"))
             .on_click(cx.listener(move |workbench, _: &ClickEvent, _, cx| {
                 workbench.update_setting(STARTUP_EDITOR_KEY, json!(if checked { "none" } else { "welcomePage" }));
                 cx.notify();
@@ -1062,7 +1062,7 @@ impl Workbench {
         let back = self
             .welcome_link("welcome-go-back".into())
             .role(Role::Button)
-            .aria_label(back_label)
+            .aria_label(crate::nls::ui(back_label))
             .absolute()
             .top(px(if semi_constrained || height <= 600. { -10. } else { 5. } + 10.))
             .left(px(if semi_constrained || height <= 600. { 0. } else { 40. } + 10.))
@@ -1071,7 +1071,7 @@ impl Workbench {
             .flex()
             .items_center()
             .child(self.icon("chevron-left", 16., 16., self.color("textLink.foreground")).ml(px(-4.)))
-            .when(height > 600., |back| back.child(back_label))
+            .when(height > 600., |back| back.child(crate::nls::ui(back_label)))
             .on_click(cx.listener(|workbench, _: &ClickEvent, window, cx| {
                 workbench.keep_welcome_page(window, cx);
                 workbench.scroll_prev(window);
@@ -1171,24 +1171,24 @@ impl Workbench {
             .child(
                 self.welcome_link("welcome-mark-done".into())
                     .role(Role::Button)
-                    .aria_label("Mark Done")
+                    .aria_label(crate::nls::ui("Mark Done"))
                     .m(px(2.))
                     .flex()
                     .items_center()
                     .child(self.icon("check-all", 20., 16., link).mr(px(4.)))
-                    .child("Mark Done")
+                    .child(crate::nls::ui("Mark Done"))
                     .on_click(cx.listener(|workbench, _: &ClickEvent, window, cx| workbench.mark_all_done(window, cx))),
             )
             .when(has_next, |row| {
                 row.child(
                     self.welcome_link("welcome-next-section".into())
                         .role(Role::Button)
-                        .aria_label("Next Section")
+                        .aria_label(crate::nls::ui("Next Section"))
                         .ml_auto()
                         .my(px(2.))
                         .flex()
                         .items_center()
-                        .child("Next Section")
+                        .child(crate::nls::ui("Next Section"))
                         .child(self.icon("arrow-right", 22., 18., link).pl(px(4.)))
                         .on_click(cx.listener(|workbench, _: &ClickEvent, window, cx| workbench.next_section(window, cx))),
                 )

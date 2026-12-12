@@ -1,0 +1,15 @@
+# model-check-design freeze: spec=Navigation.tla config=LiveTerminalLarge.cfg at 2026-12-12T07:48Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv e2221497f6e14f413c6b91bb34b7dc184fd22ab19c552808ca109ed4199d1e49 LiveTerminal
+const N 4
+size Identity 7
+size Invalid 3
+size Route 2
+action Change
+action Choose
+action Create
+action Dispatch
+action Done
+action Focus
+action Group
+deadlock on

@@ -153,6 +153,10 @@ impl HoverOptions {
     }
 
     /// compositeBarActions.ts: `HoverStyle.Pointer` on the side away from the side bar.
+    pub fn activity_bar(position: HoverPosition) -> Self {
+        Self { group: Some("activity-bar"), ..Self::composite_bar(position) }
+    }
+
     pub fn composite_bar(position: HoverPosition) -> Self {
         HoverOptions { position, follows_mouse: false, instant: false, group: Some("composite-bar-actions"), max_height_ratio: 0.5, sticky: false, anchor_right: false, hide_on_key_down: true, extra_padding_x: 0. }
     }
@@ -320,13 +324,19 @@ impl Workbench {
             return;
         }
         let instantly = target.options.instant && self.hovers.last_hide.is_some_and(|hidden| cx.background_executor().now() - hidden < MOUSE_OUT_DELAY);
+        let activity_bar = target.options.group == Some("activity-bar");
         let same_group = target.options.group.is_some() && self.hovers.shown.as_ref().is_some_and(|shown| shown.target.options.group == target.options.group);
         self.hovers.target = Some(target);
         if instantly || same_group {
             self.show_hover(false, window, cx);
             return;
         }
-        let delay = self.hover_delay();
+        // Icon-only navigation needs a name before the regular editor hover delay.
+        let delay = if activity_bar {
+            self.hover_delay().min(Duration::from_millis(180))
+        } else {
+            self.hover_delay()
+        };
         self.hovers.pending = Some(cx.spawn_in(window, async move |workbench, cx| {
             cx.background_executor().timer(delay).await;
             let _ = workbench.update_in(cx, |workbench, window, cx| workbench.show_hover(true, window, cx));
@@ -587,7 +597,7 @@ impl Workbench {
         match content {
             HoverContent::Text(text) | HoverContent::Preview(text) | HoverContent::Policy(text) => text.clone(),
             HoverContent::Markdown(markdown) => markdown_value(markdown),
-            HoverContent::Action { title, command } => self.keybindings.resolver.append_keybinding(title, command, &self.key_context(window)),
+            HoverContent::Action { title, command } => self.keybindings.resolver.append_keybinding(&crate::nls::ui(title), command, &self.key_context(window)),
             HoverContent::Composite { title, container } => self.composite_title(title, container, window),
             HoverContent::LanguageStatus => self.language_status_hover_text(),
             HoverContent::Update => "Update".into(),

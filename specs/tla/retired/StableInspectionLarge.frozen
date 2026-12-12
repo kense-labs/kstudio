@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=ProjectProof.tla config=StableInspectionLarge.cfg at 2026-12-12T05:42Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv a0d041dc5f3229e75fc47e9f6d8f220e7d350f80f34ef2f89a96df1f2ead6158 StableInspection
+const N 3
+size Git 4
+size Output 3
+action Change
+action Check
+action Done
+action Open
+action Publish
+deadlock on

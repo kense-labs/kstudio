@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=LabResults.tla config=SameDiagnosticLarge.cfg at 2026-12-12T06:09Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv bebf5fc6858d7b00b4609c8afbc84a42270ef7540d8e5ce337499c3d34de7c9c SameDiagnostic
+const N 3
+size Fields 5
+action Change
+action Done
+action Open
+action Reveal
+action Run
+action Sample
+deadlock on

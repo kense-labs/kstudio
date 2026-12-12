@@ -121,7 +121,7 @@ pub fn position_of(editor: &crate::editor::OpenEditor, (line, column): (usize, u
 }
 
 fn label_pick(label: &str) -> (Vec<Entry>, Vec<Accept>, bool) {
-    (vec![Entry::Item(Item { handle: 0, label: label.into(), ..Item::default() })], vec![Accept::Nothing], false)
+    (vec![Entry::Item(Item { handle: 0, label: crate::nls::ui(label), ..Item::default() })], vec![Accept::Nothing], false)
 }
 
 struct Pick {

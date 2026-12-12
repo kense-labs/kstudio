@@ -228,7 +228,7 @@ impl Workbench {
         let Some(folders) = updated_folders(&configured, &file, to_add, to_remove, index) else { return Ok(()) };
         let before = self.model_creation_options();
         let change = self.settings.lock().unwrap().write_workspace_folders(&folders);
-        let change = change.map_err(|_| "Unable to write into workspace configuration file. Please open the file to correct errors/warnings in it and try again.".to_owned())?;
+        let change = change.map_err(|_| crate::nls::ui("Unable to write into workspace configuration file. Please open the file to correct errors/warnings in it and try again."))?;
         self.workspace_folders_changed(&change, before, Some(window), cx);
         Ok(())
     }
@@ -462,8 +462,8 @@ impl Workbench {
     /// `pickNewWorkspacePath`: the save dialog with the workspace filter, the extension added when missing.
     fn pick_new_workspace_path(&mut self, cx: &mut Context<Self>) -> futures::channel::oneshot::Receiver<Option<PathBuf>> {
         let default_path = Some(self.default_workspace_path().join(self.new_workspace_name()));
-        let filters = vec![(WORKSPACE_FILTER.0.into(), vec![WORKSPACE_FILTER.1.into()])];
-        let picked = self.show_save_dialog(FileDialog { title: Some("Save Workspace".into()), button_label: Some("Save".into()), filters, default_path, ..FileDialog::default() }, cx);
+        let filters = vec![(crate::nls::ui(WORKSPACE_FILTER.0), vec![WORKSPACE_FILTER.1.into()])];
+        let picked = self.show_save_dialog(FileDialog { title: Some(crate::nls::ui("Save Workspace")), button_label: Some(crate::nls::ui("Save")), filters, default_path, ..FileDialog::default() }, cx);
         let (sender, receiver) = futures::channel::oneshot::channel();
         cx.spawn(async move |_, _| {
             let picked = picked.await.ok().flatten().map(|path| match path.extension().is_some_and(|extension| extension == WORKSPACE_FILTER.1) {
@@ -490,7 +490,7 @@ impl Workbench {
 
     /// ADD_ROOT_FOLDER_COMMAND_ID with `selectWorkspaceFolders`.
     fn pick_and_add_folders(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let dialog = FileDialog { title: Some("Add Folder to Workspace".into()), button_label: Some("Add".into()), folders: true, multiple: true, default_path: Some(self.default_folder_path()), ..FileDialog::default() };
+        let dialog = FileDialog { title: Some(crate::nls::ui("Add Folder to Workspace")), button_label: Some(crate::nls::ui("Add")), folders: true, multiple: true, default_path: Some(self.default_folder_path()), ..FileDialog::default() };
         let picked = self.show_open_dialog(dialog, cx);
         cx.spawn_in(window, async move |workbench, cx| {
             let Ok(folders) = picked.await else { return };

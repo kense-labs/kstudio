@@ -168,3 +168,23 @@ fn apply_to_all_profiles_toggles_the_pack_and_its_members(cx: &mut gpui::TestApp
     assert_eq!(workbench.read_with(cx, |workbench, _| scoped(workbench)), ["port.de"]);
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn command_line_disablement_is_window_local_and_distinguishes_builtins() {
+    let extension = |id: &str, builtin: bool| ScannedExtension {
+        id: id.into(),
+        location: "/x".into(),
+        description: serde_json::json!({"identifier":{"value":id}, "isBuiltin":builtin}).into(),
+    };
+    let installed = [extension("kense-labs.idea-keymap", true), extension("test.theme", true), extension("test.user", false)];
+    let mut profile = storage::Storage::in_memory();
+    let mut disabled = |args: &str| {
+        let cli = crate::CliProfile::from_args(&args.split_whitespace().map(String::from).collect::<Vec<_>>(), true);
+        disabled_at_startup(&installed, &mut profile, None, &[], &cli.disabled_extensions, None, None)
+    };
+    assert_eq!(disabled("kstudio --disable-extension KENSE-LABS.IDEA-KEYMAP --disable-extension=test.user"), ["kense-labs.idea-keymap", "test.user"]);
+    assert_eq!(disabled("kstudio --disable-extensions"), ["test.user"]);
+    assert_eq!(disabled("kstudio --disable-extensions --disable-extension test.theme"), ["test.user"]);
+    assert!(disabled("kstudio -- --disable-extensions").is_empty());
+    assert!(disabled("kstudio").is_empty());
+}

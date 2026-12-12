@@ -15,6 +15,20 @@ pub(super) use actions::EmptyEditorHint;
 const SETTING: &str = "workbench.editor.empty.hint";
 const CHANGE_LANGUAGE: &str = "workbench.action.editor.changeLanguageMode";
 
+/// The language pack marks both links. Compute byte ranges after translating and
+/// keep shortcut text outside the markup parser.
+fn hint_links(template: &str, shortcut: Option<&str>) -> Option<(String, std::ops::Range<usize>, std::ops::Range<usize>)> {
+    let (prefix, language, rest) = crate::nls::marked_link(template)?;
+    let (between, dismiss, suffix) = crate::nls::marked_link(rest)?;
+    let between = match shortcut {
+        Some(label) => between.replace("{0}", label),
+        None => between.replace(" ({0})", "").replace("({0})", "").replace("{0}", ""),
+    };
+    let start = prefix.len();
+    let second = start + language.len() + between.len();
+    Some((format!("{prefix}{language}{between}{dismiss}{suffix}"), start..start + language.len(), second..second + dismiss.len()))
+}
+
 impl Workbench {
     /// `shouldRenderHint` for the default hint: not `hidden`, a writable empty untitled model in plain text, no
     /// injected text on its first line.
@@ -42,15 +56,12 @@ impl Workbench {
         }
         let context = std::collections::HashMap::new();
         let label = self.keybindings.resolver.lookup_primary_keybinding(CHANGE_LANGUAGE, &context).map(|item| keybindings::label(&item.keybinding));
-        let after_link = match label {
-            Some(label) => format!(" ({label}) to get started. Start typing to dismiss or "),
-            None => " to get started. Start typing to dismiss or ".to_string(),
-        };
         let link = gpui::HighlightStyle { color: Some(self.color("textLink.foreground").into()), ..Default::default() };
-        let text = format!("Select a language{after_link}don't show this again.");
-        let language = 0.."Select a language".len();
-        let dont_show_start = "Select a language".len() + after_link.len();
-        let dont_show = dont_show_start..dont_show_start + "don't show".len();
+        let template = crate::nls::localize_key(
+            Some("vs/workbench/contrib/codeEditor/browser/emptyTextEditorHint/emptyTextEditorHintController#emptyTextEditorHintWithoutInlineChat"),
+            "[[Select a language]] ({0}) to get started. Start typing to dismiss or [[don't show]] this again.",
+        );
+        let (text, language, dont_show) = hint_links(&template, label.as_deref())?;
         let top = editor.line_top(0, self.editors.viewport) - editor.scroll.top;
         let weak = cx.entity().downgrade();
         let styled = StyledText::new(text).with_highlights([(language.clone(), link), (dont_show.clone(), link)]);
@@ -83,6 +94,18 @@ mod tests {
     use serde_json::json;
 
     use crate::workbench::goto_symbol::tests::{open, run};
+
+    #[test]
+    fn translated_hint_links_follow_the_markers_even_after_multibyte_shortcuts() {
+        let input = "先[[选择语言]] ({0})，或[[不再显示]]。";
+        for shortcut in [None, Some("⌘K M"), Some("[[按键]]")] {
+            let (text, language, hide) = super::hint_links(input, shortcut).unwrap();
+            assert_eq!(&text[language], "选择语言");
+            assert_eq!(&text[hide], "不再显示");
+            assert!(!text.contains("{0}"));
+            assert_eq!(text.contains('('), shortcut.is_some());
+        }
+    }
 
     #[gpui::test]
     fn the_hint_shows_in_an_empty_plain_text_untitled_editor_only(cx: &mut TestAppContext) {

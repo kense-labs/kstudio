@@ -361,7 +361,7 @@ impl Workbench {
                     if !path.exists() {
                         let _ = std::fs::create_dir_all(path.parent().expect("in the snippets folder"));
                         if let Err(error) = std::fs::write(&path, language_snippets_template(&label)) {
-                            return workbench.notify_error(format!("Unable to write '{}': {error}", path.display()));
+                            return workbench.notify_error(crate::nls::format_message("Unable to write file '{0}' ({1})", &[&path.display().to_string(), &error.to_string()]));
                         }
                     }
                     workbench.open_snippets_file(path, window, cx);
@@ -405,7 +405,7 @@ impl Workbench {
                 self.hide_quick_input_by_id(id, window, cx);
                 let path = snippet_file_path(&folder, &value);
                 if let Err(error) = std::fs::write(&path, global_snippets_template(&scope)) {
-                    return self.notify_error(format!("Unable to write '{}': {error}", path.display()));
+                    return self.notify_error(crate::nls::format_message("Unable to write file '{0}' ({1})", &[&path.display().to_string(), &error.to_string()]));
                 }
                 self.open_snippets_file(path, window, cx);
             }

@@ -14,16 +14,14 @@ pub const BARS_CREAM_LIGHT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/Ap
 #[cfg(target_os = "macos")]
 pub const BARS_CREAM_DARK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/AppIconBarsCream-Dark.png"));
 
-/// The PNG the Dock shows for the setting's `look`; `None` is the bundle's own icon (its Assets.car follows the
-/// appearance itself), which a run outside KStudio.app does not have.
+/// Use the same optically enlarged Kense tile in checkout and packaged runs.
 #[cfg(target_os = "macos")]
-pub fn image(look: &str, dark: bool, bundled: bool) -> Option<&'static [u8]> {
+pub fn image(look: &str, dark: bool) -> Option<&'static [u8]> {
     match (look, dark) {
         ("bars", false) => Some(BARS_LIGHT),
         ("bars", true) => Some(BARS_DARK),
         ("barsCream", false) => Some(BARS_CREAM_LIGHT),
         ("barsCream", true) => Some(BARS_CREAM_DARK),
-        _ if bundled => None,
         (_, false) => Some(DEFAULT_LIGHT),
         (_, true) => Some(DEFAULT_DARK),
     }
@@ -31,7 +29,7 @@ pub fn image(look: &str, dark: bool, bundled: bool) -> Option<&'static [u8]> {
 
 /// Linux and Windows have no Dock: the window icon is the desktop file's or the executable's, as for VS Code there.
 #[cfg(any(target_os = "linux", target_os = "windows"))]
-pub fn image(_look: &str, _dark: bool, _bundled: bool) -> Option<&'static [u8]> {
+pub fn image(_look: &str, _dark: bool) -> Option<&'static [u8]> {
     None
 }
 
@@ -39,7 +37,7 @@ pub fn image(_look: &str, _dark: bool, _bundled: bool) -> Option<&'static [u8]> 
 /// Dock's icon for `look`.
 #[cfg(target_os = "macos")]
 pub fn logo(look: &str, dark: bool) -> &'static [u8] {
-    image(look, dark, false).expect("a run outside the bundle has a PNG for every look")
+    image(look, dark).expect("every macOS look has a PNG")
 }
 
 /// The desktop file's icon, as package-linux installs it.

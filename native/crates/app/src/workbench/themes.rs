@@ -371,9 +371,8 @@ impl Workbench {
     /// The Dock icon for `window.appIcon` and the system appearance, set when it differs from the last one.
     pub fn sync_app_icon(&mut self) {
         let look = self.setting("window.appIcon");
-        let bundled = crate::product::is_bundled(&self.app_root);
         let look = look.as_str().unwrap_or("default");
-        let image = crate::app_icon::image(look, self.host_colors.dark, bundled);
+        let image = crate::app_icon::image(look, self.host_colors.dark);
         if image != self.app_icon {
             self.app_icon = image;
             crate::app_icon::set(image);

@@ -1,0 +1,15 @@
+# model-check-design freeze: spec=Chat.tla config=ClosedStaysClosedLarge.cfg at 2026-12-12T08:19Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 5ece82506612a34831e26dd9d4fe850001897b3be9c5704194fb48f46a622a0d ClosedStaysClosed
+const N 4
+size Keys 2
+size Views 3
+action Ask
+action Close
+action Delivery
+action Reply
+action Send
+action Settle
+action Switch
+action Withdraw
+deadlock on

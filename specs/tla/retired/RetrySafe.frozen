@@ -1,0 +1,14 @@
+# model-check-design freeze: spec=HostSave.tla config=RetrySafe.cfg at 2026-12-12T04:32Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv b553a9fc18bd3601b558098637805661685419abfef239848d0a3f27a468b41f RetrySafe
+const N 2
+const Retries 1
+action Done
+action External
+action Lock
+action Read
+action Recheck
+action Release
+action Replace
+action Retry
+deadlock on

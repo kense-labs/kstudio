@@ -64,7 +64,7 @@ impl Workbench {
         let Some(editor) = self.editors.active_mut() else {
             let input = self.quick_inputs.get_mut(id).expect("the shown picker");
             input.buttons.clear();
-            input.set_items(vec![Entry::Item(Item { handle: 0, label: NO_EDITOR.into(), ..Item::default() })]);
+            input.set_items(vec![Entry::Item(Item { handle: 0, label: crate::nls::ui(NO_EDITOR), ..Item::default() })]);
             return vec![Accept::Nothing];
         };
         let state = self.quick_access.goto_line.get_or_insert_with(|| GotoLineState::new(editor));
@@ -77,7 +77,7 @@ impl Workbench {
         }
         let input = self.quick_inputs.get_mut(id).expect("the shown picker");
         input.buttons = match parsed.in_offset_mode {
-            true => vec![Button { handle: OFFSET_BUTTON, codicon: Some("index-zero".into()), tooltip: Some("Toggle Zero-Based Offset".into()), toggle: Some(zero_based), location: Some(3), ..Button::default() }],
+            true => vec![Button { handle: OFFSET_BUTTON, codicon: Some("index-zero".into()), tooltip: Some(crate::nls::ui("Toggle Zero-Based Offset")), toggle: Some(zero_based), location: Some(3), ..Button::default() }],
             false => Vec::new(),
         };
         input.set_items(vec![Entry::Item(Item { handle: 0, label: parsed.label, ..Item::default() })]);
@@ -158,8 +158,8 @@ fn parse_position(lines: &[String], eol: &str, tab_size: usize, value: &str, zer
         let max_offset = value_length(lines, eol.len()) as i64;
         let Some(mut offset) = parse_int(offset) else {
             let label = match zero_based {
-                true => format!("Type a character position to go to (from 0 to {}).", max_offset - 1),
-                false => format!("Type a character position to go to (from 1 to {max_offset})."),
+                true => crate::nls::format_message("Type a character position to go to (from 0 to {0}).", &[&(max_offset - 1).to_string()]),
+                false => crate::nls::format_message("Type a character position to go to (from 1 to {0}).", &[&max_offset.to_string()]),
             };
             return Parsed { position: None, in_offset_mode: true, label };
         };
@@ -172,12 +172,12 @@ fn parse_position(lines: &[String], eol: &str, tab_size: usize, value: &str, zer
         }
         let position = position_at(lines, eol.len(), offset);
         let column = visible_column_from_column(&lines[position.line], position.column, tab_size) + 1;
-        return Parsed { position: Some(position), in_offset_mode: true, label: format!("Press 'Enter' to go to line {} at column {column}.", position.line + 1) };
+        return Parsed { position: Some(position), in_offset_mode: true, label: crate::nls::format_message("Press 'Enter' to go to line {0} at column {1}.", &[&(position.line + 1).to_string(), &column.to_string()]) };
     }
     let parts: Vec<&str> = value.split([',', ':', '#']).collect();
     let max_line = lines.len() as i64;
     let Some(line_number) = parse_int(parts[0].trim()) else {
-        return Parsed { position: None, in_offset_mode: false, label: format!("Type a line number to go to (from 1 to {max_line}).") };
+        return Parsed { position: None, in_offset_mode: false, label: crate::nls::format_message("Type a line number to go to (from 1 to {0}).", &[&max_line.to_string()]) };
     };
     let line_number = if line_number >= 0 { line_number } else { max_line + 1 + line_number }.clamp(1, max_line);
     let line = &lines[line_number as usize - 1];
@@ -185,8 +185,8 @@ fn parse_position(lines: &[String], eol: &str, tab_size: usize, value: &str, zer
     let column = parts.get(1).and_then(|part| parse_int(part.trim()));
     let Some(column) = column else {
         let label = match parts.len() {
-            1 => format!("Press 'Enter' to go to line {line_number} or enter colon : to add a column number."),
-            _ => format!("Press 'Enter' to go to line {line_number} or enter a column number (from 1 to {max_column})."),
+            1 => crate::nls::format_message("Press 'Enter' to go to line {0} or enter colon : to add a column number.", &[&line_number.to_string()]),
+            _ => crate::nls::format_message("Press 'Enter' to go to line {0} or enter a column number (from 1 to {1}).", &[&line_number.to_string(), &max_column.to_string()]),
         };
         return Parsed { position: Some(Position::new(line_number as usize - 1, 0)), in_offset_mode: false, label };
     };
@@ -195,7 +195,7 @@ fn parse_position(lines: &[String], eol: &str, tab_size: usize, value: &str, zer
     Parsed {
         position: Some(Position::new(line_number as usize - 1, real_column)),
         in_offset_mode: false,
-        label: format!("Press 'Enter' to go to line {line_number} at column {column}."),
+        label: crate::nls::format_message("Press 'Enter' to go to line {0} at column {1}.", &[&line_number.to_string(), &column.to_string()]),
     }
 }
 

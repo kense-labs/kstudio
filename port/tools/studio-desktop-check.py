@@ -1,0 +1,607 @@
+"""Run on an idle macOS desktop after just dev --version. Requires agent-desktop."""
+import json
+import os
+import re
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+APP = Path(os.environ.get("APP", ROOT / "native/target/release/KStudio.app/Contents/MacOS/KStudio"))
+OUT = ROOT / "native/target/studio-evidence/desktop"
+PAGES = {
+    "settings": "workbench.action.openSettings2",
+    "shortcuts": "workbench.action.openGlobalKeybindings",
+    "search": "workbench.view.search",
+    "extensions": "workbench.view.extensions",
+    "debug": "workbench.view.debug",
+    "scm": "workbench.view.scm",
+    "palette": "workbench.action.showCommands",
+}
+KEYS = {page: "f" + str(i) for i, page in enumerate(PAGES, 2)}
+
+
+def desktop(*args):
+    result = subprocess.run(["agent-desktop", *args], stdout=subprocess.PIPE, timeout=15)
+    reply = json.loads(result.stdout)
+    if not reply["ok"]:
+        raise RuntimeError(reply["error"])
+    return reply["data"]
+
+
+def check_idea(project, press, capture):
+    doc = project / "notes.txt"
+
+    def saved(expected):
+        press("cmd+s")
+        for _ in range(40):
+            if doc.read_text() == expected:
+                return
+            time.sleep(.1)
+        raise AssertionError(f"Expected {expected!r} on disk, got {doc.read_text()!r}")
+
+    press("cmd+up")
+    # The caret starts on the first line. A normal macOS delete-to-start would do nothing.
+    press("cmd+backspace")
+    saved("456")
+    capture("idea-delete")
+    press("cmd+z")
+    saved("123\n456")
+    # Personal binding replaces Find Action with Delete Line.
+    press("cmd+shift+a")
+    saved("456")
+    press("cmd+l")
+    press("1")
+    capture("idea-line")
+    press("escape")
+    press("cmd+shift+o")
+    for digit in "987":
+        press(digit)
+    capture("idea-quick")
+    press("return")
+    tree = capture("idea-open")
+    if "987.txt" not in tree.get("name", ""):
+        raise AssertionError("Go to File did not switch the active editor")
+    # Ctrl+Arrow is also a macOS Spaces shortcut. Target the process directly.
+    for key, file, page in [
+        ("ctrl+left", "notes.txt", "previous"),
+        ("ctrl+right", "987.txt", "next"),
+        ("ctrl+right", "notes.txt", "wrap"),
+    ]:
+        press(key, headed=False)
+        tree = capture("idea-" + page)
+        if file not in tree.get("name", ""):
+            raise AssertionError(f"{key} expected {file}, got {tree.get('name')}")
+    if doc.read_text() != "456" or (project / "987.txt").read_text() != "789":
+        raise AssertionError("Tab navigation modified a file")
+    print("ok IDEA delete line, save, undo, user override, Go to File and tab navigation", flush=True)
+
+
+def accessible_text(node):
+    if isinstance(node, dict):
+        for value in node.values():
+            yield from accessible_text(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from accessible_text(value)
+    elif isinstance(node, str):
+        yield " ".join(node.split())
+
+
+def notification_cases(locale, messages):
+    extras = json.loads((ROOT / "native/crates/app/src/nls/notifications.json").read_text())[locale]
+    return [
+        ("workspace", "workbench.action.openWorkspaceSettingsFile",
+         messages["vs/workbench/services/preferences/browser/preferencesService"]["openFolderFirst"]),
+        ("find", "editor.action.goToMatchFindAction",
+         messages["vs/editor/contrib/find/browser/findController"]["findMatchAction.noResults"]),
+        ("testing", "testing.runAll",
+         messages["vs/workbench/contrib/testing/browser/testExplorerActions"]["noTestsAtCursor"]),
+        ("commands", "runCommands",
+         messages["vs/workbench/contrib/commands/common/commands.contribution"]["runCommands.invalidArgs"]),
+        ("import", "workbench.action.importSettings",
+         extras["No VS Code, Cursor or VSCodium user data was found."]),
+        ("terminal", "workbench.action.terminal.runActiveFile",
+         messages["vs/workbench/contrib/terminal/browser/terminalActions"]["workbench.action.terminal.runActiveFile.noFile"]),
+    ]
+
+
+def check_startup(locale, root):
+    # windowsStateHandler.ts stores the last active folder separately. Include
+    # a duplicate, plus a missing path, to catch inaccurate window counts.
+    previous, active, requested = "previous-project", "active-project", "requested-project"
+    for name in (previous, active, requested):
+        (root / name).mkdir()
+    saved = {"windowsState": {
+        "lastActiveWindow": {"folder": (root / active).as_uri()},
+        "openedWindows": [{"folder": (root / name).as_uri()} for name in (previous, active, "missing")],
+    }}
+    for mode, cli, expected in [
+        (None, False, [previous, active]),
+        ("none", False, []),
+        ("one", False, [active]),
+        ("folders", False, [previous, active]),
+        ("all", True, [requested]),
+        ("preserve", True, [previous, active, requested]),
+    ]:
+        case = mode or "default"
+        base = root / case
+        user = base / "profile/User"
+        (user / "globalStorage").mkdir(parents=True)
+        (base / "home").mkdir()
+        (user / "globalStorage/storage.json").write_text(json.dumps(saved))
+        settings = {"workbench.startupEditor": "none", "update.mode": "none"}
+        if mode:
+            settings["window.restoreWindows"] = mode
+        content = "// restore test\n" + json.dumps(settings)[:-1] + ",\n}"
+        (user / "settings.json").write_text(content)
+        env = dict(os.environ, HOME=str(base / "home"), KSTUDIO_HOME=str(base / "config"),
+                   VSCODE_CLI="1", SHELL="/bin/sh")
+        env.pop("VSCODE_GPUI_EXTENSIONS", None)
+        args = [APP, "--locale", locale, "--user-data-dir", user.parent,
+                "--shared-data-dir", base / "shared", "--extensions-dir", base / "extensions",
+                "--skip-release-notes", "--skip-welcome", "--disable-workspace-trust"]
+        if cli:
+            args.append(root / requested)
+        with (base / "log").open("w") as log:
+            app = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT)
+            try:
+                def windows():
+                    if app.poll() is not None:
+                        raise AssertionError("KStudio exited during restore")
+                    try:
+                        owned = desktop("list-windows", "--app", "KStudio")
+                    except RuntimeError as error:
+                        if error.args[0]["code"] != "APP_NOT_FOUND":
+                            raise
+                        return []
+                    return [item for item in owned if item["pid"] == app.pid]
+
+                for _ in range(40):
+                    if len(windows()) >= max(1, len(expected)):
+                        break
+                    time.sleep(.3)
+                time.sleep(1)
+                opened = windows()
+                if len(opened) != max(1, len(expected)):
+                    raise AssertionError(f"{case} expected {expected}, got {len(opened)} windows")
+                actual = []
+                for item in opened:
+                    scope = ["--app", "KStudio", "--window-id", item["id"]]
+                    tree = desktop("snapshot", *scope)["tree"]
+                    title = tree.get("name", "")
+                    matches = [name for name in (previous, active, requested) if name in title]
+                    if len(matches) != int(bool(expected)) or not title:
+                        raise AssertionError(f"{case} unexpected window title {title!r}")
+                    actual.extend(matches)
+                    suffix = matches[0] if matches else "empty"
+                    desktop("screenshot", "--window-id", item["id"], str(OUT / f"{locale}-restore-{case}-{suffix}.png"))
+                if sorted(actual) != sorted(expected) or (user / "settings.json").read_text() != content:
+                    raise AssertionError(f"{case} restored {actual}, expected {expected}, or settings modified")
+                print("ok", locale, "restore", case, sorted(actual), flush=True)
+            finally:
+                if app.poll() is None:
+                    app.terminate()
+                    app.wait(timeout=12)
+
+
+def check_save_as(locale, source, messages, capture, press, scope):
+    def nodes(tree):
+        yield tree
+        for child in tree.get("children", []):
+            yield from nodes(child)
+
+    def controls(required="combobox"):
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            tree = desktop("snapshot", *scope, "--include-bounds", "--max-depth", "30")["tree"]
+            sheet = next((n for n in nodes(tree) if n["role"] == "sheet"), None)
+            if sheet and any(n["role"] == required for n in nodes(sheet)):
+                return list(nodes(sheet))
+            time.sleep(.2)
+        raise AssertionError(f"{locale} save panel did not expose {required}")
+
+    def by_id(elements, identifier):
+        return next(n for n in elements if n.get("native_id", {}).get("value") == identifier)
+
+    extras = json.loads((ROOT / "native/crates/app/src/nls/notifications.json").read_text())[locale]
+    caption = extras["Format:"]
+    labels = messages["vs/workbench/services/dialogs/browser/abstractFileDialogService"]
+    plain = messages["vs/editor/common/languages/modesRegistry"]["plainText.alias"]
+    original = source.read_bytes()
+    press("f6")
+    controls()
+    capture("save-as")
+    panel = controls()
+    label = next(n for n in panel if n["role"] == "statictext" and n.get("value") == caption)
+    popup = next(n for n in panel if n["role"] == "combobox" and n.get("value") == labels["allFiles"])
+    gap = popup["bounds"]["x"] - label["bounds"]["x"] - label["bounds"]["width"]
+    if gap < 0 or popup.get("name") != caption:
+        raise AssertionError(f"{locale} overlapping or unnamed format picker {gap}, {popup.get('name')}")
+    field = by_id(panel, "saveAsNameTextField")
+    if field["value"] != source.name:
+        raise AssertionError("Save As did not target the isolated document")
+    desktop("set-value", field["ref_id"], "copy")
+    desktop("focus", popup["ref_id"])
+    time.sleep(.3)
+    press("space")
+    time.sleep(.4)
+    items = [n for n in controls("menuitem") if n["role"] == "menuitem"]
+    options = [n["name"] for n in items]
+    if options[:2] != [labels["allFiles"], plain] or options[-1] != labels["noExt"] or "JSON" not in options:
+        raise AssertionError(f"{locale} missing or reordered format choices {options}")
+    desktop("click", items[1]["ref_id"])
+    capture("save-plain")
+    selected = controls()
+    if not any(n["role"] == "combobox" and n.get("value") == plain for n in selected):
+        raise AssertionError(f"{locale} plain text selection did not take effect")
+    target = source.with_name("copy.txt")
+    if (by_id(selected, "where popup")["value"] != source.parent.name
+            or by_id(selected, "saveAsNameTextField")["value"] != target.name or target.exists()):
+        raise AssertionError("Unexpected destination or file extension")
+    desktop("click", by_id(selected, "OKButton")["ref_id"])
+    for _ in range(60):
+        if target.exists() and target.read_bytes() == original:
+            break
+        time.sleep(.1)
+    else:
+        capture("save-failed")
+        raise AssertionError(f"Saved files did not match: {[(p.name, p.stat().st_size) for p in source.parent.iterdir()]}")
+    if source.read_bytes() != original:
+        raise AssertionError("Save As modified the original")
+    print("ok", locale, "save-as", caption, labels["allFiles"], plain, labels["noExt"], gap, target.name, flush=True)
+
+
+def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False):
+    suffix = {"zh-cn": "zh-hans", "zh-tw": "zh-hant", "pt-br": "pt-BR"}.get(locale, locale)
+    pack = ROOT / f"port/extensions/vscode-language-pack-{suffix}/translations/main.i18n.json"
+    module = "vs/workbench/contrib/browserView/electron-browser/features/browserEditorZoomFeature"
+    messages = json.loads(pack.read_text())["contents"]
+    expected = messages[module]["browser.pageZoom"]
+    user = root / "profile/User"
+    user.mkdir(parents=True)
+    (root / "home").mkdir()
+    (user / "settings.json").write_text(json.dumps({
+        "editor.accessibilitySupport": "off", "update.mode": "none",
+        "workbench.startupEditor": "welcomePage",
+    }))
+    bindings = [{"key": "cmd+shift+a", "command": "editor.action.deleteLines"}] if idea else [
+        {"key": KEYS[page], "command": command} for page, command in PAGES.items()
+    ]
+    if not idea:
+        # A query argument avoids injecting Latin keystrokes through the active input method.
+        next(rule for rule in bindings if rule["key"] == KEYS["settings"])["args"] = "zoom"
+        if recommendations:
+            bindings.append({"key": "f9", "command": "notifications.showList"})
+        bindings.append({"key": "f10", "command": PAGES["settings"], "args": "@id:window.zoomLevel"})
+    if notifications:
+        cases = notification_cases(locale, messages)
+        bindings = [{"key": f"f{i}", "command": cmd} for i, (_, cmd, _) in enumerate(cases, 2)]
+        bindings.extend([
+            {"key": "f8", "command": "workbench.action.files.newUntitledFile"},
+            {"key": "f9", "command": PAGES["settings"], "args": "@id:window.zoomLevel"},
+            {"key": "f10", "command": "notifications.clearAll"},
+            {"key": "f11", "command": "workbench.action.clearEditorHistory"},
+        ])
+    if save_as:
+        bindings = [{"key": "f6", "command": "workbench.action.files.saveAs"}]
+    (user / "keybindings.json").write_text(json.dumps(bindings))
+    env = dict(os.environ, HOME=str(root / "home"), KSTUDIO_HOME=str(root / "config"),
+               VSCODE_CLI="1", SHELL="/bin/sh")
+    env.pop("VSCODE_GPUI_EXTENSIONS", None)
+    args = [APP, "--locale", locale, "--user-data-dir", user.parent,
+            "--shared-data-dir", root / "shared", "--extensions-dir", root / "extensions",
+            "--skip-release-notes", "--disable-workspace-trust"]
+    if save_as:
+        from uuid import uuid4
+        source = root / "home" / uuid4().hex[:12] / "probe"
+        source.parent.mkdir()
+        source.write_text("KStudio 中文 日本語\n")
+        return launch(locale, root, [*args, "--skip-welcome", source], env, expected, idea, reopen=False,
+                      save_case=(source, messages))
+    if notifications:
+        expected = messages["vs/workbench/services/configuration/common/configurationEditing"]["errorInvalidConfiguration"]
+        editor = messages["vs/workbench/browser/parts/editor/editorActions"]
+        cancel = messages["vs/platform/windows/electron-main/windowsMainService"]["cancel"]
+        dialog = [editor["confirmClearEditorHistoryMessage"], editor["confirmClearDetail"], editor["clearButtonLabel"], cancel]
+        hints = messages["vs/workbench/contrib/codeEditor/browser/emptyTextEditorHint/emptyEditorHintActions"]
+        return launch(locale, root, [*args, "--skip-welcome"], env, expected, idea, reopen=False,
+                      cases=cases, dialog=dialog, close_label=messages["vs/base/browser/ui/dialog/dialog"]["dialogClose"], hint=hints["emptyEditorHintActions.selectLanguage"])
+    if recommendations:
+        # Opt-in. This sends public extension IDs to Open VSX, never installs them.
+        project = root / "project"
+        (project / ".vscode").mkdir(parents=True)
+        (project / ".vscode/extensions.json").write_text(json.dumps({"recommendations": [
+            "ms-vscode.extension-test-runner", "oxc.oxc-vscode",
+            "github.vscode-pull-request-github", "redhat.vscode-yaml", "esbenp.prettier-vscode",
+        ]}))
+        texts = messages["vs/workbench/contrib/extensions/browser/extensionRecommendationNotificationService"]
+        actions = messages["vs/workbench/browser/parts/notifications/notificationsActions"]
+        aria = messages["vs/workbench/browser/parts/notifications/notificationsList"]
+        # "notification" is also French. Check the localized hint in context.
+        hint = max(aria["notificationAccessibleViewHint"].split("{0}"), key=len).strip()
+        required = [texts["install"], actions["clearNotification"], actions["configureNotification"], hint]
+        required.extend(["当前仓库推荐的扩展", "查看推荐"] if locale == "zh-cn"
+                        else [texts["this repository"], texts["show recommendations"]])
+        args.extend(["--skip-welcome", project])
+        return launch(locale, root, args, env, expected, idea, reopen=False, required=required)
+    if idea:
+        project = root / "project"
+        project.mkdir()
+        (project / "notes.txt").write_text("123\n456")
+        (project / "987.txt").write_text("789")
+        # Exercise the largest Material SVG design grid alongside common file types.
+        (project / "src").mkdir()
+        (project / ".editorconfig").write_text("root = true\n")
+        (project / "schema.json").write_text("{}")
+        (project / "demo.k").touch()
+        (project / "main.ts").touch()
+        args.extend(["--skip-welcome", project, project / "notes.txt"])
+        # Reuse the same profile to prove that the CLI opt-out lasts one launch.
+        disabled = [*args, "--disable-extension", "kense-labs.idea-keymap"]
+        launch(locale, root, disabled, env, expected, idea, reopen=False)
+    launch(locale, root, args, env, expected, idea, reopen=False)
+    if not idea and locale == "zh-cn":
+        launch(locale, root, args, env, expected, idea, reopen=True)
+
+
+def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None):
+    with (root / "log").open("a") as log:
+        app = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            for _ in range(60):
+                time.sleep(.25)
+                if app.poll() is not None:
+                    raise RuntimeError("Test process stopped before opening a window")
+                try:
+                    windows = desktop("list-windows", "--app", "KStudio")
+                except RuntimeError as error:
+                    if error.args[0]["code"] == "APP_NOT_FOUND":
+                        continue
+                    raise
+                window = next((item for item in windows if item["pid"] == app.pid), None)
+                if window:
+                    break
+            else:
+                raise RuntimeError("No window for isolated process")
+            scope = ["--app", "KStudio", "--window-id", window["id"]]
+
+            def press(key, headed=True):
+                if app.poll() is not None:
+                    raise RuntimeError("Lost isolated process")
+                if not headed and not required and not cases and not save_case:
+                    desktop("focus-window", *scope)
+                desktop("press", *scope, *(["--headed"] if headed else []), key)
+                time.sleep(.13)
+
+            def capture(page):
+                time.sleep(.7)
+                target = OUT / f"{locale}-{page}.png"
+                # A slow screencapture can time out after writing the file. Only
+                # repeat the read, never the key that led to this state.
+                for attempt in range(3):
+                    if app.poll() is not None:
+                        raise RuntimeError("Lost isolated process before screenshot")
+                    try:
+                        desktop("screenshot", "--window-id", window["id"], str(target))
+                        return desktop("snapshot", *scope, "--compact")["tree"]
+                    except (RuntimeError, subprocess.TimeoutExpired) as error:
+                        if attempt == 2:
+                            raise
+                        if isinstance(error, RuntimeError):
+                            code = error.args[0]["code"]
+                            if code == "WINDOW_NOT_FOUND":
+                                owned = [item for item in desktop("list-windows", "--app", "KStudio") if item["pid"] == app.pid]
+                                if len(owned) != 1 or app.poll() is not None:
+                                    raise
+                                window["id"] = scope[-1] = owned[0]["id"]
+                                desktop("focus-window", *scope)
+                            elif code != "TIMEOUT":
+                                raise
+                        time.sleep(1)
+
+            def scoped_key(key):
+                # Only retry a key when agent-desktop confirms it was never sent.
+                for attempt in range(4):
+                    try:
+                        return press(key, headed=False)
+                    except RuntimeError as error:
+                        detail = error.args[0]
+                        disposition = detail.get("disposition", {})
+                        stale = detail.get("code") == "STALE_REF"
+                        focus_changed = (detail.get("code") == "APP_UNRESPONSIVE"
+                                         and "Foreground application changed" in detail.get("message", "")
+                                         and disposition.get("retry") == "safe")
+                        if attempt == 3 or not (stale or focus_changed) or disposition.get("delivery") != "not_delivered":
+                            raise
+                    time.sleep(.4 * (attempt + 1))
+                    if focus_changed:
+                        desktop("snapshot", *scope)
+                        continue
+                    owned = [item for item in desktop("list-windows", "--app", "KStudio") if item["pid"] == app.pid]
+                    # A native confirmation sheet can be listed as a second
+                    # window. Keep the original window if it is still present.
+                    original = [item for item in owned if item["id"] == window["id"]]
+                    if original:
+                        owned = original
+                    if len(owned) != 1 or app.poll() is not None:
+                        raise RuntimeError("Lost isolated test window")
+                    window["id"] = scope[-1] = owned[0]["id"]
+                    desktop("snapshot", *scope)
+                    try:
+                        desktop("focus-window", *scope)
+                    except RuntimeError as error:
+                        if error.args[0].get("code") != "ACTION_FAILED":
+                            raise
+
+            time.sleep(1)
+            if save_case:
+                return check_save_as(locale, *save_case, capture, scoped_key, scope)
+            if cases:
+                # Use an untitled editor in an isolated, empty window. No real file runs.
+                scoped_key("f8")
+                for index, (name, command, expected_text) in enumerate(cases, 2):
+                    scoped_key(f"f{index}")
+                    page = "alert-" + name
+                    # The import scan can finish after the first frame. Retry the
+                    # observation only, so the action always runs exactly once.
+                    for _ in range(3):
+                        capture(page)
+                        tree = desktop("snapshot", *scope)["tree"]
+                        if any(" ".join(expected_text.split()) in line for line in accessible_text(tree)):
+                            break
+                    else:
+                        raise AssertionError(f"{locale} {command} did not show {expected_text!r}")
+                    if index == 2 and not any(hint in line for line in accessible_text(tree)):
+                        raise AssertionError(f"{locale} missing localized empty editor action {hint!r}")
+                    print("ok", locale, page, flush=True)
+                    scoped_key("f10")
+                # A malformed user file must be reported in the display language and left intact.
+                settings = root / "profile/User/settings.json"
+                original = json.loads(settings.read_text())
+                invalid = "{broken"
+                settings.write_text(invalid)
+                time.sleep(.5)
+                scoped_key("f9")
+                time.sleep(.8)
+                for key in ("return", "return", "1", "cmd+s"):
+                    scoped_key(key)
+                time.sleep(.6)
+                capture("alert-settings")
+                tree = desktop("snapshot", *scope)["tree"]
+                if not any(" ".join(expected.split()) in line for line in accessible_text(tree)):
+                    raise AssertionError(f"{locale} missing localized invalid settings warning")
+                if settings.read_text() != invalid:
+                    raise AssertionError("Overwrote invalid settings")
+                print("ok", locale, "alert-settings", flush=True)
+                scoped_key("f10")
+                scoped_key("escape")
+                for style in ("native", "custom"):
+                    settings.write_text(json.dumps({**original, "window.dialogStyle": style}))
+                    time.sleep(1)
+                    scoped_key("f11")
+                    page = "alert-dialog-" + style
+                    capture(page)
+                    lines = list(accessible_text(desktop("snapshot", *scope, "--max-depth", "48")["tree"]))
+                    if (close_label in lines) != (style == "custom"):
+                        raise AssertionError(f"{locale} expected {style} dialog")
+                    for label in dialog:
+                        expected_label = " ".join(re.sub(r"\(&&[A-Za-z0-9_]\)|&&", "", label).split())
+                        if not any(expected_label in line for line in lines):
+                            raise AssertionError(f"{locale} missing {style} dialog label {expected_label!r}")
+                    scoped_key("escape")
+                    time.sleep(.35)
+                    remaining = accessible_text(desktop("snapshot", *scope, "--max-depth", "48")["tree"])
+                    if any(" ".join(dialog[0].split()) in line for line in remaining):
+                        raise AssertionError(f"{locale} Escape did not dismiss the {style} dialog")
+                    print("ok", locale, page, flush=True)
+                return
+            if required:
+                time.sleep(5)
+                for elapsed in range(62):
+                    if elapsed == 8:
+                        desktop('focus-window', *scope)
+                    tree = desktop("snapshot", *scope)["tree"]
+                    text = json.dumps(tree, ensure_ascii=False)
+                    if "[extensions] workspace recommendations:" in (root / "log").read_text(errors="replace"):
+                        raise ConnectionError("Open VSX recommendation lookup failed")
+                    if required[0] in text or "Show Recommendations" in text:
+                        break
+                    time.sleep(1)
+                for page in ["recommendations", "notification-center"]:
+                    if page == "notification-center":
+                        scoped_key("f9")
+                    capture(page)
+                    text = json.dumps(desktop("snapshot", *scope)["tree"], ensure_ascii=False)
+                    missing = [part for part in required if part not in text]
+                    if missing or any(english in text for english in [
+                        "Do you want to install the recommended", "Show Recommendations",
+                        "Inspect the response in the accessible view",
+                    ]):
+                        raise AssertionError(f"{locale} {page} missing {missing} or has English fallback")
+                print("ok", locale, "repository recommendation notification", flush=True)
+                return
+            if idea and "--disable-extension" in args:
+                press("cmd+up")
+                press("cmd+backspace")
+                press("cmd+s")
+                tree = capture("idea-disabled")
+                if "notes.txt" not in tree.get("name", "") or (root / "project/notes.txt").read_text() != "123\n456":
+                    raise AssertionError("Disabled IDEA keymap still deletes a line")
+                print("ok temporary IDEA opt-out", flush=True)
+                return
+            if idea:
+                return check_idea(root / "project", press, capture)
+            def check_saved_zoom(page):
+                time.sleep(1)
+                desktop("focus-window", *scope)
+                tree = capture(page)
+                text = json.dumps(tree, ensure_ascii=False)
+                if "ENOPRO" in text or "调整所有窗口" not in text:
+                    raise AssertionError(f"{page} missing zoom setting or save failed")
+                data = json.loads((root / "profile/User/settings.json").read_text())
+                if data.get("window.zoomLevel") != 1 or data.get("update.mode") != "none":
+                    raise AssertionError(f"{page} did not preserve the saved settings")
+
+            if reopen:
+                capture("zoom-restart")
+                press("f10")
+                check_saved_zoom("zoom-reopened")
+                print("ok saved window zoom after restart", flush=True)
+                return
+            capture("welcome")
+            if locale == "zh-cn":
+                for page in ("search", "extensions", "debug", "scm", "palette", "shortcuts"):
+                    press(KEYS[page])
+                    capture(page)
+                    if page in ("palette", "shortcuts"):
+                        press("escape")
+            press(KEYS["settings"])
+            time.sleep(.45)
+            tree = capture("zoom")
+            if expected not in json.dumps(tree, ensure_ascii=False):
+                raise AssertionError(f"{locale} missing translated page zoom description in settings")
+            print("ok", locale, expected, flush=True)
+            if locale == "zh-cn":
+                press("f10")
+                capture("zoom-before")
+                for key in ("return", "return", "1", "cmd+s"):
+                    press(key)
+                check_saved_zoom("zoom-saved")
+        finally:
+            if app.poll() is None:
+                app.terminate()
+                app.wait(timeout=12)
+
+
+if __name__ == "__main__":
+    OUT.mkdir(parents=True, exist_ok=True)
+    languages = json.loads((ROOT / "native/crates/app/src/nls/settings.json").read_text())
+    recommended = "--recommendations" in sys.argv[1:]
+    alerts = "--notifications" in sys.argv[1:]
+    save_as = "--save-as" in sys.argv[1:]
+    startup = "--startup" in sys.argv[1:]
+    if sum([alerts, recommended, save_as, startup]) > 1:
+        raise ValueError("Choose one desktop suite per run")
+    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup")] or languages:
+        if language not in languages:
+            raise ValueError(language)
+        if startup:
+            with tempfile.TemporaryDirectory(prefix="kstudio-restore-") as directory:
+                check_startup(language, Path(directory))
+            continue
+        for attempt in range(2):
+            try:
+                with tempfile.TemporaryDirectory(prefix="kstudio-desktop-") as directory:
+                    check(language, Path(directory), recommendations=recommended, notifications=alerts, save_as=save_as)
+                break
+            except ConnectionError:
+                if attempt:
+                    raise
+                print("retry", language, "Open VSX lookup", flush=True)
+                time.sleep(3)
+        if language == "zh-cn" and not recommended and not alerts and not save_as:
+            with tempfile.TemporaryDirectory(prefix="kstudio-idea-") as directory:
+                check(language, Path(directory), idea=True)

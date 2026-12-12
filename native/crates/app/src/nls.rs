@@ -17,28 +17,212 @@ use serde_json::Value;
 
 const INDEX: &str = include_str!(concat!(env!("OUT_DIR"), "/nls_index.tsv"));
 
-static TRANSLATIONS: OnceLock<HashMap<String, String>> = OnceLock::new();
-static CONTENTS: OnceLock<Value> = OnceLock::new();
+// The index and the loaded pack both live for the life of the window. Only
+// escaped literals and native overrides need a second allocation.
+type Translations<'a> = HashMap<Cow<'a, str>, Cow<'a, str>>;
+static TRANSLATIONS: OnceLock<Translations<'static>> = OnceLock::new();
+static RECOMMENDATIONS: OnceLock<Value> = OnceLock::new();
+const RECOMMENDATION_MODULE: &str = "vs/workbench/contrib/extensions/browser/extensionRecommendationNotificationService";
+static CONTENTS: OnceLock<Pack> = OnceLock::new();
+
+// The bundled packs contain strings only. Storing a full JSON Value at
+// every key makes the index much larger than the messages themselves.
+#[derive(serde::Deserialize)]
+struct Pack {
+    contents: HashMap<Box<str>, HashMap<Box<str>, Box<str>>>,
+}
+
+impl Pack {
+    fn parse(text: &str) -> Option<Self> {
+        if let Ok(pack) = serde_json::from_str(text) {
+            return Some(pack);
+        }
+        // Third-party packs can mix strings and unsupported entries. Keep
+        // valid translations in those packs, as the old JSON lookup did.
+        let mut pack = serde_json::from_str::<Value>(text).ok()?;
+        let modules = pack.get_mut("contents")?.as_object_mut()?;
+        modules.retain(|_, module| {
+            let Some(messages) = module.as_object_mut() else { return false };
+            messages.retain(|_, text| text.is_string());
+            true
+        });
+        serde_json::from_value(pack).ok()
+    }
+}
+
+trait Messages {
+    fn text(&self, module: &str, key: &str) -> Option<&str>;
+}
+
+impl Messages for Pack {
+    fn text(&self, module: &str, key: &str) -> Option<&str> {
+        self.contents.get(module)?.get(key).map(Box::as_ref)
+    }
+}
+
+impl Messages for Value {
+    fn text(&self, module: &str, key: &str) -> Option<&str> {
+        self[module][key].as_str()
+    }
+}
 
 /// The window's translations: the language pack's main translation file read through the index.
 pub fn init(nls: &Nls) {
     let main = nls.translations.get("vscode").and_then(Value::as_str);
     let Some(text) = main.and_then(|path| std::fs::read_to_string(path).ok()) else { return };
-    let Ok(pack) = serde_json::from_str::<Value>(&text) else { return };
-    let _ = TRANSLATIONS.set(translations_from(INDEX, &pack["contents"]));
-    let _ = CONTENTS.set(pack["contents"].clone());
+    let Some(pack) = Pack::parse(&text) else { return };
+    drop(text);
+    let contents = CONTENTS.get_or_init(|| pack);
+    let mut translations = translations_from(INDEX, contents);
+    // Messages authored by the native workbench have no upstream translation keys.
+    let mut notifications: HashMap<String, HashMap<String, String>> =
+        serde_json::from_str(include_str!("nls/notifications.json")).expect("bundled notification labels");
+    for (source, label) in notifications.remove(&nls.language).unwrap_or_default() {
+        translations.insert(Cow::Owned(source), Cow::Owned(label));
+    }
+    let _ = TRANSLATIONS.set(translations);
+    let _ = SETTING_LABELS.set(setting_labels(&nls.language));
+    if nls.language == "zh-cn" {
+        // Keep scoped overrides out of the shared English-message lookup.
+        let mut scoped = serde_json::json!({});
+        scoped[RECOMMENDATION_MODULE] = serde_json::json!(contents.contents.get(RECOMMENDATION_MODULE));
+        customize_notifications(&mut scoped, &nls.language);
+        let _ = RECOMMENDATIONS.set(scoped);
+    }
+}
+
+fn customize_notifications(contents: &mut Value, language: &str) {
+    // Keep the more natural repository wording local to this notification.
+    if language == "zh-cn" && let Some(messages) = contents.get_mut(RECOMMENDATION_MODULE).and_then(Value::as_object_mut) {
+        for (key, text) in [
+            ("recommended", "是否安装{1}推荐的{0}？"),
+            ("this repository", "当前仓库"),
+            ("extensionFromPublisher", "扩展“{0}”（来自 {1}）"),
+            ("extensionsFromPublisher", "扩展（来自 {0}）"),
+            ("extensionsFromPublishers", "扩展（来自 {0} 和 {1}）"),
+            ("extensionsFromMultiplePublishers", "扩展（来自 {0}、{1} 等发布者）"),
+            ("show recommendations", "查看推荐"),
+            ("donotShowAgain", "不再为此仓库显示此提示"),
+        ] {
+            messages.insert(key.into(), Value::from(text));
+        }
+    }
+}
+
+// The upstream Settings editor derives titles from camelCase keys. Its language
+// packs translate descriptions, but contain no entry for most derived titles.
+static SETTING_LABELS: OnceLock<HashMap<String, String>> = OnceLock::new();
+
+fn setting_labels(language: &str) -> HashMap<String, String> {
+    let mut languages: HashMap<String, HashMap<String, String>> =
+        serde_json::from_str(include_str!("nls/settings.json")).expect("bundled settings labels");
+    languages.remove(language).unwrap_or_default()
+}
+
+pub fn setting_label(label: &str) -> String {
+    if label.contains(" › ") {
+        return label.split(" › ").map(setting_label).collect::<Vec<_>>().join(" › ");
+    }
+    SETTING_LABELS.get().and_then(|labels| labels.get(label)).cloned().unwrap_or_else(|| localize(label).into_owned())
+}
+
+pub fn has_translations() -> bool {
+    TRANSLATIONS.get().is_some()
+}
+
+pub fn ui(label: &str) -> String {
+    localize(label).into_owned()
+}
+
+/// The first clickable span in a VS Code formatted hint.
+pub fn marked_link(template: &str) -> Option<(&str, &str, &str)> {
+    let (prefix, rest) = template.split_once("[[")?;
+    let (label, suffix) = rest.split_once("]]")?;
+    Some((prefix, label, suffix))
+}
+
+/// Substitute positional arguments in one pass so user text cannot introduce placeholders.
+pub fn format_message(source: &str, args: &[&str]) -> String {
+    config::service::substitute(&localize(source), args)
+}
+
+/// Use the exact upstream module and key for ambiguous labels and nested messages.
+pub fn format_key(key: &str, source: &str, args: &[&str]) -> String {
+    config::service::substitute(&localize_key(Some(key), source), args)
+}
+
+/// Resolve the entire command before splitting off a category. Some editor actions
+/// include their category in the translatable title (e.g. Emmet).
+pub fn command_title(id: &str, source: &str) -> String {
+    if !has_translations() {
+        return source.to_owned();
+    }
+    if let Some(level) = id.strip_prefix("editor.foldLevel").filter(|s| matches!(*s, "1" | "2" | "3" | "4" | "5" | "6" | "7")) {
+        return format_message("Fold Level {0}", &[level]);
+    }
+    if let Cow::Owned(label) = localize(source) {
+        return label;
+    }
+    match source.split_once(": ") {
+        Some((category, title)) => format!("{}: {}", ui(category), ui(title)),
+        None => source.to_owned(),
+    }
+}
+
+pub fn setting_description(key: &str, source: &str) -> String {
+    if key == "files.autoSave" {
+        return localize_key(Some("vs/workbench/contrib/files/browser/files.contribution#autoSave"), source).into_owned();
+    }
+    if let Cow::Owned(value) = localize(source) {
+        return value;
+    }
+    // Restore placeholders expanded by the configuration registry, then put
+    // the original setting references back in the language pack's order.
+    if source.contains('`') {
+        static REFS: std::sync::LazyLock<regex::Regex> =
+            std::sync::LazyLock::new(|| regex::Regex::new(r"`#[^#\s`]+#`").unwrap());
+        static CODE: std::sync::LazyLock<regex::Regex> =
+            std::sync::LazyLock::new(|| regex::Regex::new(r"`[^`]+`").unwrap());
+        for pattern in [&*REFS, &*CODE] {
+            let mut refs = Vec::new();
+            let template = pattern.replace_all(source, |capture: &regex::Captures| {
+                let token = format!("{{{}}}", refs.len());
+                refs.push(capture[0].to_owned());
+                token
+            });
+            if let Cow::Owned(mut translated) = localize(&template) {
+                for (i, reference) in refs.into_iter().enumerate() {
+                    translated = translated.replace(&format!("{{{i}}}"), &reference);
+                }
+                return translated;
+            }
+        }
+    }
+    source.to_owned()
+}
+
+/// build.rs emits the module once per source file, on its first indexed call.
+fn index_entries(index: &str) -> impl Iterator<Item = (&str, &str, &str)> {
+    let mut module = None;
+    index.lines().filter_map(move |line| {
+        let mut fields = line.splitn(3, '\t');
+        let (prefix, key, text) = (fields.next()?, fields.next()?, fields.next()?);
+        if !prefix.is_empty() {
+            module = Some(prefix);
+        }
+        Some((module?, key, text))
+    })
 }
 
 /// English message to translation; the first module translating a message wins.
 // shortcut: a message two modules translate differently gets the first module's text; surfaces whose strings carry
 // the reference's key use `localize_key` or `localize_in`.
-fn translations_from(index: &str, contents: &Value) -> HashMap<String, String> {
+fn translations_from<'a>(index: &'a str, contents: &'a impl Messages) -> Translations<'a> {
     let mut translations = HashMap::new();
-    for line in index.lines() {
-        let mut fields = line.splitn(3, '\t');
-        let (Some(module), Some(key), Some(message)) = (fields.next(), fields.next(), fields.next()) else { continue };
-        let Some(translated) = contents[module][key].as_str().filter(|translated| !translated.is_empty()) else { continue };
-        translations.entry(unescape(message)).or_insert_with(|| translated.to_owned());
+    for (module, key, message) in index_entries(index) {
+        let Some(translated) = contents.text(module, key).filter(|translated| !translated.is_empty()) else { continue };
+        let source = if message.contains('\\') { Cow::Owned(unescape(message)) } else { Cow::Borrowed(message) };
+        translations.entry(source).or_insert(Cow::Borrowed(translated));
     }
     translations
 }
@@ -76,7 +260,13 @@ pub fn localize_key<'a>(key: Option<&str>, english: &'a str) -> Cow<'a, str> {
     }
     match (key, CONTENTS.get()) {
         (None, _) => localize(english),
-        (Some(key), Some(contents)) => keyed(contents, key, english),
+        (Some(key), Some(contents)) => {
+            let scoped = RECOMMENDATIONS.get().filter(|_| key.split_once('#').is_some_and(|(module, _)| module == RECOMMENDATION_MODULE));
+            match scoped {
+                Some(overrides) => keyed(overrides, key, english),
+                None => keyed(contents, key, english),
+            }
+        }
         (Some(_), None) => Cow::Borrowed(english),
     }
 }
@@ -95,25 +285,44 @@ pub fn localize_in<'a>(scope: &str, english: &'a str) -> Cow<'a, str> {
     }
 }
 
-fn scoped<'a>(contents: &Value, scope: &str, english: &'a str) -> Cow<'a, str> {
-    match crate::command_palette::REFERENCE["nlsKeys"][scope][english].as_str() {
+fn scoped<'a>(contents: &impl Messages, scope: &str, english: &'a str) -> Cow<'a, str> {
+    // The Manage popup is outside the menu bar captured by ref-commands.
+    let key = match (scope, english) {
+        ("workbench.view.testing", "Testing") => Some("vs/workbench/contrib/testing/browser/testing.contribution#test"),
+        ("GlobalActivity", "Command Palette...") => Some("vs/workbench/contrib/quickaccess/browser/quickAccess.contribution#commandPalette"),
+        ("GlobalActivity", "Profiles") => Some("vs/workbench/contrib/userDataProfile/browser/userDataProfile#manage profiles"),
+        ("GlobalActivity", "Settings") => Some("vs/workbench/contrib/preferences/browser/preferences.contribution#settings"),
+        ("GlobalActivity", "Extensions") => Some("vs/workbench/contrib/extensions/browser/extensions.contribution#showExtensions"),
+        ("GlobalActivity", "Keyboard Shortcuts") => Some("vs/workbench/contrib/preferences/browser/preferences.contribution#keyboardShortcuts"),
+        ("GlobalActivity", "Snippets") => Some("vs/workbench/contrib/snippets/browser/commands/configureSnippets#userSnippets"),
+        ("GlobalActivity", "Tasks") => Some("vs/workbench/contrib/tasks/browser/task.contribution#tasks"),
+        ("GlobalActivity", "Themes") => Some("vs/workbench/contrib/themes/browser/themes.contribution#themes"),
+        ("GlobalActivity", "Layout Density") => Some("vs/workbench/contrib/modernUI/browser/modernUI.contribution#layoutDensity"),
+        ("LayoutDensityMenu", "Default") => Some("vs/workbench/browser/actions/layoutActions#layoutDensityDefault"),
+        ("LayoutDensityMenu", "Compact") => Some("vs/workbench/browser/actions/layoutActions#layoutDensityCompact"),
+        ("ThemesSubMenu", "Color Theme") => Some("vs/workbench/contrib/themes/browser/themes.contribution#selectTheme.label"),
+        ("ThemesSubMenu", "File Icon Theme") => Some("vs/workbench/contrib/themes/browser/themes.contribution#selectIconTheme.label"),
+        ("ThemesSubMenu", "Product Icon Theme") => Some("vs/workbench/contrib/themes/browser/themes.contribution#selectProductIconTheme.label"),
+        _ => crate::command_palette::REFERENCE["nlsKeys"][scope][english].as_str(),
+    };
+    match key {
         Some(key) => keyed(contents, key, english),
         None => Cow::Borrowed(english),
     }
 }
 
-fn keyed<'a>(contents: &Value, key: &str, english: &'a str) -> Cow<'a, str> {
+fn keyed<'a>(contents: &impl Messages, key: &str, english: &'a str) -> Cow<'a, str> {
     let (module, key) = key.split_once('#').expect("a module#key");
-    match contents[module][key].as_str().filter(|translated| !translated.is_empty()) {
+    match contents.text(module, key).filter(|translated| !translated.is_empty()) {
         Some(translated) => Cow::Owned(translated.to_owned()),
         None => Cow::Borrowed(english),
     }
 }
 
 /// `localize`: the active language pack's text for an English workbench message.
-fn localize(english: &str) -> Cow<'_, str> {
+pub(crate) fn localize(english: &str) -> Cow<'_, str> {
     match TRANSLATIONS.get().and_then(|translations| translations.get(english)) {
-        Some(translated) => Cow::Owned(translated.clone()),
+        Some(translated) => Cow::Owned(translated.to_string()),
         None => Cow::Borrowed(english),
     }
 }
@@ -127,9 +336,48 @@ pub fn user_locale(locale_flag: Option<&str>, argv_file: &Path) -> String {
         argv["locale"].as_str().map(str::to_owned)
     };
     match locale_flag.map(str::to_owned).or_else(argv_locale) {
-        Some(locale) => locale.to_lowercase(),
-        None => process_zh_locale(&os_locale().to_lowercase()),
+        Some(locale) if !locale.trim().is_empty() => normalize_locale(&locale),
+        _ => system_locale(),
     }
+}
+
+pub fn system_locale() -> String {
+    normalize_locale(&os_locale())
+}
+
+fn normalize_locale(raw: &str) -> String {
+    let locale = raw.trim().to_ascii_lowercase().replace('_', "-");
+    process_zh_locale(&locale)
+}
+
+/// The first window has no languagepacks.json yet. Read only the selected built-in manifest,
+/// without scan_extension (which would initialize the process language to English).
+pub fn resolve_display_language(app_root: &Path, user_data: &Path, locale: &str) -> Nls {
+    let installed = exthost::language_packs::resolve_nls(user_data, locale);
+    if installed.language != "en" {
+        return installed;
+    }
+    let (language, suffix) = match locale.split('-').next().unwrap_or_default() {
+        "zh" if locale == "zh-cn" => ("zh-cn", "zh-hans"),
+        "zh" => ("zh-tw", "zh-hant"),
+        "pt" => ("pt-br", "pt-BR"),
+        id @ ("cs" | "de" | "es" | "fr" | "it" | "ja" | "ko" | "pl" | "ru" | "tr") => (id, id),
+        _ => return installed,
+    };
+    let folder = if crate::product::is_bundled(app_root) {
+        app_root.join("extensions")
+    } else {
+        Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../port/extensions")).to_owned()
+    };
+    let location = folder.join(format!("vscode-language-pack-{suffix}"));
+    let Some(manifest) = std::fs::read(location.join("package.json")).ok().and_then(|data| serde_json::from_slice::<Value>(&data).ok()) else { return installed };
+    let pack = exthost::scan::ScannedExtension { id: format!("MS-CEINTL.vscode-language-pack-{suffix}"), location, description: manifest.into() };
+    let packs = exthost::language_packs::language_packs_from(&[pack]);
+    let Some(translations) = packs.get(language).and_then(|pack| pack["translations"].as_object()) else { return installed };
+    if !translations.get("vscode").and_then(Value::as_str).is_some_and(|file| Path::new(file).is_file()) {
+        return installed;
+    }
+    Nls { user_locale: locale.into(), language: language.into(), translations: translations.clone() }
 }
 
 #[cfg(target_os = "macos")]
@@ -168,7 +416,10 @@ fn os_locale() -> String {
 }
 
 pub fn process_zh_locale(locale: &str) -> String {
-    if !locale.starts_with("zh") {
+    if locale == "zh" {
+        return "zh-cn".into();
+    }
+    if !locale.starts_with("zh-") {
         return locale.to_owned();
     }
     match locale.split('-').nth(1) {

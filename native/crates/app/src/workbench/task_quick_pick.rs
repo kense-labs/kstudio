@@ -122,7 +122,7 @@ impl Workbench {
                 // `_runRerunAllRunningTasksCommand`.
                 let running = workbench.running_tasks();
                 if running.is_empty() {
-                    workbench.notify(Notification::new(Severity::Info, "No running tasks to restart"));
+                    workbench.notify(Notification::new(Severity::Info, crate::nls::ui("No running tasks to restart")));
                 }
                 for task in &running {
                     workbench.restart_task(task, window, cx);
@@ -426,7 +426,7 @@ impl Workbench {
             let resolved = tasks.into_iter().find(|candidate| candidate.definition["_key"] == task.definition["_key"]);
             let _ = workbench.update_in(cx, |workbench, window, cx| match resolved {
                 Some(resolved) => workbench.run_attaching_problem_matcher(resolved, window, cx),
-                None => workbench.notify_error(format!("There is no task provider registered for tasks of type \"{}\".", task.definition["type"].as_str().unwrap_or_default())),
+                None => workbench.notify_error(crate::nls::format_message("There is no task provider registered for tasks of type \"{0}\".", &[task.definition["type"].as_str().unwrap_or_default()])),
             });
         })
         .detach();
@@ -536,7 +536,7 @@ impl Workbench {
             _ if placeholder.starts_with("Select the task to show") => {
                 // `_showTasks`: one running task shows its terminal, more get a picker.
                 match running.as_slice() {
-                    [] => drop(self.notify(Notification::new(Severity::Info, "There are no task results to show"))),
+                    [] => drop(self.notify(Notification::new(Severity::Info, crate::nls::ui("There are no task results to show")))),
                     [only] => self.reveal_task_terminal(only, window, cx),
                     _ => self.show_task_list(running, placeholder, ("No task is currently running", TaskPick::Nothing), None, PickAction::Run, window, cx),
                 }
@@ -642,7 +642,7 @@ impl Workbench {
                 }
                 match self.write_task_template(&path, &content) {
                     Ok(()) => self.open_tasks_file(path, true, window, cx),
-                    Err(error) => self.notify_error(format!("Unable to write {}: {error}", path.display())),
+                    Err(error) => self.notify_error(crate::nls::format_message("Unable to write file '{0}' ({1})", &[&path.display().to_string(), &error.to_string()])),
                 }
             }
             Event::Hide => self.quick_inputs.remove(id),

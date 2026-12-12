@@ -12,6 +12,8 @@ use gpui::{
 };
 use serde_json::{Value, json};
 
+use crate::nls::{format_message, ui as translated};
+
 use super::Workbench;
 use super::hover::{HoverContent, HoverOptions};
 use super::opener::{OpenOptions, Target};
@@ -280,7 +282,7 @@ impl Workbench {
     /// `INotificationService.prompt`: answers the index of the picked choice, or null when the notification closes.
     pub(crate) fn prompt_notification(&mut self, severity: Severity, message: impl Into<String>, choices: &[&str]) -> oneshot::Receiver<Result<Value, Value>> {
         let mut notification = Notification::new(severity, message);
-        notification.primary = choices.iter().enumerate().map(|(index, label)| Action { id: format!("workbench.notification.choice.{index}"), label: (*label).into(), run: Run::Reply(index as u64) }).collect();
+        notification.primary = choices.iter().enumerate().map(|(index, label)| Action { id: format!("workbench.notification.choice.{index}"), label: translated(label), run: Run::Reply(index as u64) }).collect();
         let (sender, receiver) = oneshot::channel();
         if let Some(key) = self.notify(notification) {
             self.notifications.replies.insert(key, sender);
@@ -559,7 +561,7 @@ impl Workbench {
                 }
             }).into_any_element())
         }).collect::<Vec<_>>();
-        let container = div().id("notification-toasts").debug_selector(|| "notification-toasts".into()).role(gpui::Role::List).aria_label("Notification Toast").flex().flex_col().occlude().track_focus(&self.notifications.focus).children(toasts);
+        let container = div().id("notification-toasts").debug_selector(|| "notification-toasts".into()).role(gpui::Role::List).aria_label(translated("Notifications")).flex().flex_col().occlude().track_focus(&self.notifications.focus).children(toasts);
         Some(place(container, position, TOASTS_OFFSET, self.is_status_bar_visible()).into_any_element())
     }
 
@@ -578,7 +580,11 @@ impl Workbench {
         let top_right = self.notifications_position() == Position::TopRight;
         let list_height: f32 = items.iter().map(|item| self.notification_height(item, window)).sum::<f32>().min(CENTER_MAX_HEIGHT.min(available));
         // notificationsCenter.ts "No new notifications", which Modern UI's fontRamp.css shows `text-transform: capitalize`.
-        let title = if items.is_empty() { "No New Notifications" } else { "Notifications" };
+        let title = if items.is_empty() {
+            crate::nls::localize_key(Some("vs/workbench/browser/parts/notifications/notificationsCenter#notificationsEmpty"), "No New Notifications").into_owned()
+        } else {
+            translated("Notifications")
+        };
         let dnd = self.notifications.model.do_not_disturb;
         let header = div()
             .h(px(CENTER_HEADER_HEIGHT))
@@ -624,7 +630,7 @@ impl Workbench {
             .text_color(self.color("notifications.foreground"))
             .occlude()
             .role(gpui::Role::List)
-            .aria_label("Notifications List")
+            .aria_label(translated("Notifications List"))
             .track_focus(&self.notifications.focus)
             .child(header)
             .child(self.scrollable("notifications-center-list", None, div().id("notifications-center-list").children(rows), cx).h(px(list_height)))
@@ -681,7 +687,7 @@ impl Workbench {
                         .text_size(px(12.))
                         .text_color(self.color("descriptionForeground"))
                         .truncate()
-                        .children(item.source.as_ref().map(|source| format!("Source: {source}"))),
+                        .children(item.source.as_ref().map(|source| format_message("Source: {0}", &[source]))),
                 )
                 .child(div().flex().children(buttons))
         });
@@ -715,7 +721,7 @@ impl Workbench {
                 }
             }))
             .on_mouse_down(MouseButton::Right, cx.listener(move |workbench, event: &MouseDownEvent, window, cx| {
-                let copy = MenuAction::Command { id: "workbench.action.copyNotificationMessage".into(), title: "Copy Text".into(), enabled: true, checked: false, alt: None };
+                let copy = MenuAction::Command { id: "workbench.action.copyNotificationMessage".into(), title: translated("Copy Text"), enabled: true, checked: false, alt: None };
                 let context = workbench.key_context(window);
                 workbench.show_context_menu_actions(vec![copy], &context, Bounds { origin: event.position, size: Default::default() }, vec![json!(key)], window, cx);
             }))
@@ -821,13 +827,21 @@ impl Workbench {
         cx: &mut Context<Self>,
         run: impl Fn(&mut Workbench, &ClickEvent, &mut Window, &mut Context<Workbench>) + 'static,
     ) -> Stateful<Div> {
+        // The base button and the notification gear share English text, but
+        // several packs use distinct translations for these two controls.
+        let label = match title {
+            "More Actions..." => crate::nls::localize_key(Some("vs/workbench/browser/parts/notifications/notificationsActions#configureNotification"), title).into_owned(),
+            _ => translated(title),
+        };
         let hover = match command {
             Some(command) => HoverContent::Action { title, command },
-            None => HoverContent::Text(title.into()),
+            None => HoverContent::Text(label.clone()),
         };
         let id = id.into();
         self.icon(icon, 22., 16., self.color("icon.foreground"))
             .id(id.clone())
+            .role(gpui::Role::Button)
+            .aria_label(label)
             .mr(px(4.))
             .rounded(px(4.))
             .cursor_pointer()
@@ -850,6 +864,8 @@ impl Workbench {
         let hover_color = self.color(hover);
         div()
             .id(("notification-button", key * 64 + index as u64))
+            .role(gpui::Role::Button)
+            .aria_label(action.label.clone())
             .h(px(26.))
             .px(px(8.))
             .mr(px(4.))
@@ -880,8 +896,8 @@ impl Workbench {
         if let (Some(id), Some(label)) = (&item.source_id, &item.source) {
             let muted = self.notifications.model.muted_sources.contains(id);
             let title = match muted {
-                true => format!("Turn On All Notifications from '{label}'"),
-                false => format!("Turn Off Info and Warning Notifications from '{label}'"),
+                true => format_message("Turn On All Notifications from '{0}'", &[label]),
+                false => format_message("Turn Off Info and Warning Notifications from '{0}'", &[label]),
             };
             items.push(Some((title, true, false, "_notifications.setSourceFilter".to_owned(), vec![json!(id), json!(!muted)])));
             if !item.secondary.is_empty() {
@@ -899,7 +915,7 @@ impl Workbench {
         let position = self.notifications_position();
         let items = [(Position::BottomRight, "Bottom Right", "bottomRight"), (Position::BottomLeft, "Bottom Left", "bottomLeft"), (Position::TopRight, "Top Right", "topRight")]
             .into_iter()
-            .map(|(each, title, id)| Some((title.to_owned(), true, each == position, format!("workbench.action.setNotificationsPosition.{id}"), Vec::new())))
+            .map(|(each, title, id)| Some((translated(title), true, each == position, format!("workbench.action.setNotificationsPosition.{id}"), Vec::new())))
             .collect();
         self.show_notifications_menu(items, event.position(), window, cx);
     }
@@ -907,7 +923,7 @@ impl Workbench {
     /// The center's Do Not Disturb dropdown: the global toggle, then each source's checked state.
     fn show_do_not_disturb_menu(&mut self, event: &ClickEvent, dnd: bool, window: &mut Window, cx: &mut Context<Self>) {
         let title = if dnd { "Disable Do Not Disturb Mode" } else { "Enable Do Not Disturb Mode" };
-        let mut items = vec![Some((title.to_owned(), true, false, "notifications.toggleDoNotDisturbMode".to_owned(), Vec::new()))];
+        let mut items = vec![Some((translated(title), true, false, "notifications.toggleDoNotDisturbMode".to_owned(), Vec::new()))];
         let mut sources = self.notifications.sources.clone();
         sources.sort_by(|a, b| a.1.cmp(&b.1));
         if !sources.is_empty() {
@@ -958,8 +974,8 @@ impl Workbench {
         };
         let dot = in_progress > 0 || ui.unread > 0;
         let (icon, tooltip) = match (ui.model.do_not_disturb, dot) {
-            (true, true) => ("bell-slash-dot", "Do Not Disturb Mode is Enabled".to_owned()),
-            (true, false) => ("bell-slash", "Do Not Disturb Mode is Enabled".to_owned()),
+            (true, true) => ("bell-slash-dot", translated("Do Not Disturb Mode is Enabled")),
+            (true, false) => ("bell-slash", translated("Do Not Disturb Mode is Enabled")),
             (false, dot) => (if dot { "bell-dot" } else { "bell" }, self.notifications_tooltip(in_progress)),
         };
         // floatingPanels.css: the right edge label's padding is 4px in compact density.
@@ -989,19 +1005,18 @@ impl Workbench {
     fn notifications_tooltip(&self, in_progress: usize) -> String {
         let ui = &self.notifications;
         if ui.center_visible {
-            return "Hide Notifications".into();
+            return translated("Hide Notifications");
         }
         if ui.model.items.is_empty() {
-            return "No Notifications".into();
+            return translated("No Notifications");
         }
-        let new = match ui.unread {
-            0 => "No New Notifications".to_owned(),
-            1 => "1 New Notification".to_owned(),
-            count => format!("{count} New Notifications"),
-        };
-        match in_progress {
-            0 => new,
-            count => format!("{new} ({count} in progress)"),
+        match (ui.unread, in_progress) {
+            (0, 0) => translated("No New Notifications"),
+            (1, 0) => translated("1 New Notification"),
+            (n, 0) => format_message("{0} New Notifications", &[&n.to_string()]),
+            (0, count) => format_message("No New Notifications ({0} in progress)", &[&count.to_string()]),
+            (1, count) => format_message("1 New Notification ({0} in progress)", &[&count.to_string()]),
+            (n, count) => format_message("{0} New Notifications ({1} in progress)", &[&n.to_string(), &count.to_string()]),
         }
     }
 }

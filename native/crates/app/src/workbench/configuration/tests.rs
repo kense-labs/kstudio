@@ -125,7 +125,23 @@ fn the_app_icon_setting_swaps_the_dock_icon_and_follows_the_appearance(cx: &mut 
     std::fs::write(&user_settings, r#"{ "window.appIcon": "default" }"#).unwrap();
     workbench.update(cx, |workbench, cx| workbench.reload_changed_settings_files(cx));
     assert!(icon(cx).is_some_and(|image| image != default_light && image != crate::app_icon::BARS_DARK), "the dark default");
-    assert_eq!(crate::app_icon::image("default", true, true), None, "the bundle's own icon in KStudio.app");
+    for png in [default_light, icon(cx).unwrap()] {
+        let tile = image::load_from_memory(png).unwrap().to_rgba8();
+        assert_eq!(tile.dimensions(), (512, 512));
+        let opaque = |x, y| tile.get_pixel(x, y)[3] >= 128;
+        assert_eq!((0..512).filter(|&x| opaque(x, 256)).count(), 448);
+        assert_eq!((0..512).filter(|&y| opaque(256, y)).count(), 448);
+        // The white K and blue bars share a centered bounding box inside the dark tile.
+        let mut bounds = (512, 512, 0, 0);
+        for (x, y, pixel) in tile.enumerate_pixels() {
+            if pixel[2] > 216 && pixel[3] > 216 {
+                bounds = (bounds.0.min(x), bounds.1.min(y), bounds.2.max(x), bounds.3.max(y));
+            }
+        }
+        let (left, top, right, bottom) = bounds;
+        assert!(left.abs_diff(511 - right) <= 2 && top.abs_diff(511 - bottom) <= 2, "{bounds:?}");
+        assert!((273..=278).contains(&(right - left + 1)) && (283..=288).contains(&(bottom - top + 1)), "{bounds:?}");
+    }
     assert_eq!(Some(logo(cx).as_slice()), icon(cx), "the update tooltip shows the default icon, not VS Code's code-icon.svg");
     std::fs::remove_dir_all(dir).unwrap();
 }

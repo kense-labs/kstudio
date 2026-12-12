@@ -31,6 +31,15 @@ pub enum Source {
 }
 
 impl Source {
+    pub fn display_label(&self) -> std::borrow::Cow<'static, str> {
+        let key = match self {
+            Source::User => "vs/workbench/services/preferences/browser/keybindingsEditorModel#user",
+            Source::System => "vs/workbench/services/preferences/browser/keybindingsEditorModel#default",
+            Source::Contributed(_) => return std::borrow::Cow::Borrowed(""),
+        };
+        crate::nls::localize_key(Some(key), self.label().unwrap_or_default())
+    }
+
     /// `SOURCE_USER`, `SOURCE_SYSTEM`; `None` for an extension.
     pub fn label(&self) -> Option<&'static str> {
         match self {
@@ -195,7 +204,8 @@ fn row(command: &str, item: &Item, commands: &HashMap<&str, &MenuItem>) -> Row {
     // An extension's command is in `MenuRegistry.getCommand`; the workbench's and the editor's take the reference's label.
     let command_label = match (menu_command, reference_label(command)) {
         (Some(menu_command), _) if menu_command.source.is_some() => menu_command.label(),
-        (_, Some(label)) => label.to_string(),
+        (Some(menu_command), _) if crate::nls::has_translations() => menu_command.label(),
+        (_, Some(label)) => crate::nls::command_title(command, label),
         (Some(menu_command), None) => menu_command.label(),
         (None, None) => String::new(),
     };
@@ -324,8 +334,8 @@ fn item_matches(os: Os, row: &Row, search: &str, words: &[&str], keybinding_word
                 }
             }
             source => {
-                let label = source.label().expect("only extensions have no label");
-                matches.source = text_matches(Some(search), label, matches_contiguous_words, words);
+                let label = source.display_label();
+                matches.source = text_matches(Some(search), &label, matches_contiguous_words, words);
             }
         }
     }

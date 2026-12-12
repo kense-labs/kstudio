@@ -70,6 +70,29 @@ pub fn show_message_box(window: &Window, in_tests: InTests, level: PromptLevel, 
 
 /// `show_message_box` with the checkbox's label and its state when the box opens.
 pub fn show_message_box_with_checkbox(window: &Window, in_tests: InTests, level: PromptLevel, message: &str, detail: Option<&str>, buttons: &[&str], checkbox: Option<(&str, bool)>, cx: &App) -> oneshot::Receiver<(usize, bool)> {
+    let buttons = buttons.iter().map(|label| dialog_button(label)).collect();
+    display_message_box(window, in_tests, level, &crate::nls::ui(message), detail.map(crate::nls::ui).as_deref(), buttons, checkbox.map(|(label, checked)| (crate::nls::ui(label), checked)), cx)
+}
+
+// Upstream uses mnemonic keys even when macOS displays a plain button title.
+fn dialog_button(label: &str) -> String {
+    let mnemonic = match label {
+        "Don't Save" => "Do&&n't Save".to_owned(),
+        _ if label.contains("&&") => return crate::nls::ui(label),
+        _ => format!("&&{label}"),
+    };
+    match crate::nls::localize(&mnemonic) {
+        std::borrow::Cow::Owned(text) => text,
+        _ => crate::nls::ui(label),
+    }
+}
+
+/// Extension text is already localized by its author. Only the workbench's fallback button needs translation.
+pub fn show_extension_message_box(window: &Window, level: PromptLevel, message: &str, detail: Option<&str>, buttons: Vec<String>, cx: &App) -> oneshot::Receiver<(usize, bool)> {
+    display_message_box(window, InTests::Refuse, level, message, detail, buttons, None, cx)
+}
+
+fn display_message_box(window: &Window, in_tests: InTests, level: PromptLevel, message: &str, detail: Option<&str>, buttons: Vec<String>, checkbox: Option<(String, bool)>, cx: &App) -> oneshot::Receiver<(usize, bool)> {
     let (sender, receiver) = oneshot::channel();
     #[cfg(target_os = "macos")]
     let ns_window = app_kit_window(window);
@@ -83,8 +106,7 @@ pub fn show_message_box_with_checkbox(window: &Window, in_tests: InTests, level:
     let native_box = true;
     // Weak: the task waits on the custom dialog's answer, whose sender the workbench holds while the dialog is open.
     let workbench = crate::workbench::auxiliary_windows::window_workbench(window, cx).map(|workbench| workbench.downgrade());
-    let (message, detail, checkbox) = (message.to_owned(), detail.map(str::to_owned), checkbox.map(|(label, checked)| (label.to_owned(), checked)));
-    let buttons: Vec<String> = buttons.iter().map(|button| button.to_string()).collect();
+    let (message, detail) = (message.to_owned(), detail.map(str::to_owned));
     // Begun after this update returns: the sheet takes the key window and GPUI's handlers must not run re-entrantly,
     // and the workbench the caller updates can be read for its dialog style only then.
     cx.spawn(async move |cx| {

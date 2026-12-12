@@ -87,8 +87,8 @@ fn reload_estimate(count: usize) -> i64 {
 
 fn disabled_message(count: usize) -> String {
     match count {
-        1 => "Extension Bisect is active and has disabled 1 extension. Check if you can still reproduce the problem and proceed by selecting from these options.".into(),
-        count => format!("Extension Bisect is active and has disabled {count} extensions. Check if you can still reproduce the problem and proceed by selecting from these options."),
+        1 => crate::nls::ui("Extension Bisect is active and has disabled 1 extension. Check if you can still reproduce the problem and proceed by selecting from these options."),
+        count => crate::nls::format_message("Extension Bisect is active and has disabled {0} extensions. Check if you can still reproduce the problem and proceed by selecting from these options.", &[&count.to_string()]),
     }
 }
 
@@ -113,7 +113,7 @@ impl Workbench {
         eprintln!("[extensions] extension BISECT active {disabled:?}");
         let message = disabled_message(state.disabled_count());
         self.context_keys.insert("isExtensionBisectActive".into(), json!(true));
-        let action = |id: &str, label: &str, command: &str, args: Vec<Value>| Action { id: id.into(), label: label.into(), run: Run::Command(command.into(), args) };
+        let action = |id: &str, label: &str, command: &str, args: Vec<Value>| Action { id: id.into(), label: crate::nls::ui(label), run: Run::Command(command.into(), args) };
         let primary = vec![
             action("good", "I can't reproduce", "extension.bisect.next", vec![json!(false)]),
             action("bad", "I can reproduce", "extension.bisect.next", vec![json!(true)]),

@@ -1,0 +1,13 @@
+# model-check-design freeze: spec=Answers.tla config=SingleAnswer.cfg at 2026-12-12T04:32Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 1b424e1fd1402957de1b6456dd501aa4ffc869bb1b22c662f20db211e3291e0c SingleAnswer
+const N 2
+action Acquire
+action Done
+action Notify
+action Question
+action Release
+action Send
+action Session
+action Verify
+deadlock on

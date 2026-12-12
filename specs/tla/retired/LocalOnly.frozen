@@ -1,0 +1,15 @@
+# model-check-design freeze: spec=Navigation.tla config=LocalOnly.cfg at 2026-12-12T07:48Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 50e1bf6be91265056e5dd67d53e95d0fb5f83daabe1cecc28e4de0100fd4cc4e LocalOnly
+const N 2
+size Identity 7
+size Invalid 3
+size Route 2
+action Change
+action Choose
+action Create
+action Dispatch
+action Done
+action Focus
+action Group
+deadlock on

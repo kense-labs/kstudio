@@ -1,0 +1,52 @@
+Work extension source snapshot 9a611b0a76b00d3ed1646e7bce504114382cfd13
+TLA+ TLC 1.7.4, Java 21, dmoka/skills d1006e14b02b3aa8ea2c4e7532eeeb6db1b41ede
+Source anchors verified for Chat.tla only. No escape hatches detected.
+
+Current conversation model
+Property | distinct states (small, large) | frozen checks | mutant detected
+OneDispatch | 261, 4341 | PASS, PASS | yes
+ExactApproval | 261, 4341 | PASS, PASS | yes
+ClosedStaysClosed | 261, 4341 | PASS, PASS | yes
+
+Historical model regression only
+Property | distinct states (small, large) | frozen checks | mutant detected
+SingleAnswer | 56, 188 | PASS, PASS | yes
+NoResurrection | 42, 122 | PASS, PASS | yes
+HostBound | 42, 122 | PASS, PASS | yes
+SingleWinner | 583, 15161 | PASS, PASS | yes
+RetrySafe | 583, 15161 | PASS, PASS | yes
+ExternalSafe | 583, 15161 | PASS, PASS | yes
+FreshDiagnostics | 74, 882 | PASS, PASS | yes
+CommonOrigin | 2048, 118098 | PASS, PASS | yes
+SameToolchain | 2048, 118098 | PASS, PASS | yes
+FreshResults | 107, 627 | PASS, PASS | yes
+AuthorizedOnly | 26, 84 | PASS, PASS | yes
+StableInspection | 232, 512 | PASS, PASS | yes
+BoundOutput | 232, 512 | PASS, PASS | yes
+LiveSearch | 152, 684 | PASS, PASS | yes
+ScopedText | 152, 684 | PASS, PASS | yes
+OnlyReviewed | 37, 42 | PASS, PASS | yes
+ApprovedWrite | 33, 52 | PASS, PASS | yes
+NoClobber | 33, 52 | PASS, PASS | yes
+OrderedResume | 101, 482 | PASS, PASS | yes
+BudgetBound | 101, 482 | PASS, PASS | yes
+CurrentLab | 321, 1015 | PASS, PASS | yes
+SameDiagnostic | 321, 1015 | PASS, PASS | yes
+PrivatePreview | 96, 156 | PASS, PASS | yes
+FreshSummary | 33, 111 | PASS, PASS | yes
+CurrentEntry | 238, 432 | PASS, PASS | yes
+SameSessionTarget | 238, 432 | PASS, PASS | yes
+LocalOnly | 467, 4387 | PASS, PASS | yes
+LiveTerminal | 467, 4387 | PASS, PASS | yes
+VerifiedLaunch | 467, 4387 | PASS, PASS | yes
+ReadyWave | 90, 440 | PASS, PASS | yes
+OwnCheckout | 90, 440 | PASS, PASS | yes
+OnlySelection | 414, 1935 | PASS, PASS | yes
+RevisionAndUndo | 414, 1935 | PASS, PASS | yes
+FreshTrigger | 491, 3515 | PASS, PASS | yes
+SingleClaim | 491, 3515 | PASS, PASS | yes
+ValidGrant | 312, 465 | PASS, PASS | yes
+NoLatePublish | 312, 465 | PASS, PASS | yes
+InboxScope | 521, 2057 | PASS, PASS | yes
+CurrentInbox | 521, 2057 | PASS, PASS | yes
+OpenOnce | 521, 2057 | PASS, PASS | yes

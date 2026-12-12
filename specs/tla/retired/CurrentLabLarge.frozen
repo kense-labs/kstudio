@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=LabResults.tla config=CurrentLabLarge.cfg at 2026-12-12T06:09Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 306898cdf653c7279d7b39f514b50f74093df6888ce32405eba8dcb52ecfe5dc CurrentLab
+const N 3
+size Fields 5
+action Change
+action Done
+action Open
+action Reveal
+action Run
+action Sample
+deadlock on

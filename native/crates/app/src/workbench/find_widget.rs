@@ -247,7 +247,7 @@ impl Workbench {
     fn show_go_to_match(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Outcome {
         let matches_count = self.find.controller.state.matches_count;
         if matches_count < 1 {
-            self.notify_warning("No matches. Try searching for something else.");
+            self.notify_warning(crate::nls::ui("No matches. Try searching for something else."));
             cx.notify();
             return Outcome::done();
         }

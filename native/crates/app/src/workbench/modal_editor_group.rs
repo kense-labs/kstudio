@@ -146,6 +146,16 @@ impl Workbench {
         self.editors.all_editors().any(|editor| editor.document().is(PREFERENCES_EDITOR_SCHEME, Path::new(path)))
     }
 
+    /// A focus change can leave the grid active underneath the modal. An implicit save
+    /// belongs to the visible editor. Keep explicit tab and Open Editors targets intact.
+    pub(super) fn with_save_target<R>(&mut self, args: &[Value], save: impl FnOnce(&mut Self) -> R) -> R {
+        if self.editors.id != MODAL_GROUP && self.modal_group_open() && !args.iter().any(|arg| arg["editorIndex"].is_u64()) {
+            self.with_group(MODAL_GROUP, save)
+        } else {
+            save(self)
+        }
+    }
+
     pub(super) fn modal_active_editor(&self) -> Option<&OpenEditor> {
         self.modal_group_open().then(|| self.editors.group_active_tab(MODAL_GROUP)).flatten()
     }

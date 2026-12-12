@@ -238,7 +238,7 @@ impl Workbench {
         // The details are markdown paragraphs, whose 13px margins also sit below the last one.
         let mut body = div().flex().flex_col().when(!dialog.details.is_empty(), |body| body.mb(px(13.)));
         if let Some(detail) = &dialog.detail {
-            body = body.child(div().line_height(px(20.)).text_color(self.color("descriptionForeground")).child(detail.clone()));
+            body = body.child(div().id("dialog-detail").role(gpui::Role::Label).aria_label(detail.clone()).line_height(px(20.)).text_color(self.color("descriptionForeground")).child(detail.clone()));
         }
         for (index, detail) in dialog.details.iter().filter(|detail| !detail.is_empty()).enumerate() {
             body = body.child(div().mt(px(13.)).child(self.dialog_markdown(index, detail, cx)));
@@ -254,6 +254,9 @@ impl Workbench {
         let checkbox = dialog.checkbox.as_ref().map(|label| {
             div()
                 .id("dialog-checkbox")
+                .role(gpui::Role::CheckBox)
+                .aria_label(label.clone())
+                .aria_toggled(if shown.checked { gpui::Toggled::True } else { gpui::Toggled::False })
                 .pt(px(15.))
                 .flex()
                 .cursor_pointer()
@@ -289,18 +292,20 @@ impl Workbench {
             self.icon("close", 22., 16., foreground)
                 .id("dialog.close")
                 .role(gpui::Role::Button)
-                .aria_label("Close Dialog")
+                .aria_label(crate::nls::ui("Close Dialog"))
                 .absolute()
                 .top(px(8.))
                 .right(px(8.))
                 .rounded(px(4.))
                 .cursor_pointer()
                 .hover(|button| button.bg(self.color("toolbar.hoverBackground")))
-                .child(self.hover_target("dialog.close", HoverContent::Text("Close Dialog".into()), HoverOptions::mouse()))
+                .child(self.hover_target("dialog.close", HoverContent::Text(crate::nls::ui("Close Dialog")), HoverOptions::mouse()))
                 .on_click(cx.listener(move |workbench, _: &ClickEvent, _, cx| workbench.close_custom_dialog(cancel, cx)))
         });
         let dialog_box = div()
             .id("custom-dialog")
+            .role(gpui::Role::Dialog)
+            .aria_label(dialog.message.clone())
             .relative()
             .w(px(width))
             .p(px(4.))

@@ -49,23 +49,71 @@ dev *args:
         fi
     done
     (cd native && cargo gc build --release -p app)
+    if [[ $(uname -s) == Darwin ]]; then
+        port/tools/dev-app-macos "$CARGO_TARGET_DIR/release"
+        exec "$CARGO_TARGET_DIR/release/KStudio.app/Contents/MacOS/KStudio" "$@"
+    fi
     exec "$CARGO_TARGET_DIR/release/kstudio" "$@"
 
-# 构建固定版本的会话 CLI 和代理，不需要额外检出仓库。
-_studio-tools:
-    port/tools/build-studio-cli
+# 隔离验证启动行为和内置语言。
+studio-check:
+    just dev --version
+    just studio-language-check
+    port/tools/studio-integration-check
 
-# 启动带 Studio 工具的开发版，不安装全局命令。
-[positional-arguments]
-dev-studio *args: _studio-tools
+# 隔离验证系统语言、用户偏好、命令行覆盖和内置编程语言。
+studio-language-check:
+    port/tools/studio-language-check
+
+# just dev 准备工具链后，检查原生活动栏、键盘映射、菜单和树视图刷新。
+studio-ui-check:
     #!/usr/bin/env bash
     set -euo pipefail
-    export PATH="$PWD/native/target/studio-tools/bin:$PATH"
-    export VSCODE_CLI=1
-    exec just dev "$@"
+    tools="$PWD/native/target/dev-tools"
+    export PATH="$tools/bin:$tools/node_modules/.bin:$tools/zig-$(uname -m):$PATH"
+    source port/tools/vscode-src.sh
+    port/tools/cargo-test bundled_fira_code_faces
+    port/tools/cargo-test workbench::editor_view::font_info::tests
+    port/tools/cargo-test workbench::context_menu::tests
+    port/tools/cargo-test workbench::hover::tests
+    port/tools/cargo-test workbench::view_containers::tests
+    port/tools/cargo-test workbench::tree_view::tests
+    port/tools/cargo-test custom_tree::tests
+    port/tools/cargo-test 'theme::tests::'
+    port/tools/cargo-test 'workbench::themes::tests::'
+    port/tools/cargo-test file_icons::tests
+    port/tools/cargo-test icon_theme_follows_workbench_icon_theme
+    port/tools/cargo-test 'workbench::title_bar_actions::tests::'
+    port/tools/cargo-test nls::tests
+    port/tools/cargo-test settings_editor::tests
+    port/tools/cargo-test workbench::settings_editor_view::tests
+    port/tools/cargo-test workbench::menubar::tests
+    port/tools/cargo-test workbench::localization::tests
+    port/tools/cargo-test bundled_programming_languages
+    port/tools/cargo-test a_checkout_run_scans
+    port/tools/cargo-test -p exthost language_packs::tests
 
-# 隔离验证 Studio、KStudio 本机代理和 K 编译器。
-studio-check: _studio-tools
+# 生成 macOS 本机候选包，验证解压后的应用、清单与启动行为。
+studio-candidate:
+    port/tools/studio-candidate
+
+# 在空闲的 macOS 桌面上，用隔离配置逐个验证语言包并截图。
+[positional-arguments]
+studio-desktop-check *locales:
     just dev --version
-    PATH="$PWD/native/target/dev-tools/node_modules/.bin:$PATH" node --test port/tools/studio-client.test.js
-    APP="${CARGO_TARGET_DIR:-$PWD/native/target}/release/kstudio" port/tools/studio-integration-check
+    python3 port/tools/studio-desktop-check.py "$@"
+
+# 用当前 Python 环境的 z3-solver 检查缩放、快捷键、标签导航、保存目标、文件对话框和通知。
+studio-formal-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    results=$(z3 specs/smt/window-zoom.smt2)
+    printf 'Window zoom\n%s\n' "$results"
+    [[ "$results" == $'unsat\nunsat\nunsat\nsat' ]]
+    python3 specs/smt/idea-keymap.py
+    python3 specs/smt/editor-tabs.py
+    python3 specs/smt/save-target.py
+    python3 specs/smt/file-dialog.py
+    python3 specs/smt/startup.py
+    python3 specs/smt/recommendations.py
+    python3 specs/smt/notifications.py

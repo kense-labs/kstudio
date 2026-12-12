@@ -1,0 +1,13 @@
+# model-check-design freeze: spec=ReviewedHandoff.tla config=OnlyReviewed.cfg at 2026-12-12T05:42Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 37b0e6bd81b349fe64e4f53a61a0959fbdf6bf208229676ccd24e04577445216 OnlyReviewed
+const N 2
+size Fields 3
+action Change
+action Confirm
+action Done
+action Launch
+action Preview
+action Resolve
+action Write
+deadlock on

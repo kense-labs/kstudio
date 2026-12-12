@@ -1,0 +1,10 @@
+# model-check-design freeze: spec=PanelReads.tla config=FreshSummaryLarge.cfg at 2026-12-12T06:28Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 46315befb712bd7222e742c658182de1081e4a36eb1dabbcc691a326eea22d8e FreshSummary
+const N 3
+action Clear
+action Done
+action Finish
+action Invalidate
+action Start
+deadlock on

@@ -80,12 +80,14 @@ struct KeyMapping {
     with_shift: String,
     with_alt_gr: String,
     with_shift_alt_gr: String,
+    dead: bool,
+    alt_dead: bool,
 }
 
 impl KeyMapping {
     fn of(raw: &Value) -> KeyMapping {
         let text = |name: &str| raw[name].as_str().unwrap_or_default().to_string();
-        KeyMapping { value: text("value"), with_shift: text("withShift"), with_alt_gr: text("withAltGr"), with_shift_alt_gr: text("withShiftAltGr") }
+        KeyMapping { value: text("value"), with_shift: text("withShift"), with_alt_gr: text("withAltGr"), with_shift_alt_gr: text("withShiftAltGr"), dead: raw["valueIsDeadKey"] == true, alt_dead: raw["withAltGrIsDeadKey"] == true }
     }
 }
 
@@ -510,6 +512,22 @@ impl KeyboardMapper {
         to_label(chords, ["Ctrl", "Shift", "Alt", meta], "+", |chord| self.electron_key_label(chord))
     }
 
+    /// macLinuxKeyboardMapper.ts getElectronMenuAcceleratorLabelForScanCodeChord.
+    /// Native menus can use an unshifted character even when a global shortcut cannot.
+    pub(crate) fn menu_accelerator(&self, chords: &[ScanCodeChord]) -> Option<String> {
+        let [chord] = chords else { return None };
+        if self.linux || immutable_key_code(chord.scan_code).is_some() || self.guess_stable_key_code(chord.scan_code).is_some() {
+            return self.electron_accelerator(chords);
+        }
+        let key = self.code_info.get(&chord.scan_code)?;
+        if chord.shift || key.dead || (chord.alt && key.alt_dead) || key.value.len() != 1 || !matches!(key.value.as_bytes()[0], b' '..=b'~') || key.value.as_bytes()[0].is_ascii_uppercase() {
+            return None;
+        }
+        let label = match key.value.as_str() { " " => "Space", "+" => "Plus", value => value };
+        let meta = if self.os == Os::Macintosh { "Cmd" } else { "Super" };
+        to_label(chords, ["Ctrl", "Shift", "Alt", meta], "+", |_| Some(label.to_owned()))
+    }
+
     pub fn is_wysiwyg_keybinding(&self, chords: &[ScanCodeChord]) -> bool {
         chords.iter().all(|chord| self.is_wysiwyg(chord))
     }
@@ -548,7 +566,7 @@ impl KeyboardMapper {
                 let out_key = produced_char(mapping, ctrl, shift, alt);
                 let ui_label = self.aria_label(&chords).map(|label| label.replacen("Control+", "Ctrl+", 1));
                 let user_settings = self.user_settings_label(&chords);
-                let electron = self.electron_accelerator(&chords);
+                let electron = self.menu_accelerator(&chords);
                 let dispatch = self.dispatch(&chord);
                 let wysiwyg = if self.is_wysiwyg_keybinding(&chords) { "       " } else { "   NO  " };
                 let key_code_combos = self.lookup_scan_code_combo(combo);

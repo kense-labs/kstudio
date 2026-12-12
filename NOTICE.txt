@@ -1,11 +1,13 @@
 KStudio by Kense
+Copyright (c) 2026 Kense Labs
+Original KStudio contributions are licensed under MIT (LICENSE.txt).
 Includes the K Language extension by Kense Labs (Apache-2.0).
 Based on RSCode with changes to branding, packaging and built-in language support.
 
 RSCode
 Copyright (c) 2026 - present Artur Rok
 
-Licensed under the Apache License, Version 2.0 (LICENSE.txt).
+Licensed under the Apache License, Version 2.0 (LICENSE-APACHE.txt).
 
 RSCode is derived from Visual Studio Code, whose code it keeps under the MIT License below.
 

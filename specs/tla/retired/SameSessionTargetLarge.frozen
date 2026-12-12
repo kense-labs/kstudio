@@ -1,0 +1,13 @@
+# model-check-design freeze: spec=PanelActions.tla config=SameSessionTargetLarge.cfg at 2026-12-12T06:28Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 66f85a1002fd84bf50ace3acd64612a035d232ab2c615f2f64fe551ccfdb3d69 SameSessionTarget
+const N 3
+size Fields 5
+size Targets 3
+action Change
+action Click
+action Done
+action Replace
+action Resolve
+action Select
+deadlock on

@@ -309,7 +309,7 @@ impl Workbench {
         for (index, action) in menu_actions(&self.menus, MenuId::MenubarMainMenu, &context).into_iter().enumerate() {
             let MenuAction::Submenu { title, .. } = action else { continue };
             let group: SharedString = format!("menubar-{index}").into();
-            let label = div().px(px(8.)).rounded(px(5.)).line_height(px(22.)).group_hover(group.clone(), move |label| label.bg(selection)).child(mnemonic_menu_label(&title));
+            let label = div().px(px(8.)).rounded(px(5.)).line_height(px(22.)).group_hover(group.clone(), move |label| label.bg(selection)).child(top_level_label(&mnemonic_menu_label(&title)));
             titles.push(button(group.clone(), Some(index), cx).group(group).child(label));
         }
         Some(menubar.children(titles))
@@ -320,7 +320,7 @@ impl Workbench {
         let menubar = self.menubar(window);
         let actions = match index {
             Some(index) => custom_menu_actions(&menubar, &menubar.menus[index].1),
-            None => menubar.menus.iter().map(|(title, actions)| MenuAction::Submenu { title: title.clone(), actions: custom_menu_actions(&menubar, actions), checked: false }).collect(),
+            None => menubar.menus.iter().map(|(title, actions)| MenuAction::Submenu { title: top_level_label(title), actions: custom_menu_actions(&menubar, actions), checked: false }).collect(),
         };
         let context = self.key_context(window);
         self.show_context_menu_actions(actions, &context, anchor, Vec::new(), window, cx);
@@ -479,7 +479,7 @@ fn native_command(id: &str, title: &str, enabled: bool, checked: bool, menubar: 
     let mut label = native_label(title);
     let chords = menubar.keybindings.get(id);
     let key_equivalent = match chords.map(Vec::as_slice) {
-        Some([chord]) => chord.gpui_keystroke(),
+        Some([chord]) if crate::keybindings::menu_accelerator(std::slice::from_ref(chord)).is_some() => chord.gpui_keystroke(),
         _ => None,
     };
     if let (None, Some(chords)) = (&key_equivalent, chords) {

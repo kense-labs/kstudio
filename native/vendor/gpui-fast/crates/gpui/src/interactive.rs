@@ -824,6 +824,40 @@ pub enum PlatformInput {
 }
 
 impl PlatformInput {
+    pub(crate) fn apply_ui_zoom(&mut self, zoom: f32) {
+        match self {
+            Self::KeyDown(_) | Self::KeyUp(_) | Self::ModifiersChanged(_) => {}
+            Self::MouseDown(e) => e.position = e.position / zoom,
+            Self::MouseUp(e) => e.position = e.position / zoom,
+            Self::MouseMove(e) => e.position = e.position / zoom,
+            Self::MousePressure(e) => e.position = e.position / zoom,
+            Self::MouseExited(e) => e.position = e.position / zoom,
+            Self::Scroll(e) => {
+                e.position = e.position / zoom;
+                if let ScrollDelta::Pixels(delta) = &mut e.delta {
+                    *delta = *delta / zoom;
+                }
+            }
+            Self::Pinch(e) => e.position = e.position / zoom,
+            Self::Touch(e) => e.position = e.position / zoom,
+            Self::LongPress(e) => {
+                e.start_position = e.start_position / zoom;
+                e.position = e.position / zoom;
+            }
+            Self::TouchDrag(e) => {
+                e.start_position = e.start_position / zoom;
+                e.position = e.position / zoom;
+            }
+            Self::BackGesture(e) => e.start_position = e.start_position / zoom,
+            Self::FileDrop(e) => match e {
+                FileDropEvent::Entered { position, .. }
+                | FileDropEvent::Pending { position }
+                | FileDropEvent::Submit { position } => *position = *position / zoom,
+                FileDropEvent::Exited | FileDropEvent::Ended => {}
+            },
+        }
+    }
+
     pub(crate) fn mouse_event(&self) -> Option<&dyn Any> {
         match self {
             PlatformInput::KeyDown { .. } => None,

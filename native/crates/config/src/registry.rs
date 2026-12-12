@@ -142,6 +142,10 @@ impl Registry {
             unreachable!("port-settings.json holds an object")
         };
         settings.extend(port);
+        // Preserve upstream editor setting metadata and the user's own font selection.
+        if let Some(family) = settings.get_mut("editor.fontFamily") {
+            family["default"] = json!("'Fira Code', monospace");
+        }
         if cfg!(windows) {
             settings.extend(windows_settings());
         }

@@ -266,8 +266,8 @@ impl Workbench {
         let editors = self.resource_editors(scheme, &path, false);
         let label = editors.iter().find(|(id, ..)| id == view_type).map(|(_, label, ..)| label.clone()).unwrap_or_default();
         let ids: Vec<String> = editors.into_iter().map(|(id, ..)| id).collect();
-        let keep = format!("Keep {label}");
-        let answer = self.prompt_notification(crate::notifications::Severity::Warning, "There are multiple default editors available for the resource.", &["Configure Default", &keep]);
+        let keep = crate::nls::format_message("Keep {0}", &[&label]);
+        let answer = self.prompt_notification(crate::notifications::Severity::Warning, crate::nls::ui("There are multiple default editors available for the resource."), &[&crate::nls::ui("Configure Default"), &keep]);
         let (resource, current) = (resource.clone(), view_type.to_owned());
         cx.spawn_in(window, async move |workbench, cx| {
             let Ok(answer) = answer.await else { return };
@@ -306,7 +306,7 @@ impl Workbench {
         for extension in &self.extensions {
             let is_builtin = extension.description["isBuiltin"] == true;
             let provider = match is_builtin {
-                true => "Built-in".to_owned(),
+                true => crate::nls::ui("Built-in"),
                 false => extension.description["displayName"].as_str().map_or(extension.id.clone(), str::to_owned),
             };
             for contribution in extension.description["contributes"]["customEditors"].as_array().into_iter().flatten() {
@@ -526,7 +526,7 @@ impl Workbench {
     /// (`isUnconfiguredUniversalOptionalEditorMatch`).
     pub(super) fn resource_editors(&self, scheme: &str, path: &Path, diff: bool) -> Vec<(String, String, String, u8, bool)> {
         let path = &self.pattern_resource(scheme, path);
-        let mut editors = vec![(RANK_BUILTIN, 1, (TEXT_EDITOR_ID.to_owned(), "Text Editor".to_owned(), "Built-in".to_owned(), RANK_BUILTIN, false))];
+        let mut editors = vec![(RANK_BUILTIN, 1, (TEXT_EDITOR_ID.to_owned(), crate::nls::ui("Text Editor"), crate::nls::ui("Built-in"), RANK_BUILTIN, false))];
         if let Some(matches) = resource_matcher(scheme, path) {
             let associated: Vec<String> = self.matching_associations(&matches, diff).into_iter().map(|(_, view_type)| view_type).collect();
             for contribution in self.editor_contributions() {
@@ -595,9 +595,9 @@ impl Workbench {
         editors.sort_by_key(|(id, ..)| id != TEXT_EDITOR_ID);
         for (id, label, detail, _, _) in editors {
             let description = match (id == current, id == default_id) {
-                (true, true) => Some("Active and Default".to_owned()),
-                (true, false) => Some("Active".to_owned()),
-                (false, true) => Some("Default".to_owned()),
+                (true, true) => Some(crate::nls::ui("Active and Default")),
+                (true, false) => Some(crate::nls::localize_key(Some("vs/workbench/services/editor/browser/openWithEditorPicker#promptOpenWith.currentlyActive"), "Active").into_owned()),
+                (false, true) => Some(crate::nls::localize_key(Some("vs/workbench/services/editor/browser/openWithEditorPicker#promptOpenWith.currentDefault"), "Default").into_owned()),
                 (false, false) => None,
             };
             entries.push(Entry::Item(Item { handle: ids.len() as i64, label, description, detail: Some(detail), ..Item::default() }));
@@ -605,15 +605,15 @@ impl Workbench {
         }
         if !configure_default && path.extension().is_some() {
             entries.push(Entry::Separator(None));
-            let label = format!("Configure default editor for '{pattern}'...");
+            let label = crate::nls::format_message("Configure default editor for '{0}'...", &[&pattern]);
             entries.push(Entry::Item(Item { handle: ids.len() as i64, label, ..Item::default() }));
             ids.push(CONFIGURE_DEFAULT_ID.to_owned());
         }
         let basename = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
         let mut input = QuickInput::new(0, Kind::QuickPick);
         input.placeholder = Some(match configure_default {
-            true => format!("Select new default editor for '{pattern}'"),
-            false => format!("Select editor for '{basename}'"),
+            true => crate::nls::format_message("Select new default editor for '{0}'", &[&pattern]),
+            false => crate::nls::format_message("Select editor for '{0}'", &[&basename]),
         });
         input.can_accept_in_background = true;
         input.set_items(entries);
@@ -1246,7 +1246,7 @@ fn custom_editor_contributions(extensions: &[exthost::scan::ScannedExtension]) -
     for extension in extensions {
         let is_builtin = extension.description["isBuiltin"] == true;
         let provider = match is_builtin {
-            true => "Built-in".to_owned(),
+            true => crate::nls::ui("Built-in"),
             false => extension.description["displayName"].as_str().map_or(extension.id.clone(), str::to_owned),
         };
         for contribution in extension.description["contributes"]["customEditors"].as_array().into_iter().flatten() {
@@ -1273,7 +1273,7 @@ fn notebook_contributions(extensions: &[exthost::scan::ScannedExtension]) -> Vec
     let mut contributions = Vec::new();
     for extension in extensions {
         let provider = match extension.description["isBuiltin"] == true {
-            true => "Built-in".to_owned(),
+            true => crate::nls::ui("Built-in"),
             false => extension.description["displayName"].as_str().map_or(extension.id.clone(), str::to_owned),
         };
         for contribution in extension.description["contributes"]["notebooks"].as_array().into_iter().flatten() {

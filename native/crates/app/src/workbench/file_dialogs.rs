@@ -68,7 +68,7 @@ impl Workbench {
     /// `pickFileToSave`: the Save As dialog at `default`; a picked file goes into the recently opened list.
     pub(super) fn pick_file_to_save(&mut self, default: PathBuf, cx: &mut Context<Self>) -> oneshot::Receiver<Option<PathBuf>> {
         let filters = save_filters(&self.languages, &default);
-        let dialog = FileDialog { title: Some("Save As".into()), filters, default_path: Some(default), ..FileDialog::default() };
+        let dialog = FileDialog { title: Some(crate::nls::ui("Save As")), filters, default_path: Some(default), ..FileDialog::default() };
         let picked = self.show_save_panel(dialog, cx);
         let (sender, receiver) = oneshot::channel();
         cx.spawn(async move |workbench, cx| {
@@ -94,12 +94,12 @@ impl Workbench {
             Pick::Folder => ("Open Folder", self.default_folder_path()),
             Pick::Workspace => ("Open Workspace from File", self.default_workspace_path()),
         };
-        let mut dialog = FileDialog { title: Some(title.into()), default_path: Some(default_path), multiple: true, packages_as_directories: true, ..FileDialog::default() };
+        let mut dialog = FileDialog { title: Some(crate::nls::ui(title)), default_path: Some(default_path), multiple: true, packages_as_directories: true, ..FileDialog::default() };
         dialog.files = pick != Pick::Folder;
         dialog.folders = matches!(pick, Pick::FileFolder | Pick::Folder);
         if pick == Pick::Workspace {
-            dialog.button_label = Some("Open".into());
-            dialog.filters = vec![(WORKSPACE_FILTER.0.into(), vec![WORKSPACE_FILTER.1.into()])];
+            dialog.button_label = Some(crate::nls::ui("Open"));
+            dialog.filters = vec![(crate::nls::ui(WORKSPACE_FILTER.0), vec![WORKSPACE_FILTER.1.into()])];
         }
         if !self.uses_simple_file_dialog() {
             return file_dialog::show_open_dialog(dialog, cx);
@@ -110,10 +110,10 @@ impl Workbench {
             _ => title,
         };
         let filters = match pick {
-            Pick::Workspace => vec![("Workspace".into(), vec![WORKSPACE_FILTER.1.into()])],
+            Pick::Workspace => vec![(crate::nls::ui("Workspace"), vec![WORKSPACE_FILTER.1.into()])],
             _ => Vec::new(),
         };
-        let dialog = FileDialog { title: Some(title.into()), multiple: false, button_label: None, filters, ..dialog };
+        let dialog = FileDialog { title: Some(crate::nls::ui(title)), multiple: false, button_label: None, filters, ..dialog };
         self.simple_file_dialog(dialog, false, cx)
     }
 
@@ -207,16 +207,17 @@ fn save_filters(languages: &Languages, default: &Path) -> Vec<(String, Vec<Strin
         if extensions.is_empty() {
             continue;
         }
+        let name = if id == "plaintext" && name == "Plain Text" { crate::nls::ui(name) } else { name.to_owned() };
         let mut trimmed: Vec<String> = extensions.iter().take(10).map(|extension| extension.trim_matches('.').to_owned()).collect();
         if matching.is_none() && extensions.contains(&extension_or_plaintext.as_str()) {
             let selected = extension_or_plaintext.trim_matches('.').to_owned();
             if !trimmed.contains(&selected) {
                 trimmed.insert(0, selected);
             }
-            matching = Some((name.to_owned(), trimmed));
+            matching = Some((name, trimmed));
             continue;
         }
-        language_filters.push((name.to_owned(), trimmed));
+        language_filters.push((name, trimmed));
     }
     if matching.is_none() {
         matching = extension.map(|extension| {
@@ -224,10 +225,10 @@ fn save_filters(languages: &Languages, default: &Path) -> Vec<(String, Vec<Strin
             (extension.to_uppercase(), vec![extension])
         });
     }
-    let mut filters = vec![("All Files".to_owned(), vec!["*".to_owned()])];
+    let mut filters = vec![(crate::nls::ui("All Files"), vec!["*".to_owned()])];
     filters.extend(matching);
     filters.extend(language_filters);
-    filters.push(("No Extension".into(), vec![String::new()]));
+    filters.push((crate::nls::ui("No Extension"), vec![String::new()]));
     filters
 }
 

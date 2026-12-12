@@ -163,12 +163,24 @@ impl ConfigurationModel {
 
     /// `merge(...others)`.
     pub fn merge(&self, others: &[ConfigurationModel]) -> ConfigurationModel {
+        let mut merged = self.merge_for_lookup(others);
+        if self.raw.is_some() || others.iter().any(|layer| layer.raw.is_some()) {
+            let mut raws = self.raws_or_self();
+            for other in others {
+                raws.extend(other.raws_or_self());
+            }
+            merged.raw = Some(raws);
+        }
+        merged
+    }
+
+    /// The consolidated lookup cache never serves rawConfiguration. Keep
+    /// unfiltered inputs only in the original layers used by inspect.
+    pub(crate) fn merge_for_lookup<'a>(&self, others: impl IntoIterator<Item = &'a ConfigurationModel>) -> ConfigurationModel {
         let mut contents = self.contents.clone();
         let mut overrides = self.overrides.clone();
         let mut keys = self.keys.clone();
-        let mut raws = self.raws_or_self();
         for other in others {
-            raws.extend(other.raws_or_self());
             if other.is_empty() {
                 continue;
             }
@@ -184,8 +196,7 @@ impl ConfigurationModel {
             }
             push_distinct(&mut keys, &other.keys);
         }
-        let raw = (!raws.iter().all(|raw| matches!(raw, Raw::Model(_)))).then_some(raws);
-        ConfigurationModel { contents, keys, overrides, raw }
+        ConfigurationModel { contents, keys, overrides, raw: None }
     }
 
     fn raws_or_self(&self) -> Vec<Raw> {
@@ -763,6 +774,20 @@ mod tests {
         let actual = m.override_for("x");
         assert_eq!((Value::Object(actual.contents), actual.keys), (json!({ "a": 3, "c": 1, "b": 1 }), strings(&["a", "c"])));
         assert_eq!(m.keys_for_override_identifier("x"), strings(&["a", "b"]));
+    }
+
+    #[test]
+    fn a_lookup_merges_overrides_but_does_not_retain_raw_inputs() {
+        let defaults = parse_content(r#"{"a":1,"[k]":{"a":3}}"#, None, &ParseFilter::default()).model;
+        let mut user = parse_content(r#"{"a":2,"[k]":{"b":4}}"#, None, &ParseFilter::default()).model;
+        user.raw = Some(vec![Raw::Dict(map(json!({"a":2,"[k]":{"b":4},"excluded":5})))]);
+        let lookup = defaults.merge_for_lookup([&user]);
+        let complete = defaults.merge(&[user]);
+        assert!(lookup.raw.is_none());
+        assert_eq!(lookup.contents, complete.contents);
+        assert_eq!(lookup.override_for("k").contents, complete.override_for("k").contents);
+        assert_eq!(complete.raw_configuration().get_value(Some("excluded")), Some(json!(5)));
+        assert_eq!(lookup.get_value(Some("excluded")), None);
     }
 
     #[test]

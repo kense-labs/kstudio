@@ -628,7 +628,10 @@ fn built_in_step(step: &BuiltInStep, media_root: &Path) -> Step {
 
 /// Upstream's built-in texts name the app "VS Code" outright; the port names itself.
 fn branded(text: &str) -> String {
-    text.replace("VS Code", crate::product::name_long())
+    let label = crate::nls::ui(text);
+    // French and German walkthroughs also use a non-breaking space inside the name.
+    let label = if label.contains("VS\u{a0}Code") { label.replace("VS\u{a0}Code", crate::product::name_long()) } else { label };
+    label.replace("VS Code", crate::product::name_long())
 }
 
 fn module_name(module: &str) -> &'static str {
@@ -755,6 +758,8 @@ mod tests {
 
     #[test]
     fn built_in_walkthroughs_name_the_product() {
+        assert_eq!(branded("Démarrage de VS\u{a0}Code"), "Démarrage de KStudio");
+        assert_eq!(branded("VS Code\u{a0}– VS\u{a0}Code"), "KStudio\u{a0}– KStudio");
         let built_in = built_in(Path::new("/app"));
         assert_eq!(built_in[0].title, "Get started with KStudio");
         assert_eq!(built_in[0].page_title, "Setup KStudio");

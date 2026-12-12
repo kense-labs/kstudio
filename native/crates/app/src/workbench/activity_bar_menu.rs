@@ -154,7 +154,8 @@ impl Workbench {
     /// paneCompositeBar.ts `saveCachedViewContainers`: the bar's items in order with their pinned state.
     fn save_bar_items(&self, part: Part, ids: &[&str], unpinned: &[String]) {
         let stored: Vec<_> = ids.iter().map(|id| json!({ "id": id, "pinned": !unpinned.iter().any(|other| other == id), "visible": true })).collect();
-        self.profile_storage.lock().unwrap().set(pinned_key(part), json!(stored).to_string());
+        let mut storage = self.profile_storage.lock().unwrap();
+        storage.set(pinned_key(part), json!(stored).to_string());
     }
 
     /// compositeBar.ts `CompositeDragAndDrop.drop` of a composite on `part`'s bar, onto `target` (an item and whether
@@ -243,7 +244,7 @@ impl Workbench {
             }
             let pinned = !unpinned.iter().any(|other| other == id);
             keybinding_commands.insert(command.clone(), id.to_owned());
-            actions.push(MenuAction::Command { id: command, title: title.to_owned(), enabled: !pinned || pinned_count > 1, checked: pinned, alt: None });
+            actions.push(MenuAction::Command { id: command, title: crate::nls::localize_in(id, title).into_owned(), enabled: !pinned || pinned_count > 1, checked: pinned, alt: None });
         }
         (actions, keybinding_commands)
     }
@@ -253,19 +254,19 @@ impl Workbench {
         actions.push(MenuAction::Separator);
         // Unchecked unless toggled: the port has no accounts UI (port/notes.md), as if upstream's default were false.
         let accounts_visible = self.profile_storage.lock().unwrap().get(ACCOUNTS_VISIBILITY_KEY) == Some("true");
-        actions.push(MenuAction::Command { id: "toggleAccountsVisibility".into(), title: "Accounts".into(), enabled: true, checked: accounts_visible, alt: None });
+        actions.push(MenuAction::Command { id: "toggleAccountsVisibility".into(), title: crate::nls::ui("Accounts"), enabled: true, checked: accounts_visible, alt: None });
         actions.push(MenuAction::Separator);
         let position_actions = menu_actions(&self.menus, MenuId::ActivityBarPositionMenu, context).into_iter().filter(|action| !matches!(action, MenuAction::Separator)).collect();
-        actions.push(MenuAction::Submenu { title: "Activity Bar Position".into(), actions: position_actions, checked: false });
+        actions.push(MenuAction::Submenu { title: crate::nls::ui("Activity Bar Position"), actions: position_actions, checked: false });
         if self.setting("workbench.activityBar.location") == "default" {
             let compact = self.setting("workbench.activityBar.compact") == true;
-            let size = |id: &str, title: &str, checked: bool| MenuAction::Command { id: id.into(), title: title.into(), enabled: true, checked, alt: None };
+            let size = |id: &str, title: &str, checked: bool| MenuAction::Command { id: id.into(), title: crate::nls::ui(title), enabled: true, checked, alt: None };
             let sizes = vec![size("workbench.action.activityBar.size.default", "Default", !compact), size("workbench.action.activityBar.size.compact", "Compact", compact)];
-            actions.push(MenuAction::Submenu { title: "Activity Bar Size".into(), actions: sizes, checked: false });
+            actions.push(MenuAction::Submenu { title: crate::nls::ui("Activity Bar Size"), actions: sizes, checked: false });
         }
         let side_bar_right = self.arrangement().side_bar == super::layout::Position::Right;
         let title = if side_bar_right { "Move Primary Side Bar Left" } else { "Move Primary Side Bar Right" };
-        actions.push(MenuAction::Command { id: "workbench.action.toggleSidebarPosition".into(), title: title.into(), enabled: true, checked: false, alt: None });
+        actions.push(MenuAction::Command { id: "workbench.action.toggleSidebarPosition".into(), title: crate::nls::ui(title), enabled: true, checked: false, alt: None });
     }
 
     /// panelPart.ts `fillExtraContextMenuActions`.
@@ -291,7 +292,7 @@ impl Workbench {
         let command = |id: &str, title: &str, enabled: bool| MenuAction::Command { id: id.into(), title: title.into(), enabled, checked: false, alt: None };
         actions.extend([
             MenuAction::Separator,
-            MenuAction::Submenu { title: "Activity Bar Position".into(), actions: position_actions, checked: false },
+            MenuAction::Submenu { title: crate::nls::ui("Activity Bar Position"), actions: position_actions, checked: false },
             command("workbench.action.toggleSidebarPosition", move_title, true),
             command(AUXILIARY_BAR_SHOW_LABELS, labels, can_show_labels),
             command("workbench.action.toggleAuxiliaryBar", "Hide Secondary Side Bar", true),
@@ -637,7 +638,7 @@ impl Workbench {
 
     /// compositeBar.ts `pin` (opening the container when `open_on_pin`) and `unpin`; unpinning the open container
     /// opens the default one, else the next shown one (`resetActiveComposite`).
-    fn toggle_container_pinned(&mut self, id: &'static str, part: Part, open_on_pin: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_container_pinned(&mut self, id: &'static str, part: Part, open_on_pin: bool, window: &mut Window, cx: &mut Context<Self>) {
         let items = self.bar_items(part);
         let mut unpinned = self.unpinned_containers(part);
         let was_pinned = !unpinned.iter().any(|other| other == id);

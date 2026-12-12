@@ -63,7 +63,7 @@ impl Workbench {
 
     /// The `ViewContainerTitle` menu of extensions.contribution.ts, groups in their order.
     fn extensions_more_actions(&self) -> Vec<MenuAction> {
-        let command = |id: &str, title: &str| MenuAction::Command { id: id.into(), title: title.into(), enabled: true, checked: false, alt: None };
+        let command = |id: &str, title: &str| MenuAction::Command { id: id.into(), title: crate::nls::ui(title), enabled: true, checked: false, alt: None };
         let auto_update_on = self.auto_update_on();
         vec![
             command("workbench.extensions.action.checkForUpdates", "Check for Extension Updates"),
@@ -121,7 +121,7 @@ impl Workbench {
             "workbench.views.extensions.searchOutdated" if !pane.extensions.is_empty() => {
                 let command = "workbench.extensions.action.updateAllExtensions";
                 // actionbar.css `.action-label` of an action without an icon: its title, 11px, 3px padding.
-                let label = div().id(command).px(px(3.)).rounded(px(4.)).text_size(px(11.)).cursor_pointer().hover(|label| label.bg(self.color("toolbar.hoverBackground"))).child("Update All Extensions").on_click(cx.listener(move |workbench, _: &ClickEvent, window, cx| {
+                let label = div().id(command).px(px(3.)).rounded(px(4.)).text_size(px(11.)).cursor_pointer().hover(|label| label.bg(self.color("toolbar.hoverBackground"))).child(crate::nls::ui("Update All Extensions")).on_click(cx.listener(move |workbench, _: &ClickEvent, window, cx| {
                     cx.stop_propagation();
                     drop(workbench.execute_command(command, Vec::new(), window, cx));
                 }));
@@ -147,7 +147,7 @@ impl Workbench {
         let viewlet = &self.extensions_viewlet;
         let focused = viewlet.search_focus.is_focused(window);
         let border = if focused { self.color("focusBorder") } else { self.theme.color("input.border").unwrap_or(self.color("input.background")) };
-        let placeholder = Some("Search Extensions in Marketplace".to_owned());
+        let placeholder = Some(crate::nls::setting_label("Search Extensions in Marketplace"));
         let has_value = !viewlet.search.value.is_empty();
         let clear = self.search_action("clear-all", "workbench.extensions.action.clearExtensionsSearchResults", has_value, cx);
         let filter = self.icon("filter", 22., 16., self.foreground_or("icon.foreground")).id("extensions-filter").rounded(px(4.)).cursor_pointer().hover(|action| action.bg(self.color("toolbar.hoverBackground"))).on_mouse_down(
@@ -464,7 +464,7 @@ impl Workbench {
     fn enablement_buttons(&self, extension: &Extension) -> Vec<ButtonSpec> {
         let id = json!(extension.identifier().id);
         let has_workspace = self.folder.is_some();
-        let command = |command: &str, title: &str| MenuAction::Command { id: command.into(), title: title.into(), enabled: true, checked: false, alt: None };
+        let command = |command: &str, title: &str| MenuAction::Command { id: command.into(), title: crate::nls::ui(title), enabled: true, checked: false, alt: None };
         match extension.enablement {
             EnablementState::DisabledGlobally | EnablementState::DisabledWorkspace => {
                 let mut dropdown = Vec::new();
@@ -506,7 +506,7 @@ impl Workbench {
             .overflow_hidden()
             .text_ellipsis()
             .when(enabled, |label| label.cursor_pointer().when_some(hover, |label, hover| label.hover(move |label| label.bg(hover))))
-            .child(button.label.clone())
+            .child(crate::nls::ui(&button.label))
             .on_click(cx.listener(move |workbench, _: &ClickEvent, window, cx| {
                 cx.stop_propagation();
                 if !command.is_empty() {
@@ -612,7 +612,7 @@ impl Workbench {
     }
 
     pub(super) fn manage_extension_actions(&self, extension: &Extension, in_editor: bool, window: &Window) -> Vec<MenuAction> {
-        let command = |id: &str, title: &str| MenuAction::Command { id: id.into(), title: title.into(), enabled: true, checked: false, alt: None };
+        let command = |id: &str, title: &str| MenuAction::Command { id: id.into(), title: crate::nls::ui(title), enabled: true, checked: false, alt: None };
         let context = self.extension_context(extension, in_editor, window);
         let menu = |keep: &dyn Fn(&str) -> bool| crate::menus::menu_group_actions(&self.menus, MenuId::ExtensionContext, &context, keep);
         let installed = extension.state == ExtensionState::Installed;
@@ -693,14 +693,14 @@ fn install_dropdown(id: String, has_pre_release: bool) -> ButtonSpec {
     let mut dropdown = Vec::new();
     if has_pre_release {
         let (command, title) = if prefer_pre_release { ("extensions.install", "Install Release Version") } else { ("extensions.installPreRelease", "Install Pre-Release Version") };
-        dropdown.push(MenuAction::Command { id: command.into(), title: title.into(), enabled: true, checked: false, alt: None });
+        dropdown.push(MenuAction::Command { id: command.into(), title: crate::nls::ui(title), enabled: true, checked: false, alt: None });
     }
     ButtonSpec { label: label.into(), prominent: true, command: "extensions.install", args: vec![json!(id), json!(has_pre_release && prefer_pre_release)], dropdown }
 }
 
 /// extensionsViewlet.ts `FilterExtensionsAction` submenu: the queries it types into the search box.
 fn extensions_filter_actions() -> Vec<MenuAction> {
-    let command = |id: String, title: &str| MenuAction::Command { id, title: title.into(), enabled: true, checked: false, alt: None };
+    let command = |id: String, title: &str| MenuAction::Command { id, title: crate::nls::ui(title), enabled: true, checked: false, alt: None };
     let categories = crate::extensions_model::CATEGORIES.iter().map(|category| command(format!("extensions.actions.searchByCategory.{category}"), category)).collect();
     let sorts = SORTS.iter().map(|(id, title)| command(format!("extensions.sort.{id}"), title)).collect();
     vec![

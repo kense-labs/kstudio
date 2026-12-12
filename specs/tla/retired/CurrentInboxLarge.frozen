@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=TaskInbox.tla config=CurrentInboxLarge.cfg at 2026-12-12T09:30Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 5628a6f8a2e564d0b2cbcc2ddbbafbab8ede41a83d5430379ce58145cf523872 CurrentInbox
+const N 4
+size Bad 2
+size Reasons 4
+action Begin
+action Click
+action Idle
+action Invalidate
+action Publish
+deadlock on

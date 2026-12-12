@@ -401,7 +401,7 @@ impl Workbench {
 
     /// `updateDescription` of a profile that is not the default one.
     fn source_description(&self, bullets: Vec<(String, String)>) -> impl IntoElement + use<> {
-        let mut description = div().flex().flex_col().line_height(px(18.)).opacity(0.9).child("Configure source of contents for this profile");
+        let mut description = div().flex().flex_col().line_height(px(18.)).opacity(0.9).child(crate::nls::ui("Configure source of contents for this profile\n").trim_end().to_owned());
         for (name, text) in bullets {
             description = description.child(div().pl(px(17.)).flex().child(div().w(px(13.)).child("\u{2022}")).child(div().italic().child(format!("{name}:"))).child(div().ml(px(4.)).child(text)));
         }
@@ -418,8 +418,8 @@ impl Workbench {
             .items_center()
             .bg(self.color("keybindingTable.headerBackground"))
             .font_weight(FontWeight::SEMIBOLD)
-            .child(div().flex_1().pl(px(30.)).child("Contents"))
-            .child(div().flex_1().child("Source"))
+            .child(div().flex_1().pl(px(30.)).child(crate::nls::ui("Contents")))
+            .child(div().flex_1().child(crate::nls::ui("Source")))
             .child(div().w(px(80.)))
     }
 
@@ -533,14 +533,14 @@ impl Workbench {
     /// FileUserDataProfileContentHandler: the template saved to a picked `.code-profile` file.
     fn save_profile_template(&mut self, template: Value, name: String, window: &mut Window, cx: &mut Context<Self>) {
         let file_name = format!("{}.{PROFILE_EXTENSION}", name.replace('/', "-"));
-        let filters = vec![("Profile".to_owned(), vec![PROFILE_EXTENSION.to_owned()])];
-        let picked = self.show_save_dialog(FileDialog { title: Some("Save Profile".into()), filters, default_path: Some(self.default_file_path().join(file_name)), ..FileDialog::default() }, cx);
+        let filters = vec![(crate::nls::ui("Profile"), vec![PROFILE_EXTENSION.to_owned()])];
+        let picked = self.show_save_dialog(FileDialog { title: Some(crate::nls::ui("Save Profile")), filters, default_path: Some(self.default_file_path().join(file_name)), ..FileDialog::default() }, cx);
         cx.spawn_in(window, async move |workbench, cx| {
             let Ok(Some(path)) = picked.await else { return };
             let written = std::fs::write(&path, template.to_string());
             let _ = workbench.update(cx, |workbench, cx| {
                 match written {
-                    Ok(()) => drop(workbench.prompt_notification(crate::notifications::Severity::Info, format!("Profile '{name}' was exported successfully."), &[])),
+                    Ok(()) => drop(workbench.prompt_notification(crate::notifications::Severity::Info, crate::nls::format_message("Profile '{0}' was exported successfully.", &[&name]), &[])),
                     Err(error) => workbench.notify_error(format!("{}: {error}", path.display())),
                 }
                 cx.notify();
@@ -604,8 +604,8 @@ impl Workbench {
 
     /// `getProfileUriFromFileSystem`: "Select Profile Template File", then the new profile form with its contents.
     fn import_profile_from_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let filters = vec![("Profile".to_owned(), vec![PROFILE_EXTENSION.to_owned()])];
-        let picked = self.show_open_dialog(FileDialog { title: Some("Select Profile Template File".into()), filters, files: true, ..FileDialog::default() }, cx);
+        let filters = vec![(crate::nls::ui("Profile"), vec![PROFILE_EXTENSION.to_owned()])];
+        let picked = self.show_open_dialog(FileDialog { title: Some(crate::nls::ui("Select Profile Template File")), filters, files: true, ..FileDialog::default() }, cx);
         cx.spawn_in(window, async move |workbench, cx| {
             let Ok(paths) = picked.await else { return };
             let Some(path) = paths.into_iter().next() else { return };
@@ -741,7 +741,7 @@ impl Workbench {
                     .cursor_pointer()
                     .hover(|button| button.bg(self.color("button.hoverBackground")))
                     .on_click(cx.listener(|workbench, _, window, cx| workbench.start_new_profile(None, None, window, cx)))
-                    .child("New Profile"),
+                    .child(crate::nls::ui("New Profile")),
             )
             .child(div().w(px(1.)).my(px(4.)).bg(self.color("button.separator")))
             .child(
@@ -819,7 +819,7 @@ impl Workbench {
 
     fn profile_row(&self, profile: &Profile, active: bool, selected: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let foreground = if selected { self.foreground_or("list.activeSelectionForeground") } else { self.color("foreground") };
-        let description = active.then(|| div().ml(px(2.)).flex().items_center().text_size(px(11.7)).opacity(0.7).child(self.icon("check", 16., 14., foreground)).child("Active"));
+        let description = active.then(|| div().ml(px(2.)).flex().items_center().text_size(px(11.7)).opacity(0.7).child(self.icon("check", 16., 14., foreground)).child(crate::nls::ui("Active")));
         let select = profile.clone();
         let menu_profile = profile.clone();
         let switch_to = profile.clone();
@@ -872,7 +872,7 @@ impl Workbench {
             .flex()
             .items_baseline()
             .child(div().text_size(px(26.)).font_weight(FontWeight::SEMIBOLD).child(profile.name.clone()))
-            .when(profile.is_default, |title| title.child(div().ml(px(10.)).text_size(px(16.)).italic().child("Built-in")));
+            .when(profile.is_default, |title| title.child(div().ml(px(10.)).text_size(px(16.)).italic().child(crate::nls::ui("Built-in"))));
         let use_current = profile.clone();
         let use_for_current = (profile.id != current.id).then(|| {
             self.profile_row_container("Use for Current Window", self.profile_checkbox("profile-use-current", false, "Use this profile for the current window", cx, move |workbench, window, cx| workbench.switch_profile(&use_current, window, cx)))
@@ -883,17 +883,17 @@ impl Workbench {
             self.profile_checkbox("profile-use-new", is_new_window, "Use this profile as the default for new windows", cx, move |workbench, _, cx| workbench.toggle_new_window_profile(&new_window, cx)),
         );
         let description = match profile.is_default {
-            true => div().line_height(px(18.)).opacity(0.9).child("Browse contents of this profile").into_any_element(),
+            true => div().line_height(px(18.)).opacity(0.9).child(crate::nls::ui("Browse contents of this profile\n").trim_end().to_owned()).into_any_element(),
             false => self.source_description(Vec::new()).into_any_element(),
         };
         let contents = self.profile_row_container("Contents", div().flex().flex_col().child(description).child(self.profile_contents_tree(profile, cx)));
         let workspaces: Vec<String> = profile.workspaces.clone().unwrap_or_default();
         let description = if workspaces.is_empty() { "No folders or workspaces are using this profile" } else { "Following folders and workspaces are using this profile" };
         let header_background = self.color("keybindingTable.headerBackground");
-        let mut table = div().mt(px(8.)).flex().flex_col().child(div().h(px(30.)).flex().items_center().bg(header_background).font_weight(FontWeight::SEMIBOLD).child(div().w(px(155.)).pl(px(35.)).child("Host")).child(div().child("Path")));
+        let mut table = div().mt(px(8.)).flex().flex_col().child(div().h(px(30.)).flex().items_center().bg(header_background).font_weight(FontWeight::SEMIBOLD).child(div().w(px(155.)).pl(px(35.)).child(crate::nls::ui("Host"))).child(div().child(crate::nls::ui("Path"))));
         for workspace in &workspaces {
             let path = crate::uri::percent_decode(workspace.strip_prefix("file://").unwrap_or(workspace));
-            table = table.child(div().h(px(28.)).flex().items_center().italic().font_weight(FontWeight::SEMIBOLD).child(div().w(px(155.)).pl(px(35.)).child("Local")).child(div().flex_1().truncate().child(path)));
+            table = table.child(div().h(px(28.)).flex().items_center().italic().font_weight(FontWeight::SEMIBOLD).child(div().w(px(155.)).pl(px(35.)).child(crate::nls::ui("Local"))).child(div().flex_1().truncate().child(path)));
         }
         let add_folder_profile = profile.clone();
         let add_folder = self.text_button("profile-add-folder", "Add Folder", cx, move |workbench, window, cx| workbench.add_profile_folder(add_folder_profile.clone(), window, cx));
@@ -969,7 +969,7 @@ impl Workbench {
                     .ml(px(28.))
                     .child(self.profile_row_container("Name", div().flex().flex_col().gap(px(4.)).child(name).children(error)))
                     .child(self.profile_row_container("Icon", icon))
-                    .child(self.profile_row_container("Copy from", div().flex().flex_col().child(div().opacity(0.9).child("Select the profile source from which you want to copy contents")).child(copy_from)))
+                    .child(self.profile_row_container("Copy from", div().flex().flex_col().child(div().opacity(0.9).child(crate::nls::ui("Select the profile source from which you want to copy contents"))).child(copy_from)))
                     .child(self.profile_row_container("Contents", self.new_profile_source_contents(bullets, rows, cx))),
             );
         // `.profile-button-container`: the secondary buttons, then the primary one, under the scrolling tree.
@@ -1024,7 +1024,7 @@ impl Workbench {
 
     /// "Add Folder": the picked folders open in the profile (`setProfileForWorkspace`).
     fn add_profile_folder(&mut self, profile: Profile, window: &mut Window, cx: &mut Context<Self>) {
-        let picked = self.show_open_dialog(FileDialog { title: Some("Select Folders To Add".into()), button_label: Some("Add Folder".into()), folders: true, multiple: true, ..FileDialog::default() }, cx);
+        let picked = self.show_open_dialog(FileDialog { title: Some(crate::nls::ui("Select Folders To Add")), button_label: Some(crate::nls::ui("Add Folder")), folders: true, multiple: true, ..FileDialog::default() }, cx);
         cx.spawn_in(window, async move |workbench, cx| {
             let Ok(paths) = picked.await else { return };
             let _ = workbench.update(cx, |workbench, cx| {
@@ -1047,7 +1047,7 @@ impl Workbench {
     fn profile_contents_tree(&self, profile: &Profile, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let expanded = &self.user_data_profiles.editor.expanded;
         let mut tree = match profile.is_default {
-            true => div().mt(px(8.)).flex().flex_col().child(div().h(px(30.)).flex().items_center().pl(px(30.)).bg(self.color("keybindingTable.headerBackground")).font_weight(FontWeight::SEMIBOLD).child("Contents")),
+            true => div().mt(px(8.)).flex().flex_col().child(div().h(px(30.)).flex().items_center().pl(px(30.)).bg(self.color("keybindingTable.headerBackground")).font_weight(FontWeight::SEMIBOLD).child(crate::nls::ui("Contents"))),
             false => div().flex().flex_col().child(self.contents_header()),
         };
         for (resource, title) in RESOURCES {
@@ -1095,7 +1095,7 @@ impl Workbench {
     }
 
     fn profile_row_container(&self, label: &str, value: impl IntoElement) -> impl IntoElement {
-        div().py(px(12.)).flex().flex_col().child(div().pb(px(5.)).font_weight(FontWeight::SEMIBOLD).child(label.to_owned())).child(value)
+        div().py(px(12.)).flex().flex_col().child(div().pb(px(5.)).font_weight(FontWeight::SEMIBOLD).child(crate::nls::ui(label))).child(value)
     }
 
     fn profile_checkbox(&self, id: &'static str, checked: bool, title: &str, cx: &mut Context<Self>, toggle: impl Fn(&mut Workbench, &mut Window, &mut Context<Workbench>) + 'static) -> gpui::Stateful<gpui::Div> {
@@ -1107,7 +1107,7 @@ impl Workbench {
             .cursor_pointer()
             .on_click(cx.listener(move |workbench, _, window, cx| toggle(workbench, window, cx)))
             .child(self.checkbox(checked, false))
-            .child(title.to_owned())
+            .child(crate::nls::ui(title))
     }
 
     /// A `.profile-button-container` button: `padding: 4px 10px; margin-right: 10px`, secondary or primary, dimmed and
@@ -1136,7 +1136,7 @@ impl Workbench {
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |workbench, _, window, cx| run(workbench, window, cx)))
             })
-            .child(label.to_owned())
+            .child(crate::nls::ui(label))
     }
 
     fn text_button(&self, id: &'static str, label: &str, cx: &mut Context<Self>, run: impl Fn(&mut Workbench, &mut Window, &mut Context<Workbench>) + 'static) -> gpui::Stateful<gpui::Div> {
@@ -1153,7 +1153,7 @@ impl Workbench {
             .hover(|button| button.bg(self.color("button.hoverBackground")))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |workbench, _, window, cx| run(workbench, window, cx)))
-            .child(label.to_owned())
+            .child(crate::nls::ui(label))
     }
 }
 

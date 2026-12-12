@@ -59,7 +59,7 @@ impl Workbench {
     /// The composite bar in the side bar's header or footer: 36x32 tabs with 16px icons on the tab strip's
     /// background, the checked one in the side bar's color and connected to its content.
     fn compact_activity_bar(&self, footer: bool, cx: &mut Context<Self>) -> Div {
-        let hover = HoverOptions::composite_bar(if footer { HoverPosition::Above } else { HoverPosition::Below });
+        let hover = HoverOptions::activity_bar(if footer { HoverPosition::Above } else { HoverPosition::Below });
         let unpinned = self.unpinned_containers(super::layout::Part::SideBar);
         let containers = self.activity_bar_containers().into_iter().filter(|(command, _)| !unpinned.iter().any(|id| id == command));
         let hover_group = SharedString::from(super::ACTIVITY_ITEM_GROUP);

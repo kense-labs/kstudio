@@ -441,7 +441,7 @@ impl Workbench {
         let item = self.notifications.model.item(key)?;
         let message = item.message.raw.clone();
         let message = match &item.source {
-            Some(source) => format!("{message} Source: {source}"),
+            Some(source) => crate::nls::format_message("{0} Source: {1}", &[&message, source]),
             None => message,
         };
         Some(with_severity_prefix(&message, item.severity))
@@ -453,16 +453,16 @@ impl Workbench {
         let hint = (self.setting("accessibility.verbosity.notification") == json!(true)).then(|| {
             let context = self.key_context(window);
             match self.keybindings.resolver.lookup_primary_keybinding("editor.action.accessibleView", &context) {
-                Some(item) => format!("Inspect the response in the accessible view with {}", crate::keybindings::aria_label(&item.keybinding)),
-                None => "Inspect the response in the accessible view via the command Open Accessible View which is currently not triggerable via keybinding".into(),
+                Some(item) => crate::nls::format_message("Inspect the response in the accessible view with {0}", &[&crate::keybindings::aria_label(&item.keybinding)]),
+                None => crate::nls::ui("Inspect the response in the accessible view via the command Open Accessible View which is currently not triggerable via keybinding"),
             }
         });
         let message = &item.message.raw;
         let label = match (&item.source, hint) {
-            (None, Some(hint)) => format!("{message}, notification, {hint}"),
-            (None, None) => format!("{message}, notification"),
-            (Some(source), Some(hint)) => format!("{message}, source: {source}, notification, {hint}"),
-            (Some(source), None) => format!("{message}, source: {source}, notification"),
+            (None, Some(hint)) => crate::nls::format_message("{0}, notification, {1}", &[message, &hint]),
+            (None, None) => crate::nls::format_message("{0}, notification", &[message]),
+            (Some(source), Some(hint)) => crate::nls::format_message("{0}, source: {1}, notification, {2}", &[message, source, &hint]),
+            (Some(source), None) => crate::nls::format_message("{0}, source: {1}, notification", &[message, source]),
         };
         with_severity_prefix(&label, item.severity)
     }
@@ -1010,9 +1010,9 @@ impl Workbench {
 /// `withSeverityPrefix` of notification.ts.
 fn with_severity_prefix(label: &str, severity: Severity) -> String {
     match severity {
-        Severity::Error => format!("Error: {label}"),
-        Severity::Warning => format!("Warning: {label}"),
-        _ => format!("Info: {label}"),
+        Severity::Error => crate::nls::format_message("Error: {0}", &[label]),
+        Severity::Warning => crate::nls::format_message("Warning: {0}", &[label]),
+        _ => crate::nls::format_message("Info: {0}", &[label]),
     }
 }
 

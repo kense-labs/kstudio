@@ -139,7 +139,7 @@ fn default_location(path: Option<&Path>) -> (Option<PathBuf>, Option<String>) {
 #[cfg(any(target_os = "windows", test))]
 fn filter_specs(filters: &[(String, Vec<String>)]) -> Vec<(String, String)> {
     if filters.is_empty() {
-        return vec![("All Files (*.*)".to_owned(), "*.*".to_owned())];
+        return vec![(format!("{} (*.*)", crate::nls::ui("All Files")), "*.*".to_owned())];
     }
     let mut specs = Vec::new();
     for (name, extensions) in filters {

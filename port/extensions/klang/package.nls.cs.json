@@ -1,0 +1,10 @@
+{
+  "command.check": "Zkontrolovat program",
+  "command.run": "Spustit pomocí JIT",
+  "command.build": "Sestavit spustitelný soubor",
+  "command.generateC": "Vygenerovat kód v C",
+  "command.showOutput": "Zobrazit výstup kompilátoru",
+  "command.restartServer": "Restartovat jazykový server",
+  "debug": "K: Ladit",
+  "run": "K: Spustit pomocí JIT"
+}

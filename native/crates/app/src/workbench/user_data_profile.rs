@@ -117,10 +117,11 @@ impl Workbench {
     /// `computeTitle`: "Manage" with the update badge's description, or "Manage {0} (Profile)" in a profile that is
     /// not the default one.
     pub(super) fn manage_activity_title(&self) -> String {
+        let manage = crate::nls::localize_key(Some("vs/workbench/browser/parts/globalCompositeBar#manage"), "Manage");
         match (self.user_data_profiles.state.as_ref().map(|state| &state.current).filter(|current| !current.is_default), self.update_badge()) {
-            (Some(current), _) => format!("Manage {} (Profile)", current.name),
-            (None, Some((_, description))) => format!("Manage - {description}"),
-            (None, None) => "Manage".into(),
+            (Some(current), _) => crate::nls::localize_key(Some("vs/workbench/browser/parts/globalCompositeBar#manage profile"), "Manage {0} (Profile)").replace("{0}", &current.name),
+            (None, Some((_, description))) => format!("{manage} - {description}"),
+            (None, None) => manage.into_owned(),
         }
     }
 

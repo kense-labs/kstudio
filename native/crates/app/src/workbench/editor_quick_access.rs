@@ -90,7 +90,7 @@ impl Workbench {
         }
         // `noResultsPick`.
         if accepts.is_empty() {
-            entries.push(Entry::Item(Item { handle: 0, label: "No matching editors".into(), ..Item::default() }));
+            entries.push(Entry::Item(Item { handle: 0, label: crate::nls::ui("No matching editors"), ..Item::default() }));
             accepts.push(Accept::Nothing);
         }
         (entries, accepts)
@@ -117,7 +117,7 @@ impl Workbench {
                     _ => self.untitled_description(editor),
                 };
                 let file_icon = matches!(editor.document().scheme.as_str(), "file" | "untitled").then(|| editor.document().path.clone());
-                let close = Button { handle: 0, codicon: Some(if dirty { "close-dirty" } else { "close" }.into()), tooltip: Some("Close Editor".into()), always_visible: dirty, ..Button::default() };
+                let close = Button { handle: 0, codicon: Some(if dirty { "close-dirty" } else { "close" }.into()), tooltip: Some(crate::nls::ui("Close Editor")), always_visible: dirty, ..Button::default() };
                 let item = Item { label: self.editor_name(editor), description, file_icon, italic: editor.preview, buttons: vec![close], ..Item::default() };
                 picks.push(EditorPick { group, model_id: editor.model_id, item });
             }

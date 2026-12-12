@@ -30,9 +30,9 @@ A package is two layers. The inner one is the app folder, which `port/tools/app-
 | `extensions/` | The built extensions folder that `VSCODE_GPUI_EXTENSIONS` names, filtered by `port/tools/shipped-files.ts::shippedBuiltins`, with `port/patches/extensions-*.patch` applied to the copy. |
 | `node_modules/` | The pnpm entries the host bundle and the shipped extension code load, copied whole with their relative links; each built-in, and each of its direct subfolders with a package.json of its own (`port/tools/shipped-files.ts::packageDirs`, the language servers' `server/`), links the ones its code loads from its own `node_modules`. |
 | Media under `src/vs/` | The upstream files the workbench reads at run time, listed in `copyAppFiles`. |
-| `ThirdPartyNotices.txt`, `LICENSE.txt`, `NOTICE.txt` | Upstream's notices plus the licenses of what the port adds. |
+| `ThirdPartyNotices.txt`, `LICENSE.txt`, `LICENSE-APACHE.txt`, `NOTICE.txt` | Upstream's notices plus the licenses of what the port adds. |
 | `bin/code` (macOS), `bin/<applicationName>` (Linux) | Upstream's `code.sh` with the port's names. |
-| Info.plist, icons | The reference build's Info.plist for the document types, upstream's `resources/darwin` for their icons, `port/AppIcon.icon` compiled by `actool` for the app's. |
+| Info.plist, icons | The compiled checkout's build/lib/electron.ts document types, upstream's `resources/darwin` for their icons, `port/AppIcon.icon` compiled by `actool` for the app's. |
 
 The binary finds the app folder by its position: `app/src/product.rs::BUNDLED_APP` is the path from the bundle, and `app/src/product.rs::is_bundled` tells a package from a checkout run. `exthost/src/lib.rs::Runtime` takes the `bun` beside the executable before one on `PATH`.
 
@@ -50,15 +50,15 @@ All of it is in `port/tools/package-app`, in this order. The order is the contra
 2. Sign `bun` with the entitlements `allow-jit`, `allow-unsigned-executable-memory` and `disable-library-validation`: JavaScriptCore needs the first two, and bun loads native modules signed by others.
 3. Sign the bundle, with the same entitlements.
 4. With `NOTARIZE=1`: zip, `notarytool submit --wait`, `stapler staple`.
-5. `codesign --verify --deep --strict`. Only when it passes: make the update zip and write the feed entries. The zip is made with `ditto --norsrc --noextattr`: without them it holds `._` files, other unzippers write them into the bundle, and the seal breaks ("KStudio is damaged"). The script fails when the zip holds one.
-6. `spctl -a`, as the exit code. Where Gatekeeper assessments are disabled it accepts any bundle, so the script reports "not assessed" and exits 3 instead of a pass.
+5. Verify the app with `codesign --verify --deep --strict`. Distribution builds also require a valid stapled ticket, active Gatekeeper assessments and a passing `spctl` assessment.
+6. Create the ZIP without resource forks or extended attributes, extract it to a new directory and repeat the signature checks against the extracted payload. Reject missing session executables, missing built-ins and external symlinks. Generate the component inventory and SHA-256 checksums. Only then create distribution feed entries.
 
 What it needs, by name. No private key and no password is in the repository; `port/notes.md`, "Signing", names the identity and its Team ID:
 
 | Name | What it is |
 |---|---|
-| `IDENTITY` | Environment variable: the name of a Developer ID Application identity. Its private key is in the login keychain of the build machine. Unset means ad-hoc signing. |
-| `vsrustium-notary` | A `notarytool` keychain profile on the build machine, stored once with `xcrun notarytool store-credentials`. It holds the Apple ID, the team and an app-specific password. |
+| `IDENTITY` | Environment variable: the name of a Developer ID Application identity. Its private key is in the login keychain of the build machine. Local candidates require ad-hoc signing. |
+| `NOTARY_PROFILE` | The name of a `notarytool` keychain profile on the build machine, stored once with `xcrun notarytool store-credentials`. It holds the Apple ID, the team and an app-specific password. |
 | `FOREIGN_IDENTITY` | Environment variable of `port/tools/update-check` only: a second signing identity, for the update that must be refused. |
 
 No workflow in `.github/workflows` signs, notarizes or publishes, and none reads a repository secret: they use only the run's own `github.token`.
@@ -98,14 +98,22 @@ The helper is the app's own executable: `app/src/main.rs` hands `app/src/update/
 A release is made by hand; `port/notes.md` has the steps ("Update feed", "Publishing a release"). What must be true:
 
 - `release` in `port/product.json` is bumped, and `port/tools/build-exthost` ran after that.
-- One run of `port/tools/package-app` per arch, with `IDENTITY` and `NOTARIZE=1`, on a machine with a GUI session. `PRERELEASE=1` makes an Insiders build; `TAG` must be the tag the files are uploaded to, because the feed entry's URL names it.
+- One run of `port/tools/package-app` per arch, with `IDENTITY`, `NOTARY_PROFILE` and `NOTARIZE=1`, on a machine with a GUI session. `PRERELEASE=1` makes an Insiders build; `TAG` must be the tag the files are uploaded to, because the feed entry's URL names it.
 - A stable release writes both feed entries, a pre-release only the pre-release one (`port/tools/app-files.ts::writeFeedEntries`). Both channels read fixed URLs, so an entry uploaded to the wrong release is an update nobody sees.
 - `.github/workflows/linux.yml` builds the Linux package as an artifact; it does not upload to a release. Publishing a release starts `.github/workflows/update-flake.yml` and `.github/workflows/update-issue-release-options.yml`, which commit to the default branch.
+
+## Local candidate verification
+
+On macOS run `just studio-candidate` in a GUI session. It checks the extracted app in a temporary profile and runs language and startup integration tests. Find the ZIP under native/target. This command does not publish.
+
+
+`port/tools/release-evidence.ts` `distributionMode` separates local candidates, loopback update fixtures and distribution builds. A local package carries no update URL. A distribution build requires a clean checkout and the product feed, and refuses overrides. The loopback fixture is reserved for `port/tools/update-check`.
+
+The ZIP's .cdx.json lists packaged manifests, executable hashes and the editor Cargo lock inventory, including dependencies that may only run at build time or on other platforms. It cannot identify every dependency compiled into a binary. Verify the ZIP and inventory together with `shasum -a 256 -c KStudio-local.zip.sha256`. Checksums detect accidental changes. Distribution still requires signing and notarization.
 
 ## Check a change
 
 - `port/tools/cargo-test -p app update::` runs the feed, state and install tests; `a_failed_move_in_puts_the_installed_app_back` is the one for the swap.
-- `port/tools/studio 'port/tools/package-app'` makes an ad-hoc signed package. Its exit code is `codesign --verify`'s, else `spctl -a`'s: 3 with a good signature on the Studio, where Gatekeeper assessments are disabled, so read the `codesign --verify ok` line.
 - `port/tools/studio --lane 'port/tools/app-smoke'` starts that package from outside the checkout.
 - `port/tools/update-check` is the end to end check: it packages an old build, a new one, a pre-release and a foreign-signed one, serves them with `port/tools/update-feed`, and runs each update and each refusal. Its header has the two commands; it needs `IDENTITY` and `FOREIGN_IDENTITY`.
 - `port/tools/check-licenses` after a new crate, `port/tools/telemetry-source-check` after a change to what ships.

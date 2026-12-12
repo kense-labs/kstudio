@@ -52,7 +52,7 @@ impl Workbench {
         self.commands.register("workbench.action.focusCommentOnCurrentLine", |workbench, _, window, cx| {
             match workbench.expand_comment_thread_at_cursor() {
                 Some((controller, thread)) => workbench.focus_comment_thread(controller, thread, window, cx),
-                None => workbench.notify_error("The cursor must be on a line with a comment to focus the comment"),
+                None => workbench.notify_error(crate::nls::ui("The cursor must be on a line with a comment to focus the comment")),
             }
             cx.notify();
             Outcome::done()

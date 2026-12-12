@@ -572,3 +572,54 @@ fn contributed_keybindings_use_the_platform_key() {
     assert_eq!(key(Os::Macintosh), (Some("meta+1".into()), Some("ctrl+2".into())));
     assert_eq!(key(Os::Linux), (Some("shift+1".into()), Some("ctrl+2".into())));
 }
+
+#[test]
+fn idea_defaults_resolve_on_each_platform_and_yield_to_user_rules() {
+    let mut description: Value = serde_json::from_str(include_str!("../../../../../port/extensions/idea-keymap/package.json")).unwrap();
+    description["isBuiltin"] = json!(true);
+    let rules = description["contributes"]["keybindings"].as_array().unwrap();
+    assert!(rules.len() < 100, "keep all weights below external keymaps");
+    for rule in rules {
+        if let Some(when) = rule["when"].as_str() {
+            assert!(Expr::deserialize(when).is_some(), "{rule}");
+        }
+    }
+    let extension = exthost::scan::ScannedExtension { id: "kense-labs.idea-keymap".into(), location: "/x".into(), description: description.into() };
+    for os in [Os::Macintosh, Os::Windows, Os::Linux] {
+        let defaults = super::default_keybindings_in(os, std::slice::from_ref(&extension));
+        let resolver = Resolver::new(defaults.clone(), vec![]);
+        let mac = os == Os::Macintosh;
+        let editor = context(&[("editorTextFocus", json!(true)), ("editorFocus", json!(true)), ("debugState", json!("inactive"))]);
+        let found = |command: &str| Resolution::KbFound { command: command.into(), args: None, bubble: false };
+        assert_eq!(resolver.resolve_dispatch(&editor, &["shift".into(), "shift".into()], &mut vec![]), found("workbench.action.quickOpen"));
+        for (apple, other, command) in [
+            ("ctrl+right", "alt+right", "workbench.action.nextEditor"),
+            ("ctrl+left", "alt+left", "workbench.action.previousEditor"),
+            ("cmd+d", "ctrl+d", "editor.action.duplicateSelection"),
+            ("cmd+backspace", "ctrl+y", "editor.action.deleteLines"),
+            ("cmd+b", "ctrl+b", "editor.action.revealDefinition"),
+            ("cmd+shift+o", "ctrl+shift+n", "workbench.action.quickOpen"),
+            ("cmd+alt+l", "ctrl+alt+l", "editor.action.formatDocument"),
+            ("shift+f6", "shift+f6", "editor.action.rename"),
+            ("ctrl+r", "shift+f10", "workbench.action.debug.run"),
+            ("ctrl+d", "shift+f9", "workbench.action.debug.start"),
+        ] {
+            assert_eq!(resolver.resolve(&editor, &[], chord(if mac { apple } else { other })), found(command));
+        }
+        let duplicate = if mac { "cmd+d" } else { "ctrl+d" };
+        let personal = Resolver::new(defaults, vec![kb_item(duplicate, "personal", None, None, false)]);
+        for bits in 0..64 {
+            let [focus, readonly, terminal, trusted, enabled, klang] = [1, 2, 4, 8, 16, 32].map(|mask| bits & mask != 0);
+            let state = context(&[
+                ("editorTextFocus", json!(focus)), ("editorReadonly", json!(readonly)), ("terminalFocus", json!(terminal)),
+                ("isWorkspaceTrusted", json!(trusted)), ("config.klang.useRunKeybindings", json!(enabled)),
+                ("editorLangId", json!(if klang { "klang" } else { "plaintext" })), ("debugState", json!("inactive")),
+            ]);
+            let resolve = |key| resolver.resolve(&state, &[], chord(key));
+            assert_eq!(resolve(duplicate) == found("editor.action.duplicateSelection"), focus && !readonly && !terminal);
+            assert_eq!(resolve(if mac { "cmd+backspace" } else { "ctrl+y" }) == found("editor.action.deleteLines"), focus && !readonly && !terminal);
+            assert_eq!(resolve(if mac { "ctrl+r" } else { "shift+f10" }) == found("klang.run"), focus && trusted && enabled && klang && !terminal);
+            assert_eq!(personal.resolve(&state, &[], chord(duplicate)), found("personal"));
+        }
+    }
+}

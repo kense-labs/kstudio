@@ -1,0 +1,15 @@
+# model-check-design freeze: spec=Navigation.tla config=VerifiedLaunch.cfg at 2026-12-12T07:48Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv b0211051c7669903dbedeb455c29478af51a7395f55ff8f347ab0912eec4735a VerifiedLaunch
+const N 2
+size Identity 7
+size Invalid 3
+size Route 2
+action Change
+action Choose
+action Create
+action Dispatch
+action Done
+action Focus
+action Group
+deadlock on

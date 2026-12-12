@@ -1,0 +1,10 @@
+# model-check-design freeze: spec=ParallelWave.tla config=OwnCheckoutLarge.cfg at 2026-12-12T08:39Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 94c7366a1b27c2d4979d2acdd4aa28e80bfcf6cdf9cd0e99a5c8414cac5f0c80 OwnCheckout
+const N 4
+action Dispatch
+action Expire
+action Fail
+action Idle
+action Stage
+deadlock on

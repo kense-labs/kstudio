@@ -44,6 +44,11 @@ const COLUMN_WEIGHTS: [f32; 4] = [0.3, 0.2, 0.35, 0.15];
 /// `ColumnHeader.minimumSize` (tableWidget.ts) for a column without `minimumWidth`.
 const MIN_COLUMN_WIDTH: f32 = 120.;
 const COLUMN_LABELS: [&str; 4] = ["Command", "Keybinding", "When", "Source"];
+
+fn column_title(title: &str) -> String {
+    let key = format!("vs/workbench/contrib/preferences/browser/keybindingsEditor#{}", title.to_ascii_lowercase());
+    crate::nls::localize_key(Some(&key), title).into_owned()
+}
 /// `--vscode-sash-size`.
 pub(super) const SASH_SIZE: f32 = 4.;
 /// `workbench.sash.hoverDelay` default.
@@ -380,7 +385,7 @@ impl Workbench {
     fn show_resize_column_pick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut input = QuickInput::new(0, Kind::QuickPick);
         input.placeholder = Some("Select the column to resize, type to filter.".into());
-        input.set_items(COLUMN_LABELS.iter().enumerate().map(|(index, label)| PickEntry::Item(Item { handle: index as i64 + 1, label: label.to_string(), ..Item::default() })).collect());
+        input.set_items(COLUMN_LABELS.iter().enumerate().map(|(index, label)| PickEntry::Item(Item { handle: index as i64 + 1, label: column_title(label), ..Item::default() })).collect());
         let id = self.quick_inputs.add(input, Owner::ResizeColumn(None));
         self.show_quick_input(id, window, cx);
         self.flush_quick_input_events(window, cx);
@@ -1035,7 +1040,7 @@ impl Workbench {
             }))
             .map(|row| match header.resource {
                 Some(resource) => row.child(div().flex_1().min_w_0().flex().items_center().text_size(px(12.)).child(resource)),
-                None => row.child(self.icon(header.icon, 16., 16., foreground).mr(px(6.))).child(div().flex_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).truncate().child(header.title)),
+                None => row.child(self.icon(header.icon, 16., 16., foreground).mr(px(6.))).child(div().flex_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).truncate().child(crate::nls::ui(header.title))),
             })
             // `ModalEditorEditorTitle`, then a separator and `ModalEditorTitle`, 4px apart; the separator only
             // follows editor actions.
@@ -1160,7 +1165,7 @@ impl Workbench {
                         .bg(self.color("badge.background"))
                         .text_color(self.color("badge.foreground"))
                         .when_some(border, |badge, border| badge.border_1().border_color(border))
-                        .child("Recording Keys"),
+                        .child(crate::nls::ui("Recording Keys")),
                 )
             })
             .child(toggle("record-keys", "Record Keys", "keybindings.editor.recordSearchKeys", recording).on_click(cx.listener(|workbench, _, window, cx| {
@@ -1198,7 +1203,7 @@ impl Workbench {
             // The ibwrapper has no height, so the input is 4px padding, a 17px line and 4px tall at the box's top.
             .child(div().flex_1().h(px(25.)).pl(px(10.)).mr(px(if recording { 178. } else { 88. })).flex().text_size(px(14.)).child(self.input_text(
                 InputId::KeybindingsSearch,
-                InputLook { password: false, placeholder: Some(placeholder.into()), focused },
+                InputLook { password: false, placeholder: Some(crate::nls::setting_label(placeholder)), focused },
                 cx,
             )))
             .child(actions)
@@ -1231,7 +1236,7 @@ impl Workbench {
             .font_weight(FontWeight::BOLD)
             .bg(self.color("keybindingTable.headerBackground"))
             .child(div().w(px(columns[0])).pl(px(20.)))
-            .children(COLUMN_LABELS.into_iter().zip(&columns[1..]).map(|(title, width)| div().w(px(*width)).pl(px(10.)).truncate().child(title)));
+            .children(COLUMN_LABELS.into_iter().zip(&columns[1..]).map(|(title, width)| div().w(px(*width)).pl(px(10.)).truncate().child(column_title(title))));
         let rows = list(self.keybindings_editor.list.clone(), cx.processor(move |workbench: &mut Workbench, index: usize, window, cx| workbench.keybinding_row(index, columns, window, cx))).size_full();
         let mut sashes = Vec::new();
         let mut x = 0.;
@@ -1516,7 +1521,7 @@ impl Workbench {
                 cell.child(label)
                     .when(entry.matches.extension_id.is_some(), |cell| cell.child(highlighted(&extension.id, entry.matches.extension_id.as_deref().unwrap_or_default(), highlight)))
             }
-            source => highlighted(source.label().unwrap_or_default(), entry.matches.source.as_deref().unwrap_or_default(), highlight),
+            source => highlighted(&source.display_label(), entry.matches.source.as_deref().unwrap_or_default(), highlight),
         }
     }
 
@@ -1580,7 +1585,7 @@ impl Workbench {
                 window.prevent_default();
                 cx.stop_propagation();
             })
-            .child(div().w(px(DEFINE_WIDTH)).line_height(px(18.)).flex().justify_center().child("Press desired key combination and then press ENTER."))
+            .child(div().w(px(DEFINE_WIDTH)).line_height(px(18.)).flex().justify_center().child(crate::nls::ui("Press desired key combination and then press ENTER.")))
             .child(input)
             .child(output)
             .children(existing_text.map(|text| {

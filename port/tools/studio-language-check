@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+release="${CARGO_TARGET_DIR:-$PWD/native/target}/release"
+app="${APP:-$release/kstudio}"
+if [[ $(uname -s) == Darwin && -z ${APP:-} ]]; then
+    app="$release/KStudio.app/Contents/MacOS/KStudio"
+fi
+base=$(mktemp -d /tmp/kstudio-language.XXXXXXXX)
+trap 'rm -rf "$base"' EXIT
+export HOME="$base/home" KSTUDIO_HOME="$base/config" VSCODE_CLI=1 SHELL=/bin/sh
+export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache"
+unset VSCODE_GPUI_EXTENSIONS
+fixture="$PWD/port/fixtures/extensions/studio-tests"
+mkdir -p "$HOME/.kstudio" "$base/files" "$KSTUDIO_HOME"
+touch "$base/files"/{main.k,main.kt,main.zig,mix.exs,page.eex}
+check() {
+    local user="$base/$1"
+    export EXPECT_LANGUAGE="$2"
+    shift 2
+    mkdir -p "$user/User"
+    printf '%s\n' '{"workbench.startupEditor":"none"}' > "$user/User/settings.json"
+    perl -e 'alarm 60; exec @ARGV' "$app" "$base/files" --user-data-dir "$user" --shared-data-dir "$user/shared" \
+        --extensions-dir "$user/extensions" --disable-workspace-trust --skip-welcome --skip-release-notes \
+        --extensionDevelopmentPath="$fixture" --extensionTestsPath="$fixture/tests/languages.js" "$@" > "$user/log" 2>&1 || {
+        tail -20 "$user/log"; return 1;
+    }
+    grep '^ok language' "$user/log"
+}
+check system ""
+test ! -e "$HOME/.kstudio/argv.json" || ! grep -q '"locale"' "$HOME/.kstudio/argv.json"
+printf '%s\n' '{"locale":"ja_JP"}' > "$HOME/.kstudio/argv.json"
+check preference ja
+check simplified zh-cn --locale zh_Hans_CN
+check override zh-tw --locale zh-HK
+check fallback en --locale xx
+for locale in cs de es fr it ko pl pt-br ru tr; do
+    check "$locale" "$locale" --locale "$locale"
+done

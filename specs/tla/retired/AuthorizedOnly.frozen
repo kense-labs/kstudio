@@ -1,0 +1,15 @@
+# model-check-design freeze: spec=ReviewAccess.tla config=AuthorizedOnly.cfg at 2026-12-12T05:17Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 2ebc95a0083855018f795e599f5673c58e08d14c1fcd0011ba13e5edc8639f85 AuthorizedOnly
+const N 2
+action Diff
+action Done
+action Offer
+action Pick
+action Read
+action Reveal
+action Revoke
+action Select
+action Sessions
+action Snapshot
+deadlock on

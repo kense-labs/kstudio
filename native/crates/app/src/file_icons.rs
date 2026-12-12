@@ -5,19 +5,44 @@
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use anyhow::Context as _;
 use exthost::scan::ScannedExtension;
 use gpui::{
-    AnyElement, App, Bounds, Div, Edges, ElementId, GlobalElementId, InspectorElementId, LayoutId, Pixels, Position, Rgba, Style, TransformationMatrix,
+    AnyElement, App, Asset, Bounds, DevicePixels, Div, Edges, ElementId, GlobalElementId, ImageCacheError, InspectorElementId, LayoutId, Pixels, Position, RenderImage, Rgba, Style, SvgRenderer, SvgSize, TransformationMatrix,
     Window, chromium_baseline, div, img, prelude::*, px, size, svg,
 };
 use serde_json::Value;
 
 use crate::theme::{ThemeKind, parse_hex};
 
+/// A file icon occupies a 16px slot. The general image loader rasterizes SVGs at
+/// twice their intrinsic dimensions, which can be thousands of pixels for a theme
+/// using design coordinates as its viewBox. Keep the same asynchronous asset
+/// lifetime, at a width sufficient for a Retina display at 2x window zoom.
+struct FileIconSvg;
+
+impl FileIconSvg {
+    fn render(renderer: &SvgRenderer, bytes: &[u8]) -> Result<Arc<RenderImage>, ImageCacheError> {
+        let svg = renderer.parse_svg(bytes)?;
+        let edge = DevicePixels(64);
+        Ok(renderer.render_parsed(&svg, SvgSize::Size(size(edge, edge)))?)
+    }
+}
+
+impl Asset for FileIconSvg {
+    type Source = PathBuf;
+    type Output = Result<Arc<RenderImage>, ImageCacheError>;
+
+    fn load(path: PathBuf, cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
+        let renderer = cx.svg_renderer();
+        async move { Self::render(&renderer, &std::fs::read(path)?) }
+    }
+}
+
 /// `workbench.iconTheme` default.
-pub const DEFAULT_ICON_THEME: &str = "vs-seti";
+pub const DEFAULT_ICON_THEME: &str = "material-icon-theme";
 
 /// A `contributes.iconThemes` entry (`FileIconThemeData.fromExtensionTheme`): its id, label and description.
 pub struct FileIconThemeEntry {
@@ -163,6 +188,10 @@ impl FileIconTheme {
         let top = px((line_height - 16.) / 2.);
         match self.uses_current_color {
             true => svg().external_path(image.to_string_lossy().into_owned()).absolute().top(top).left_0().size(px(16.)).text_color(foreground).into_any_element(),
+            false if image.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("svg")) => {
+                let path = image.to_path_buf();
+                img(move |window: &mut Window, cx: &mut App| window.use_asset::<FileIconSvg>(&path, cx)).absolute().top(top).left_0().size(px(16.)).into_any_element()
+            }
             false => img(image.to_path_buf()).absolute().top(top).left_0().size(px(16.)).into_any_element(),
         }
     }
@@ -375,7 +404,39 @@ mod tests {
     fn seti() -> FileIconTheme {
         let app_root = Path::new(env!("VSCODE_SRC")).to_path_buf();
         let seti = scan_extension(&app_root.join("extensions/theme-seti"), true).unwrap();
-        FileIconTheme::load(&[seti], DEFAULT_ICON_THEME).unwrap()
+        FileIconTheme::load(&[seti], "vs-seti").unwrap()
+    }
+
+    #[test]
+    fn file_icon_raster_size_follows_the_slot_instead_of_the_design_grid() {
+        let renderer = SvgRenderer::new(Arc::new(()));
+        let icons = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../port/extensions/material-icon-theme/icons");
+        for name in ["editorconfig.svg", "json.svg", "file.svg"] {
+            let bytes = std::fs::read(icons.join(name)).unwrap();
+            let image = FileIconSvg::render(&renderer, &bytes).unwrap();
+            assert_eq!(image.size(0), size(DevicePixels(64), DevicePixels(64)), "{name}");
+        }
+        let wide = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"><rect width="800" height="400"/></svg>"#;
+        assert_eq!(FileIconSvg::render(&renderer, wide).unwrap().size(0), size(DevicePixels(64), DevicePixels(32)));
+        assert!(FileIconSvg::render(&renderer, b"invalid").is_err());
+    }
+
+    #[test]
+    fn material_defaults_include_k_files_and_expanded_folders() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../port/extensions/material-icon-theme");
+        let material = scan_extension(&dir, true).unwrap();
+        let theme = FileIconTheme::load(&[material], DEFAULT_ICON_THEME).unwrap();
+        assert!(theme.has_folder_icons());
+        assert_eq!(theme.definition_id("main.k", "klang", ThemeKind::Dark), Some("klang"));
+        assert_eq!(theme.definition_id("main.k", "klang", ThemeKind::Light), Some("klang-light"));
+        assert_eq!(theme.definition_id("main.rs", "rust", ThemeKind::Dark), Some("rust"));
+        assert_eq!(theme.definition_id("package.json", "json", ThemeKind::Dark), Some("nodejs"));
+        let folder = |expanded| theme.folder_definition_id(FolderIcon { path: Path::new("src"), is_root: false, expanded }, ThemeKind::Dark);
+        assert_eq!(folder(false), Some("folder-src"));
+        assert_eq!(folder(true), Some("folder-src-open"));
+        for (name, definition) in &theme.definitions {
+            assert!(definition.image.as_ref().is_some_and(|path| path.is_file()), "missing {name}");
+        }
     }
 
     #[test]

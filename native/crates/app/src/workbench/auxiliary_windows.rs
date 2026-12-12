@@ -288,7 +288,54 @@ impl Workbench {
         group
     }
 
+    /// platform/window/common/window.ts zoomLevelToZoomFactor.
+    pub(crate) fn window_zoom_factor(&self) -> f32 {
+        let level = self.setting("window.zoomLevel").as_f64().unwrap_or_default().clamp(-8., 8.);
+        1.2_f64.powf(level) as f32
+    }
+
+    /// windowActions.ts BaseZoomAction. Keep temporary overrides out of the user profile.
+    pub(super) fn change_window_zoom(&mut self, step: i32, window: &mut Window, cx: &mut Context<Self>) {
+        let local = self.setting("window.zoomPerWindow") != Value::Bool(false);
+        if local && step == 0 {
+            window.set_ui_zoom(self.window_zoom_factor(), cx);
+            return;
+        }
+        let current = f64::from(window.ui_zoom()).log(1.2);
+        // Recover half levels after the f32 scale conversion, then round ties towards +infinity.
+        let level = if step == 0 { 0 } else { (current + 0.500001).floor() as i32 + step };
+        if !(-8..=8).contains(&level) {
+            return;
+        }
+        if local {
+            window.set_ui_zoom(1.2_f64.powi(level) as f32, cx);
+            return;
+        }
+        let before = self.model_creation_options();
+        let result = self.settings.lock().unwrap().update_value_derived("window.zoomLevel", Some(&json!(level)));
+        match result {
+            Ok(change) if change.is_empty() => self.apply_window_zoom(cx),
+            Ok(change) => self.configuration_changed(&change, before, cx),
+            Err(error) => {
+                self.notify_error(format!("window.zoomLevel: {error}"));
+                cx.notify();
+            }
+        }
+    }
+
+    pub(super) fn apply_window_zoom(&self, cx: &mut Context<Self>) {
+        let zoom = self.window_zoom_factor();
+        let auxiliary = self.auxiliary_windows.windows.iter().filter_map(|state| state.handle.map(AnyWindowHandle::from));
+        for handle in self.auxiliary_windows.main_window.into_iter().chain(auxiliary) {
+            // The current window may already be borrowed by the settings control.
+            cx.defer(move |cx| {
+                let _ = handle.update(cx, |_, window, cx| window.set_ui_zoom(zoom, cx));
+            });
+        }
+    }
+
     fn open_auxiliary_window(&mut self, part: u32, bounds: Bounds<Pixels>, cx: &mut Context<Self>) {
+        let zoom = self.window_zoom_factor();
         let workbench = cx.entity().downgrade();
         let focus = self.editor_focus.clone();
         // Linux: the editor window takes the main window's title bar style (title_bar_style.rs).
@@ -296,8 +343,9 @@ impl Workbench {
         cx.defer(move |cx| {
             let titlebar = TitlebarOptions { title: None, appears_transparent: true, traffic_light_position: Some(point(px(10.), px(10.))) };
             // window.ts `WindowMinimumSize`.
-            let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), titlebar: Some(titlebar), app_owns_titlebar_drag: true, window_min_size: Some(size(px(400.), px(270.))), app_id: crate::product::linux_desktop_name(), window_decorations, ..Default::default() };
+            let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), titlebar: Some(titlebar), app_owns_titlebar_drag: !cfg!(target_os = "macos"), window_min_size: Some(size(px(400.), px(270.))), app_id: crate::product::linux_desktop_name(), window_decorations, ..Default::default() };
             let opened = cx.open_window(options, |window, cx| {
+                window.set_ui_zoom(zoom, cx);
                 let closing = workbench.clone();
                 window.on_window_should_close(cx, move |_, cx| {
                     let _ = closing.update(cx, |workbench, cx| {
@@ -654,7 +702,7 @@ impl Workbench {
                             forward(handle, PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position, modifiers: event.modifiers, click_count: 1 }), cx);
                         }
                         None => {
-                            let screen = window.bounds().origin + event.position;
+                            let screen = window.bounds().origin + event.position.map(|v| v * window.ui_zoom());
                             if let Ok(Some(dragged)) = dragged {
                                 cx.stop_propagation();
                                 let _ = released.update(cx, |workbench, cx| workbench.drop_tab_outside_windows(&dragged, screen, event.modifiers, window, cx));
@@ -696,12 +744,12 @@ fn outside(window: &Window, position: Point<Pixels>) -> bool {
 
 /// The app's frontmost other window under `position` of `window`, with the position in it.
 fn window_under(window: &Window, position: Point<Pixels>, cx: &mut App) -> Option<(AnyWindowHandle, Point<Pixels>)> {
-    let screen = window.bounds().origin + position;
+    let screen = window.bounds().origin + position.map(|v| v * window.ui_zoom());
     let own = window.window_handle();
     let stack = cx.window_stack().unwrap_or_else(|| cx.windows());
     stack.into_iter().filter(|handle| *handle != own).find_map(|handle| {
-        let bounds = handle.update(cx, |_, window, _| window.bounds()).ok()?;
-        bounds.contains(&screen).then(|| (handle, screen - bounds.origin))
+        let (bounds, zoom) = handle.update(cx, |_, window, _| (window.bounds(), window.ui_zoom())).ok()?;
+        bounds.contains(&screen).then(|| (handle, (screen - bounds.origin) / zoom))
     })
 }
 

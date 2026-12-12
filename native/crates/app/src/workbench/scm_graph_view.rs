@@ -181,7 +181,7 @@ impl Workbench {
             .font_weight(gpui::FontWeight::NORMAL)
             .bg(self.color("badge.background"))
             .text_color(self.color("badge.foreground"))
-            .child("Outdated")
+            .child(crate::nls::ui("Outdated"))
             .child(self.hover_target("scm-graph-view-badge-hover", hover, HoverOptions::action_item()));
         Some(badge.into_any_element())
     }

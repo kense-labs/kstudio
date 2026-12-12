@@ -197,7 +197,7 @@ impl Workbench {
 
     fn show_screen_reader_notification(&mut self, cx: &mut Context<Self>) {
         let message = "Screen reader usage detected. Do you want to enable editor.accessibilitySupport to optimize the editor for screen reader usage?";
-        let reply = self.prompt_notification(Severity::Info, message, &["Yes", "No", "Learn More"]);
+        let reply = self.prompt_notification(Severity::Info, crate::nls::ui(message), &["Yes", "No", "Learn More"]);
         cx.spawn(async move |workbench, cx| {
             let Ok(Ok(choice)) = reply.await else { return };
             let _ = workbench.update(cx, |workbench, cx| match choice.as_u64() {
@@ -523,7 +523,7 @@ impl Workbench {
     /// screen reader reads the tree.
     pub(super) fn editor_accessibility<E: StatefulInteractiveElement>(&self, element: E, editor: &OpenEditor, window: &Window) -> E {
         let label = match self.editor_option(editor, &ACCESSIBILITY_SUPPORT) {
-            "off" => "The editor is not accessible at this time. To enable screen reader optimized mode, use ⇧⌥F1".to_owned(),
+            "off" => crate::nls::format_message("{0} To enable screen reader optimized mode, use {1}", &[&crate::nls::ui("The editor is not accessible at this time."), "⇧⌥F1"]),
             _ => self.editor_option(editor, &ARIA_LABEL),
         };
         let element = element.role(Role::MultilineTextInput).aria_label(label);

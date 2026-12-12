@@ -177,7 +177,7 @@ pub fn filter_menu_actions(query: &str) -> Vec<MenuAction> {
             continue;
         }
         let checked = !matches!(kind, FilterKind::Append) && words.contains(word);
-        actions.push(MenuAction::Command { id: id.to_string(), title: title.to_string(), enabled: true, checked, alt: None });
+        actions.push(MenuAction::Command { id: id.to_string(), title: crate::nls::ui(title), enabled: true, checked, alt: None });
     }
     actions
 }
@@ -387,6 +387,7 @@ impl Workbench {
 
     /// `preferencesService.openSettings` with `jsonEditor: false`: shows the editor in the modal part, then searches.
     pub(super) fn open_settings_editor(&mut self, query: Option<String>, target: Option<(Target, Option<PathBuf>)>, window: &mut Window, cx: &mut Context<Self>) {
+        self.settings_write_now(cx);
         self.open_preferences_editor(super::modal_editor_group::SETTINGS_EDITOR_PATH, window, cx);
         let editor = &mut self.settings_editor;
         let opening = !editor.open;
@@ -548,6 +549,8 @@ impl Workbench {
 
     /// `onSearchInputChanged` after the 200ms `searchInputDelayer`: a new query clears the category filter.
     pub(super) fn edit_settings_search(&mut self, edit: impl FnOnce(&mut InputBox), window: &mut Window, cx: &mut Context<Self>) {
+        // A new @lang filter must not redirect a pending value to another scope.
+        self.settings_write_now(cx);
         let editor = &mut self.settings_editor;
         let before = editor.search.value.clone();
         edit(&mut editor.search);
@@ -658,16 +661,14 @@ impl Workbench {
     }
 
     /// The pending typed value writes now (`pendingSettingUpdate` when the focus moves on).
-    fn settings_write_now(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn settings_write_now(&mut self, cx: &mut Context<Self>) -> bool {
         if self.settings_editor.writing.take().is_none() {
-            return;
+            return true;
         }
-        let Some((index, input)) = &self.settings_editor.value else { return };
+        let Some((index, input)) = &self.settings_editor.value else { return true };
         let setting = &self.settings_editor.model.settings[*index];
-        if let Ok(value) = parse_typed_value(&setting.schema, value_type(setting), &input.value) {
-            let index = *index;
-            self.write_setting_value(index, Some(value), false, cx);
-        }
+        let Ok(value) = parse_typed_value(&setting.schema, value_type(setting), &input.value) else { return false };
+        self.write_setting_value(*index, Some(value), false, cx)
     }
 
     fn write_setting(&mut self, index: usize, value: Option<Value>, manual_reset: bool, cx: &mut Context<Self>) {
@@ -676,7 +677,7 @@ impl Workbench {
     }
 
     /// `updateChangedSetting`: the default value in the user tab resets the setting instead of writing it.
-    fn write_setting_value(&mut self, index: usize, value: Option<Value>, manual_reset: bool, cx: &mut Context<Self>) {
+    fn write_setting_value(&mut self, index: usize, value: Option<Value>, manual_reset: bool, cx: &mut Context<Self>) -> bool {
         let editor = &self.settings_editor;
         let key = editor.model.settings[index].key.clone();
         let (target, folder) = (editor.target, editor.folder.clone());
@@ -691,8 +692,13 @@ impl Workbench {
         match result {
             Ok(change) if !change.is_empty() => self.configuration_changed(&change, before, cx),
             Ok(_) => {}
-            Err(error) => eprintln!("writing {key}: {error}"),
+            Err(error) => {
+                self.notify_error(format!("{key}: {error}"));
+                cx.notify();
+                return false;
+            }
         }
+        true
     }
 
     fn set_settings_target(&mut self, target: Target, folder: Option<PathBuf>, cx: &mut Context<Self>) {
@@ -830,11 +836,11 @@ impl Workbench {
 
     fn show_setting_context_menu(&mut self, index: usize, anchor: gpui::Bounds<gpui::Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let actions = vec![
-            MenuAction::Command { id: "settings.resetSetting".into(), title: "Reset Setting".into(), enabled: true, checked: false, alt: None },
+            MenuAction::Command { id: "settings.resetSetting".into(), title: crate::nls::ui("Reset Setting"), enabled: true, checked: false, alt: None },
             MenuAction::Separator,
-            MenuAction::Command { id: "settings.copySettingId".into(), title: "Copy Setting ID".into(), enabled: true, checked: false, alt: None },
-            MenuAction::Command { id: "settings.copySettingAsJSON".into(), title: "Copy Setting as JSON".into(), enabled: true, checked: false, alt: None },
-            MenuAction::Command { id: "settings.copySettingAsURL".into(), title: "Copy Setting as URL".into(), enabled: true, checked: false, alt: None },
+            MenuAction::Command { id: "settings.copySettingId".into(), title: crate::nls::ui("Copy Setting ID"), enabled: true, checked: false, alt: None },
+            MenuAction::Command { id: "settings.copySettingAsJSON".into(), title: crate::nls::ui("Copy Setting as JSON"), enabled: true, checked: false, alt: None },
+            MenuAction::Command { id: "settings.copySettingAsURL".into(), title: crate::nls::ui("Copy Setting as URL"), enabled: true, checked: false, alt: None },
         ];
         let context = self.key_context(window);
         let key = self.settings_editor.model.settings[index].key.clone();
@@ -879,7 +885,7 @@ impl Workbench {
         let body_width = width.min(1400.);
         let no_results = self.settings_editor.results.as_ref().is_some_and(Vec::is_empty);
         let body = if no_results {
-            div().mt(px(20.)).px(px(24.)).child("No Settings Found").into_any_element()
+            div().mt(px(20.)).px(px(24.)).child(crate::nls::ui("No Settings Found")).into_any_element()
         } else if narrow {
             div().flex_1().min_h_0().flex().mt(px(14.)).child(self.settings_tree(narrow, window, cx)).into_any_element()
         } else {
@@ -924,9 +930,9 @@ impl Workbench {
         let has_value = !editor.search.value.is_empty();
         let foreground = self.foreground_or("icon.foreground");
         let count = editor.results.as_ref().map(|results| match results.len() {
-            0 => "No Settings Found".to_string(),
-            1 => "1 Setting Found".to_string(),
-            count => format!("{count} Settings Found"),
+            0 => crate::nls::ui("No Settings Found"),
+            1 => crate::nls::ui("1 Setting Found"),
+            count => crate::nls::ui("{0} Settings Found").replace("{0}", &count.to_string()),
         });
         // actionbar.css: a disabled codicon action-label takes disabledForeground.
         let clear_color = if has_value { foreground } else { self.color("disabledForeground") };
@@ -980,7 +986,7 @@ impl Workbench {
             // suggestEnabledInput.ts `getSuggestEnabledInputOptions`: fontSize 13.
             .child(div().flex_1().h(px(20.)).pl(px(6.)).mr(px(160.)).flex().text_size(px(13.)).child(self.input_text(
                 InputId::SettingsSearch,
-                InputLook { password: false, placeholder: Some(SEARCH_BOX_LABEL.into()), focused },
+                InputLook { password: false, placeholder: Some(crate::nls::ui(SEARCH_BOX_LABEL)), focused },
                 cx,
             )))
             .child(widgets)
@@ -997,8 +1003,8 @@ impl Workbench {
         drop(settings);
         let count = editor.results.as_ref().map(Vec::len).filter(|&count| count > 0);
         let label = |name: &str, target: Target| match count.filter(|_| editor.target == target) {
-            Some(count) => format!("{name} ({count})"),
-            None => name.to_string(),
+            Some(count) => format!("{} ({count})", crate::nls::ui(name)),
+            None => crate::nls::ui(name),
         };
         let tab = |id: &'static str, title: String, checked: bool| {
             let (background, foreground) = match checked {
@@ -1343,7 +1349,7 @@ impl Workbench {
         contents = if is_bool {
             contents.child(self.bool_control(index, inspection.value == json!(true), description, cx))
         } else {
-            let control = self.setting_control(index, kind, window, cx);
+            let control = self.setting_control(row, index, kind, window, cx);
             contents.child(div().mt(px(-1.)).child(description)).child(div().mt(px(9.)).flex().when(is_list, |control_box| control_box.w_full()).child(control))
         };
         contents = contents.when_some(deprecation, |contents, message| {
@@ -1374,7 +1380,7 @@ impl Workbench {
         }
         let mut notes: Vec<AnyElement> = Vec::new();
         if setting.restricted {
-            notes.push(div().child("Requires workspace trust").into_any_element());
+            notes.push(div().child(crate::nls::ui("Requires workspace trust")).into_any_element());
         }
         if inspection.has_policy_value {
             let hover = HoverContent::Policy("This setting is managed by your organization and its actual value cannot be changed.".into());
@@ -1396,7 +1402,7 @@ impl Workbench {
             notes.push(div().child(format!("{prefix}: {}", scopes.join(", "))).into_any_element());
         }
         if !inspection.overridden_default_languages.is_empty() {
-            notes.push(div().child("Default value changed").into_any_element());
+            notes.push(div().child(crate::nls::ui("Default value changed")).into_any_element());
         }
         // `render`: the parenthesized indicators between "(" and ")", joined by " • ".
         if !notes.is_empty() {
@@ -1552,10 +1558,10 @@ impl Workbench {
     }
 
     /// The control of a non-boolean setting: a select, a text input, a list of values, or Edit in settings.json.
-    fn setting_control(&mut self, index: usize, kind: ValueType, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn setting_control(&mut self, row: usize, index: usize, kind: ValueType, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match kind {
             ValueType::Enum => self.enum_control(index, cx),
-            kind if is_text_control(kind) => self.text_control(index, kind, window, cx),
+            kind if is_text_control(kind) => self.text_control(row, index, kind, window, cx),
             kind if is_list_control(kind) => self.list_widget(index, kind, window, cx),
             _ => self.edit_in_settings_json(index, cx),
         }
@@ -1574,7 +1580,7 @@ impl Workbench {
             .text_color(self.color("textLink.foreground"))
             .cursor_pointer()
             .hover(|link| link.underline().text_color(self.color("textLink.activeForeground")))
-            .child("Edit in settings.json")
+            .child(crate::nls::ui("Edit in settings.json"))
             .on_click(cx.listener(move |workbench, _, window, cx| {
                 let command = match workbench.settings_editor.target {
                     Target::Workspace => "workbench.action.openWorkspaceSettingsFile",
@@ -1592,11 +1598,29 @@ impl Workbench {
         let setting = &self.settings_editor.model.settings[index];
         let value = &self.settings_editor.inspections[index].value;
         let options = setting.enum_values.clone().unwrap_or_default();
-        let label = text_of(value);
+        let display = |value: &Value| {
+            let text = text_of(value);
+            if !crate::nls::has_translations() { return text; }
+            match (setting.key.as_str(), text.as_str()) {
+                ("files.autoSave" | "editor.wordWrap", "off") => crate::nls::setting_label("Off"),
+                ("editor.wordWrap", "on") => crate::nls::setting_label("On"),
+                ("files.autoSave", "afterDelay") => crate::nls::setting_label("After Delay"),
+                ("files.autoSave", "onFocusChange") => crate::nls::setting_label("On Focus Change"),
+                ("files.autoSave", "onWindowChange") => crate::nls::setting_label("On Window Change"),
+                ("editor.accessibilitySupport", "on") => crate::nls::setting_label("On"),
+                ("editor.accessibilitySupport", "off") => crate::nls::setting_label("Off"),
+                ("editor.autoClosingBrackets" | "editor.autoClosingQuotes" | "editor.autoClosingComments" | "editor.autoSurround", "languageDefined") => crate::nls::setting_label("Language Defined"),
+                ("workbench.browser.pageZoom", "Match Window") => crate::nls::setting_label("Match Window"),
+                ("editor.defaultFormatter", "null") => crate::nls::setting_label("Not configured"),
+                _ => text,
+            }
+        };
+        let label = display(value);
         let dropdown = self.settings_editor.dropdown.filter(|_| self.settings_editor.focused_setting() == Some(index));
         let disabled = self.settings_editor.inspections[index].has_policy_value;
         let select = div()
             .id(("setting-enum", index))
+            .debug_selector(|| format!("setting-select-{}", setting.key))
             .w(px(320.))
             .h(px(26.))
             .px(px(6.))
@@ -1625,13 +1649,15 @@ impl Workbench {
             let active = option == highlighted;
             div()
                 .id(("setting-enum-option", option))
+                .debug_selector(|| format!("setting-option-{option}"))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .h(px(22.))
                 .pl(px(6.))
                 .flex()
                 .items_center()
                 .cursor_pointer()
                 .when(active, |item| item.bg(self.color("list.activeSelectionBackground")).text_color(self.foreground_or("list.activeSelectionForeground")))
-                .child(text_of(value))
+                .child(display(value))
                 .on_click(cx.listener(move |workbench, _, window, cx| workbench.select_enum_option(index, option, window, cx)))
         });
         let description = descriptions.get(highlighted).and_then(Value::as_str).map(str::to_string);
@@ -1680,7 +1706,7 @@ impl Workbench {
     }
 
     /// `SettingTextRenderer` (420px) and `SettingNumberRenderer` (200px min), with the validation message.
-    fn text_control(&self, index: usize, kind: ValueType, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    fn text_control(&self, row: usize, index: usize, kind: ValueType, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let editor = &self.settings_editor;
         let number = !matches!(kind, ValueType::String | ValueType::MultilineString);
         let (background, foreground, border) = match number {
@@ -1721,9 +1747,14 @@ impl Workbench {
             .when(disabled, |input| input.cursor_default())
             .when(!disabled, |input| {
                 input.cursor_text().on_mouse_down(MouseButton::Left, cx.listener(move |workbench, _, window, cx| {
+                    // The parent row would otherwise move focus back to the tree and clear the input.
+                    cx.stop_propagation();
                     if workbench.settings_editor.value.as_ref().is_some_and(|(editing, _)| *editing == index) {
+                        window.focus(&workbench.settings_editor.value_focus, cx);
                         return;
                     }
+                    workbench.settings_write_now(cx);
+                    workbench.focus_settings_tree(Some(row), window, cx);
                     workbench.focus_setting_control(window, cx);
                 }))
             })

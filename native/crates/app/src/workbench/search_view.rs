@@ -469,7 +469,7 @@ impl Workbench {
             let changed_files = self.search_toggle("edit-code", false, false, |_: &ClickEvent, _: &mut Window, _: &mut gpui::App| {});
             let open_editors = self.search_toggle("book", view.only_open_editors, true, cx.listener(|workbench, _: &ClickEvent, window, cx| workbench.toggle_search_option(SearchOption::OnlyOpenEditors, window, cx)));
             let excludes = self.search_toggle("exclude", view.use_excludes_and_ignore_files, true, cx.listener(|workbench, _: &ClickEvent, window, cx| workbench.toggle_search_option(SearchOption::UseExcludes, window, cx)));
-            let heading = |title: &'static str| div().pt(px(4.)).h(px(22.2)).text_size(px(11.)).line_height(px(18.2)).child(title);
+            let heading = |title: &'static str| div().pt(px(4.)).h(px(22.2)).text_size(px(11.)).line_height(px(18.2)).child(crate::nls::ui(title));
             div()
                 .pb(px(4.))
                 .flex()
@@ -527,6 +527,7 @@ impl Workbench {
         // The pattern inputs show their placeholder only while focused (`showPlaceholderOnFocus`); HistoryInputBox
         // `addSuffix` names the Up and Down keys on a focused input with a history (`showHistoryKeybindingHint`).
         let pattern = matches!(field, SearchField::Include | SearchField::Exclude);
+        let placeholder = crate::nls::ui(placeholder);
         let placeholder = match focused && !view.input(field).history.elements().is_empty() && self.show_history_keybinding_hint() {
             true => format!("{placeholder} (\u{21C5} for history)"),
             false => placeholder.to_string(),

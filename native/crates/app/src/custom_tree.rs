@@ -106,6 +106,8 @@ pub struct CustomTree {
     pub drag_and_drop: Option<DragAndDrop>,
     /// Parents whose children are being fetched, so a redraw does not ask again.
     pub fetching: HashSet<Option<String>>,
+    /// A full refresh cancels the extension host's outstanding lookups, including those for expanded parents.
+    pub refresh_generation: u64,
 }
 
 impl CustomTree {
@@ -225,6 +227,28 @@ impl CustomTree {
         }
     }
 
+    /// Follow only the new batch down expanded branches, even when the window has no next frame.
+    pub fn pending_expansions(&self, parents: &[Option<String>]) -> Vec<String> {
+        let mut pending = Vec::new();
+        for parent in parents {
+            let handles = match parent {
+                Some(handle) if self.expanded.contains(handle) => self.children.get(handle),
+                Some(_) => None,
+                None => self.roots.as_ref(),
+            };
+            for handle in handles.into_iter().flatten() {
+                if self.expanded.contains(handle)
+                    && !self.children.contains_key(handle)
+                    && self.items.get(handle).is_some_and(|item| item.collapsible != Collapsible::None)
+                    && !self.fetching.contains(&Some(handle.clone()))
+                {
+                    pending.push(handle.clone());
+                }
+            }
+        }
+        pending
+    }
+
     /// Expanded items without fetched children: the ones `rows` needs next.
     pub fn missing_children(&self) -> Vec<String> {
         let mut missing = Vec::new();
@@ -245,6 +269,26 @@ mod tests {
 
     fn item(handle: &str, parent: Option<&str>, state: u64) -> Value {
         json!({ "handle": handle, "parentHandle": parent, "label": { "label": handle }, "collapsibleState": state })
+    }
+
+    #[test]
+    fn expanded_descendants_load_without_another_frame() {
+        let mut tree = CustomTree::default();
+        tree.set_children(None, vec![item("project", None, 2)]);
+        assert_eq!(tree.pending_expansions(&[None]), ["project"]);
+        let batch = [Some("project".to_owned())];
+        tree.set_children(Some("project"), vec![item("branch", Some("project"), 2), item("other", Some("project"), 1)]);
+        assert_eq!(tree.pending_expansions(&batch), ["branch"]);
+        tree.fetching.insert(Some("branch".to_owned()));
+        assert!(tree.pending_expansions(&batch).is_empty());
+        tree.fetching.clear();
+        tree.expanded.remove("project");
+        assert!(tree.pending_expansions(&batch).is_empty());
+        tree.expanded.insert("project".into());
+        tree.set_children(Some("branch"), vec![item("session", Some("branch"), 0)]);
+        assert!(tree.pending_expansions(&batch).is_empty());
+        assert!(tree.pending_expansions(&[Some("branch".into())]).is_empty());
+        assert_eq!(tree.rows().len(), 4);
     }
 
     #[test]

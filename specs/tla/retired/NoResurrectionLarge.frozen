@@ -1,0 +1,9 @@
+# model-check-design freeze: spec=Fleet.tla config=NoResurrectionLarge.cfg at 2026-12-12T04:32Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 351030d1fbbbd582b87cd3e5776448cedda4e4975b6e2269c1f3d883c47a7dfd NoResurrection
+const N 3
+action Disconnect
+action Done
+action Refresh
+action Reply
+deadlock on

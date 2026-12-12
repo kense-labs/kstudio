@@ -113,11 +113,8 @@ impl Configuration {
     /// `getConsolidatedConfigurationModel`: defaults, then application, user, workspace and the folder the resource is in,
     /// then the `[language]` block, then the policy values.
     fn consolidated(&self, overrides: &Overrides) -> ConfigurationModel {
-        let mut layers = vec![self.application.clone(), self.local_user.clone(), self.workspace.clone()];
-        if let Some(folder) = self.folder_model_for(overrides.resource) {
-            layers.push(folder.clone());
-        }
-        let merged = self.defaults.merge(&layers);
+        let layers = [&self.application, &self.local_user, &self.workspace].into_iter().chain(self.folder_model_for(overrides.resource));
+        let merged = self.defaults.merge_for_lookup(layers);
         let mut merged = match overrides.override_identifier {
             Some(identifier) => merged.override_for(identifier),
             None => merged,

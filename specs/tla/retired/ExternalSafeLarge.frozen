@@ -1,0 +1,14 @@
+# model-check-design freeze: spec=HostSave.tla config=ExternalSafeLarge.cfg at 2026-12-12T04:32Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 1224fde0692015965b64b0158d0e1252c35b5e0da850693e7cdf91f38fab6359 ExternalSafe
+const N 3
+const Retries 2
+action Done
+action External
+action Lock
+action Read
+action Recheck
+action Release
+action Replace
+action Retry
+deadlock on

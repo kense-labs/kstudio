@@ -192,14 +192,16 @@ impl Workbench {
         let link_color = self.color("textLink.foreground");
         let context = self.key_context(window);
         let key = self.keybindings.resolver.lookup_primary_keybinding("workbench.action.debug.start", &context).map(|item| crate::keybindings::label(&item.keybinding));
+        let title = crate::nls::localize_key(Some("vs/workbench/contrib/debug/browser/welcomeView#runAndDebugAction"), "Run and Debug");
         let label = match key {
-            Some(key) => format!("Run and Debug ({key})"),
-            None => "Run and Debug".into(),
+            Some(key) => format!("{title} ({key})"),
+            None => title.into_owned(),
         };
         if !self.debug.debuggers.is_empty() {
             content = content.child(self.debug_welcome_button(&label, "workbench.action.debug.start", cx));
             if self.folder.is_some() {
-                content = content.child(div().child(self.welcome_paragraph(&[("To customize Run and Debug ", None), ("create a launch.json file", Some("workbench.action.debug.configure")), (".", None)], link_color, cx)));
+                let line = crate::nls::format_key("vs/workbench/contrib/debug/browser/welcomeView#customizeRunAndDebug2", "To customize Run and Debug [create a launch.json file]({0}).", &["command:workbench.action.debug.configure"]);
+                content = content.child(self.welcome_line(&line, link_color, cx));
             }
         }
         for extension in &self.extensions {
@@ -800,7 +802,7 @@ impl Workbench {
                     let row = self
                         .debug_row(format!("more/{}/{}", session.id, thread.id), frame_depth, None, false, list_focused, cx)
                         .text_color(self.color("textLink.foreground"))
-                        .child("Load More Stack Frames")
+                        .child(crate::nls::ui("Load More Stack Frames"))
                         .on_click(cx.listener(move |workbench, _: &ClickEvent, _, cx| workbench.fetch_more_frames(&session_id, thread_id, cx)));
                     rows.push((row.into_any_element(), frame_depth, false));
                 }

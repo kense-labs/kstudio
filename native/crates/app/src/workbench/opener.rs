@@ -233,7 +233,7 @@ fn open_in_editor(workbench: &mut Workbench, uri: Uri, window: &mut Window, cx: 
         None => Value::Null,
     };
     if let Err(error) = workbench.try_show_text_document(&uri.to_json(), &options, window, cx) {
-        workbench.notify_error(error["message"].as_str().unwrap_or("Unable to open the editor").to_owned());
+        workbench.notify_error(error["message"].as_str().map(str::to_owned).unwrap_or_else(|| crate::nls::ui("Unable to open the editor")));
         cx.notify();
     }
     true
@@ -295,7 +295,7 @@ async fn validate(workbench: &WeakEntity<Workbench>, target: &Target, uri: &Uri,
         Target::Uri(_) => formatted_link(uri),
     };
     let buttons = ["Open", "Copy", "Configure Trusted Domains", "Cancel"];
-    let Ok(answer) = workbench.update_in(cx, |_, window, cx| dialog::show_message_box(window, crate::dialog::InTests::Refuse, PromptLevel::Info, &format!("Do you want {} to open the external website?", crate::product::name_long()), Some(&detail), &buttons, None, cx)) else {
+    let Ok(answer) = workbench.update_in(cx, |_, window, cx| dialog::show_message_box(window, crate::dialog::InTests::Refuse, PromptLevel::Info, &crate::nls::format_message("Do you want {0} to open the external website?", &[crate::product::name_long()]), Some(&detail), &buttons, None, cx)) else {
         return false;
     };
     match answer.await {
@@ -503,7 +503,7 @@ async fn open_with(workbench: &WeakEntity<Workbench>, opener: &UriOpener, href: 
     let Ok(answer) = workbench.update(cx, |workbench, _| workbench.host.call("ExtHostUriOpeners", "$openUri", vec![json!(opener.id), context])) else { return true };
     let Ok(Err(error)) = answer.await else { return true };
     let error = error["message"].as_str().map_or_else(|| error.to_string(), |message| format!("Error: {message}"));
-    let message = format!("Could not open uri with '{}': {error}", opener.id);
+    let message = crate::nls::format_message("Could not open uri with '{0}': {1}", &[&opener.id, &error]);
     let Ok(choice) = workbench.update(cx, |workbench, cx| {
         let choice = workbench.prompt_notification(Severity::Error, message, &["Open using default opener"]);
         cx.notify();

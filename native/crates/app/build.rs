@@ -1,5 +1,5 @@
 //! The NLS index: every `localize`/`localize2` call of src/vs with literal key and message, as
-//! `module\tkey\tmessage` lines (the message's escapes kept), for the display language (src/nls.rs).
+//! `module\tkey\tmessage` lines (an empty module repeats the previous module, escapes kept), for the display language (src/nls.rs).
 //! The binary's own Info.plist, for a run outside KStudio.app (`cargo run`), and the Dock icons; on Windows the
 //! executable's icon and version resource.
 
@@ -11,7 +11,7 @@ fn main() {
     let vscode = emit_vscode_src();
     let src = vscode.join("src");
     println!("cargo::rerun-if-changed={}", src.join("vs").display());
-    let call = regex::Regex::new(r#"\blocalize2?\(\s*(?:'([^']+)'|"([^"]+)"|\{\s*key:\s*['"]([^'"]+)['"](?:[^{}]|\{[^{}]*\})*\})\s*,\s*(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`)"#).unwrap();
+    let call = regex::Regex::new(r#"\blocalize2?\(\s*(?:'([^']+)'|"([^"]+)"|\{\s*(?:comment:\s*\[(?:[^\[\]]|\[[^\[\]]*\])*?\]\s*,\s*)?key:\s*['"]([^'"]+)['"](?:[^{}]|\{[^{}]*\})*\})\s*,\s*(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`)"#).unwrap();
     let mut index = String::new();
     let mut files = Vec::new();
     collect_ts(&src.join("vs"), &mut files);
@@ -19,13 +19,15 @@ fn main() {
     for file in files {
         let module = file.strip_prefix(&src).unwrap().with_extension("").to_string_lossy().replace('\\', "/");
         let Ok(text) = std::fs::read_to_string(&file) else { continue };
+        let mut prefix = module.as_str();
         for captures in call.captures_iter(&text) {
             let key = captures.get(1).or(captures.get(2)).or(captures.get(3)).unwrap().as_str();
             let message = captures.get(4).or(captures.get(5)).or(captures.get(6)).unwrap().as_str();
             if message.contains('\t') || message.contains('\n') {
                 continue;
             }
-            index.push_str(&format!("{module}\t{key}\t{message}\n"));
+            index.push_str(&format!("{prefix}\t{key}\t{message}\n"));
+            prefix = "";
         }
     }
     std::fs::write(Path::new(&std::env::var("OUT_DIR").unwrap()).join("nls_index.tsv"), index).unwrap();
@@ -80,7 +82,7 @@ fn embed_info_plist() {
 }
 
 /// port/AppIcon.icon, port/AppIconBars.icon and port/AppIconBarsCream.icon rendered by Icon Composer's ictool, light (`Default`) and `Dark`,
-/// as `<icon>-<rendition>.png`: the Dock icons app_icon.rs sets. 412 px in a 512 px canvas, Apple's 824/1024 icon grid.
+/// as `<icon>-<rendition>.png`: the Dock icons app_icon.rs sets. The dark Kense tile gets 32 px of padding on each side.
 fn render_app_icons() {
     let developer = std::process::Command::new("xcode-select").arg("-p").output().expect("xcode-select runs (Xcode installed)");
     let developer = String::from_utf8(developer.stdout).unwrap();
@@ -89,11 +91,12 @@ fn render_app_icons() {
     for name in ["AppIcon", "AppIconBars", "AppIconBarsCream"] {
         let icon = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../../port/{name}.icon"));
         println!("cargo::rerun-if-changed={}", icon.display());
+        let size = if name == "AppIcon" { "448" } else { "412" };
         for rendition in ["Default", "Dark"] {
             let png = Path::new(&out).join(format!("{name}-{rendition}.png"));
             let rendered = std::process::Command::new(&ictool)
                 .arg(&icon)
-                .args(["--export-image", "--platform", "macOS", "--rendition", rendition, "--width", "412", "--height", "412", "--scale", "1", "--output-file"])
+                .args(["--export-image", "--platform", "macOS", "--rendition", rendition, "--width", size, "--height", size, "--scale", "1", "--output-file"])
                 .arg(&png)
                 .stdout(std::process::Stdio::null())
                 .status()

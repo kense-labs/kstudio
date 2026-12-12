@@ -262,8 +262,8 @@ impl Workbench {
         if can_configure {
             buttons.insert(1, "Configure Task");
         }
-        let mut notification = Notification::new(Severity::Info, format!("Waiting for preLaunchTask '{name}'..."));
-        notification.primary = buttons.iter().enumerate().map(|(index, label)| Action { id: format!("workbench.notification.choice.{index}"), label: (*label).into(), run: Run::Reply(index as u64) }).collect();
+        let mut notification = Notification::new(Severity::Info, crate::nls::format_message("Waiting for preLaunchTask '{0}'...", &[name]));
+        notification.primary = buttons.iter().enumerate().map(|(index, label)| Action { id: format!("workbench.notification.choice.{index}"), label: crate::nls::ui(label), run: Run::Reply(index as u64) }).collect();
         notification.progress = Some(Progress { infinite: true, ..Progress::default() });
         let (sender, receiver) = oneshot::channel();
         let key = self.notify(notification);

@@ -43,12 +43,12 @@
     ],
     "snippets": [{ "language": "klang", "path": "./snippets/klang.json" }],
     "commands": [
-      { "command": "klang.check", "title": "Check Program", "category": "K", "enablement": "editorLangId == klang && isWorkspaceTrusted" },
-      { "command": "klang.run", "title": "Run with JIT", "category": "K", "icon": "$(play)", "enablement": "editorLangId == klang && isWorkspaceTrusted" },
-      { "command": "klang.build", "title": "Build Executable", "category": "K", "enablement": "editorLangId == klang && isWorkspaceTrusted" },
-      { "command": "klang.generateC", "title": "Generate C", "category": "K", "enablement": "editorLangId == klang && isWorkspaceTrusted" },
-      { "command": "klang.showOutput", "title": "Show Compiler Output", "category": "K" },
-      { "command": "klang.restartServer", "title": "Restart Language Server", "category": "K", "enablement": "isWorkspaceTrusted" }
+      { "command": "klang.check", "title": "%command.check%", "category": "K", "enablement": "editorLangId == klang && isWorkspaceTrusted" },
+      { "command": "klang.run", "title": "%command.run%", "category": "K", "icon": "$(play)", "enablement": "editorLangId == klang && isWorkspaceTrusted" },
+      { "command": "klang.build", "title": "%command.build%", "category": "K", "enablement": "editorLangId == klang && isWorkspaceTrusted" },
+      { "command": "klang.generateC", "title": "%command.generateC%", "category": "K", "enablement": "editorLangId == klang && isWorkspaceTrusted" },
+      { "command": "klang.showOutput", "title": "%command.showOutput%", "category": "K" },
+      { "command": "klang.restartServer", "title": "%command.restartServer%", "category": "K", "enablement": "isWorkspaceTrusted" }
     ],
     "menus": {
       "editor/title": [{ "command": "klang.run", "when": "editorLangId == klang && isWorkspaceTrusted", "group": "navigation" }]
@@ -82,12 +82,12 @@
       ],
       "configurationSnippets": [
         {
-          "label": "K: Debug",
+          "label": "%debug%",
           "description": "Build with --debug and debug a K program via k dap (lldb-dap).",
           "body": { "type": "klang", "request": "launch", "name": "K: Debug", "program": "${file}" }
         },
         {
-          "label": "K: Run with JIT",
+          "label": "%run%",
           "description": "Run K in a task terminal using the compiler's JIT (no debugger).",
           "body": { "type": "klang", "request": "launch", "name": "K: Run with JIT", "noDebug": true }
         }

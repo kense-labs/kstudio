@@ -296,7 +296,7 @@ impl Workbench {
                     None => {
                         workbench.notify(Notification::new(Severity::Info, rejects.join("\n")));
                     }
-                    Some(Err(())) => workbench.notify_error("Rename failed to compute edits"),
+                    Some(Err(())) => workbench.notify_error(crate::nls::ui("Rename failed to compute edits")),
                     Some(Ok(edit)) => {
                         // rename.ts: the undo element's `quotableLabel`.
                         let label = format!("Renaming {} to {new_name}", widget.current_name);
@@ -329,7 +329,7 @@ impl Workbench {
             };
             if let Err(error) = apply_workspace_edit(&workbench, cx, &edit, Some(&label)).await {
                 eprintln!("rename: {error}");
-                let _ = workbench.update(cx, |workbench, _| workbench.notify_error("Rename failed to apply edits"));
+                let _ = workbench.update(cx, |workbench, _| workbench.notify_error(crate::nls::ui("Rename failed to apply edits")));
             }
         })
         .detach();

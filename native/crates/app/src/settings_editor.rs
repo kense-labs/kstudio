@@ -252,7 +252,19 @@ impl Model {
             let mut indexes = Vec::new();
             for setting in &group.settings {
                 indexes.push(settings.len());
-                settings.push(setting.clone());
+                let mut setting = setting.clone();
+                if setting.extension_id.is_none() {
+                    let description = crate::nls::setting_description(&setting.key, &setting.description.join("\n"));
+                    setting.description = description.split('\n').map(str::to_owned).collect();
+                    if let Some(descriptions) = setting.enum_descriptions.as_mut() {
+                        for value in descriptions {
+                            if let Value::String(text) = value {
+                                *text = crate::nls::ui(text);
+                            }
+                        }
+                    }
+                }
+                settings.push(setting);
             }
             group_indexes.push(indexes);
         }
@@ -266,7 +278,7 @@ impl Model {
         }
         let mut children = Vec::new();
         let commonly_used = COMMONLY_USED_SETTINGS.iter().filter_map(|key| settings.iter().position(|setting| setting.key == *key)).collect();
-        children.push(Group { id: "commonlyUsed".into(), label: "Commonly Used".into(), settings: commonly_used, children: Vec::new() });
+        children.push(Group { id: "commonlyUsed".into(), label: crate::nls::ui("Commonly Used"), settings: commonly_used, children: Vec::new() });
         for node in TOC_DATA.iter().filter(|node| !node.hide) {
             let group = resolve_node(node, &settings, &mut left, exclude_advanced);
             if !group.children.is_empty() || !group.settings.is_empty() {
@@ -321,7 +333,7 @@ fn resolve_node(node: &TocNode, settings: &[Setting], left: &mut Vec<usize>, exc
         !included || MULTI_GROUP_TOC_SETTINGS.contains(&setting.key.as_str())
     });
     sort_settings(&mut matched, settings);
-    Group { id: node.id.into(), label: node.label.into(), settings: matched, children }
+    Group { id: node.id.into(), label: crate::nls::ui(node.label), settings: matched, children }
 }
 
 /// `createTocTreeForExtensionSettings`.
@@ -362,7 +374,7 @@ fn extensions_group(groups: &[(&SettingsGroup, &Vec<usize>)], settings: &[Settin
         extension_groups.push(root);
     }
     extension_groups.sort_by(|a, b| locale_compare(&a.label, &b.label));
-    Group { id: "extensions".into(), label: "Extensions".into(), settings: Vec::new(), children: extension_groups }
+    Group { id: "extensions".into(), label: crate::nls::ui("Extensions"), settings: Vec::new(), children: extension_groups }
 }
 
 /// `createSettingMatchRegExp`: `*` matches anything, the rest literally, ignoring case.
@@ -641,9 +653,9 @@ pub fn setting_key_to_display_format(key: &str, group_id: &str, is_language_tag_
         None => ("", key),
     };
     let group_id = group_id.replace('/', ".");
-    let category = wordify_key(&trim_category_for_group(category, &group_id));
+    let category = crate::nls::setting_label(&wordify_key(&trim_category_for_group(category, &group_id)));
     if let Some(label) = display_label {
-        return (category, label.to_string());
+        return (category, crate::nls::setting_label(label));
     }
     let mut label_key = last.to_string();
     if is_language_tag_setting {
@@ -651,7 +663,8 @@ pub fn setting_key_to_display_format(key: &str, group_id: &str, is_language_tag_
         let plain = plain.strip_suffix(']').unwrap_or(plain).replace("][", ", ");
         label_key = format!("$(bracket) {plain}");
     }
-    (category, wordify_key(&label_key))
+    let label = wordify_key(&label_key);
+    (category, if is_language_tag_setting { label } else { crate::nls::setting_label(&label) })
 }
 
 /// `trimCategoryForGroup`: drops the leading part of the category the group id already names.
@@ -782,7 +795,11 @@ pub fn find_matches(search: &str, setting: &Setting, value: Option<&Value>) -> (
     use match_type::*;
     let mut matched = NONE;
     let mut key_score = 0;
-    let key_words = key_to_label(&setting.key);
+    let mut key_words = key_to_label(&setting.key);
+    if crate::nls::has_translations() {
+        let (category, label) = setting_key_to_display_format(&setting.key, "", !setting.overrides.is_empty());
+        key_words.push_str(&format!(" {category} {label}"));
+    }
     let mut query_words: Vec<&str> = Vec::new();
     for word in search.split(' ') {
         if !query_words.contains(&word) {

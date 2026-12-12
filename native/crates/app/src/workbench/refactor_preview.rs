@@ -184,7 +184,7 @@ impl Workbench {
     /// The message without a preview, else the tree over the Apply and Discard buttons.
     fn refactor_preview_body(&mut self, cx: &mut Context<Self>) -> Div {
         let Some(preview) = self.refactor_preview.preview.as_ref() else {
-            return div().px(px(20.)).py(px(10.)).child("Invoke a code action, like rename, to see a preview of its changes here.");
+            return div().px(px(20.)).py(px(10.)).child(crate::nls::ui("Invoke a code action, like rename, to see a preview of its changes here."));
         };
         let group_by_file = self.refactor_preview_group_by_file();
         let mut rows = Vec::new();

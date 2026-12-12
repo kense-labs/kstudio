@@ -766,7 +766,7 @@ impl Workbench {
             let Ok(Some(answer)) = workbench.update(cx, |workbench, _| {
                 let registered = workbench.terminal_view.host.profile_providers.iter().any(|(extension, id)| extension.eq_ignore_ascii_case(&profile.extension_id) && *id == profile.id);
                 if !registered {
-                    workbench.notify_error(format!("No terminal profile provider registered for id \"{}\"", profile.id));
+                    workbench.notify_error(crate::nls::format_message("No terminal profile provider registered for id \"{0}\"", &[&profile.id]));
                     return None;
                 }
                 Some(workbench.host.call("ExtHostTerminalService", "$createContributedProfileTerminal", vec![json!(profile.id), options]))
@@ -1597,7 +1597,7 @@ impl Workbench {
             return;
         };
         if !on_disk {
-            return self.notify_warning("Only files on disk can be run in the terminal");
+            return self.notify_warning(crate::nls::ui("Only files on disk can be run in the terminal"));
         }
         let id = self.active_or_create_terminal(window, cx);
         let instance = self.terminal_view.instance_mut(id).expect("just made active");

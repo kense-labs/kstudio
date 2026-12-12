@@ -374,7 +374,7 @@ impl Workbench {
         let length_before = document_length(&editor.document().lines);
         let edits = combined_workspace_edit(editor, ranges, edit);
         if let Err(error) = self.apply_workspace_text_edits(&Value::Array(edits), &Value::Null, files::operations::new_undo_group(), None, cx) {
-            self.notify_error(format!("Error applying edit '{}':\n{}", edit.title, error["message"].as_str().unwrap_or_default()));
+            self.notify_error(crate::nls::format_message("Error applying edit '{0}':\n{1}", &[&edit.title, error["message"].as_str().unwrap_or_default()]));
         }
         if let Some(widget) = self.paste_edits.widget.as_mut()
             && let Some(editor) = self.editors.active()

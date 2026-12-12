@@ -47,7 +47,35 @@ pub(super) struct MenuLevel {
     parent: Option<usize>,
 }
 
+// Resolve by command identity so translations and renamed profiles keep their icons.
+fn manage_icon(action: &MenuAction) -> Option<&'static str> {
+    match action {
+        MenuAction::Command { id, .. } => match id.as_str() {
+            "workbench.action.showCommands" => Some("terminal"),
+            "workbench.profiles.actions.manageProfiles" => Some("account"),
+            "workbench.action.openSettings" => Some("settings"),
+            "workbench.view.extensions" => Some("extensions"),
+            "workbench.action.openGlobalKeybindings" => Some("keyboard"),
+            "workbench.action.openSnippets" => Some("symbol-snippet"),
+            "workbench.action.tasks.openUserTasks" => Some("checklist"),
+            "workbench.action.selectTheme" => Some("color-mode"),
+            "workbench.action.selectIconTheme" => Some("file-media"),
+            "workbench.action.selectProductIconTheme" => Some("symbol-misc"),
+            "workbench.action.setLayoutDensity.default" => Some("layout-density-default"),
+            "workbench.action.setLayoutDensity.compact" => Some("layout-density-compact"),
+            "update.check" | "update.checking" => Some("sync"),
+            "update.downloadNow" | "update.downloading" => Some("cloud-download"),
+            "update.install" => Some("package"),
+            "update.restart" => Some("refresh"),
+            _ => None,
+        },
+        MenuAction::Submenu { actions, .. } => actions.iter().find_map(manage_icon),
+        MenuAction::Separator => None,
+    }
+}
+
 pub struct ContextMenu {
+    pub(super) manage: bool,
     /// The root menu and its open submenus; keys go to the last.
     pub(super) levels: Vec<MenuLevel>,
     /// Each command's keybinding label, looked up when the menu showed.
@@ -144,6 +172,7 @@ impl Workbench {
         self.editor_groups.title_menu_group = None;
         self.keybindings_editor.more_menu_open = false;
         self.context_menu = Some(ContextMenu {
+            manage: false,
             levels: vec![MenuLevel { actions, origin, width, focused: None, parent: None }],
             keybindings,
             submenu_timer: None,
@@ -495,6 +524,7 @@ impl Workbench {
             false => None,
         }
         .unwrap_or_else(|| self.foreground_or("menu.foreground"));
+        let leading = if checked { Some("check") } else if menu.manage { manage_icon(action) } else { None };
         let trailing = match submenu {
             // A submenu item keeps the empty `.keybinding` span and its 2em padding (`BaseMenuActionViewItem.render`), then
             // `.submenu-indicator`: the `menu-submenu` chevron at 0.7 opacity, 8.8px from the item's right edge.
@@ -539,7 +569,10 @@ impl Workbench {
             .when(selected && !high_contrast, |item| item.bg(self.color("list.hoverBackground")).when_some(self.theme.color("list.hoverForeground"), |item, color| item.text_color(color)))
             .children(outline)
             // `.menu-item-check`: the `menu-selection` codicon centered in the label's left 2em padding.
-            .when(checked, |item| item.child(self.icon("check", LABEL_PADDING, FONT_SIZE, foreground).absolute().left_0().top_0().h_full()))
+            .when_some(leading, |item, icon| {
+                let color = if enabled { foreground } else { self.color("disabledForeground") };
+                item.child(self.icon(icon, LABEL_PADDING, if checked { FONT_SIZE } else { 16. }, color).absolute().left_0().top_0().h_full())
+            })
             .child(
                 div()
                     .flex_1()

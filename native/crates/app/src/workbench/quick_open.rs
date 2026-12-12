@@ -24,7 +24,7 @@ use crate::quick_input::{Button, Entry, Item};
 /// The glob expression a `ResourceGlobMatcher` reads from a folder's settings, or the global ones for `None`.
 pub(super) type ExpressionFor = dyn Fn(search::query::Setting, Option<&Path>) -> serde_json::Map<String, Value>;
 
-pub const PLACEHOLDER: &str = "Search files by name (append : to go to line or @ to go to symbol), or paste a link";
+pub const PLACEHOLDER: &str = "Search files by name (append {0} to go to line or {1} to go to symbol), or paste a link";
 /// `SYMBOL_PICKS_MERGE_DELAY`: how long the history picks wait for the file results before showing alone.
 const MERGE_DELAY: Duration = Duration::from_millis(200);
 
@@ -204,7 +204,7 @@ impl Workbench {
             self.help_picks(id, &mut entries, &mut accepts, window);
         }
         if !history.is_empty() {
-            entries.push(Entry::Separator(Some("recently opened".into())));
+            entries.push(Entry::Separator(Some(crate::nls::ui("recently opened"))));
             for pick in &history {
                 entries.push(self.file_pick_entry(pick, accepts.len() as i64, true));
                 accepts.push(Accept::File { path: pick.path.clone() });
@@ -213,14 +213,14 @@ impl Workbench {
         let loading = files.is_none();
         let files = files.unwrap_or_default();
         if !files.is_empty() {
-            entries.push(Entry::Separator(Some("file results".into())));
+            entries.push(Entry::Separator(Some(crate::nls::ui("file results"))));
             for pick in &files {
                 entries.push(self.file_pick_entry(pick, accepts.len() as i64, false));
                 accepts.push(Accept::File { path: pick.path.clone() });
             }
         }
         if accepts.is_empty() && !original_filter.is_empty() {
-            entries = vec![Entry::Item(Item { handle: 0, label: "No matching results".into(), ..Item::default() })];
+            entries = vec![Entry::Item(Item { handle: 0, label: crate::nls::ui("No matching results"), ..Item::default() })];
             accepts = vec![Accept::Nothing];
         }
         Some((entries, accepts, loading))
@@ -233,7 +233,7 @@ impl Workbench {
         if in_history {
             let dirty = self.editors.find("file", &pick.path).is_some_and(|index| self.editors.editors[index].is_dirty());
             let codicon = if dirty { "circle-filled" } else { "close" };
-            buttons.push(Button { handle: 1, codicon: Some(codicon.into()), tooltip: Some("Remove from Recently Opened".into()), always_visible: dirty, ..Button::default() });
+            buttons.push(Button { handle: 1, codicon: Some(codicon.into()), tooltip: Some(crate::nls::ui("Remove from Recently Opened")), always_visible: dirty, ..Button::default() });
         }
         Entry::Item(Item {
             handle,
@@ -253,7 +253,7 @@ impl Workbench {
             true => ("split-vertical", "Open to the Bottom"),
             false => ("split-horizontal", "Open to the Side"),
         };
-        Button { handle: 0, codicon: Some(codicon.into()), tooltip: Some(tooltip.into()), ..Button::default() }
+        Button { handle: 0, codicon: Some(codicon.into()), tooltip: Some(crate::nls::ui(tooltip)), ..Button::default() }
     }
 
     /// `createFileQueryCache`: one search lists the workspace files and the opened files outside it, then the picks

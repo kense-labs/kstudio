@@ -1,0 +1,13 @@
+# model-check-design freeze: spec=PageCapture.tla config=PrivatePreview.cfg at 2026-12-12T06:09Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 205cbd14e6372e9b3ebb4314b9103c09b9e86a03c1ce4f11635d900e5032830a PrivatePreview
+const N 2
+size Reasons 5
+action Arm
+action Capture
+action Change
+action Convert
+action Done
+action Preview
+action Select
+deadlock on

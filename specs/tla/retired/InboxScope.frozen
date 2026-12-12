@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=TaskInbox.tla config=InboxScope.cfg at 2026-12-12T09:30Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 96b95e876b4d9e258de348dd740d48c33435c0eb67e8796b3c07d577a2127d81 InboxScope
+const N 2
+size Bad 2
+size Reasons 4
+action Begin
+action Click
+action Idle
+action Invalidate
+action Publish
+deadlock on

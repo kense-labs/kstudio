@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Interactive macOS check. Only run on an idle desktop with Accessibility access.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+[[ $(uname -s) == Darwin ]]
+root=$(mktemp -d /tmp/kstudio-drag.XXXXXXXX)
+cleanup() {
+    if [[ -n ${pid:-} ]]; then
+        kill "$pid" 2>/dev/null || true
+        wait "$pid" 2>/dev/null || true
+    fi
+    rm -r -- "$root"
+}
+trap cleanup EXIT
+swiftc port/tools/studio-window-check.swift -o "$root/probe"
+mkdir -p "$root/profile/User" "$root/files/src" "$root/home"
+touch "$root/files"/{main.k,test.rs,main.ts,README.md,LICENSE,package.json}
+echo '{"workbench.startupEditor":"none","update.mode":"none","window.newWindowDimensions":"default"}' > "$root/profile/User/settings.json"
+app=${APP:-$PWD/native/target/release/KStudio.app/Contents/MacOS/KStudio}
+HOME="$root/home" KSTUDIO_HOME="$root/config" VSCODE_CLI=1 SHELL=/bin/sh "$app" "$root/files" --user-data-dir "$root/profile" \
+    --shared-data-dir "$root/shared" --extensions-dir "$root/extensions" --disable-workspace-trust --skip-welcome --skip-release-notes > "$root/log" 2>&1 &
+pid=$!
+"$root/probe" "$pid" || { tail -8 "$root/log";exit 1; }

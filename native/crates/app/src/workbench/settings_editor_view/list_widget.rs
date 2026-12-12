@@ -218,8 +218,8 @@ impl Workbench {
             .pr(px(4.))
             .font_weight(gpui::FontWeight::BOLD)
             .bg(odd_row_background())
-            .child(div().w(gpui::relative(0.4)).ml(px(4.)).mr(px(3.)).line_height(px(ROW_HEIGHT)).child("Item"))
-            .child(div().w(gpui::relative(0.6)).line_height(px(ROW_HEIGHT)).child("Value"))
+            .child(div().w(gpui::relative(0.4)).ml(px(4.)).mr(px(3.)).line_height(px(ROW_HEIGHT)).child(crate::nls::ui("Item")))
+            .child(div().w(gpui::relative(0.6)).line_height(px(ROW_HEIGHT)).child(crate::nls::ui("Value")))
             .into_any_element()
     }
 

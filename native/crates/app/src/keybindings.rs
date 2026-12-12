@@ -342,6 +342,14 @@ pub fn electron_accelerator(chords: &[Chord]) -> Option<String> {
     electron_accelerator_in(OS, chords)
 }
 
+/// Menu accelerators may use printable keys that global shortcuts cannot use.
+pub fn menu_accelerator(chords: &[Chord]) -> Option<String> {
+    if OS == Os::Macintosh && let Some(mapper) = keyboard_mapper::current() {
+        return mapper.resolve_keybinding(chords).first().and_then(|first| mapper.menu_accelerator(first));
+    }
+    electron_accelerator(chords)
+}
+
 /// `ElectronAcceleratorLabelProvider` on `os`: the Meta key is `Cmd` on macOS, `Super` elsewhere.
 pub fn electron_accelerator_in(os: Os, chords: &[Chord]) -> Option<String> {
     if os != Os::Windows && let Some(mapper) = keyboard_mapper::current() {

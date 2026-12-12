@@ -59,7 +59,7 @@ use crate::workbench::editor_options::{COLUMN_SELECTION, CURSOR_STYLE, DOUBLE_CL
 
 /// The editor font when neither `editor.fontFamily` nor the platform's monospace families name an installed family
 /// (`font_info.rs` `first_installed`), and of the widgets that do not read it yet.
-pub(super) const EDITOR_FONT: &str = "Menlo";
+pub(super) const EDITOR_FONT: &str = "Fira Code";
 /// lineDecorationsWidth 10 plus 16 for the folding controls (editorOptions.ts layout).
 const DECORATIONS_WIDTH: f32 = 26.;
 /// The workbench text editor sets lineNumbersMinChars to 3 (textEditor.ts).
@@ -257,8 +257,7 @@ impl Workbench {
         }
         let icon_color = self.color("icon.foreground");
         let bar = (!self.editor_groups.drawing_inactive).then_some(EDITOR_ACTIONS);
-        let more = self.title_action(bar, "more", self.editor_title_more_button(icon_color, false, cx), cx);
-        let toolbar = div().flex_none().flex().items_center().children(self.editor_title_primary_actions(bar, icon_color, window, cx)).child(more);
+        let toolbar = div().flex_none().flex().items_center().children(self.editor_title_primary_actions(bar, icon_color, window, cx)).child(self.title_action(bar, "more", self.editor_title_more_button(icon_color, false, cx), cx));
         Some(match bar {
             Some(bar) => self.action_bar(bar, false, toolbar, cx),
             None => toolbar,
@@ -3178,7 +3177,7 @@ impl Workbench {
         let items = items.into_iter().enumerate().map(|(index, (label, tooltip, command, id))| {
             let compact = compact_language && Some(index) == language_index;
             // The media preview's dimensions and file size entries have neither tooltip nor command.
-            let hover = (!tooltip.is_empty()).then(|| self.hover_target(tooltip, super::hover::HoverContent::Text(tooltip.into()), super::hover::HoverOptions::status_bar()));
+            let hover = (!tooltip.is_empty()).then(|| self.hover_target(tooltip, super::hover::HoverContent::Text(crate::nls::ui(tooltip)), super::hover::HoverOptions::status_bar()));
             let item = div()
                 .id(("editor-status", index))
                 .debug_selector(move || format!("editor-status-{command}"))
@@ -3250,9 +3249,9 @@ impl Workbench {
         let Indentation { tab_size, insert_spaces, .. } = document.indentation;
         let indent_size = document.indentation.indent_size();
         let indentation = match (insert_spaces, tab_size == indent_size) {
-            (true, true) => format!("Spaces: {indent_size}"),
-            (true, false) => format!("Spaces: {indent_size} (Tab Size: {tab_size})"),
-            (false, _) => format!("Tab Size: {tab_size}"),
+            (true, true) => crate::nls::ui("Spaces: {0}").replace("{0}", &indent_size.to_string()),
+            (true, false) => crate::nls::ui("Spaces: {0} (Tab Size: {1})").replace("{0}", &indent_size.to_string()).replace("{1}", &tab_size.to_string()),
+            (false, _) => crate::nls::ui("Tab Size: {0}").replace("{0}", &tab_size.to_string()),
         };
         let encoding = SUPPORTED_ENCODINGS.iter().find(|supported| supported.id == document.encoding).map_or(document.encoding.as_str(), |supported| supported.label_short);
         let eol = if document.eol == "\r\n" { "CRLF" } else { "LF" };
@@ -3261,7 +3260,7 @@ impl Workbench {
             (indentation, "Select Indentation", super::editor_status::CHANGE_INDENTATION, "status.editor.indentation"),
             (encoding.into(), "Select Encoding", "workbench.action.editor.changeEncoding", "status.editor.encoding"),
             (eol.into(), "Select End of Line Sequence", "workbench.action.editor.changeEOL", "status.editor.eol"),
-            (languages.name(&document.language_id).to_string(), "Select Language Mode", "workbench.action.editor.changeLanguageMode", "status.editor.mode"),
+            (if document.language_id == "plaintext" { crate::nls::ui("Plain Text") } else { languages.name(&document.language_id).to_string() }, "Select Language Mode", "workbench.action.editor.changeLanguageMode", "status.editor.mode"),
         ]
     }
 }
@@ -3385,13 +3384,13 @@ fn selection_label(editor: &OpenEditor) -> String {
         let Position { line, column } = selection.head;
         let visible = crate::editor::logical_visible_column(&document.lines[line], column, document.indentation.tab_size);
         return match selected {
-            0 => format!("Ln {}, Col {}", line + 1, visible + 1),
-            _ => format!("Ln {}, Col {} ({selected} selected)", line + 1, visible + 1),
+            0 => crate::nls::ui("Ln {0}, Col {1}").replace("{0}", &(line + 1).to_string()).replace("{1}", &(visible + 1).to_string()),
+            _ => crate::nls::ui("Ln {0}, Col {1} ({2} selected)").replace("{0}", &(line + 1).to_string()).replace("{1}", &(visible + 1).to_string()).replace("{2}", &selected.to_string()),
         };
     }
     match selected {
-        0 => format!("{} selections", editor.selections.len()),
-        _ => format!("{} selections ({selected} characters selected)", editor.selections.len()),
+        0 => crate::nls::ui("{0} selections").replace("{0}", &editor.selections.len().to_string()),
+        _ => crate::nls::ui("{0} selections ({1} characters selected)").replace("{0}", &editor.selections.len().to_string()).replace("{1}", &selected.to_string()),
     }
 }
 

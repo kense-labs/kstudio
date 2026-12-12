@@ -40,6 +40,7 @@ impl Workbench {
         let hover = self.color("toolbar.hoverBackground");
         let mut shortcuts = div().w_full().flex().flex_col();
         for (label, command, icon) in self.watermark_entries(group) {
+            let label = crate::nls::localize_key(None, label).into_owned();
             let Some(keybinding) = self.keybindings.resolver.lookup_primary_keybinding(command, &context) else { continue };
             let mut caps = div().flex().items_center().mx(px(-2.)).text_color(foreground);
             for chord in &keybinding.keybinding {

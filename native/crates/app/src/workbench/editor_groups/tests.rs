@@ -896,3 +896,59 @@ fn closing_the_breakpoint_widget_in_another_group_removes_its_zone(cx: &mut Test
     assert_eq!(workbench.read_with(cx, |workbench, _| zones(workbench)), 0);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// editorActions.ts navigates in sequential order even after a non-sequential activation.
+#[gpui::test]
+fn tab_order_wraps_skips_empty_groups_and_preserves_split_views(cx: &mut TestAppContext) {
+    let (_dir, workbench, cx) = workbench_with("tab-order", &["a.txt", "b.txt", "c.txt"], cx);
+    let active = |cx: &mut VisualTestContext| workbench.read_with(cx, |wb, _| (wb.editors.id, wb.editors.active_index()));
+    let left = active(cx).0;
+    run(&workbench, "workbench.action.openEditorAtIndex1", cx);
+    assert_eq!(active(cx), (left, Some(0)));
+    run(&workbench, "workbench.action.nextEditor", cx);
+    assert_eq!(active(cx), (left, Some(1)));
+    run(&workbench, "workbench.action.splitEditorRight", cx);
+    let right = active(cx).0;
+    assert_ne!(left, right);
+    let empty = workbench.update(cx, |wb, _| wb.add_group_beside(super::Direction::Left));
+    assert_eq!(workbench.read_with(cx, |wb, _| wb.groups_in_grid_order()), [left, empty, right]);
+    for (action, target, index) in [
+        ("previousEditorInGroup", right, 0),
+        ("previousEditor", left, 2),
+        ("nextEditorInGroup", left, 0),
+        ("previousEditorInGroup", left, 2),
+        ("nextEditor", right, 0),
+        ("nextEditor", left, 0),
+        ("previousEditor", right, 0),
+        ("nextEditor", left, 0),
+        ("lastEditorInGroup", left, 2),
+        ("firstEditorInGroup", left, 0),
+        ("openEditorAtIndex9", left, 0),
+    ] {
+        run(&workbench, &format!("workbench.action.{action}"), cx);
+        assert_eq!(active(cx), (target, Some(index)), "{action}");
+    }
+    workbench.update_in(cx, |wb, window, cx| {
+        for index in [json!(1), json!(-1), json!(1.5), json!("2"), json!(3)] {
+            drop(wb.execute_command("workbench.action.openEditorAtIndex", vec![index], window, cx));
+            assert_eq!(wb.editors.active_index(), Some(1));
+        }
+        wb.focus_group(empty, window, cx);
+    });
+    run(&workbench, "workbench.action.nextEditorInGroup", cx);
+    assert_eq!(active(cx), (empty, None));
+    run(&workbench, "workbench.action.nextEditor", cx);
+    assert_eq!(active(cx), (right, Some(0)));
+    assert_eq!(groups(&workbench, cx).0, [vec!["a.txt", "b.txt", "c.txt"], vec![], vec!["b.txt"]]);
+}
+
+#[gpui::test]
+fn navigating_tabs_without_any_open_editor_is_a_noop(cx: &mut TestAppContext) {
+    let (_dir, workbench, cx) = workbench_with("empty-tab-order", &[], cx);
+    workbench.update(cx, |wb, _| wb.add_group_beside(super::Direction::Right));
+    let initial = groups(&workbench, cx);
+    for action in ["nextEditor", "previousEditor", "nextEditorInGroup", "previousEditorInGroup", "lastEditorInGroup", "firstEditorInGroup", "openEditorAtIndex1"] {
+        run(&workbench, &format!("workbench.action.{action}"), cx);
+        assert_eq!(groups(&workbench, cx), initial);
+    }
+}

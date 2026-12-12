@@ -1,0 +1,9 @@
+# model-check-design freeze: spec=Fleet.tla config=HostBound.cfg at 2026-12-12T04:32Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 6c4f7a7be05d5be2a9a76dc1877ade612d452964165c9168f45427a3ca7bfbb0 HostBound
+const N 2
+action Disconnect
+action Done
+action Refresh
+action Reply
+deadlock on

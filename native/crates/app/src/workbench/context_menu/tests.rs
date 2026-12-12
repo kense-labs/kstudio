@@ -142,3 +142,17 @@ fn submenus_open_on_hover_and_keys_and_run_their_items(cx: &mut TestAppContext) 
     assert_eq!(levels(cx), None);
     assert_eq!(*runs.borrow(), [("port.second", vec![serde_json::json!("arg")])]);
 }
+
+#[test]
+fn manage_commands_have_distinct_icons_independent_of_locale() {
+    let mut icons = std::collections::HashSet::new();
+    for id in [
+        "workbench.action.showCommands", "workbench.profiles.actions.manageProfiles", "workbench.action.openSettings",
+        "workbench.view.extensions", "workbench.action.openGlobalKeybindings", "workbench.action.openSnippets",
+        "workbench.action.tasks.openUserTasks", "workbench.action.selectTheme", "workbench.action.setLayoutDensity.default",
+    ] {
+        let action = MenuAction::Command { id: id.into(), title: "本地化".into(), enabled: true, checked: false, alt: None };
+        assert!(icons.insert(super::manage_icon(&action).unwrap()), "{id}");
+    }
+    assert_eq!(super::manage_icon(&MenuAction::Separator), None);
+}

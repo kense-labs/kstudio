@@ -43,13 +43,7 @@ const MAX_SAFE_SMALL_INTEGER: usize = (1 << 30) - 1;
 /// fontInfo.ts `EDITOR_FONT_DEFAULTS.fontSize`.
 const DEFAULT_FONT_SIZE: f32 = if cfg!(target_os = "macos") { 12. } else { 14. };
 /// fontInfo.ts `EDITOR_FONT_DEFAULTS.fontFamily`.
-const DEFAULT_FONT_FAMILY: &str = if cfg!(target_os = "macos") {
-    "Menlo, Monaco, 'Courier New', monospace"
-} else if cfg!(windows) {
-    "Consolas, 'Courier New', monospace"
-} else {
-    "'Droid Sans Mono', monospace"
-};
+const DEFAULT_FONT_FAMILY: &str = "'Fira Code', monospace";
 const CURSOR_STYLES: &[&str] = &["line", "block", "underline", "line-thin", "block-outline", "underline-thin"];
 
 pub(super) const ACCESSIBILITY_PAGE_SIZE: EditorOption<usize> = EditorOption { key: "editor.accessibilityPageSize", validate: |value| clamped_int(value, 500, 1, MAX_SAFE_SMALL_INTEGER) };

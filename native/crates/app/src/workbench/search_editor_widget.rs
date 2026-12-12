@@ -172,7 +172,7 @@ impl Workbench {
             // The changed files toggle needs source control, which the port does not have: disabled, as upstream draws
             // it without a repository.
             let changed_files = self.search_toggle("edit-code", false, false, |_: &ClickEvent, _: &mut Window, _: &mut gpui::App| {});
-            let heading = |title: &'static str| div().pt(px(4.)).h(px(22.2)).text_size(px(11.)).line_height(px(18.2)).child(title);
+            let heading = |title: &'static str| div().pt(px(4.)).h(px(22.2)).text_size(px(11.)).line_height(px(18.2)).child(crate::nls::ui(title));
             div()
                 .pb(px(10.))
                 .flex()

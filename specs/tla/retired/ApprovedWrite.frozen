@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=ManagedWrite.tla config=ApprovedWrite.cfg at 2026-12-12T06:09Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 190f5cea80178036c8101e5e563a095e62c0dde977d3a7c1965bb222c9b26c82 ApprovedWrite
+const N 2
+action Capture
+action Change
+action Decide
+action Done
+action Publish
+action Restore
+action Save
+deadlock on

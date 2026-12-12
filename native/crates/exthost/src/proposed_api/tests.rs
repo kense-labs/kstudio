@@ -25,7 +25,14 @@ fn reads_the_extensions_of_enable_proposed_api() {
 
 #[test]
 fn reads_every_proposal_that_exists() {
-    assert_eq!(ALL_API_PROPOSALS.len(), 188);
+    // The upstream generator takes one entry from every proposed .d.ts.
+    // Compare names too, so an omitted proposal cannot hide behind a new one.
+    let declarations = std::fs::read_dir(std::path::Path::new(env!("VSCODE_SRC")).join("src/vscode-dts")).unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter_map(|name| Some(name.strip_prefix("vscode.proposed.")?.strip_suffix(".d.ts")?.to_owned()))
+        .collect::<std::collections::HashSet<_>>();
+    let names = declarations.iter().map(String::as_str).collect::<std::collections::HashSet<_>>();
+    assert_eq!(*ALL_API_PROPOSALS, names);
     assert!(ALL_API_PROPOSALS.contains("activeComment"));
 }
 

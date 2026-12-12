@@ -1,0 +1,15 @@
+{
+  "name": "material-icon-theme",
+  "displayName": "Material Icon Theme",
+  "description": "Offline Material file and folder icons with K language support for KStudio.",
+  "publisher": "kense-labs",
+  "version": "5.41.0",
+  "license": "MIT",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Themes"],
+  "contributes": {
+    "iconThemes": [
+      { "id": "material-icon-theme", "label": "Material Icon Theme", "path": "./dist/material-icons.json" }
+    ]
+  }
+}

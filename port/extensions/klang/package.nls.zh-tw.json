@@ -1,0 +1,10 @@
+{
+  "command.check": "檢查程式",
+  "command.run": "使用 JIT 執行",
+  "command.build": "建置可執行檔",
+  "command.generateC": "產生 C 程式碼",
+  "command.showOutput": "顯示編譯器輸出",
+  "command.restartServer": "重新啟動語言伺服器",
+  "debug": "K: 偵錯",
+  "run": "K: 使用 JIT 執行"
+}

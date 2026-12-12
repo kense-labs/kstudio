@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=TriggerGrant.tla config=NoLatePublish.cfg at 2026-12-12T08:54Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 5a53f5785f9cf658b4a946fc22595cb669ab483b20f766db2970f08c6b9602aa NoLatePublish
+const N 3
+size Changes 5
+action Authorize
+action Cancel
+action Change
+action Deliver
+action Dispatch
+action Idle
+deadlock on

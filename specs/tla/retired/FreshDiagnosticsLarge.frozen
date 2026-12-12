@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=HostK.tla config=FreshDiagnosticsLarge.cfg at 2026-12-12T04:32Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 9c16d3a706dde21e641f2747616d43e2b74f4c3895e934e44609acb466a936fb FreshDiagnostics
+const N 3
+const Edits 2
+action Compiler
+action Done
+action ImportRead
+action Invalidate
+action Publish
+action Start
+deadlock on

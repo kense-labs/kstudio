@@ -1,0 +1,10 @@
+{
+  "command.check": "检查程序",
+  "command.run": "使用 JIT 运行",
+  "command.build": "生成可执行文件",
+  "command.generateC": "生成 C 代码",
+  "command.showOutput": "显示编译器输出",
+  "command.restartServer": "重启语言服务器",
+  "debug": "K: 调试",
+  "run": "K: 使用 JIT 运行"
+}

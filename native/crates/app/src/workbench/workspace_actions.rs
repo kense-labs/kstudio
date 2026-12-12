@@ -166,12 +166,12 @@ impl Workbench {
         self.commands.register("workbench.action.files.newFile", |workbench, args, window, cx| {
             let name = args.first().and_then(|args| args["fileName"].as_str()).unwrap_or("Untitled.txt");
             let default_path = Some(workbench.default_file_path().join(name));
-            let picked = workbench.show_save_dialog(FileDialog { title: Some("Create File".into()), button_label: Some("Create File".into()), default_path, ..FileDialog::default() }, cx);
+            let picked = workbench.show_save_dialog(FileDialog { title: Some(crate::nls::ui("Create File")), button_label: Some(crate::nls::ui("Create File")), default_path, ..FileDialog::default() }, cx);
             cx.spawn_in(window, async move |workbench, cx| {
                 let Ok(Some(file)) = picked.await else { return };
                 let _ = workbench.update_in(cx, |workbench, window, cx| match std::fs::write(&file, "") {
                     Ok(()) => workbench.open_file(file, true, window, cx),
-                    Err(error) => workbench.notify_error(&format!("Unable to create '{}': {error}", file.display())),
+                    Err(error) => workbench.notify_error(crate::nls::format_message("Unable to create '{0}' ({1}).", &[&file.display().to_string(), &error.to_string()])),
                 });
             })
             .detach();
@@ -235,7 +235,7 @@ impl Workbench {
         let mut workspaces = Vec::new();
         for openable in openables {
             if !openable.path().exists() {
-                let detail = format!("The path '{}' does not exist on this computer.", path_label(openable.path(), None));
+                let detail = crate::nls::format_message("The path '{0}' does not exist on this computer.", &[&path_label(openable.path(), None)]);
                 let _ = dialog::show_message_box(window, crate::dialog::InTests::Show, PromptLevel::Info, "Path does not exist", Some(&detail), &["OK"], None, cx);
                 continue;
             }

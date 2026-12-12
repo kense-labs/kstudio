@@ -187,7 +187,7 @@ impl Workbench {
     pub(super) fn customize_task(&mut self, task: &Task, properties: Map<String, Value>, open_config: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(file) = self.task_file(task) else { return };
         if file.has_parse_errors {
-            self.notify(Notification::new(Severity::Warning, "The current task configuration has errors. Please fix the errors first before customizing a task."));
+            self.notify(Notification::new(Severity::Warning, crate::nls::ui("The current task configuration has errors. Please fix the errors first before customizing a task.")));
             return;
         }
         let (index, mut to_customize) = customizable_task(task, file.config.as_ref());
@@ -198,7 +198,7 @@ impl Workbench {
                 let content = new_tasks_json(&to_customize, self.setting(INSERT_SPACES.key) == true, self.setting(TAB_SIZE.key).as_u64().unwrap_or(4) as usize);
                 let parent = file.path.parent().expect("tasks.json is in a folder");
                 if let Err(error) = std::fs::create_dir_all(parent).and_then(|()| std::fs::write(&file.path, content)) {
-                    return self.notify_error(format!("Unable to write {}: {error}", file.path.display()));
+                    return self.notify_error(crate::nls::format_message("Unable to write file '{0}' ({1})", &[&file.path.display().to_string(), &error.to_string()]));
                 }
                 self.reload_task_settings();
             }

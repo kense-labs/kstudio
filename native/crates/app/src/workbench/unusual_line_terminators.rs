@@ -75,8 +75,9 @@ impl Workbench {
             return;
         }
         let name = editor.document().path.file_name().map_or(String::new(), |name| name.to_string_lossy().into_owned());
-        let detail = format!(
-            "The file '{name}' contains one or more unusual line terminator characters, like Line Separator (LS) or Paragraph Separator (PS).\n\nIt is recommended to remove them from the file. This can be configured via `editor.unusualLineTerminators`."
+        let detail = crate::nls::format_message(
+            "The file '{0}' contains one or more unusual line terminator characters, like Line Separator (LS) or Paragraph Separator (PS).\n\nIt is recommended to remove them from the file. This can be configured via `editor.unusualLineTerminators`.",
+            &[&name],
         );
         let answer = match self.skip_dialogs {
             true => None,

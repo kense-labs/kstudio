@@ -1410,7 +1410,7 @@ impl Workbench {
                 .bg(self.color("button.secondaryBackground"))
                 .text_color(self.color("button.secondaryForeground"))
                 .hover(|button| button.bg(self.color("button.secondaryHoverBackground")))
-                .child("Open Diff")
+                .child(crate::nls::ui("Open Diff"))
                 .on_click(cx.listener(move |workbench, _, window, cx| {
                     drop(workbench.execute_command("_workbench.diff", vec![original.clone(), modified.clone(), Value::Null, json!([null, { "pinned": true }])], window, cx));
                 }))
@@ -1425,7 +1425,7 @@ impl Workbench {
             .text_size(px(13.))
             .bg(self.color("editor.background"))
             .text_color(self.color("descriptionForeground"))
-            .child("Binary file changed")
+            .child(crate::nls::ui("Binary file changed"))
             .children(open_diff)
     }
 

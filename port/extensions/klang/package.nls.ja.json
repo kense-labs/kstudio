@@ -1,0 +1,10 @@
+{
+  "command.check": "プログラムのチェック",
+  "command.run": "JIT で実行",
+  "command.build": "実行ファイルのビルド",
+  "command.generateC": "C コードの生成",
+  "command.showOutput": "コンパイラの出力を表示",
+  "command.restartServer": "言語サーバーの再起動",
+  "debug": "K: デバッグ",
+  "run": "K: JIT で実行"
+}

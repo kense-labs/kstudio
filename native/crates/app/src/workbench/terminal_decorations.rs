@@ -53,7 +53,7 @@ impl Workbench {
                 workbench.run_terminal_command(instance, command.command, true, window, cx);
                 return Outcome::done();
             }
-            let reply = workbench.prompt_notification(crate::notifications::Severity::Info, format!("Do you want to run the command: {}", command.command), &["Yes", "No"]);
+            let reply = workbench.prompt_notification(crate::notifications::Severity::Info, crate::nls::format_message("Do you want to run the command: {0}", &[&command.command]), &["Yes", "No"]);
             cx.spawn_in(window, async move |workbench, cx| {
                 if reply.await == Ok(Ok(json!(0))) {
                     let _ = workbench.update_in(cx, |workbench, window, cx| workbench.run_terminal_command(instance, command.command, true, window, cx));
@@ -99,7 +99,7 @@ impl Workbench {
             let (colors, family, size) = workbench.terminal_html_style();
             let Some(terminal) = workbench.terminal_view.active_instance_mut() else { return Outcome::done() };
             let (Some(text), Some(html)) = (terminal.selection_text(), terminal.selection_html(&colors, &family, size)) else {
-                workbench.notify(crate::notifications::Notification::new(crate::notifications::Severity::Warning, "The terminal has no selection to copy"));
+                workbench.notify(crate::notifications::Notification::new(crate::notifications::Severity::Warning, crate::nls::ui("The terminal has no selection to copy")));
                 return Outcome::done();
             };
             cx.write_to_clipboard(ClipboardItem::new_string(text));

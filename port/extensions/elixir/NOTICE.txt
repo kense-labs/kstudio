@@ -1,0 +1,2 @@
+Language configuration and TextMate grammars from https://github.com/elixir-lsp/vscode-elixir-ls/tree/e3590494deed42cb38879ee190539d1a4331ae65
+See LICENSE for the MIT license.

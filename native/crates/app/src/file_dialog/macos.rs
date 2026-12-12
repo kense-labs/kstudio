@@ -11,7 +11,7 @@ use icu_normalizer::ComposingNormalizerBorrowed;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
-use objc2_app_kit::{NSApplication, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSPopUpButton, NSSavePanel, NSTextField, NSView};
+use objc2_app_kit::{NSAccessibility, NSApplication, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSPopUpButton, NSSavePanel, NSTextField, NSView};
 use objc2_foundation::{NSArray, NSObject, NSPoint, NSRect, NSSize, NSString, NSURL};
 
 use super::{FileDialog, FileDialogLock, default_location};
@@ -130,6 +130,9 @@ fn set_allowed_types(panel: &NSSavePanel, types: &Option<Vec<String>>) {
         Some(types) => {
             let types: Vec<Retained<NSString>> = types.iter().map(|extension| NSString::from_str(extension)).collect();
             panel.setAllowedFileTypes(Some(&NSArray::from_retained_slice(&types)));
+            // The initial All Files filter allowed any suffix. Reset that
+            // state when switching to a specific language.
+            panel.setAllowsOtherFileTypes(false);
         }
         None => {
             panel.setAllowedFileTypes(None);
@@ -141,16 +144,24 @@ fn set_allowed_types(panel: &NSSavePanel, types: &Option<Vec<String>>) {
 /// `ElectronAccessoryView`: "Format:" and a pop-up of the filter names that switches the allowed types.
 fn add_format_picker(panel: &NSSavePanel, filters: &[(String, Vec<String>)], types: Vec<Option<Vec<String>>>, mtm: MainThreadMarker) -> Retained<FormatHandler> {
     let rect = |x: f64, y: f64, width: f64, height: f64| NSRect::new(NSPoint::new(x, y), NSSize::new(width, height));
-    let view = NSView::initWithFrame(NSView::alloc(mtm), rect(0., 0., 200., 32.));
+    let caption = NSString::from_str(&crate::nls::ui("Format:"));
     let label = NSTextField::initWithFrame(NSTextField::alloc(mtm), rect(0., 0., 60., 22.));
     label.setEditable(false);
-    label.setStringValue(&NSString::from_str("Format:"));
+    label.setStringValue(&caption);
     label.setBordered(false);
     label.setBezeled(false);
     label.setDrawsBackground(false);
-    let popup = NSPopUpButton::initWithFrame_pullsDown(NSPopUpButton::alloc(mtm), rect(50., 2., 140., 22.), false);
+    label.sizeToFit();
+    let popup_x = label.frame().size.width.ceil() + 8.;
+    let popup = NSPopUpButton::initWithFrame_pullsDown(NSPopUpButton::alloc(mtm), rect(popup_x, 2., 180., 22.), false);
+    popup.setAccessibilityLabel(Some(&caption));
     let names: Vec<Retained<NSString>> = filters.iter().map(|(name, _)| NSString::from_str(name)).collect();
     popup.addItemsWithTitles(&NSArray::from_retained_slice(&names));
+    // AppKit measures the localized filter names. Bound the size for long extension-provided titles.
+    popup.sizeToFit();
+    let width = popup.frame().size.width.ceil().clamp(180., 280.);
+    popup.setFrameSize(NSSize::new(width, popup.frame().size.height));
+    let view = NSView::initWithFrame(NSView::alloc(mtm), rect(0., 0., popup_x + width, 32.));
     let handler = FormatHandler::new(mtm, FormatState { panel: panel.retain(), types });
     let target: &AnyObject = &handler;
     // SAFETY: the handler answers `selectFormat:` and lives until the sheet ends (`show`); a target is not retained.

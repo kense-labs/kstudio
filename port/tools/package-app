@@ -3,20 +3,21 @@
 // app files (port/tools/app-files.ts) in Contents/Resources/app;
 // Info.plist with the reference's document types and the kstudio URL protocol; then codesign with the hardened
 // runtime and `spctl -a`. Run on the Studio after a release build and port/tools/build-exthost:
-//   port/tools/studio 'port/tools/package-app'    env IDENTITY="Developer ID Application: ..." (default ad-hoc "-";
-//   a Developer ID signs in the GUI session), NOTARIZE=1 (notarize and staple), VSCODE_GPUI_EXTENSIONS (default the reference's extensions), OUT (default native/target/KStudio.app),
+//   port/tools/studio 'port/tools/package-app'    env IDENTITY="Developer ID Application: ..." (LOCAL_CANDIDATE=1 for ad-hoc "-";
+//   a Developer ID signs in the GUI session), NOTARIZE=1 and NOTARY_PROFILE (notarize and staple), VSCODE_GPUI_EXTENSIONS (default the compiled upstream extensions), OUT (default native/target/KStudio.app),
 //   VERSION (default the VS Code tree's), PRERELEASE=1 (a pre-release: quality insider, version <VERSION>-insider; else quality stable), TAG (the GitHub release tag, default v<display version>, app-files.ts displayVersion),
 //   PRODUCT (a JSON object merged into product.json, for tests: '{"updateUrl": "http://127.0.0.1:8080"}'),
 //   ARCH (arm64 or x64, default the host's; for another arch first `cargo gc build --release -p app --target <triple>`)
 // Next to the app it writes the update zip and the feed entries of port/notes.md "Update feed", per platform and arch:
 //   KStudio-<display version>-darwin-<arch>.zip and darwin-<arch>-prerelease.json, and darwin-<arch>.json unless PRERELEASE=1.
-import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, relative } from 'node:path';
 import { buildProduct, copyAppFiles, displayVersion, rebuildNativeModule, writeFeedEntries } from './app-files.ts';
+import { distributionMode, inventory } from './release-evidence.ts';
 import { vscodeSrc } from './vscode-src.ts';
 
 const root = process.cwd();
-const ref = process.env.REF ?? join(process.env.HOME!, 'Developer/vscode-ref-1.150.0');
+const ref = process.env.REF ?? vscodeSrc;
 const extensionsDir = process.env.VSCODE_GPUI_EXTENSIONS ?? join(ref, 'extensions');
 const out = process.env.OUT ?? join(root, 'native/target/KStudio.app');
 const identity = process.env.IDENTITY ?? '-';
@@ -38,6 +39,17 @@ if (newerInputs.length) {
 	throw new Error(`out-exthost is older than ${newerInputs.join(', ')}: run port/tools/build-exthost`);
 }
 const product = await buildProduct();
+const mode = distributionMode(product, identity, process.env);
+if (mode === 'local') {
+    delete product.updateUrl;
+    product.localCandidate = true;
+}
+if (mode === 'distribution') {
+    const changes = await Bun.$`git status --porcelain --untracked-files=normal`.text();
+    if (changes.trim()) throw new Error('Distribution requires a clean source checkout.');
+    if (process.env.TAG && process.env.TAG !== 'v' + displayVersion(product)) throw new Error('Release tag does not match product version.');
+}
+if (basename(out) !== 'KStudio.app') throw new Error('OUT must name a KStudio.app bundle.');
 const version = product.version;
 
 rmSync(out, { recursive: true, force: true });
@@ -85,9 +97,16 @@ if (wrongArch.length) {
 }
 
 // Info.plist: the reference build's document types (build/lib/electron.ts), the port's names and URL protocol.
-const reference = JSON.parse(await Bun.$`plutil -convert json -o - ${join(ref, '.build/electron/Code - OSS.app/Contents/Info.plist')}`.text());
+// Use the same document types as @vscode/gulp-electron/src/darwin.js without an Electron checkout.
+const { config } = await import(join(vscodeSrc, 'build/lib/electron.ts'));
+const documents = config.darwinBundleDocumentTypes.map((type: { name: string; role: string; ostypes: string[]; extensions: string[]; iconFile: string; utis?: string[] }) => ({
+    CFBundleTypeName: type.name, CFBundleTypeRole: type.role, CFBundleTypeOSTypes: type.ostypes,
+    CFBundleTypeExtensions: type.extensions, CFBundleTypeIconFile: basename(type.iconFile),
+    ...(type.utis ? { LSItemContentTypes: type.utis } : {}),
+}));
 const plist = {
 	CFBundleDevelopmentRegion: 'en',
+	CFBundleLocalizations: ["en", "cs", "de", "es", "fr", "it", "ja", "ko", "pl", "pt-BR", "ru", "tr", "zh-Hans", "zh-Hant"],
 	CFBundleDisplayName: product.nameLong,
 	CFBundleName: product.nameShort,
 	CFBundleExecutable: 'kstudio',
@@ -100,7 +119,7 @@ const plist = {
 	CFBundleVersion: version,
 	CFBundleDocumentTypes: [
 		{ CFBundleTypeName: 'K Source File', CFBundleTypeExtensions: ['k'], CFBundleTypeRole: 'Editor', LSHandlerRank: 'Alternate' },
-		...reference.CFBundleDocumentTypes,
+		...documents,
 	],
 	CFBundleURLTypes: [{ CFBundleTypeRole: 'Viewer', CFBundleURLName: product.nameLong, CFBundleURLSchemes: [product.urlProtocol] }],
 	LSApplicationCategoryType: 'public.app-category.developer-tools',
@@ -121,7 +140,7 @@ await Bun.$`xcrun actool ${join(root, 'port/AppIcon.icon')} --compile ${join(con
 if (!existsSync(join(contents, 'Resources/Assets.car')) || !existsSync(join(contents, 'Resources/AppIcon.icns'))) {
 	throw new Error('actool wrote no app icon');
 }
-for (const icon of new Set<string>(reference.CFBundleDocumentTypes.map((type: { CFBundleTypeIconFile: string }) => type.CFBundleTypeIconFile))) {
+for (const icon of new Set<string>(documents.map((type: { CFBundleTypeIconFile: string }) => type.CFBundleTypeIconFile))) {
 	cpSync(join(vscodeSrc, 'resources/darwin', icon), join(contents, 'Resources', icon));
 }
 
@@ -151,14 +170,12 @@ if (signed.exitCode !== 0) {
 	process.exit(1);
 }
 
-// NOTARIZE=1 submits the signed app with the notarytool profile vsrustium-notary (stored once by Artur in the
-// Studio's login keychain: xcrun notarytool store-credentials vsrustium-notary --apple-id <id> --team-id N529W98U62)
-// and staples the ticket.
+// Signing hosts configure their own notarytool keychain profile.
 if (process.env.NOTARIZE === '1') {
 	const zip = `${out}.zip`;
 	const notarized = await inGuiSession('notarize', [
 		`ditto -c -k --keepParent ${shellQuote(out)} ${shellQuote(zip)}`,
-		`xcrun notarytool submit ${shellQuote(zip)} --keychain-profile vsrustium-notary --wait`,
+		`xcrun notarytool submit ${shellQuote(zip)} --keychain-profile ${shellQuote(process.env.NOTARY_PROFILE!)} --wait`,
 		`xcrun stapler staple ${shellQuote(out)}`,
 	]);
 	rmSync(zip, { force: true });
@@ -170,28 +187,36 @@ if (process.env.NOTARIZE === '1') {
 const verify = await Bun.$`codesign --verify --deep --strict --verbose=2 ${out}`.nothrow();
 console.log(`${out}: ${binaries.length + 2} signatures as ${identity}, codesign --verify ${verify.exitCode === 0 ? 'ok' : 'failed'}`);
 console.log(verify.stderr.toString().trim());
-if (verify.exitCode === 0) {
-	const zip = join(dirname(out), `KStudio-${displayVersion(product)}-${platform}-${arch}.zip`);
-	rmSync(zip, { force: true });
-	// Without --norsrc --noextattr ditto stores each file's xattrs as `._` files inside the app; unzippers other than
-	// Archive Utility write them out and break the seal: "KStudio is damaged" (issue 29).
-	await Bun.$`ditto -c -k --norsrc --noextattr --keepParent ${out} ${zip}`;
-	if ((await Bun.$`zipinfo -1 ${zip}`.text()).split('\n').some((entry) => entry.split('/').at(-1)!.startsWith('._'))) {
-		throw new Error(`${zip} holds AppleDouble ._ files`);
-	}
-	await writeFeedEntries(zip, product, platform, arch);
+if (verify.exitCode !== 0) process.exit(verify.exitCode);
+if (mode === 'distribution') {
+    await Bun.$`xcrun stapler validate ${out}`;
+    const status = (await Bun.$`spctl --status`.text()).trim();
+    if (status !== 'assessments enabled') throw new Error('Gatekeeper assessment unavailable');
+    await Bun.$`spctl --assess --type execute --verbose=2 ${out}`;
 }
-const size = (await Bun.$`du -sh ${out}`.text()).split('\t')[0];
-console.log(`size ${size}`);
-// With Gatekeeper assessments disabled (`spctl --master-disable`) spctl accepts any bundle: the check cannot fail.
-const status = (await Bun.$`spctl --status`.nothrow().text()).trim();
-if (status !== 'assessments enabled') {
-	console.log(`spctl -a: not assessed, Gatekeeper reports "${status}"`);
-	process.exit(verify.exitCode || 3);
+const archive = mode === 'local' ? 'KStudio-local.zip' : `KStudio-${displayVersion(product)}-${platform}-${arch}.zip`;
+const zip = join(dirname(out), archive);
+rmSync(zip, { force: true });
+// Do not let AppleDouble files break the signature after extraction.
+await Bun.$`ditto -c -k --norsrc --noextattr --keepParent ${out} ${zip}`;
+if ((await Bun.$`zipinfo -1 ${zip}`.text()).split('\n').some(entry => entry.split('/').at(-1)!.startsWith('._'))) {
+    throw new Error(`${zip} holds AppleDouble ._ files`);
 }
-const assessment = await Bun.$`spctl -a -vv ${out}`.nothrow();
-console.log(`spctl -a: exit ${assessment.exitCode}: ${assessment.stderr.toString().trim()}`);
-process.exit(verify.exitCode || assessment.exitCode);
+const extracted = mkdtempSync(join(dirname(out), '.verify-'));
+try {
+    await Bun.$`ditto -x -k ${zip} ${extracted}`;
+    const bundle = join(extracted, 'KStudio.app');
+    await Bun.$`codesign --verify --deep --strict ${bundle}`;
+    if (mode === 'distribution') {
+        await Bun.$`xcrun stapler validate ${bundle}`;
+        await Bun.$`spctl --assess --type execute ${bundle}`;
+    }
+    inventory(bundle, zip, join(root, 'native/Cargo.lock'));
+} finally {
+    rmSync(extracted, { recursive:true, force:true });
+}
+if (mode === 'local') console.log('Local ad-hoc candidate only. No update feeds or distribution approval.');
+else await writeFeedEntries(zip, product, platform, arch);
 
 // Bun of the host's version for another arch, from its GitHub release; the baseline x64 build runs without AVX2
 // (Intel Macs before Haswell, Rosetta before macOS 15).

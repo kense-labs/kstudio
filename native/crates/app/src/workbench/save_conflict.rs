@@ -77,11 +77,11 @@ impl Workbench {
         if self.profile_storage.lock().unwrap().get(LEARN_MORE_IGNORE_KEY) == Some("true") {
             return;
         }
-        let mut notification = Notification::new(if in_editor { Severity::Error } else { Severity::Info }, CONFLICT_EDITOR_HELP);
+        let mut notification = Notification::new(if in_editor { Severity::Error } else { Severity::Info }, crate::nls::ui(CONFLICT_EDITOR_HELP));
         notification.id = Some(uri.to_string());
         let learn_more = "workbench.files.action.resolveConflictLearnMore";
-        notification.primary = vec![Action { id: learn_more.into(), label: "Learn More".into(), run: Run::Command(learn_more.into(), Vec::new()) }];
-        notification.secondary = vec![Action { id: NEVER_SHOW_AGAIN_COMMAND.into(), label: "Don't Show Again".into(), run: Run::Command(NEVER_SHOW_AGAIN_COMMAND.into(), vec![json!(LEARN_MORE_IGNORE_KEY)]) }];
+        notification.primary = vec![Action { id: learn_more.into(), label: crate::nls::ui("Learn More"), run: Run::Command(learn_more.into(), Vec::new()) }];
+        notification.secondary = vec![Action { id: NEVER_SHOW_AGAIN_COMMAND.into(), label: crate::nls::ui("Don't Show Again"), run: Run::Command(NEVER_SHOW_AGAIN_COMMAND.into(), vec![json!(LEARN_MORE_IGNORE_KEY)]) }];
         if let Some(key) = self.notify(notification) {
             self.text_files.conflict_messages.push(key);
         }

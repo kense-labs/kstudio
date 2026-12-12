@@ -70,7 +70,7 @@ impl Workbench {
             accepts.push(pick.accept);
         }
         if accepts.is_empty() {
-            entries = vec![Entry::Item(Item { handle: 0, label: "No matching views".into(), ..Item::default() })];
+            entries = vec![Entry::Item(Item { handle: 0, label: crate::nls::ui("No matching views"), ..Item::default() })];
             accepts = vec![Accept::Nothing];
         }
         (entries, accepts)

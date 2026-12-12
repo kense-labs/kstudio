@@ -1,0 +1,10 @@
+{
+  "command.check": "Check Program",
+  "command.run": "Run with JIT",
+  "command.build": "Build Executable",
+  "command.generateC": "Generate C",
+  "command.showOutput": "Show Compiler Output",
+  "command.restartServer": "Restart Language Server",
+  "debug": "K: Debug",
+  "run": "K: Run with JIT"
+}

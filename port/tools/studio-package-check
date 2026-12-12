@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+app=${1:?pass the absolute KStudio.app path}
+export APP="$app/Contents/MacOS/kstudio"
+[[ $app == /* && -x "$APP" ]]
+[[ ! -e "$app/Contents/MacOS/kstudio-cli" && ! -e "$app/Contents/MacOS/kstudio-agent" ]]
+[[ ! -e "$app/Contents/MacOS/kar" && ! -e "$app/Contents/Resources/app/extensions/studio" ]]
+port/tools/studio-language-check
+port/tools/studio-integration-check

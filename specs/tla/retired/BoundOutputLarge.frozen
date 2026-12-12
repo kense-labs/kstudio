@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=ProjectProof.tla config=BoundOutputLarge.cfg at 2026-12-12T05:42Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv a53204f47c41ec97e3d969c17b7ca5d8913f0824f2edc6781b664f20ec524fd5 BoundOutput
+const N 3
+size Git 4
+size Output 3
+action Change
+action Check
+action Done
+action Open
+action Publish
+deadlock on

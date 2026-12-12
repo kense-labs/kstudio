@@ -1,0 +1,14 @@
+# model-check-design freeze: spec=HostSave.tla config=SingleWinner.cfg at 2026-12-12T04:32Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 0954844a41d2d4e84d234b1c4747c755e0169e010c1cde21b91883b97a454188 SingleWinner
+const N 2
+const Retries 1
+action Done
+action External
+action Lock
+action Read
+action Recheck
+action Release
+action Replace
+action Retry
+deadlock on

@@ -327,7 +327,17 @@ pub fn contributed_commands(extension: &ScannedExtension) -> Vec<MenuItem> {
         items.push(MenuItem {
             id: id.to_string(),
             title,
-            category: localized(&command["category"]),
+            category: localized(&command["category"]).map(|category| {
+                // The bundled manifests use literal English categories even when the title is localized.
+                if extension.description["isBuiltin"] == true {
+                    match (extension.id.as_str(), category.as_str()) {
+                        ("vscode.references-view", "Calls") => return crate::nls::localize_key(Some("vs/workbench/contrib/callHierarchy/browser/callHierarchyTree#tree.aria"), "Calls").into_owned(),
+                        ("vscode.ipynb", "Create") => return crate::nls::localize_key(Some("vs/workbench/contrib/welcomeViews/common/newFile.contribution#Create"), "Create").into_owned(),
+                        _ => {}
+                    }
+                }
+                category
+            }),
             description: None,
             when: None,
             precondition: command["enablement"].as_str().and_then(Expr::deserialize),
@@ -535,7 +545,7 @@ pub fn editor_action_picks(context: &dyn Context) -> Vec<CommandPick> {
     let mut picks = Vec::new();
     for (id, label, precondition) in EDITOR_ACTIONS {
         if precondition.and_then(Expr::deserialize).is_none_or(|expr| expr.evaluate(context)) {
-            picks.push(CommandPick { id: id.to_string(), label: label.to_string(), category: None, description: None });
+            picks.push(CommandPick { id: id.to_string(), label: crate::nls::command_title(id, label), category: None, description: None });
         }
     }
     picks

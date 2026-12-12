@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=HistoryAccess.tla config=LiveSearchLarge.cfg at 2026-12-12T05:42Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 1f81213785aa3ac0011abed7b99c5a902f6ec7eb6fb29d58476bbd2caa8f1a99 LiveSearch
+const N 3
+action Begin
+action Cancel
+action Done
+action Load
+action Open
+action Pick
+action Show
+deadlock on

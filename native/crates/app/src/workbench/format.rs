@@ -297,7 +297,7 @@ impl Workbench {
             return self.execute_command("editor.action.formatDocument", vec![], window, cx);
         }
         let language = editor.document().language_id.clone();
-        let message = format!("There is no formatter for '{language}' files installed.");
+        let message = crate::nls::format_message("There is no formatter for '{0}' files installed.", &[&language]);
         let answer = dialog::show_message_box(window, crate::dialog::InTests::Confirm, PromptLevel::Info, &message, None, &["Install Formatter...", "Cancel"], None, cx);
         let workbench = cx.entity().downgrade();
         let task = window.spawn(cx, async move |cx| {
@@ -354,7 +354,7 @@ impl Workbench {
         }
         let mut notification = Notification::new(Severity::Info, message);
         notification.priority = Priority::Silent;
-        notification.primary = vec![Action { id: "workbench.notification.choice.0".into(), label: "Configure...".into(), run: Run::Reply(0) }];
+        notification.primary = vec![Action { id: "workbench.notification.choice.0".into(), label: crate::nls::ui("Configure..."), run: Run::Reply(0) }];
         let (sender, receiver) = oneshot::channel();
         if let Some(notification_key) = self.notify(notification) {
             self.notifications.replies.insert(notification_key, sender);
@@ -382,14 +382,14 @@ impl Workbench {
                 if let Some(extension) = self.extensions.iter().find(|extension| extension.id.eq_ignore_ascii_case(id)) {
                     let name = extension.description["displayName"].as_str().or(extension.description["name"].as_str()).unwrap_or(id);
                     return Err(match kind {
-                        FormattingKind::File => format!("Extension '{name}' is configured as formatter but it cannot format '{language_name}'-files"),
-                        FormattingKind::Selection => format!("Extension '{name}' is configured as formatter but it can only format '{language_name}'-files as a whole, not selections or parts of it."),
+                        FormattingKind::File => crate::nls::format_message("Extension '{0}' is configured as formatter but it cannot format '{1}'-files", &[name, language_name]),
+                        FormattingKind::Selection => crate::nls::format_message("Extension '{0}' is configured as formatter but it can only format '{1}'-files as a whole, not selections or parts of it.", &[name, language_name]),
                     });
                 }
-                Err(format!("Extension '{id}' is configured as formatter but not available. Select a different default formatter to continue."))
+                Err(crate::nls::format_message("Extension '{0}' is configured as formatter but not available. Select a different default formatter to continue.", &[id]))
             }
             None if formatters.len() == 1 => Ok(formatters[0].clone()),
-            None => Err(format!("There are multiple formatters for '{}' files. One of them should be configured as default formatter.", maybe_quotes(language_name))),
+            None => Err(crate::nls::format_message("There are multiple formatters for '{0}' files. One of them should be configured as default formatter.", &[&maybe_quotes(language_name)])),
         }
     }
 
@@ -415,7 +415,7 @@ impl Workbench {
         let default_index = formatters.iter().position(|formatter| default_formatter.as_str().is_some_and(|id| formatter.extension_id.eq_ignore_ascii_case(id)));
         let configure = formatters.len() as i64;
         entries.push(Entry::Separator(None));
-        entries.push(Entry::Item(Item { handle: configure, label: "Configure Default Formatter...".into(), ..Item::default() }));
+        entries.push(Entry::Item(Item { handle: configure, label: crate::nls::ui("Configure Default Formatter..."), ..Item::default() }));
         let mut input = QuickInput::new(0, Kind::QuickPick);
         input.placeholder = Some("Select a formatter".into());
         input.set_items(entries);
@@ -806,7 +806,7 @@ async fn pick_and_persist_default_formatter(workbench: WeakEntity<Workbench>, wi
                 })
                 .collect();
             let mut input = QuickInput::new(0, Kind::QuickPick);
-            input.placeholder = Some(format!("Select a default formatter for '{}' files", maybe_quotes(&language_name)));
+            input.placeholder = Some(crate::nls::format_message("Select a default formatter for '{0}' files", &[&maybe_quotes(&language_name)]));
             input.set_items(entries);
             Some(workbench.choose(input, window, cx))
         }))

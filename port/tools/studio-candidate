@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Isolated local package, never a distribution or update feed.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+[[ $(uname -s) == Darwin ]] || { echo "The candidate package currently targets macOS." >&2; exit 2; }
+unset PRODUCT VERSION PRERELEASE TAG ARCH VSCODE_GPUI_EXTENSIONS REF UPDATE_FIXTURE CARGO_TARGET_DIR
+export LOCAL_CANDIDATE=1 IDENTITY=- NOTARIZE=0
+just dev --version
+export PATH="$PWD/native/target/dev-tools/bin:$PWD/native/target/dev-tools/node_modules/.bin:$PWD/native/target/dev-tools/zig-$(uname -m):$PATH"
+source port/tools/vscode-src.sh
+dest=$(mktemp -d "$PWD/native/target/candidate.XXXXXXXX")
+scratch=$(mktemp -d /tmp/kstudio-check.XXXXXXXX)
+trap 'rm -rf "$scratch"' EXIT
+echo "Candidate output $dest"
+OUT="$scratch/KStudio.app" bun port/tools/package-app
+cp "$scratch"/KStudio-local.zip* "$dest/"
+(cd "$dest" && shasum -a 256 -c KStudio-local.zip.sha256)
+mkdir -p "$scratch/Extracted App" "$scratch/home"
+ditto -x -k "$dest/KStudio-local.zip" "$scratch/Extracted App"
+bundle="$scratch/Extracted App/KStudio.app"
+codesign --verify --deep --strict "$bundle"
+HOME="$scratch/home" KSTUDIO_HOME="$scratch/home/studio" VSCODE_CLI=1 SHELL=/bin/sh APP="$bundle" port/tools/app-smoke
+port/tools/studio-package-check "$bundle"
+echo "Local package checks passed $dest"

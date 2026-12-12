@@ -17,6 +17,7 @@
 //   (packaging takes about 10 minutes before the GUI lock; the GUI part about 6, every wait ends within 90 s, a download with its verification 150 s).
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { displayVersion } from './app-files.ts';
 
 const identity = process.env.IDENTITY;
 const foreignIdentity = process.env.FOREIGN_IDENTITY;
@@ -50,13 +51,25 @@ if (process.env.SKIP_PACKAGE !== '1') {
 	await Bun.$`codesign --force --deep --sign - ${join(packages, 'adhoc/KStudio.app')}`;
 	await Bun.$`ditto -c -k --keepParent ${join(packages, 'adhoc/KStudio.app')} ${join(packages, `adhoc/KStudio-1.148.0-${platform}.zip`)}`;
 }
-rmSync(feed, { recursive: true, force: true });
-for (const [name, tag] of [['N1', 'v1.148.0'], ['P', 'v1.149.0-insider'], ['foreign', 'foreign'], ['adhoc', 'adhoc']]) {
-	mkdirSync(join(feed, 'download', tag), { recursive: true });
-	cpSync(zipOf(name), join(feed, 'download', tag, basename(zipOf(name))));
-}
 const entry = (name: string, file = `${platform}.json`) => JSON.parse(readFileSync(join(packages, name, file), 'utf8'));
 const n1 = entry('N1');
+const preview = entry('P', `${platform}-prerelease.json`);
+const publishedVersion = (record: typeof n1) => displayVersion({ version:record.productVersion, release:record.release });
+const nextVersion = publishedVersion(n1);
+const notesPath = `/notes/tags/v${nextVersion}`;
+rmSync(feed, { recursive: true, force: true });
+for (const [name, tag] of [['N1', 'v' + nextVersion], ['P', 'v' + publishedVersion(preview)], ['foreign', 'foreign'], ['adhoc', 'adhoc']]) {
+    const archive = zipOf(name);
+    if (name !== 'adhoc') {
+        const metadata = name === 'P' ? preview : entry(name);
+        if (metadata.url !== `${updateUrl}/download/${tag}/${basename(archive)}` || metadata.sha256hash !== sha256(archive)) {
+            throw new Error('Fixture archive and update feed disagree for ' + name);
+        }
+    }
+    mkdirSync(join(feed, 'download', tag), { recursive: true });
+    cpSync(archive, join(feed, 'download', tag, basename(archive)));
+}
+if (only?.length === 1 && only[0] === 'package') process.exit(0);
 const server = Bun.spawn([resolve('port/tools/update-feed'), feed, String(port)], { stdout: Bun.file(join(scratch, 'feed.log')), stderr: 'inherit' });
 await Bun.sleep(500);
 
@@ -69,7 +82,10 @@ try {
 			continue;
 		}
 		// A failed step ends its scenario, so no later wait runs on a state that cannot come.
-		await scenario().catch(error => console.log(`${name}: stopped at ${error.message}`));
+		await scenario().catch(error => {
+            if (!failures.includes(error.message)) failures.push(name + ' stopped unexpectedly');
+            console.log(`${name}: stopped at ${error.message}`);
+        });
 		await Bun.$`pkill -f ${scratch}/run`.nothrow().quiet();
 	}
 } finally {
@@ -83,7 +99,7 @@ async function latest() {
 	serveFeeds(n1, n1);
 	// The GitHub API's release, at the path release_notes.rs asks for under product.json's releaseNotesUrl.
 	mkdirSync(join(feed, 'notes/tags'), { recursive: true });
-	writeFileSync(join(feed, 'notes/tags/v1.148.0'), JSON.stringify({ name: 'v1.148.0', body: 'Notes of the update-check release.' }));
+	writeFileSync(join(feed, notesPath), JSON.stringify({ name: 'v' + nextVersion, body: 'Notes of the update-check release.' }));
 	const run = install('latest', { 'update.mode': 'default', 'editor.fontSize': 17 });
 	const first = launch(run);
 	// The download, sha256, extraction and codesign --verify --deep of an 800 MB bundle: up to 2 minutes on a busy host.
@@ -99,16 +115,16 @@ async function latest() {
 	const item = await buttonOf(first.pid, 'Show Update Release Notes', 'AXMenuItem');
 	check('latest: the Manage menu has Show Update Release Notes', item !== undefined);
 	await cua('click', { pid: first.pid, window_id: item!.window_id, element_token: item!.token });
-	check('latest: Show Update Release Notes fetches the notes of N+1', await waitUntil(() => count(join(scratch, 'feed.log'), 'GET /notes/tags/v1.148.0') > 0, 30_000));
+	check('latest: Show Update Release Notes fetches the notes of N+1', await waitUntil(() => count(join(scratch, 'feed.log'), 'GET ' + notesPath) > 0, 30_000));
 	let menuNotes = false;
 	for (const start = Date.now(); !menuNotes && Date.now() - start < 20_000; await Bun.sleep(1000)) {
-		menuNotes = (await windowTree(first.pid)).includes('Release Notes: 1.148.0');
+		menuNotes = (await windowTree(first.pid)).includes('Release Notes: ' + nextVersion);
 	}
 	check('latest: Show Update Release Notes opens the release notes editor', menuNotes);
 	await screenshot(first.pid, 'latest-update-release-notes');
 	// Closed, so the notes after the update are ProductContribution's, not a restored editor's.
 	await key(first.pid, 'hotkey', { keys: ['cmd', 'w'] });
-	const fetchedBefore = count(join(scratch, 'feed.log'), 'GET /notes/tags/v1.148.0');
+	const fetchedBefore = count(join(scratch, 'feed.log'), 'GET ' + notesPath);
 	const settings = readFileSync(join(run.data, 'User/settings.json'), 'utf8');
 	await palette(first.pid, 'Restart to Update');
 	check('latest: N quit', await waitUntil(() => first.exitCode !== null || first.signalCode !== null, 30_000));
@@ -124,10 +140,10 @@ async function latest() {
 	const pid = Number((await Bun.$`pgrep -f ${`${run.app}/Contents/MacOS/kstudio --user-data-dir ${run.data}`}`.text()).trim().split('\n')[0]);
 	current = { pid, log: join(shipit, 'ShipIt_stderr.log') };
 	await windowOf(pid);
-	check('latest: the release notes fetched', await waitUntil(() => count(join(scratch, 'feed.log'), 'GET /notes/tags/v1.148.0') > fetchedBefore, 30_000));
+	check('latest: the release notes fetched', await waitUntil(() => count(join(scratch, 'feed.log'), 'GET ' + notesPath) > fetchedBefore, 30_000));
 	let shown = false;
 	for (const start = Date.now(); !shown && Date.now() - start < 20_000; await Bun.sleep(1000)) {
-		shown = (await windowTree(pid)).includes('Release Notes: 1.148.0');
+		shown = (await windowTree(pid)).includes('Release Notes: ' + nextVersion);
 	}
 	check('latest: the release notes editor after the update', shown);
 	await screenshot(pid, 'latest-after');
@@ -273,10 +289,9 @@ async function readOnly() {
 async function pack(name: string, env: Record<string, string>) {
 	const out = join(packages, name, 'KStudio.app');
 	const product = JSON.stringify({ updateUrl, releaseNotesUrl: `${updateUrl}/notes` });
-	const result = await Bun.$`port/tools/package-app`.env({ ...process.env, ...env, OUT: out, PRODUCT: product }).nothrow();
-	// package-app exits 3 where Gatekeeper assessments are disabled; the zip is written once codesign verified.
-	if (!readdirSync(join(packages, name)).some(file => file.endsWith('.zip'))) {
-		throw new Error(`package-app ${name} exited ${result.exitCode} without an update zip`);
+	const result = await Bun.$`port/tools/package-app`.env({ ...process.env, ...env, UPDATE_FIXTURE: "1", LOCAL_CANDIDATE: "0", NOTARIZE: "0", OUT: out, PRODUCT: product }).nothrow();
+	if (result.exitCode !== 0 || !readdirSync(join(packages, name)).some(file => file.endsWith('.zip'))) {
+		throw new Error(`package-app ${name} failed to produce a verified update zip (exit ${result.exitCode})`);
 	}
 }
 

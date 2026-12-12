@@ -380,7 +380,7 @@ impl Workbench {
             }
             let _ = this.update(cx, |workbench, cx| {
                 if !errors.is_empty() {
-                    workbench.notify_error(format!("An error occurred attempting to run tests: {}", errors.join(" ")));
+                    workbench.notify_error(crate::nls::format_message("An error occurred attempting to run tests: {0}", &[&errors.join(" ")]));
                 }
                 workbench.finish_test_run(&finished, cx);
                 cx.notify();

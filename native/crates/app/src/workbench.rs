@@ -1579,12 +1579,15 @@ impl Workbench {
                 let context = workbench.key_context(window);
                 let actions = crate::menus::menu_actions(&workbench.menus, MenuId::GlobalActivity, &context);
                 workbench.show_context_menu_actions(actions, &context, workbench.manage_bounds.get(), Vec::new(), window, cx);
+                if let Some(menu) = workbench.context_menu.as_mut() {
+                    menu.manage = true;
+                }
             };
             let manage = self.icon("settings-gear", 22., 16., foreground)
                 .id("manage-title")
                 .cursor_pointer()
                 .child(output_view::bounds_tracker(self.manage_bounds.clone()))
-                .child(self.hover_target("manage-title", HoverContent::Text("Manage".into()), HoverOptions::instant()))
+                .child(self.hover_target("manage-title", HoverContent::Text(self.manage_activity_title()), HoverOptions::activity_bar(HoverPosition::Below)))
                 .on_mouse_down(MouseButton::Left, cx.listener(move |workbench, _, window, cx| show_manage_menu(workbench, window, cx)))
                 .on_click(cx.listener(move |workbench, event: &ClickEvent, window, cx| {
                     if event.is_keyboard() {
@@ -1690,7 +1693,7 @@ impl Workbench {
             format!("{dirty}{}", self.editor_name(editor))
         });
         let label = file_name.or_else(|| self.workspace().map(Workspace::label)).filter(|label| !label.is_empty());
-        self.title_decorated(label.unwrap_or_else(|| "Search".into()))
+        self.title_decorated(label.unwrap_or_else(|| crate::nls::ui("Search")))
     }
 
     /// commandCenterControl.ts `getTooltip`; its submenu has no keybinding, so "Search {0} \u{2014} {1}".
@@ -1706,7 +1709,7 @@ impl Workbench {
     fn activity_bar(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         // activitybarPart.ts: the hovers go away from the side bar's edge of the window.
         let left = self.arrangement().side_bar == layout::Position::Left;
-        let hover = HoverOptions::composite_bar(if left { HoverPosition::Right } else { HoverPosition::Left });
+        let hover = HoverOptions::activity_bar(if left { HoverPosition::Right } else { HoverPosition::Left });
         let unpinned = self.unpinned_containers(layout::Part::SideBar);
         let containers = side_bar::VIEW_CONTAINERS.into_iter().filter(|(_, _, _, command, _)| !self.container_hidden_if_empty(command) && !unpinned.iter().any(|id| id == command) && self.container_location(command) == layout::Part::SideBar);
         let mut items: Vec<_> = containers.map(|(icon, _, title, command, view)| {
@@ -1790,6 +1793,9 @@ impl Workbench {
         let context = self.key_context(window);
         let actions = crate::menus::menu_actions(&self.menus, MenuId::GlobalActivity, &context);
         self.show_context_menu_beside(actions, &context, self.manage_bounds.get(), window, cx);
+        if let Some(menu) = self.context_menu.as_mut() {
+            menu.manage = true;
+        }
     }
 
     /// The Testing container shows while it has a view (`hideIfEmpty`).

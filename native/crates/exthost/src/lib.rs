@@ -204,7 +204,7 @@ pub struct HostOptions<'a> {
 
 impl ExtensionHost {
     /// Starts the host and completes the handshake with `init_data` (an `IExtensionHostInitData`).
-    pub fn start(options: HostOptions, init_data: &serde_json::Value) -> anyhow::Result<Self> {
+    pub fn start(options: HostOptions, init_data: &impl serde::Serialize) -> anyhow::Result<Self> {
         #[cfg(unix)]
         let socket_path = std::env::temp_dir().join(format!("vscode-gpui-exthost-{}-{}.sock", std::process::id(), unique()));
         // A killed earlier process with the same (reused) pid leaves its socket file; bind fails with EADDRINUSE.

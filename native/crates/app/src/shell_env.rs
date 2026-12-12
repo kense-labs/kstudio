@@ -78,7 +78,7 @@ fn do_resolve_unix_shell_env(
     let Ok(raw) = receiver.recv_timeout(deadline.saturating_duration_since(Instant::now())) else {
         let _ = child.kill();
         let _ = child.wait();
-        return Err(TIMEOUT_ERROR.into());
+        return Err(crate::nls::ui(TIMEOUT_ERROR));
     };
     let status = loop {
         match child.try_wait() {
@@ -86,7 +86,7 @@ fn do_resolve_unix_shell_env(
             Ok(None) if Instant::now() >= deadline => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(TIMEOUT_ERROR.into());
+                return Err(crate::nls::ui(TIMEOUT_ERROR));
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(10)),
             Err(err) => return Err(unable_to_resolve(&err.to_string())),
@@ -96,8 +96,8 @@ fn do_resolve_unix_shell_env(
     if status.code() != Some(0) {
         let code = status.code().map_or("null".into(), |code| code.to_string());
         let signal = status.signal().map_or("null".into(), |signal| signal.to_string());
-        return Err(unable_to_resolve(&format!(
-            "Unexpected exit code from spawned shell (code {code}, signal {signal})"
+        return Err(unable_to_resolve(&crate::nls::format_message(
+            "Unexpected exit code from spawned shell (code {0}, signal {1})", &[&code, &signal]
         )));
     }
 
@@ -115,7 +115,7 @@ fn do_resolve_unix_shell_env(
 }
 
 fn unable_to_resolve(message: &str) -> String {
-    format!("Unable to resolve your shell environment: {message}")
+    crate::nls::format_message("Unable to resolve your shell environment: {0}", &[message])
 }
 
 /// `generateUuid().replace(/-/g, '').substr(0, 12)`: 12 hex characters.

@@ -86,6 +86,7 @@ impl UserFiles {
 }
 
 pub struct Settings {
+    format_message: fn(&str, &[&str]) -> String,
     pub registry: Registry,
     pub configuration: Configuration,
     /// `<user data>/User`, the default profile's home.
@@ -103,7 +104,26 @@ pub struct Settings {
     provider_folders: HashMap<PathBuf, HashMap<String, String>>,
 }
 
+/// Replace positional parameters once, without interpreting braces in user data.
+pub fn substitute(template: &str, args: &[&str]) -> String {
+    static SLOT: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"\{([0-9]+)\}").unwrap());
+    SLOT.replace_all(template, |slot: &regex::Captures| {
+        slot[1].parse::<usize>().ok().and_then(|i| args.get(i)).copied().unwrap_or(&slot[0]).to_owned()
+    }).into_owned()
+}
+
 impl Settings {
+    /// The UI supplies its language pack. Standalone configuration users keep the source text.
+    pub fn set_message_formatter(&mut self, formatter: fn(&str, &[&str]) -> String) {
+        self.format_message = formatter;
+    }
+
+    fn target_label(&self, editable: Editable) -> String {
+        (self.format_message)(target_name(editable), &[])
+    }
+
+
     /// `ConfigurationService.initialize` for an empty window (`workspace` is `None`), a folder or a workspace file.
     pub fn load(registry: Registry, user_home: PathBuf, workspace: Option<Workspace>) -> Settings {
         let user_files = UserFiles::default_profile(&user_home);
@@ -115,7 +135,7 @@ impl Settings {
         let defaults = registry.default_model();
         let has_workspace = workspace.is_some();
         let configuration = Configuration { defaults, has_workspace, ..Configuration::default() };
-        let mut settings = Settings { registry, configuration, user_home, user_files, workspace, stamps: Vec::new(), trusted: true, policy_values: PolicyValues::new(), provider_folders: HashMap::new() };
+        let mut settings = Settings { format_message: substitute, registry, configuration, user_home, user_files, workspace, stamps: Vec::new(), trusted: true, policy_values: PolicyValues::new(), provider_folders: HashMap::new() };
         settings.configuration.application = settings.load_application();
         settings.configuration.local_user = settings.load_user();
         // `FolderConfiguration` reads a folder's files through the file service: a folder of another scheme has no
@@ -699,17 +719,17 @@ impl Settings {
     /// `toErrorMessage` for the API constraint errors `validate` raises.
     fn error(&self, error: Error, editable: Editable, key: &str) -> String {
         match error {
-            Error::PolicyConfiguration => format!("Unable to write {key} because it is configured in system policy."),
-            Error::UnknownKey => format!("Unable to write to {} because {key} is not a registered configuration.", target_name(editable)),
+            Error::PolicyConfiguration => (self.format_message)("Unable to write {0} because it is configured in system policy.", &[key]),
+            Error::UnknownKey => (self.format_message)("Unable to write to {0} because {1} is not a registered configuration.", &[&self.target_label(editable), key]),
             Error::InvalidWorkspaceConfigurationApplication | Error::InvalidWorkspaceConfigurationMachine => {
-                format!("Unable to write {key} to Workspace Settings. This setting can be written only into User settings.")
+                (self.format_message)("Unable to write {0} to Workspace Settings. This setting can be written only into User settings.", &[key])
             }
-            Error::InvalidFolderConfiguration => format!("Unable to write to Folder Settings because {key} does not support the folder resource scope."),
-            Error::InvalidUserTarget => format!("Unable to write to User Settings because {key} does not support for global scope."),
-            Error::InvalidFolderTarget => "Unable to write to Folder Settings because no resource is provided.".into(),
-            Error::InvalidResourceLanguageConfiguration => format!("Unable to write to Language Settings because {key} is not a resource language setting."),
+            Error::InvalidFolderConfiguration => (self.format_message)("Unable to write to Folder Settings because {0} does not support the folder resource scope.", &[key]),
+            Error::InvalidUserTarget => (self.format_message)("Unable to write to User Settings because {0} does not support for global scope.", &[key]),
+            Error::InvalidFolderTarget => (self.format_message)("Unable to write to Folder Settings because no resource is provided.", &[]),
+            Error::InvalidResourceLanguageConfiguration => (self.format_message)("Unable to write to Language Settings because {0} is not a resource language setting.", &[key]),
             Error::NoWorkspaceOpened => {
-                format!("Unable to write to {} because no workspace is opened. Please open a workspace first and try again.", target_name(editable))
+                (self.format_message)("Unable to write to {0} because no workspace is opened. Please open a workspace first and try again.", &[&self.target_label(editable)])
             }
         }
     }
@@ -717,21 +737,21 @@ impl Settings {
     /// `ERROR_INVALID_CONFIGURATION`: the file does not parse, so an edit could corrupt it.
     fn invalid_configuration_error(&self, editable: Editable, operation: &Operation) -> String {
         match (operation.standalone, editable) {
-            (Some("tasks"), _) => "Unable to write into the tasks configuration file. Please open it to correct errors/warnings in it and try again.".into(),
-            (Some("launch"), _) => "Unable to write into the launch configuration file. Please open it to correct errors/warnings in it and try again.".into(),
-            (Some("mcp"), _) => "Unable to write into the MCP configuration file. Please open it to correct errors/warnings in it and try again.".into(),
-            (_, Editable::UserLocal) => "Unable to write into user settings. Please open the user settings to correct errors/warnings in it and try again.".into(),
-            (_, Editable::Workspace) => "Unable to write into workspace settings. Please open the workspace settings to correct errors/warnings in the file and try again.".into(),
+            (Some("tasks"), _) => (self.format_message)("Unable to write into the tasks configuration file. Please open it to correct errors/warnings in it and try again.", &[]),
+            (Some("launch"), _) => (self.format_message)("Unable to write into the launch configuration file. Please open it to correct errors/warnings in it and try again.", &[]),
+            (Some("mcp"), _) => (self.format_message)("Unable to write into the MCP configuration file. Please open it to correct errors/warnings in it and try again.", &[]),
+            (_, Editable::UserLocal) => (self.format_message)("Unable to write into user settings. Please open the user settings to correct errors/warnings in it and try again.", &[]),
+            (_, Editable::Workspace) => (self.format_message)("Unable to write into workspace settings. Please open the workspace settings to correct errors/warnings in the file and try again.", &[]),
             (_, Editable::WorkspaceFolder) => {
                 let folder = operation.path.as_deref().and_then(|path| self.folder_of(Some(path)));
                 let name = folder.and_then(|folder| folder.file_name()).map_or("<<unknown>>".into(), |name| name.to_string_lossy());
-                format!("Unable to write into folder settings. Please open the '{name}' folder settings to correct errors/warnings in it and try again.")
+                (self.format_message)("Unable to write into folder settings. Please open the '{0}' folder settings to correct errors/warnings in it and try again.", &[&name])
             }
         }
     }
 
     fn fs_error(&self, editable: Editable, error: &std::io::Error) -> String {
-        format!("Error while writing to {}. {error}", target_name(editable))
+        (self.format_message)("Error while writing to {0}. {1}", &[&self.target_label(editable), &error.to_string()])
     }
 }
 
@@ -973,6 +993,24 @@ mod tests {
         assert_eq!(change.keys.len(), 2);
         assert_eq!(fixture.settings.get_value(Some("configurationEditing.service.policyObjectSetting"), &Overrides::default()), Some(json!({ "b": true })));
         fixture.write("configurationEditing.service.policySetting", Some(json!("value")), Target::UserLocal).unwrap();
+    }
+
+    #[test]
+    fn translated_configuration_errors_preserve_arguments_and_invalid_files() {
+        let mut fixture = Fixture::new("translated-errors", true);
+        fixture.settings.set_message_formatter(|source, args| match source {
+            "Workspace Settings" => "工作区设置".to_owned(),
+            "Unable to write to {0} because {1} is not a registered configuration." => substitute("未注册的配置项 {1} 无法写入{0}", args),
+            "Unable to write into user settings. Please open the user settings to correct errors/warnings in it and try again." => "请先修正用户设置".to_owned(),
+            _ => substitute(source, args),
+        });
+        let error = fixture.write("example.{0}", Some(json!(1)), Target::Workspace).unwrap_err();
+        assert_eq!(error, "未注册的配置项 example.{0} 无法写入工作区设置");
+        let file = fixture.user("settings.json");
+        write_file(&file, "{broken");
+        let error = fixture.write("configurationEditing.service.testSetting", Some(json!("value")), Target::User).unwrap_err();
+        assert_eq!(error, "请先修正用户设置");
+        assert_eq!(std::fs::read_to_string(file).unwrap(), "{broken");
     }
 
     #[test]

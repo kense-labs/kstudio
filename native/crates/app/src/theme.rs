@@ -74,11 +74,59 @@ pub struct ColorThemeEntry {
     extension_colors: Arc<ExtensionColors>,
 }
 
+/// Kense's mark (port/AppIcon.icon/Assets/kense.svg). Apply before user customizations,
+/// leaving high contrast, contributed themes and syntax token rules intact.
+fn kense_accents(colors: &mut HashMap<String, Rgba>, dark: bool) {
+    let brand = parse_hex("#4D60FD").unwrap();
+    let focus = if dark { parse_hex("#8895FF").unwrap() } else { brand };
+    let link = parse_hex(if dark { "#A8B1FF" } else { "#3949CB" }).unwrap();
+    let mut set = |color, keys: &[&str]| {
+        for key in keys {
+            colors.insert((*key).to_owned(), color);
+        }
+    };
+    set(brand, &[
+        "button.background", "button.border", "badge.background", "activityBarBadge.background", "quickInputList.focusBackground",
+        "statusBar.debuggingBackground", "statusBarItem.remoteBackground", "statusBarItem.prominentBackground",
+        "extensionButton.prominentBackground", "agentsBadge.background", "agentsUnreadBadge.background", "agentsGradient.tintColor",
+    ]);
+    set(parse_hex("#4051DC").unwrap(), &[
+        "button.hoverBackground", "extensionButton.prominentHoverBackground", "statusBarItem.remoteHoverBackground", "statusBarItem.prominentHoverBackground",
+    ]);
+    set(focus, &[
+        "focusBorder", "activityBar.activeBorder", "activityBar.activeFocusBorder", "activityBarTop.activeBorder", "panelTitle.activeBorder",
+        "tab.activeBorderTop", "progressBar.background", "list.focusOutline", "menu.selectionBorder", "inputOption.activeBorder",
+        "inputValidation.infoBorder", "editor.findMatchBorder", "editorSuggestWidget.focusOutline", "peekView.border", "notificationsInfoIcon.foreground",
+        "statusBar.focusBorder", "statusBarItem.focusBorder", "agentsChatInput.focusBorder", "chat.inputWorkingBorderColor1",
+    ]);
+    set(link, &[
+        "textLink.foreground", "textLink.activeForeground", "editorLink.activeForeground", "notificationLink.foreground",
+        "list.highlightForeground", "editorSuggestWidget.highlightForeground",
+    ]);
+    set(Rgba { a: if dark { 0.26 } else { 0.13 }, ..brand }, &[
+        "activityBar.activeBackground", "list.activeSelectionBackground", "list.focusBackground", "list.dropBackground",
+        "menu.selectionBackground", "inputOption.activeBackground", "peekViewResult.selectionBackground",
+    ]);
+    set(Rgba { a: if dark { 0.44 } else { 0.23 }, ..brand }, &["editor.selectionBackground"]);
+    for key in [
+        "editor.inactiveSelectionBackground", "editor.selectionHighlightBackground", "editor.wordHighlightBackground", "editor.wordHighlightStrongBackground",
+        "editor.findMatchBackground", "editor.findMatchHighlightBackground", "editorBracketMatch.background", "editorOverviewRuler.findMatchForeground",
+        "peekViewEditor.matchHighlightBackground", "peekViewResult.matchHighlightBackground", "terminal.selectionBackground",
+    ] {
+        if let Some(color) = colors.get_mut(key) {
+            *color = Rgba { a: color.a, ..brand };
+        }
+    }
+}
+
 impl ColorThemeEntry {
     pub fn load(&self) -> anyhow::Result<Theme> {
         let (mut colors, mut token_colors) = (HashMap::new(), Vec::new());
         let (mut semantic_rules, mut file_semantic_highlighting) = (Vec::new(), false);
         read_colors(&self.path, &mut colors, &mut token_colors, &mut semantic_rules, &mut file_semantic_highlighting)?;
+        if self.extension_id == "vscode.theme-defaults" && matches!(self.settings_id.as_str(), "Dark 2026" | "Light 2026") {
+            kense_accents(&mut colors, self.kind == ThemeKind::Dark);
+        }
         let semantic = SemanticTheme::new(TokenClassificationRegistry::new(), self.kind, semantic_rules.clone(), Vec::new(), &[]);
         let mut theme = Theme {
             kind: self.kind,
@@ -1623,6 +1671,25 @@ mod tests {
     fn builtin_theme(id: &str) -> Theme {
         let folder = Path::new(env!("VSCODE_SRC")).join("extensions/theme-defaults");
         load_theme(&[scan_extension(&folder, true).unwrap()], id).unwrap()
+    }
+
+    #[test]
+    fn kense_defaults_keep_readable_controls_and_allow_overrides() {
+        for id in ["Dark 2026", "Light 2026"] {
+            let mut theme = builtin_theme(id);
+            let color = |key| theme.color(key).unwrap();
+            for key in ["button.background", "activityBarBadge.background", "quickInputList.focusBackground"] {
+                assert_eq!(hex(color(key)), "#4d60fdff");
+            }
+            for key in ["button.background", "button.hoverBackground"] {
+                assert!(contrast_ratio(color(key), color("button.foreground")) >= 4.5);
+            }
+            assert!(contrast_ratio(color("textLink.foreground"), color("editor.background")) >= 4.5);
+            assert!(contrast_ratio(color("focusBorder"), color("sideBar.background")) >= 3.);
+            assert_eq!(color("activityBar.activeBorder"), color("tab.activeBorderTop"));
+            theme.set_customizations(&json!({ "button.background": "#123456" }), &json!({}));
+            assert_eq!(hex(theme.color("button.background").unwrap()), "#123456ff");
+        }
     }
 
     /// The reference's hovered inactive tab under Dark Modern: `color(srgb 0.20651 ...)`, foreground 6% over #2B2B2B.

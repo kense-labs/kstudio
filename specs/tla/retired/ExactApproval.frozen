@@ -1,0 +1,15 @@
+# model-check-design freeze: spec=Chat.tla config=ExactApproval.cfg at 2026-12-12T08:19Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 25e0eb21296429c2a5a27f3a190ddbbb0b32c85d2f2d5ebd281be86af3ea9ce8 ExactApproval
+const N 2
+size Keys 2
+size Views 3
+action Ask
+action Close
+action Delivery
+action Reply
+action Send
+action Settle
+action Switch
+action Withdraw
+deadlock on

@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=HistoryAccess.tla config=ScopedText.cfg at 2026-12-12T05:42Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 203592950352889b9529a473c99ec41656a9f43b800dccc1bd04e6dff5678781 ScopedText
+const N 2
+action Begin
+action Cancel
+action Done
+action Load
+action Open
+action Pick
+action Show
+deadlock on

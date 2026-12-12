@@ -1392,7 +1392,7 @@ impl Workbench {
         let (session_id, ending) = (session.id.clone(), session.terminated);
         // A connection that closes after a disconnect is the end the session asked for, not a crash.
         if let Some(error) = error.filter(|_| !ending) {
-            self.notify_error(format!("Debug adapter process has terminated unexpectedly ({error})"));
+            self.notify_error(crate::nls::format_message("Debug adapter process has terminated unexpectedly ({0})", &[&error.to_string()]));
         }
         self.session_ended(&session_id, window, cx);
     }

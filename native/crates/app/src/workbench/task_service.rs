@@ -629,7 +629,7 @@ impl Workbench {
             Some("terminateNewest") => self.restart_task_instance(task, newest, window, cx),
             Some("terminateOldest") => self.restart_task_instance(task, terminals[0], window, cx),
             Some("silent") => {}
-            Some("warn") => self.notify_warning("The instance limit for this task has been reached."),
+            Some("warn") => self.notify_warning(crate::nls::ui("The instance limit for this task has been reached.")),
             _ => self.show_instance_picker(task, terminals, window, cx),
         }
     }

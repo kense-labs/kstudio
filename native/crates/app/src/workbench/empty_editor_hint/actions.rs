@@ -71,6 +71,10 @@ pub(super) struct Entry {
     pub(super) editor_picker: bool,
 }
 
+fn text(key: &str, source: &str, args: &[&str]) -> String {
+    crate::nls::format_key(&format!("vs/workbench/contrib/codeEditor/browser/emptyTextEditorHint/emptyEditorHintActions#emptyEditorHintActions.{key}"), source, args)
+}
+
 impl Workbench {
     pub(in crate::workbench) fn register_empty_editor_hint_commands(&mut self) {
         self.commands.register(HIDE_COMMAND, |workbench, _, window, cx| {
@@ -108,13 +112,14 @@ impl Workbench {
         };
         let last_editor = self.profile_storage.lock().unwrap().get(LAST_UNTITLED_EDITOR).map(str::to_owned);
         let primary = other_editors.iter().find(|(id, _)| Some(id) == last_editor.as_ref()).or_else(|| other_editors.iter().find(|(id, _)| id == MARKDOWN_EDITOR));
-        let select_language = Entry { label: "Select a Language".into(), icon: "json", keybinding_command: Some(CHANGE_LANGUAGE), run: Run::SelectLanguage, editor_picker: false };
+        let select_language = Entry { label: text("selectLanguage", "Select a Language", &[]), icon: "json", keybinding_command: Some(CHANGE_LANGUAGE), run: Run::SelectLanguage, editor_picker: false };
         let open = match primary {
             Some((id, label)) => {
                 let icon = if id == MARKDOWN_EDITOR { "markdown" } else { "files" };
-                Entry { label: format!("Open in {label}"), icon, keybinding_command: None, run: Run::ReopenWith(id.clone()), editor_picker: true }
+                let label = if id == MARKDOWN_EDITOR && label == "Markdown Editor" { crate::nls::ui(label) } else { label.clone() };
+                Entry { label: text("openInEditor", "Open in {0}", &[&label]), icon, keybinding_command: None, run: Run::ReopenWith(id.clone()), editor_picker: true }
             }
-            None => Entry { label: "Open With Another Editor...".into(), icon: "files", keybinding_command: None, run: Run::ShowEditorPicker, editor_picker: false },
+            None => Entry { label: text("openWith", "Open With Another Editor...", &[]), icon: "files", keybinding_command: None, run: Run::ShowEditorPicker, editor_picker: false },
         };
         vec![vec![select_language], vec![open]]
     }
@@ -182,11 +187,11 @@ impl Workbench {
         for entry in self.empty_editor_hint_entry_groups(editor).into_iter().flatten() {
             let keybinding = entry.keybinding_command.and_then(|command| self.keybindings.resolver.lookup_primary_keybinding(command, &context));
             labels.push(match keybinding {
-                Some(item) => format!("{} ({})", entry.label, crate::keybindings::aria_label(&item.keybinding)),
+                Some(item) => text("entryAriaLabel", "{0} ({1})", &[&entry.label, &crate::keybindings::aria_label(&item.keybinding)]),
                 None => entry.label,
             });
         }
-        format!("Empty editor actions: {}. Start typing to dismiss. Toggle {VERBOSITY_SETTING} in settings to disable this hint.", labels.join(", "))
+        text("hintAriaLabel", "Empty editor actions: {0}. Start typing to dismiss. Toggle {1} in settings to disable this hint.", &[&labels.join(", "), VERBOSITY_SETTING])
     }
 
     /// `EmptyEditorHintActionsWidget`: centered over the editor (without its vertical scrollbar) at `top`.
@@ -206,6 +211,8 @@ impl Workbench {
         }
         let close = div()
             .id("empty-editor-hint-actions-close")
+            .role(gpui::Role::Button)
+            .aria_label(text("close", "Hide for This Editor", &[]))
             .absolute()
             .top(px(-16.))
             .right_0()
@@ -218,10 +225,12 @@ impl Workbench {
             .on_click(cx.listener(|workbench, _: &ClickEvent, window, cx| workbench.close_empty_editor_hint(window, cx)));
         let dont_show = div()
             .id("empty-editor-hint-actions-dont-show")
+            .role(gpui::Role::Button)
+            .aria_label(text("dontShowAgain", "Don't Show Again", &[]))
             .text_color(self.color("textLink.foreground"))
             .cursor_pointer()
             .hover(|link| link.underline())
-            .child("Don't Show Again")
+            .child(text("dontShowAgain", "Don't Show Again", &[]))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|workbench, _: &ClickEvent, window, cx| {
                 window.focus(&workbench.editor_focus, cx);
@@ -238,7 +247,7 @@ impl Workbench {
             .text_color(description)
             .opacity(0.6)
             .hover(|footer| footer.opacity(1.))
-            .child("Start typing to dismiss")
+            .child(text("startTyping", "Start typing to dismiss", &[]))
             .child("\u{b7}")
             .child(dont_show);
         div()
@@ -262,6 +271,8 @@ impl Workbench {
         let hover = self.color("toolbar.hoverBackground");
         let mut row = div()
             .id(gpui::SharedString::from(entry.label.clone()))
+            .role(gpui::Role::Button)
+            .aria_label(entry.label.clone())
             .flex()
             .flex_1()
             .min_w_0()
@@ -292,6 +303,8 @@ impl Workbench {
         }
         let dropdown = div()
             .id("empty-editor-hint-actions-dropdown")
+            .role(gpui::Role::Button)
+            .aria_label(text("otherEditors", "Open With Another Editor...", &[]))
             .flex()
             .flex_none()
             .items_center()

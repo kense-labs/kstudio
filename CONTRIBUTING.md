@@ -41,4 +41,4 @@ native/target/release/kstudio
 
 ## License
 
-Contributions are licensed under the [Apache License 2.0](LICENSE.txt) of the project.
+Original KStudio contributions are licensed under [MIT](LICENSE.txt). Preserve existing license headers and notices for upstream and third-party code. See [NOTICE.txt](NOTICE.txt) and the [Apache License 2.0](LICENSE-APACHE.txt).

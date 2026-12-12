@@ -97,7 +97,7 @@ impl Workbench {
         let Some(first) = self.output.channel(&ids[0]) else { return };
         let name = if ids.len() > 1 { "output".to_owned() } else { first.label.clone() };
         let picked = output_path.is_none().then(|| {
-            let dialog = FileDialog { title: Some("Save Output As".into()), filters: vec![(name.clone(), vec!["log".into()])], default_path: Some(self.default_file_path().join(format!("{name}.log"))), ..FileDialog::default() };
+            let dialog = FileDialog { title: Some(crate::nls::ui("Save Output As")), filters: vec![(name.clone(), vec!["log".into()])], default_path: Some(self.default_file_path().join(format!("{name}.log"))), ..FileDialog::default() };
             self.show_save_dialog(dialog, cx)
         });
         cx.spawn_in(window, async move |workbench, cx| {
@@ -109,7 +109,7 @@ impl Workbench {
                 let text = workbench.output_text(&ids, window, cx);
                 let Some(path) = path else { return };
                 if let Err(error) = std::fs::write(&path, text) {
-                    workbench.notify_error(format!("Unable to write file '{}' ({error})", path.display()));
+                    workbench.notify_error(crate::nls::format_message("Unable to write file '{0}' ({1})", &[&path.display().to_string(), &error.to_string()]));
                     cx.notify();
                 }
             });
@@ -131,7 +131,7 @@ impl Workbench {
 
     /// The picked `.log` files as one user log channel, a compound one for several, shown.
     fn import_log(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let dialog = FileDialog { title: Some("Import Log File".into()), filters: vec![("Log Files".into(), vec!["log".into()])], files: true, multiple: true, ..FileDialog::default() };
+        let dialog = FileDialog { title: Some(crate::nls::ui("Import Log File")), filters: vec![(crate::nls::ui("Log Files"), vec!["log".into()])], files: true, multiple: true, ..FileDialog::default() };
         let picked = self.show_open_dialog(dialog, cx);
         cx.spawn_in(window, async move |workbench, cx| {
             let Ok(files) = picked.await else { return };
@@ -183,7 +183,7 @@ impl Workbench {
             picks.push(Item { label: channel.label.clone(), ..Item::default() }, OutputPick::Remove(channel.id.clone()));
         }
         if picks.picks.is_empty() {
-            self.notify(Notification::new(Severity::Info, "No custom outputs to remove."));
+            self.notify(Notification::new(Severity::Info, crate::nls::ui("No custom outputs to remove.")));
             cx.notify();
             return;
         }

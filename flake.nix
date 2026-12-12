@@ -79,7 +79,7 @@
             meta = {
               description = "VS Code, rebuilt in Rust";
               homepage = "https://github.com/kense-labs/kstudio";
-              license = pkgs.lib.licenses.asl20;
+              license = [ pkgs.lib.licenses.mit pkgs.lib.licenses.asl20 ];
               mainProgram = "kstudio";
               platforms = builtins.attrNames archs;
               sourceProvenance = [ pkgs.lib.sourceTypes.binaryNativeCode ];

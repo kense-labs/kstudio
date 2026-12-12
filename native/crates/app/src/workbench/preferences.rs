@@ -98,7 +98,7 @@ impl Workbench {
         });
         self.commands.register("workbench.action.openWorkspaceSettingsFile", |workbench, args, window, cx| {
             if workbench.settings.lock().unwrap().workspace.is_none() {
-                workbench.notify(Notification::new(Severity::Info, "Open a folder or workspace first to create workspace or folder settings."));
+                workbench.notify(Notification::new(Severity::Info, crate::nls::ui("Open a folder or workspace first to create workspace or folder settings.")));
                 return Outcome::done();
             }
             workbench.open_settings_json(Target::Workspace, None, OpenSettingsOptions::sanitize(&args), window, cx)

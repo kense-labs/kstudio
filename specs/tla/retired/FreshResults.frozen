@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=ReviewFresh.tla config=FreshResults.cfg at 2026-12-12T05:17Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 288104d7a3b5a8e49390ec23fb9564f8dc2fc6b1de10e5cfd9d8c15c361314f6 FreshResults
+const N 2
+action Capture
+action Deliver
+action Done
+action Edit
+action Finish
+action Review
+action Start
+deadlock on

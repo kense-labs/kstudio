@@ -181,6 +181,9 @@ pub fn localized_messages(folder: &Path, id: &str, nls: &Nls) -> Option<Map<Stri
 
 /// `MainThreadLocalization.$fetchBuiltInBundleUri`: the active pack's translation file of a built-in extension.
 pub fn built_in_bundle_path(user_data: &Path, id: &str, language: &str) -> Option<PathBuf> {
+    if let Some(active) = NLS.get().filter(|nls| nls.language == language) {
+        return active.translations.get(id)?.as_str().map(PathBuf::from);
+    }
     let packs = read_language_packs(user_data);
     packs.get(language)?["translations"].get(id)?.as_str().map(PathBuf::from)
 }

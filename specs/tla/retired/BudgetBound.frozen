@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=ManagedPlan.tla config=BudgetBound.cfg at 2026-12-12T06:09Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv de251729f18a91d08ae892b7f58f5dc1efc67b40d492a3554872c6df89d76514 BudgetBound
+const N 2
+action Dispatch
+action Done
+action Finish
+action Interrupt
+action Pause
+action Resume
+action Stop
+deadlock on

@@ -32,8 +32,8 @@ const INSTALL_FROM_VSIX: &str = "workbench.extensions.command.installFromVSIX";
 impl Workbench {
     pub(super) fn register_extension_management_commands(&mut self) {
         self.commands.register(SELECT_INSTALL_VSIX, |workbench, _, window, cx| {
-            let filters = vec![("VSIX Extensions".to_owned(), vec!["vsix".to_owned()])];
-            let dialog = FileDialog { title: Some("Install from VSIX".into()), button_label: Some("Install".into()), filters, files: true, multiple: true, ..FileDialog::default() };
+            let filters = vec![(crate::nls::ui("VSIX Extensions"), vec!["vsix".to_owned()])];
+            let dialog = FileDialog { title: Some(crate::nls::ui("Install from VSIX")), button_label: Some(crate::nls::ui("Install")), filters, files: true, multiple: true, ..FileDialog::default() };
             let picked = workbench.show_open_dialog(dialog, cx);
             let (sender, receiver) = oneshot::channel();
             cx.spawn_in(window, async move |workbench, cx| {
@@ -225,7 +225,7 @@ impl Workbench {
         let installed_extensions = self.extensions.clone();
         let lookup = cx.background_executor().spawn(async move {
             if builtin {
-                anyhow::bail!("The extension '{id}' cannot be installed because it was not found.");
+                anyhow::bail!("{}", crate::nls::format_message("The extension '{0}' cannot be installed because it was not found.", &[&id]));
             }
             let extension = gallery.installable_extension(&id, version.as_deref(), pre_release)?;
             let others = super::trusted_publishers::other_untrusted_publishers(&gallery, &extension, &trusted);
@@ -402,11 +402,11 @@ impl Workbench {
                 Ok(file_name) => file_name,
                 Err(error) => return workbench.update(cx, |workbench, cx| notify_failure(workbench, format!("{error:#}"), cx)),
             };
-            let dialog = FileDialog { title: Some("Select folder to download the VSIX".into()), button_label: Some("Download".into()), folders: true, ..FileDialog::default() };
+            let dialog = FileDialog { title: Some(crate::nls::ui("Select folder to download the VSIX")), button_label: Some(crate::nls::ui("Download")), folders: true, ..FileDialog::default() };
             let picked = workbench.update(cx, |workbench, cx| workbench.show_open_dialog(dialog, cx))?;
             let Some(folder) = picked.await.unwrap_or_default().into_iter().next() else { return Ok(()) };
             let location = folder.join(file_name);
-            let mut progress = Notification::new(Severity::Info, "Downloading VSIX...");
+            let mut progress = Notification::new(Severity::Info, crate::nls::ui("Downloading VSIX..."));
             progress.progress = Some(Progress { infinite: true, ..Progress::default() });
             let key = workbench.update(cx, |workbench, cx| {
                 cx.notify();
@@ -419,9 +419,9 @@ impl Workbench {
                 }
                 match downloaded {
                     Ok(()) => {
-                        workbench.notify(Notification::new(Severity::Info, "Successfully downloaded the VSIX"));
+                        workbench.notify(Notification::new(Severity::Info, crate::nls::ui("Successfully downloaded the VSIX")));
                     }
-                    Err(error) => workbench.notify_error(format!("Error while downloading the VSIX: {error:#}")),
+                    Err(error) => workbench.notify_error(crate::nls::format_message("Error while downloading the VSIX: {0}", &[&format!("{error:#}")])),
                 }
                 cx.notify();
             })
@@ -441,7 +441,7 @@ impl Workbench {
         let gallery = self.gallery();
         let infos: Vec<ExtensionInfo> = ids.iter().map(|id| ExtensionInfo { id: id.clone(), ..ExtensionInfo::default() }).collect();
         let lookup = cx.background_executor().spawn(async move { gallery.get_extensions(&infos, false) });
-        let mut notification = Notification::new(Severity::Info, "Installing Extensions...");
+        let mut notification = Notification::new(Severity::Info, crate::nls::ui("Installing Extensions..."));
         notification.progress = Some(Progress { total: Some(ids.len() as f64), worked: Some(0.), ..Progress::default() });
         let progress = self.notify(notification);
         cx.spawn_in(window, async move |workbench, cx| {
@@ -454,7 +454,7 @@ impl Workbench {
                 }
             };
             for id in ids.iter().filter(|id| !found.iter().any(|extension| extension.id == **id)) {
-                failed.push((id.clone(), format!("The extension '{id}' cannot be installed because it was not found.")));
+                failed.push((id.clone(), crate::nls::format_message("The extension '{0}' cannot be installed because it was not found.", &[&id])));
             }
             let trust = workbench.update(cx, |workbench, cx| workbench.check_trusted_publishers(&found, Vec::new(), cx));
             let trusted = match trust {
@@ -535,7 +535,7 @@ impl Workbench {
         cx.spawn(async move |workbench, cx| {
             let mut result = Ok(Value::Null);
             for reply in replies {
-                let reply = reply.await.unwrap_or_else(|_| Err("The extension host is not running.".into()));
+                let reply = reply.await.unwrap_or_else(|_| Err(crate::nls::ui("The extension host is not running.")));
                 let updated = workbench.update(cx, |workbench, cx| {
                     match reply {
                         Ok(running) => workbench.set_running_extensions(running, cx),
@@ -554,7 +554,7 @@ impl Workbench {
             }
             if let (Ok(_), Some(done)) = (&result, done) {
                 let _ = workbench.update(cx, |workbench, cx| {
-                    drop(workbench.prompt_notification(Severity::Info, done, &[]));
+                    drop(workbench.prompt_notification(Severity::Info, crate::nls::ui(done), &[]));
                     cx.notify();
                 });
             }
@@ -747,12 +747,12 @@ fn notify_failure(workbench: &mut Workbench, message: String, cx: &mut Context<W
 
 /// The prompt of `installExtension` with a justification: its message, its detail and the install button's label.
 fn install_prompt(display_name: &str, publisher_display_name: &str, justification: &Value) -> (String, String, String) {
-    let message = format!("Would you like to install '{display_name}' extension from '{publisher_display_name}'?");
+    let message = crate::nls::format_message("Would you like to install '{0}' extension from '{1}'?", &[display_name, publisher_display_name]);
     let (detail, label) = match justification {
-        Value::String(reason) => (reason.clone(), "Install Extension".to_owned()),
+        Value::String(reason) => (reason.clone(), crate::nls::ui("Install Extension")),
         _ => (
             justification["reason"].as_str().unwrap_or_default().to_owned(),
-            justification["action"].as_str().map_or("Install Extension".to_owned(), |action| format!("Install Extension and {action}")),
+            justification["action"].as_str().map_or(crate::nls::ui("Install Extension"), |action| crate::menus::mnemonic_menu_label(&crate::nls::format_key("vs/workbench/contrib/extensions/browser/extensionsWorkbenchService#installButtonLabelWithAction", "Install Extension and {0}", &[action]))),
         ),
     };
     (message, detail, label)

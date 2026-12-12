@@ -261,3 +261,136 @@ fn dragging_the_toc_sash_resizes_the_toc_and_stores_its_width(cx: &mut TestAppCo
     cx.run_until_parked();
     assert_eq!(toc_width(&workbench, cx), 150., "reopening starts at the stored width");
 }
+
+#[gpui::test]
+fn clicking_a_settings_input_edits_that_row_and_saves_before_switching(cx: &mut TestAppContext) {
+    let (workbench, cx) = settings_editor_window(cx);
+    cx.simulate_input("@id:editor.fontSize,editor.fontFamily");
+    cx.executor().advance_clock(SEARCH_DELAY);
+    cx.run_until_parked();
+    let number = cx.debug_bounds("setting-text-editor.fontSize").unwrap();
+    cx.simulate_click(number.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert!(workbench.update_in(cx, |workbench, window, _| workbench.settings_editor.value_focus.is_focused(window)), "a click should focus the number field");
+    cx.simulate_input("19");
+    cx.run_until_parked();
+    let family = cx.debug_bounds("setting-text-editor.fontFamily").unwrap();
+    cx.simulate_click(family.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(workbench.read_with(cx, |workbench, _| workbench.setting("editor.fontSize").as_f64()), Some(19.));
+    cx.simulate_input("Test Mono");
+    cx.run_until_parked();
+    cx.simulate_click(family.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_input("字体");
+    cx.run_until_parked();
+    cx.executor().advance_clock(SLOW_UPDATE_DELAY);
+    cx.run_until_parked();
+    let saved = workbench.read_with(cx, |workbench, _| workbench.setting("editor.fontFamily"));
+    let saved = saved.as_str().unwrap();
+    assert!(saved.contains("字体") && saved.replace("字体", "") == "Test Mono", "{saved}");
+}
+
+#[gpui::test]
+fn settings_mouse_controls_commit_checkbox_and_dropdown(cx: &mut TestAppContext) {
+    let (workbench, cx) = settings_editor_window(cx);
+    let checkbox = cx.debug_bounds("setting-checkbox-editor.formatOnSave").unwrap();
+    cx.simulate_click(checkbox.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(workbench.read_with(cx, |workbench, _| workbench.setting("editor.formatOnSave")), json!(true));
+    let select = cx.debug_bounds("setting-select-files.autoSave").unwrap();
+    cx.simulate_click(select.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    let option = cx.debug_bounds("setting-option-1").unwrap();
+    cx.simulate_click(option.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(workbench.read_with(cx, |workbench, _| workbench.setting("files.autoSave")), json!("afterDelay"));
+}
+
+#[gpui::test]
+fn save_settings_flushes_decimal_zoom_without_writing_the_virtual_editor(cx: &mut TestAppContext) {
+    let (workbench, cx) = settings_editor_window(cx);
+    cx.simulate_input("zoom");
+    cx.executor().advance_clock(SEARCH_DELAY);
+    cx.run_until_parked();
+    let user = workbench.read_with(cx, |workbench, _| workbench.settings.lock().unwrap().user_home().to_owned());
+    let field = cx.debug_bounds("setting-text-window.zoomLevel").expect("zoom level field");
+    cx.simulate_click(field.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    let (scale, viewport) = workbench.update_in(cx, |_, window, _| (window.scale_factor(), window.viewport_size()));
+    for (command, value) in [("workbench.action.files.save", "1.2"), ("saveAll", "0.7"), ("workbench.action.files.saveWithoutFormatting", "-0.5"), ("saveAll", "0")] {
+        workbench.update_in(cx, |workbench, window, cx| workbench.edit_settings_value(|input| input.select_all(), window, cx));
+        cx.simulate_input(value);
+        cx.run_until_parked();
+        workbench.update_in(cx, |workbench, window, cx| drop(workbench.execute_command(command, Vec::new(), window, cx)));
+        cx.run_until_parked();
+        let messages = workbench.read_with(cx, |workbench, _| workbench.notifications.model.items.iter().map(|item| item.message.text()).collect::<Vec<_>>());
+        assert!(!messages.iter().any(|text| text.contains("settingseditor") || text.contains("ENOPRO")), "{command}: {messages:?}");
+        let expected = 1.2_f64.powf(value.parse().unwrap()) as f32;
+        workbench.update_in(cx, |_, window, cx| {
+            assert_eq!(window.ui_zoom(), expected);
+            assert_eq!(window.scale_factor(), scale * expected);
+            assert_eq!(window.viewport_size(), viewport.map(|v| v / expected));
+            window.bounds_changed(cx);
+            assert_eq!(window.scale_factor(), scale * expected);
+        });
+        let reloaded = Settings::load(Registry::with_extensions(&[]), user.clone(), None);
+        assert_eq!(reloaded.get_value(Some("window.zoomLevel"), &Default::default()).and_then(|v| v.as_f64()), Some(value.parse::<f64>().unwrap()), "{command}");
+    }
+}
+
+#[gpui::test]
+fn save_shortcut_and_debounce_preserve_the_settings_file(cx: &mut TestAppContext) {
+    let (workbench, cx) = settings_editor_window(cx);
+    let path = workbench.read_with(cx, |workbench, _| workbench.settings.lock().unwrap().user_files().settings.clone());
+    let field = cx.debug_bounds("setting-text-editor.fontSize").unwrap();
+    cx.simulate_click(field.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    let enter = |cx: &mut VisualTestContext, text: &str| {
+        cx.simulate_keystrokes(&crate::keybindings::primary_keys("secondary-a"));
+        cx.simulate_input(text);
+        cx.run_until_parked();
+    };
+    let read = || {
+        let settings = Settings::load(Registry::with_extensions(&[]), path.parent().unwrap().to_owned(), None);
+        settings.get_value(Some("editor.fontSize"), &Default::default()).and_then(|v| v.as_f64())
+    };
+    enter(cx, "21");
+    cx.simulate_keystrokes(&crate::keybindings::primary_keys("secondary-s"));
+    cx.run_until_parked();
+    assert_eq!(read(), Some(21.));
+    enter(cx, "23");
+    cx.executor().advance_clock(SLOW_UPDATE_DELAY);
+    cx.run_until_parked();
+    assert_eq!(read(), Some(23.));
+
+    let broken = "{ invalid, ";
+    std::fs::write(&path, broken).unwrap();
+    enter(cx, "26");
+    cx.simulate_keystrokes(&crate::keybindings::primary_keys("secondary-s"));
+    cx.run_until_parked();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken);
+    let messages = workbench.read_with(cx, |workbench, _| workbench.notifications.model.items.iter().map(|item| item.message.text()).collect::<Vec<_>>());
+    assert!(messages.iter().any(|text| text.contains("editor.fontSize") && !text.contains("ENOPRO")), "{messages:?}");
+}
+
+#[gpui::test]
+fn zoom_commands_respect_the_per_window_preference(cx: &mut TestAppContext) {
+    let (workbench, cx) = settings_editor_window(cx);
+    for local in [true, false] {
+        workbench.update_in(cx, |workbench, _, cx| {
+            workbench.update_setting("window.zoomPerWindow", serde_json::json!(local));
+            workbench.update_setting("window.zoomLevel", serde_json::json!(1.2));
+            workbench.apply_window_zoom(cx);
+        });
+        cx.run_until_parked();
+        for (command, expected) in [("zoomIn", 2.), ("zoomOut", 1.), ("zoomReset", if local { 1.2 } else { 0. })] {
+            workbench.update_in(cx, |workbench, window, cx| drop(workbench.execute_command(&format!("workbench.action.{command}"), Vec::new(), window, cx)));
+            cx.run_until_parked();
+            workbench.update_in(cx, |workbench, window, _| {
+                assert_eq!(window.ui_zoom(), 1.2_f64.powf(expected) as f32, "{command}");
+                assert_eq!(workbench.window_zoom_factor(), 1.2_f64.powf(if local { 1.2 } else { expected }) as f32);
+            });
+        }
+    }
+}

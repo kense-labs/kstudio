@@ -1,0 +1,13 @@
+# model-check-design freeze: spec=PanelActions.tla config=CurrentEntry.cfg at 2026-12-12T06:28Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv d4664a02ba5fb9b329afc8c146752f1508a61d28af7d74684ecf3bc7a1271827 CurrentEntry
+const N 2
+size Fields 5
+size Targets 3
+action Change
+action Click
+action Done
+action Replace
+action Resolve
+action Select
+deadlock on

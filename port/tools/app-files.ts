@@ -144,8 +144,10 @@ export async function copyAppFiles(app: string, extensionsDir: string, platform:
 	notices += `\n\n---------------------------------------------------------\n\niconv-lite 0.7.2 (cp950 table)\nhttps://github.com/pillarjs/iconv-lite\n\n${cp950License}\n\n---------------------------------------------------------\n`;
 	// The terminal links libghostty-vt and the libraries it bundles (native/crates/ghostty_vt).
 	notices += `\n${readFileSync(join(root, 'native/crates/ghostty_vt/NOTICES.txt'), 'utf8')}`;
+	notices += `\nFira Code 6.2\nhttps://github.com/tonsky/FiraCode\n${readFileSync(join(root, 'port/assets/fira-code/OFL.txt'), 'utf8')}\n`;
 	writeFileSync(join(app, 'ThirdPartyNotices.txt'), notices);
 	cpSync(join(root, 'LICENSE.txt'), join(app, 'LICENSE.txt'));
+	cpSync(join(root, 'LICENSE-APACHE.txt'), join(app, 'LICENSE-APACHE.txt'));
 	cpSync(join(root, 'NOTICE.txt'), join(app, 'NOTICE.txt'));
 
 	// A pnpm entry links its dev and peer dependencies too; the ones not copied would dangle.

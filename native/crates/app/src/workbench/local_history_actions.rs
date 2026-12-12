@@ -222,7 +222,7 @@ impl Workbench {
     fn restore_local_history_entry(&mut self, item: Option<&Value>, window: &mut Window, cx: &mut Context<Self>) {
         let Some((file, entry, _)) = self.find_local_history_entry(item) else { return };
         let name = file.1.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let message = format!("Do you want to restore the contents of '{name}'?");
+        let message = crate::nls::format_message("Do you want to restore the contents of '{0}'?", &[&name]);
         let answer = dialog::show_message_box(window, crate::dialog::InTests::Confirm, PromptLevel::Warning, &message, Some("Restoring will discard any unsaved changes."), &["Restore", "Cancel"], None, cx);
         cx.spawn_in(window, async move |workbench, cx| {
             let Ok((0, _)) = answer.await else { return };
@@ -230,7 +230,7 @@ impl Workbench {
                 let (scheme, path) = (&file.0, &file.1);
                 let location = local_history::entries_folder(&workbench.history_home(), &uri_string(scheme, path)).join(&entry.id);
                 if let Err(error) = std::fs::copy(&location, path) {
-                    drop(dialog::show_message_box(window, crate::dialog::InTests::Refuse, PromptLevel::Critical, &format!("Unable to restore '{name}'."), Some(&error.to_string()), &["OK"], None, cx));
+                    drop(dialog::show_message_box(window, crate::dialog::InTests::Refuse, PromptLevel::Critical, &crate::nls::format_message("Unable to restore '{0}'.", &[&name]), Some(&error.to_string()), &["OK"], None, cx));
                     return;
                 }
                 if let Ok(bytes) = std::fs::read(path) {
@@ -304,8 +304,8 @@ impl Workbench {
         let entries: Vec<(Resource, HistoryEntry)> = items.iter().filter_map(|item| self.find_local_history_entry(Some(item))).map(|(file, entry, _)| (file, entry)).collect();
         let Some((first_file, first_entry)) = entries.first() else { return };
         let message = match entries.len() {
-            1 => format!("Do you want to delete the local history entry of '{}' from {}?", first_file.1.file_name().unwrap_or_default().to_string_lossy(), local_history::date_label(first_entry.timestamp)),
-            count => format!("Do you want to delete {count} local history entries?"),
+            1 => crate::nls::format_message("Do you want to delete the local history entry of '{0}' from {1}?", &[&first_file.1.file_name().unwrap_or_default().to_string_lossy(), &local_history::date_label(first_entry.timestamp)]),
+            count => crate::nls::format_message("Do you want to delete {0} local history entries?", &[&count.to_string()]),
         };
         let answer = dialog::show_message_box(window, crate::dialog::InTests::Confirm, PromptLevel::Warning, &message, Some("This action is irreversible!"), &["Delete", "Cancel"], None, cx);
         cx.spawn_in(window, async move |workbench, cx| {
@@ -451,7 +451,7 @@ impl Workbench {
             let result = local_history::remove_all(&history_home);
             let _ = workbench.update(cx, |workbench, cx| {
                 if let Err(error) = result {
-                    workbench.notify_error(format!("Unable to delete the local history ({error})"));
+                    workbench.notify_error(crate::nls::format_message("Unable to delete the local history ({0})", &[&error.to_string()]));
                 }
                 workbench.local_history_changed(cx);
             });
@@ -486,7 +486,7 @@ impl Workbench {
                 drop(settings);
                 let timestamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_millis() as i64);
                 if let Err(error) = local_history::add_entry(&self.history_home(), &uri_string(&file.0, &file.1), &file.1, Some(&source), None, timestamp, &limits) {
-                    self.notify_error(format!("Unable to create a local history entry for '{}' ({error})", file.1.display()));
+                    self.notify_error(crate::nls::format_message("Unable to create a local history entry for '{0}' ({1})", &[&file.1.display().to_string(), &error.to_string()]));
                 }
                 self.local_history_changed(cx);
             }

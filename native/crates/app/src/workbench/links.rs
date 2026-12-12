@@ -263,7 +263,7 @@ impl Workbench {
             };
             let _ = workbench.update_in(cx, |workbench, window, cx| {
                 let Some(url) = url else {
-                    workbench.notify(Notification::new(Severity::Warning, "Failed to open this link because its target is missing."));
+                    workbench.notify(Notification::new(Severity::Warning, crate::nls::ui("Failed to open this link because its target is missing.")));
                     return;
                 };
                 let target = link_target(&url, model_path.as_deref());

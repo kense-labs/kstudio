@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=ManagedWrite.tla config=NoClobber.cfg at 2026-12-12T06:09Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv 829438772f3b0293ce5138766a23714ddaf8d05a8f708596e839ec208cfedd5d NoClobber
+const N 2
+action Capture
+action Change
+action Decide
+action Done
+action Publish
+action Restore
+action Save
+deadlock on

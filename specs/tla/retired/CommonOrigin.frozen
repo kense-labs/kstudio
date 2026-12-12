@@ -1,0 +1,9 @@
+# model-check-design freeze: spec=ReviewInputs.tla config=CommonOrigin.cfg at 2026-12-12T05:17Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv ca40f7d5394b0853104804e8f9e6bfe678d97a9d120522161123cbfa79bb6070 CommonOrigin
+const N 2
+size Origins 4
+size Tools 6
+action Decide
+action Done
+deadlock on

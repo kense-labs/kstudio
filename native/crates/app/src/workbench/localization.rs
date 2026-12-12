@@ -35,8 +35,9 @@ impl Workbench {
             if let Err(error) = workbench.write_locale(None) {
                 return Outcome::error(error.to_string());
             }
-            if language_packs::nls().language != "en" {
-                workbench.confirm_restart("English", window, cx);
+            let locale = crate::nls::system_locale();
+            if language_packs::nls().user_locale != locale {
+                workbench.confirm_restart(&format!("the system language ({locale})"), window, cx);
             }
             Outcome::done()
         });
@@ -61,7 +62,7 @@ impl Workbench {
     fn configure_display_language(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let installed = installed_languages(&language_packs::read_language_packs(&self.user_data()));
         let mut input = QuickInput::new(0, Kind::QuickPick);
-        input.placeholder = Some("Select Display Language".into());
+        input.placeholder = Some(crate::nls::ui("Select Display Language"));
         input.match_on_description = true;
         input.busy = true;
         input.set_items(language_entries(&installed, 0, "Installed"));
@@ -125,7 +126,7 @@ impl Workbench {
         if !gallery.publisher.eq_ignore_ascii_case("ms-ceintl") {
             return self.search_extensions(&format!("@id:{}", gallery.id), window, cx);
         }
-        let mut progress = Notification::new(Severity::Info, format!("Installing {} language support...", item.label));
+        let mut progress = Notification::new(Severity::Info, crate::nls::format_message("Installing {0} language support...", &[&item.label]));
         progress.progress = Some(Progress { infinite: true, ..Progress::default() });
         let key = self.notify(progress);
         let installed = self.install_from_gallery(gallery.id.clone(), None, false, cx);
@@ -160,7 +161,7 @@ impl Workbench {
         .detach();
     }
 
-    /// `clearLocalePreference`: the dialog restarts into English; argv.json already lost its `locale`.
+    /// `clearLocalePreference`: the dialog restores the system preference; argv.json already lost its `locale`.
     fn confirm_restart(&mut self, language: &str, window: &mut Window, cx: &mut Context<Self>) {
         let answer = self.restart_dialog(language, window, cx);
         cx.spawn_in(window, async move |workbench, cx| {
@@ -173,9 +174,9 @@ impl Workbench {
 
     /// `showRestartDialog`.
     fn restart_dialog(&self, language: &str, window: &mut Window, cx: &mut Context<Self>) -> futures::channel::oneshot::Receiver<(usize, bool)> {
-        let message = format!("Restart KStudio to switch to {language}?");
-        let detail = format!("To change the display language to {language}, KStudio needs to restart.");
-        dialog::show_message_box(window, crate::dialog::InTests::Confirm, PromptLevel::Info, &message, Some(&detail), &["Restart", "Cancel"], None, cx)
+        let message = crate::nls::ui("Restart {0} to switch to {1}?").replace("{0}", "KStudio").replace("{1}", language);
+        let detail = crate::nls::ui("To change the display language to {0}, {1} needs to restart.").replace("{1}", "KStudio").replace("{0}", language);
+        dialog::show_message_box(window, crate::dialog::InTests::Confirm, PromptLevel::Info, &message, Some(&detail), &[&crate::nls::ui("Restart"), &crate::nls::ui("Cancel")], None, cx)
     }
 
     /// `writeLocaleValue` into argv.json.

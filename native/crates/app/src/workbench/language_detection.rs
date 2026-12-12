@@ -59,7 +59,7 @@ impl Workbench {
                 let _ = workbench.update(cx, |workbench, cx| match workbench.detected_language(detection) {
                     Some(language) if workbench.editors.model(&scheme, &path).is_some() => workbench.set_model_language(&scheme, &path, &language, cx),
                     Some(_) => {}
-                    None => workbench.notify_warning("Unable to detect editor language"),
+                    None => workbench.notify_warning(crate::nls::ui("Unable to detect editor language")),
                 });
             })
             .detach();

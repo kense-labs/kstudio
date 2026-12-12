@@ -1010,3 +1010,29 @@ fn a_git_history_item_tooltip_keeps_its_stats_and_commands() {
     let links: Vec<_> = super::link_spans(&mut blocks).into_iter().filter_map(|spans| spans[0].link.clone()).collect();
     assert_eq!(links, ["mailto:ana@example.com", "command:git.viewCommit?%5B%5D", "https://github.com/o/r/commit/abc1234"]);
 }
+
+#[gpui::test]
+fn activity_bar_pointer_shows_each_name_and_switches_without_clicking(cx: &mut TestAppContext) {
+    let (workbench, cx) = open_workbench("activity-pointer", cx);
+    cx.update(|window, cx| {
+        window.activate_window();
+        drop(window.draw(cx));
+    });
+    for (_, _, title, id, _) in crate::workbench::side_bar::VIEW_CONTAINERS {
+        let bounds = cx.debug_bounds(id).unwrap_or_else(|| panic!("missing {id}"));
+        cx.simulate_mouse_move(bounds.center(), None, Modifiers::none());
+        cx.run_until_parked();
+        if id == "workbench.view.explorer" {
+            wait(cx, 200);
+        }
+        let text = shown(&workbench, cx);
+        assert!(text.is_some_and(|text| text.starts_with(title)), "{id}");
+    }
+    let manage = workbench.read_with(cx, |workbench, _| workbench.manage_bounds.get());
+    cx.simulate_mouse_move(manage.center(), None, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(shown(&workbench, cx).as_deref(), Some("Manage"));
+    cx.simulate_mouse_move(point(px(400.), px(200.)), None, Modifiers::none());
+    wait(cx, 300);
+    assert_ne!(shown(&workbench, cx).as_deref(), Some("Manage"));
+}

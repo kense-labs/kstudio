@@ -1,0 +1,9 @@
+# model-check-design freeze: spec=ReviewInputs.tla config=SameToolchain.cfg at 2026-12-12T05:17Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv d2af8b815b42cbd20090f9a68e464e6231bd5d972dfd3e377093f583c9b33409 SameToolchain
+const N 2
+size Origins 4
+size Tools 6
+action Decide
+action Done
+deadlock on

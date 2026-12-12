@@ -186,7 +186,7 @@ impl Workbench {
     /// `instance.sendSignal`: node-pty `kill(signal)` on the shell process.
     fn send_signal(&mut self, signal: &str) {
         let Some(number) = signal_number(signal) else {
-            self.notify_error(format!("Unknown signal: {signal}"));
+            self.notify_error(crate::nls::format_message("Unknown signal: {0}", &[signal]));
             return;
         };
         if let Some(instance) = self.terminal_view.active_instance_mut() {

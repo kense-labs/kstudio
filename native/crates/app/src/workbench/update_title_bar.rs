@@ -317,7 +317,7 @@ impl Workbench {
                 .debug_selector(move || id.into())
                 .flex_none()
                 .role(gpui::Role::Button)
-                .aria_label("Copy")
+                .aria_label(crate::nls::ui("Copy"))
                 .mt(px(-2.))
                 .cursor_pointer()
                 .opacity(0.)

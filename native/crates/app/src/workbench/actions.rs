@@ -21,14 +21,24 @@ const ACTIVE_GROUP_COLUMN: i64 = -1;
 
 impl Workbench {
     pub(super) fn register_workbench_actions(&mut self) {
+        for (id, step) in [("workbench.action.zoomIn", 1), ("workbench.action.zoomOut", -1), ("workbench.action.zoomReset", 0)] {
+            self.commands.register(id, move |workbench, _, window, cx| {
+                workbench.change_window_zoom(step, window, cx);
+                Outcome::done()
+            });
+        }
         // fileCommands.ts: the editor an Open Editors row or a tab passes, else the active one.
         self.commands.register("workbench.action.files.save", |workbench, args, _, cx| {
-            let saves = workbench.context_editor(&args).map(|index| workbench.save_editor(index, cx));
-            when_saved(saves.into_iter().collect(), |_| Value::Null, cx)
+            workbench.with_save_target(&args, |workbench| {
+                let saves = workbench.context_editor(&args).map(|index| workbench.save_editor(index, cx));
+                when_saved(saves.into_iter().collect(), |_| Value::Null, cx)
+            })
         });
         // `saveAll` in fileCommands.ts (Alt+Cmd+S), the next in openEditorsView.ts, `saveFiles` in fileCommands.ts.
         for id in ["saveAll", "workbench.action.files.saveAll", "workbench.action.files.saveFiles"] {
             self.commands.register(id, |workbench, _, _, cx| {
+                // Settings edits do not mark the virtual editor dirty.
+                workbench.settings_write_now(cx);
                 let saves = workbench.save_all_editors(true, cx);
                 when_saved(saves, |_| Value::Null, cx)
             });
@@ -503,11 +513,11 @@ pub(super) fn when_saved(saves: Vec<oneshot::Receiver<bool>>, answer: impl FnOnc
 
 /// `doShowSaveConfirm` and `getFileNamesMessage`.
 pub(super) fn save_confirm_text(names: &[String]) -> (String, String) {
-    let detail = "Your changes will be lost if you don't save them.";
+    let detail = crate::nls::ui("Your changes will be lost if you don't save them.");
     if let [name] = names {
-        return (format!("Do you want to save the changes you made to {name}?"), detail.into());
+        return (crate::nls::format_message("Do you want to save the changes you made to {0}?", &[name]), detail);
     }
-    (format!("Do you want to save the changes to the following {} files?", names.len()), format!("{}\n{detail}", file_names_message(names)))
+    (crate::nls::format_message("Do you want to save the changes to the following {0} files?", &[&names.len().to_string()]), format!("{}\n{detail}", file_names_message(names)))
 }
 
 /// dialogs.ts `getFileNamesMessage`: up to ten names, then how many are not shown, each on a line.
@@ -515,8 +525,8 @@ pub(super) fn file_names_message(names: &[String]) -> String {
     let mut lines: Vec<String> = names.iter().take(MAX_CONFIRM_FILES).cloned().collect();
     match names.len().saturating_sub(MAX_CONFIRM_FILES) {
         0 => {}
-        1 => lines.push("...1 additional file not shown".into()),
-        more => lines.push(format!("...{more} additional files not shown")),
+        1 => lines.push(crate::nls::ui("...1 additional file not shown")),
+        more => lines.push(crate::nls::format_message("...{0} additional files not shown", &[&more.to_string()])),
     }
     lines.push(String::new());
     lines.join("\n")

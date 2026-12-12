@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Give Launch Services a real bundle while keeping checkout resources and CLI stdio.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+release=${1:?absolute release directory}
+[[ $release = /* && -x "$release/kstudio" ]]
+contents="$release/KStudio.app/Contents"
+resources="$contents/Resources"
+exe="$contents/MacOS/KStudio"
+mkdir -p "$contents/MacOS" "$resources"
+if [[ ! -f "$contents/Info.plist" || port/product.json -nt "$contents/Info.plist" || "$0" -nt "$contents/Info.plist" ]]; then
+    node -e '
+        const p = require("./port/product.json");
+        console.log(JSON.stringify({
+            CFBundleName: p.nameShort, CFBundleDisplayName: p.nameLong,
+            CFBundleExecutable: "KStudio", CFBundlePackageType: "APPL",
+            CFBundleIdentifier: p.darwinBundleIdentifier + ".dev",
+            CFBundleIconName: "AppIcon", CFBundleIconFile: "AppIcon",
+            CFBundleLocalizations: ["en", "cs", "de", "es", "fr", "it", "ja", "ko", "pl", "pt-BR", "ru", "tr", "zh-Hans", "zh-Hant"],
+            NSPrincipalClass: "NSApplication", NSHighResolutionCapable: true
+        }));
+    ' | plutil -convert xml1 -o "$contents/Info.plist" -
+fi
+for input in port/AppIcon.icon/{icon.json,Assets/*} "$0"; do
+    if [[ ! -s "$resources/Assets.car" || ! -s "$resources/AppIcon.icns" || "$input" -nt "$resources/Assets.car" ]]; then
+        xcrun actool "$PWD/port/AppIcon.icon" --compile "$resources" --platform macosx \
+            --minimum-deployment-target 13.0 --app-icon AppIcon --output-partial-info-plist /dev/null --errors --output-format human-readable-text
+        [[ -s "$resources/Assets.car" && -s "$resources/AppIcon.icns" ]]
+        # Make the changed icon visible to Launch Services on the next launch.
+        touch "$release/KStudio.app"
+        break
+    fi
+done
+if [[ ! -x "$exe" || "$release/kstudio" -nt "$exe" ]]; then
+    tmp=$(mktemp "$contents/MacOS/.editor.XXXXXXXX")
+    trap 'rm -f -- "$tmp"' EXIT
+    cp -c "$release/kstudio" "$tmp" 2>/dev/null || cp "$release/kstudio" "$tmp"
+    chmod +x "$tmp"
+    mv -f "$tmp" "$exe"
+fi

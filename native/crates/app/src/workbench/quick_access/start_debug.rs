@@ -36,7 +36,7 @@ impl Workbench {
         if self.debug.debuggers.is_empty() {
             // pickerQuickAccess.ts: the `noResultsPick` only for a typed filter.
             if !filter.is_empty() {
-                entries.push(Entry::Item(Item { handle: 0, label: "No matching launch configurations".into(), ..Item::default() }));
+                entries.push(Entry::Item(Item { handle: 0, label: crate::nls::ui("No matching launch configurations"), ..Item::default() }));
                 accepts.push(Accept::Nothing);
             }
             return (entries, accepts);
@@ -108,8 +108,8 @@ impl Workbench {
         }
         for folder in folders {
             let label = match multi_root {
-                true => format!("Add Config ({})...", folder_name(&folder)),
-                false => "Add Configuration...".to_owned(),
+                true => crate::nls::format_message("Add Config ({0})...", &[&folder_name(&folder)]),
+                false => crate::nls::ui("Add Configuration..."),
             };
             let label_highlights = matches_fuzzy_separate(filter, &label).unwrap_or_default();
             entries.push(Entry::Item(Item { handle: 0, label, description: multi_root.then(|| folder_name(&folder)), label_highlights, ..Item::default() }));

@@ -66,7 +66,7 @@ impl Workbench {
                 }))
                 .on_mouse_down(MouseButton::Right, cx.listener(move |workbench, event: &MouseDownEvent, window, cx| {
                     cx.stop_propagation();
-                    let action = MenuAction::Command { id: DISABLE_HINT.into(), title: "Disable Initial Hint".into(), enabled: true, checked: false, alt: None };
+                    let action = MenuAction::Command { id: DISABLE_HINT.into(), title: crate::nls::ui("Disable Initial Hint"), enabled: true, checked: false, alt: None };
                     let context = workbench.key_context(window);
                     workbench.show_context_menu_actions(vec![action], &context, Bounds { origin: event.position, size: Default::default() }, Vec::new(), window, cx);
                 }))
@@ -88,18 +88,20 @@ impl Workbench {
     fn initial_hint_content(&self, keys: Vec<String>, compact: bool, cx: &mut gpui::Context<Self>) -> AnyElement {
         let link_color = self.color("textLink.foreground");
         let hint_color = self.color("terminal.initialHintForeground");
-        let link = |id: &'static str, label: &'static str, command: &'static str, args: Value| {
-            div().id(id).debug_selector(move || id.into()).italic().cursor_pointer().text_color(link_color).child(label).on_mouse_down(
+        let link = |id: &'static str, label: &str, command: &'static str, args: Value| {
+            div().id(id).debug_selector(move || id.into()).italic().cursor_pointer().text_color(link_color).child(label.to_owned()).on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |workbench, _: &MouseDownEvent, window, cx| {
                     workbench.execute_command(command, vec![args.clone()], window, cx);
                 }),
             )
         };
+        let template = crate::nls::ui("Show suggestions {0}. ");
+        let (before, after) = template.split_once("{0}").unwrap_or((&template, ""));
         let suggest = div()
             .flex()
             .items_center()
-            .child(link("terminal-initial-hint-suggest", "Show suggestions ", TRIGGER_SUGGEST, json!(null)))
+            .child(link("terminal-initial-hint-suggest", before, TRIGGER_SUGGEST, json!(null)))
             // The hint's `KeybindingLabel` gets no styles: keybindingLabel.css keys bordered in currentColor, no fill.
             .children(keys.iter().enumerate().map(|(index, key)| {
                 div()
@@ -119,25 +121,32 @@ impl Workbench {
                     .line_height(px(10.))
                     .child(key.clone())
             }))
-            .when(!compact, |line| line.child(link("terminal-initial-hint-suggest-after", ". ", TRIGGER_SUGGEST, json!(null))));
+            .when(!compact || !after.trim_matches([' ', '.', '。']).is_empty(), |line| line.child(link("terminal-initial-hint-suggest-after", after, TRIGGER_SUGGEST, json!(null))));
+        // Keep markup out of the output and support prose on either side of the link.
+        let fallback = if compact { "[[Don't show this again]]" } else { "[[don't show]] this again." };
+        let template = crate::nls::ui(fallback);
+        let (intro, dismiss, tail) = crate::nls::marked_link(&template).unwrap_or(("", template.as_str(), ""));
+        let mut words = dismiss.split_inclusive(' ');
+        let first = link("terminal-initial-hint-disable", words.next().unwrap_or_default(), DISABLE_HINT, json!(null));
+        let rest = words.collect::<String>();
+        let rest = (!rest.is_empty()).then(|| link("terminal-initial-hint-disable-show", &rest, DISABLE_HINT, json!(null)));
         if compact {
-            let dismiss = link("terminal-initial-hint-disable", "Don't show this again", DISABLE_HINT, json!(null));
-            return div().flex().flex_col().child(suggest).child(div().flex().child(dismiss)).into_any_element();
+            let line = div().flex().child(intro.to_owned()).child(first).children(rest).child(tail.to_owned());
+            return div().flex().flex_col().child(suggest).child(line).into_any_element();
         }
-        // One inline line upstream: the prose shares the suggestion's baseline beside the 18px keys and wraps by
-        // word, so each word is a flex item of the same wrapping row.
-        let words = |text: &'static str| text.split_inclusive(' ').map(|word| div().child(word));
+        // Key caps and prose share a baseline. Wrap between words as in the inline HTML.
+        let prose = crate::nls::ui(" Start typing to dismiss or ");
+        let prose = if after.ends_with(' ') { prose.trim_start() } else { &prose };
         div()
             .flex()
             .flex_wrap()
             .items_center()
             .child(suggest)
-            // " Start typing..." in upstream; HTML collapses its space into the ". " before it.
-            .children(words("Start typing to dismiss or "))
-            .child(link("terminal-initial-hint-disable", "don't ", DISABLE_HINT, json!(null)))
-            .child(link("terminal-initial-hint-disable-show", "show", DISABLE_HINT, json!(null)))
-            .children(words(" this ").map(|word| word.italic()))
-            .child(div().debug_selector(|| "terminal-initial-hint-again".into()).italic().child("again."))
+            .children(prose.split_inclusive(' ').map(|word| div().child(word.to_owned())))
+            .when(!intro.is_empty(), |line| line.child(div().italic().child(intro.to_owned())))
+            .child(first)
+            .children(rest)
+            .children(tail.split_inclusive(' ').map(|word| div().debug_selector(|| "terminal-initial-hint-again".into()).italic().child(word.to_owned())))
             .into_any_element()
     }
 }

@@ -1,0 +1,12 @@
+# model-check-design freeze: spec=TriggerGrant.tla config=ValidGrantLarge.cfg at 2026-12-12T08:54Z
+# Do not edit. Weakening any line needs the user's approval and a fresh judge (references/judge.md).
+inv d7449e820ea3f5f83190a063fc80a2932998ade6ad419ae8c9c17b316ba6f679 ValidGrant
+const N 4
+size Changes 5
+action Authorize
+action Cancel
+action Change
+action Deliver
+action Dispatch
+action Idle
+deadlock on

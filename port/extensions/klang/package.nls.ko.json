@@ -1,0 +1,10 @@
+{
+  "command.check": "프로그램 검사",
+  "command.run": "JIT로 실행",
+  "command.build": "실행 파일 빌드",
+  "command.generateC": "C 코드 생성",
+  "command.showOutput": "컴파일러 출력 표시",
+  "command.restartServer": "언어 서버 다시 시작",
+  "debug": "K: 디버그",
+  "run": "K: JIT로 실행"
+}
