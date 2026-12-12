@@ -562,6 +562,17 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                     raise AssertionError("Overwrote invalid settings")
                 print("ok", locale, "alert-settings", flush=True)
                 scoped_key("f10")
+                # A repair should not implicitly apply the previous draft.
+                repaired = {**original, "editor.lineHeight": 34}
+                settings.write_text(json.dumps(repaired))
+                time.sleep(1.2)
+                if json.loads(settings.read_text()) != repaired:
+                    raise AssertionError("Failed input replayed without an explicit save")
+                scoped_key("cmd+s")
+                capture("alert-settings-retry")
+                if json.loads(settings.read_text()) != {**repaired, "window.zoomLevel": 1}:
+                    raise AssertionError("Retry lost the edit or modified another setting")
+                print("ok", locale, "alert-settings-retry", flush=True)
                 scoped_key("escape")
                 for style in ("native", "custom"):
                     settings.write_text(json.dumps({**original, "window.dialogStyle": style}))

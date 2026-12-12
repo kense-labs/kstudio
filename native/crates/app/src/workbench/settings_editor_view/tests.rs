@@ -372,6 +372,100 @@ fn save_shortcut_and_debounce_preserve_the_settings_file(cx: &mut TestAppContext
     assert_eq!(std::fs::read_to_string(&path).unwrap(), broken);
     let messages = workbench.read_with(cx, |workbench, _| workbench.notifications.model.items.iter().map(|item| item.message.text()).collect::<Vec<_>>());
     assert!(messages.iter().any(|text| text.contains("editor.fontSize") && !text.contains("ENOPRO")), "{messages:?}");
+
+    // Repair the JSON externally. The visible value should be retryable
+    // without editing again, and the other setting must survive.
+    let repaired = r#"{ "editor.fontSize": 23, "editor.lineHeight": 34 }"#;
+    std::fs::write(&path, repaired).unwrap();
+    workbench.update(cx, |wb, cx| wb.reload_changed_settings_files(cx));
+    cx.executor().advance_clock(SLOW_UPDATE_DELAY);
+    cx.run_until_parked();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), repaired);
+    cx.simulate_keystrokes(&crate::keybindings::primary_keys("secondary-s"));
+    cx.run_until_parked();
+    assert_eq!(read(), Some(26.));
+    let actual: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(actual["editor.lineHeight"], 34);
+    std::fs::write(&path, repaired).unwrap();
+    cx.simulate_keystrokes(&crate::keybindings::primary_keys("secondary-s"));
+    cx.run_until_parked();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), repaired, "completed retry must not write again");
+}
+
+#[gpui::test]
+fn settings_tree_navigation_flushes_the_input_before_discarding_it(cx: &mut TestAppContext) {
+    let (workbench, cx) = settings_editor_window(cx);
+    let field = cx.debug_bounds("setting-text-editor.fontSize").unwrap();
+    cx.simulate_click(field.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_input("29");
+    workbench.update_in(cx, |wb, window, cx| wb.focus_settings_tree(None, window, cx));
+    cx.executor().advance_clock(SLOW_UPDATE_DELAY);
+    cx.run_until_parked();
+    assert_eq!(workbench.read_with(cx, |wb, _| wb.setting("editor.fontSize").as_f64()), Some(29.));
+}
+
+#[gpui::test]
+fn failed_debounce_can_retry_with_save_all_but_not_after_changing_scope(cx: &mut TestAppContext) {
+    let (workbench, cx) = settings_editor_window(cx);
+    let path = workbench.read_with(cx, |wb, _| wb.settings.lock().unwrap().user_files().settings.clone());
+    let field = cx.debug_bounds("setting-text-editor.fontSize").unwrap();
+    cx.simulate_click(field.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    for (draft, change_scope) in [("27", false), ("28", true)] {
+        std::fs::write(&path, "{ invalid").unwrap();
+        cx.simulate_keystrokes(&crate::keybindings::primary_keys("secondary-a"));
+        cx.simulate_input(draft);
+        cx.executor().advance_clock(SLOW_UPDATE_DELAY);
+        cx.run_until_parked();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ invalid");
+        std::fs::write(&path, "{}").unwrap();
+        workbench.update_in(cx, |wb, window, cx| {
+            assert!(wb.settings_editor.writing.as_ref().unwrap().timer.is_none());
+            if change_scope {
+                wb.set_settings_search("@lang:rust".to_string(), window, cx);
+            }
+            drop(wb.execute_command("workbench.action.files.saveAll", vec![], window, cx));
+        });
+        cx.run_until_parked();
+        let written: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        if change_scope {
+            assert_eq!(written, json!({}));
+        } else {
+            assert_eq!(written["editor.fontSize"].as_f64(), Some(27.));
+        }
+    }
+}
+
+#[gpui::test]
+fn scheduled_settings_writes_cannot_follow_a_reused_row_or_new_policy(cx: &mut TestAppContext) {
+    let (workbench, cx) = settings_editor_window(cx);
+    let path = workbench.read_with(cx, |wb, _| wb.settings.lock().unwrap().user_files().settings.clone());
+    let field = cx.debug_bounds("setting-text-editor.fontSize").unwrap();
+    cx.simulate_click(field.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    let initial = std::fs::read(&path).ok();
+    for case in ["key", "folder", "language", "target", "policy"] {
+        cx.simulate_keystrokes(&crate::keybindings::primary_keys("secondary-a"));
+        cx.simulate_input("31");
+        workbench.update(cx, |wb, cx| {
+            let editor = &mut wb.settings_editor;
+            let index = editor.value.as_ref().unwrap().0;
+            let write = editor.writing.as_mut().unwrap();
+            match case {
+                "key" => write.key = "editor.lineHeight".into(),
+                "folder" => write.folder = Some(path.clone()),
+                "language" => write.language = Some("rust".into()),
+                "target" => write.target = Target::Workspace,
+                "policy" => editor.inspections[index].has_policy_value = true,
+                _ => unreachable!(),
+            }
+            assert!(!wb.save_settings_input(cx), "{case}");
+        });
+        cx.executor().advance_clock(SLOW_UPDATE_DELAY);
+        cx.run_until_parked();
+        assert_eq!(std::fs::read(&path).ok(), initial, "{case}");
+    }
 }
 
 #[gpui::test]

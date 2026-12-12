@@ -227,7 +227,7 @@ impl Workbench {
         // which belongs to its configuration target, never to the virtual document.
         if scheme == PREFERENCES_EDITOR_SCHEME || scheme == super::welcome_page::WALKTHROUGH_SCHEME {
             let (sender, receiver) = oneshot::channel();
-            let _ = sender.send(scheme != PREFERENCES_EDITOR_SCHEME || path != Path::new(SETTINGS_EDITOR_PATH) || self.settings_write_now(cx));
+            let _ = sender.send(scheme != PREFERENCES_EDITOR_SCHEME || path != Path::new(SETTINGS_EDITOR_PATH) || self.save_settings_input(cx));
             return receiver;
         }
         if scheme == SEARCH_EDITOR_SCHEME {

@@ -336,6 +336,7 @@ impl Workbench {
     /// `updateCurrentProfile`: the configuration, keybindings, storage and user extensions move to the profile's
     /// files; `restart` starts the stopped extension host again.
     fn update_current_profile(&mut self, profile: Profile, restart: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.end_setting_edit(cx);
         let Some(state) = self.user_data_profiles.state.as_mut() else { return };
         let previous = std::mem::replace(&mut state.current, profile.clone());
         let window_id = cx.entity_id();

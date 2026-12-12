@@ -38,7 +38,7 @@ impl Workbench {
         for id in ["saveAll", "workbench.action.files.saveAll", "workbench.action.files.saveFiles"] {
             self.commands.register(id, |workbench, _, _, cx| {
                 // Settings edits do not mark the virtual editor dirty.
-                workbench.settings_write_now(cx);
+                workbench.save_settings_input(cx);
                 let saves = workbench.save_all_editors(true, cx);
                 when_saved(saves, |_| Value::Null, cx)
             });

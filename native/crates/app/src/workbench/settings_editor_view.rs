@@ -73,6 +73,16 @@ const FILTER_ACTIONS: &[(&str, &str, &str, FilterKind)] = &[
     ("expAssignmentSettingsSearch", "ExP Assigned", "@tag:expassigned", FilterKind::Toggle),
 ];
 
+/// Bound to the input that scheduled it. A failed write loses its timer and
+/// can only be retried by an explicit Save in the same scope.
+struct PendingSetting {
+    key: String,
+    target: Target,
+    folder: Option<PathBuf>,
+    language: Option<String>,
+    timer: Option<Task<()>>,
+}
+
 pub struct SettingsEditor {
     pub open: bool,
     /// The settings target tab: User, Workspace, or Folder with its folder.
@@ -114,7 +124,7 @@ pub struct SettingsEditor {
     sash_hovered: bool,
     sash_hover: Option<Task<()>>,
     searching: Option<Task<()>>,
-    writing: Option<Task<()>>,
+    writing: Option<PendingSetting>,
 }
 
 impl SettingsEditor {
@@ -309,7 +319,6 @@ impl Workbench {
         commands.register("settings.action.focusLevelUp", |workbench, _, window, cx| {
             let editor = &workbench.settings_editor;
             if editor.value_focus.is_focused(window) || editor.control_focus.is_focused(window) || editor.list.is_focused(window) {
-                workbench.settings_write_now(cx);
                 workbench.focus_settings_tree(editor_focused(workbench), window, cx);
             } else if workbench.settings_editor.tree_focus.is_focused(window) {
                 let toc_focus = workbench.settings_editor.toc_focus.clone();
@@ -387,7 +396,7 @@ impl Workbench {
 
     /// `preferencesService.openSettings` with `jsonEditor: false`: shows the editor in the modal part, then searches.
     pub(super) fn open_settings_editor(&mut self, query: Option<String>, target: Option<(Target, Option<PathBuf>)>, window: &mut Window, cx: &mut Context<Self>) {
-        self.settings_write_now(cx);
+        self.end_setting_edit(cx);
         self.open_preferences_editor(super::modal_editor_group::SETTINGS_EDITOR_PATH, window, cx);
         let editor = &mut self.settings_editor;
         let opening = !editor.open;
@@ -429,12 +438,11 @@ impl Workbench {
 
     /// The state of a closed Settings editor goes (`SettingsEditor2.clearInput`).
     pub(super) fn dispose_settings_editor(&mut self, cx: &mut Context<Self>) {
-        self.settings_write_now(cx);
+        self.end_setting_edit(cx);
         let editor = &mut self.settings_editor;
         editor.open = false;
         editor.searching = None;
         editor.dropdown = None;
-        editor.value = None;
         editor.list.reset();
         editor.suggest = None;
         editor.search_view.reset();
@@ -483,6 +491,7 @@ impl Workbench {
     fn refresh_settings_model(&mut self) {
         let settings = self.settings.lock().unwrap();
         let editor = &mut self.settings_editor;
+        let editing = editor.value.as_ref().map(|(index, _)| editor.model.settings[*index].key.clone());
         editor.groups = registered_groups(&settings.registry, editor.target);
         let groups = &editor.groups;
         let show_advanced = settings.get_value(Some("workbench.settings.alwaysShowAdvancedSettings"), &Default::default()) == Some(json!(true));
@@ -491,6 +500,15 @@ impl Workbench {
         let language = parse_query(&editor.search.value).language_filter;
         editor.inspections = editor.model.settings.iter().map(|setting| inspect_setting(&settings.configuration, &setting.key, editor.target, folder, language.as_deref())).collect();
         editor.model.hide_deprecated(&editor.inspections);
+        // Extension updates can reorder or remove rows while a timer is pending.
+        if let (Some(key), Some((current, _))) = (editing, editor.value.as_mut()) {
+            if let Some(index) = editor.model.index_of(&key) {
+                *current = index;
+            } else {
+                editor.value = None;
+                editor.writing = None;
+            }
+        }
     }
 
     /// The settings changed on disk or through a write: the shown editor reads them again.
@@ -558,6 +576,8 @@ impl Workbench {
         if editor.search.value == before {
             return;
         }
+        editor.value = None;
+        editor.writing = None;
         let caret = editor.search.selection.1;
         let typed = (editor.search.len() == before.chars().count() + 1).then(|| editor.search.value.chars().nth(caret.wrapping_sub(1))).flatten();
         self.update_settings_search_suggest(typed);
@@ -603,8 +623,8 @@ impl Workbench {
     }
 
     fn focus_settings_tree(&mut self, row: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        self.end_setting_edit(cx);
         let editor = &mut self.settings_editor;
-        editor.value = None;
         editor.dropdown = None;
         editor.list.reset();
         editor.suggest = None;
@@ -619,6 +639,7 @@ impl Workbench {
 
     /// `focusSettings` into the focused row's control: the text input, or the checkbox, select or link.
     fn focus_setting_control(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.end_setting_edit(cx);
         let Some(index) = self.settings_editor.focused_setting() else { return };
         let editor = &mut self.settings_editor;
         let kind = value_type(&editor.model.settings[index]);
@@ -647,28 +668,60 @@ impl Workbench {
     }
 
     pub(super) fn edit_settings_value(&mut self, edit: impl FnOnce(&mut InputBox), window: &mut Window, cx: &mut Context<Self>) {
-        let Some((_, input)) = self.settings_editor.value.as_mut() else { return };
+        let Some((index, input)) = self.settings_editor.value.as_mut() else { return };
         let before = input.value.clone();
         edit(input);
         cx.notify();
         if input.value == before {
             return;
         }
-        self.settings_editor.writing = Some(cx.spawn_in(window, async move |workbench, cx| {
+        let index = *index;
+        let timer = cx.spawn_in(window, async move |workbench, cx| {
             cx.background_executor().timer(SLOW_UPDATE_DELAY).await;
             let _ = workbench.update(cx, |workbench, cx| workbench.settings_write_now(cx));
-        }));
+        });
+        let editor = &mut self.settings_editor;
+        editor.writing = Some(PendingSetting {
+            key: editor.model.settings[index].key.clone(),
+            target: editor.target,
+            folder: editor.folder.clone(),
+            language: parse_query(&editor.search.value).language_filter,
+            timer: Some(timer),
+        });
     }
 
-    /// The pending typed value writes now (`pendingSettingUpdate` when the focus moves on).
-    pub(super) fn settings_write_now(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.settings_editor.writing.take().is_none() {
+    pub(super) fn end_setting_edit(&mut self, cx: &mut Context<Self>) {
+        self.settings_write_now(cx);
+        self.settings_editor.value = None;
+        self.settings_editor.writing = None;
+    }
+
+    /// Timer and navigation flush a new edit once. They cannot silently
+    /// replay a failed write after the user has repaired the settings file.
+    fn settings_write_now(&mut self, cx: &mut Context<Self>) {
+        if self.settings_editor.writing.as_ref().is_some_and(|write| write.timer.is_some()) {
+            self.save_settings_input(cx);
+        }
+    }
+
+    pub(super) fn save_settings_input(&mut self, cx: &mut Context<Self>) -> bool {
+        let editor = &mut self.settings_editor;
+        let Some(mut pending) = editor.writing.take() else { return true };
+        pending.timer = None;
+        let Some((index, input)) = &editor.value else { return true };
+        let setting = &editor.model.settings[*index];
+        if pending.key != setting.key || pending.target != editor.target || pending.folder != editor.folder
+            || pending.language != parse_query(&editor.search.value).language_filter || editor.inspections[*index].has_policy_value
+        {
+            return false;
+        }
+        let Ok(value) = parse_typed_value(&setting.schema, value_type(setting), &input.value) else { return false };
+        let index = *index;
+        if self.write_setting_value(index, Some(value), false, cx) {
             return true;
         }
-        let Some((index, input)) = &self.settings_editor.value else { return true };
-        let setting = &self.settings_editor.model.settings[*index];
-        let Ok(value) = parse_typed_value(&setting.schema, value_type(setting), &input.value) else { return false };
-        self.write_setting_value(*index, Some(value), false, cx)
+        self.settings_editor.writing = Some(pending);
+        false
     }
 
     fn write_setting(&mut self, index: usize, value: Option<Value>, manual_reset: bool, cx: &mut Context<Self>) {
@@ -702,11 +755,10 @@ impl Workbench {
     }
 
     fn set_settings_target(&mut self, target: Target, folder: Option<PathBuf>, cx: &mut Context<Self>) {
-        self.settings_write_now(cx);
+        self.end_setting_edit(cx);
         let editor = &mut self.settings_editor;
         editor.target = target;
         editor.folder = folder;
-        editor.value = None;
         self.refresh_settings_model();
         self.render_settings(cx);
     }
@@ -1264,7 +1316,6 @@ impl Workbench {
             }))
             .on_mouse_down(MouseButton::Left, cx.listener(move |workbench, _, window, cx| {
                 if workbench.settings_editor.focused != Some(index) || !workbench.settings_editor.tree_focus.is_focused(window) {
-                    workbench.settings_write_now(cx);
                     workbench.focus_settings_tree(Some(index), window, cx);
                 }
             }))
@@ -1753,7 +1804,6 @@ impl Workbench {
                         window.focus(&workbench.settings_editor.value_focus, cx);
                         return;
                     }
-                    workbench.settings_write_now(cx);
                     workbench.focus_settings_tree(Some(row), window, cx);
                     workbench.focus_setting_control(window, cx);
                 }))
