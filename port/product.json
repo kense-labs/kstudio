@@ -10,7 +10,7 @@
 	"updateUrl": "https://github.com/kense-labs/kstudio/releases",
 	"releaseNotesUrl": "https://github.com/kense-labs/kstudio/releases",
 	"sharedDataFolderName": ".kstudio-shared",
-	"licenseName": "Apache-2.0",
+	"licenseName": "MIT",
 	"licenseUrl": "https://github.com/kense-labs/kstudio/blob/main/LICENSE.txt",
 	"reportIssueUrl": "https://github.com/kense-labs/kstudio/issues/new",
 	"win32MutexName": "kstudio",

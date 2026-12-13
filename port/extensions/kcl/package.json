@@ -4,7 +4,7 @@
   "description": "Syntax highlighting, diagnostics, completions, hover documentation, outline symbols and formatting for KCL (.kcl) configuration files.",
   "version": "1.0.0",
   "publisher": "kstudio",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
   },
