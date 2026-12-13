@@ -47,13 +47,25 @@ pub(super) fn show_save_dialog(dialog: FileDialog, cx: &App) -> oneshot::Receive
     show(&dialog, &panel, format, cx, None, move |ok| ok.then(|| reader.URL().and_then(|url| url_path(&url))).flatten())
 }
 
-/// `acquireFileDialogLock`, then the sheet on the focused window (`targetWindowId` is the active window), else a
-/// panel of its own; `read` turns the response into the answer.
+fn select_sheet_window<T>(key: Option<T>, main: Option<T>, ordered: impl IntoIterator<Item = (T, bool)>) -> Option<T> {
+    key.or(main).or_else(|| ordered.into_iter().find_map(|(window, eligible)| eligible.then_some(window)))
+}
+
+/// `acquireFileDialogLock`, then the sheet on the focused window (`targetWindowId` is the active window), else the
+/// frontmost visible workbench window (needed when an accessory/background app has no key/main window), else a panel
+/// of its own; `read` turns the response into the answer.
 fn show<T: 'static>(dialog: &FileDialog, panel: &NSSavePanel, format: Option<Retained<FormatHandler>>, cx: &App, refused: T, read: impl Fn(bool) -> T + 'static) -> oneshot::Receiver<T> {
     let (sender, receiver) = oneshot::channel();
     let mtm = MainThreadMarker::new().expect("dialogs open on the main thread");
     let app = NSApplication::sharedApplication(mtm);
-    let ns_window = app.keyWindow().or_else(|| app.mainWindow());
+    let ns_window = select_sheet_window(
+        app.keyWindow(),
+        app.mainWindow(),
+        app.windows().into_iter().map(|window| {
+            let eligible = window.isVisible() && !window.isMiniaturized() && window.canBecomeMainWindow();
+            (window, eligible)
+        }),
+    );
     let Some(lock) = FileDialogLock::acquire(ns_window.as_ref().map(|window| Retained::as_ptr(window) as usize), dialog) else {
         let _ = sender.send(refused);
         return receiver;
@@ -224,5 +236,13 @@ mod tests {
     fn filters_keep_the_last_extension_part_and_star_allows_all() {
         let filters = vec![("Archives".to_owned(), vec!["tar.gz".to_owned(), "zip".to_owned(), "gz".to_owned()]), ("All Files".to_owned(), vec!["*".to_owned()])];
         assert_eq!(filter_types(&filters), vec![Some(vec!["gz".to_owned(), "zip".to_owned()]), None]);
+    }
+
+    #[test]
+    fn sheet_window_falls_back_to_frontmost_visible_main_window() {
+        assert_eq!(select_sheet_window(Some(1), Some(2), [(3, true)]), Some(1));
+        assert_eq!(select_sheet_window(None, Some(2), [(3, true)]), Some(2));
+        assert_eq!(select_sheet_window(None, None, [(1, false), (2, true), (3, true)]), Some(2));
+        assert_eq!(select_sheet_window::<usize>(None, None, [(1, false)]), None);
     }
 }

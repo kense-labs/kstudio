@@ -731,7 +731,8 @@ impl Workbench {
                 let inset = self.pane_row_inset();
                 // modernUI padding.css: the rows sit `pane_row_inset` in from the pane's edges, the guides from the row.
                 let rows = rows.into_iter().enumerate().map(|(index, row)| div().relative().mx(px(inset)).child(row.element).children(guides.row(index, 0.)));
-                self.scrollable("scm-list", None, div().id("scm-list").debug_selector(|| "scm-list".into()).group(group).track_focus(&self.scm.list_focus).children(rows), cx).flex_1().into_any_element()
+                let scm_label = crate::nls::ui_key("vs/workbench/contrib/scm/browser/scmViewPane#scm", "Source Control Management");
+                self.scrollable("scm-list", None, div().id("scm-list").debug_selector(|| "scm-list".into()).role(gpui::Role::Tree).aria_label(scm_label).group(group).track_focus(&self.scm.list_focus).children(rows), cx).flex_1().into_any_element()
             }
         };
         ViewPane { id: SCM_CHANGES_VIEW, title: "Changes".into(), description: None, actions: Some(actions.into_any_element()), draws_more: true, show_actions, body }
@@ -1088,6 +1089,8 @@ impl Workbench {
         div()
             .id(id.clone())
             .debug_selector(|| id.to_string())
+            .role(gpui::Role::TreeItem)
+            .aria_label(group.label.clone())
             .group(id.clone())
             .h(px(ROW_HEIGHT))
             // abstractTree.ts `indentSize`: the twistie 8px further in than the input row's and the actions, and the
@@ -1135,11 +1138,13 @@ impl Workbench {
         let args = vec![Self::resource_arg(provider, group, resource)];
         let actions = self.inline_actions(MenuId::ScmResourceStateContext, None, &context, args.clone(), foreground, cx).gap(px(2.));
         let decoration = self.file_decoration(&path, false);
+        let decoration_tooltip = decoration.as_ref().and_then(|decoration| decoration.tooltip.as_deref());
         // labels.ts titles the label with its path, then the decoration's tooltip.
-        let title = match decoration.as_ref().and_then(|decoration| decoration.tooltip.as_deref()) {
+        let title = match decoration_tooltip {
             Some(tooltip) => format!("{} \u{2022} {tooltip}", crate::quick_input::path_label(&path, None)),
             None => crate::quick_input::path_label(&path, None),
         };
+        let aria_label = scm_resource_aria_label(&name, decoration_tooltip, &folder);
         let letter = decoration.and_then(|decoration| {
             let color = decoration.color.as_deref().and_then(|color| self.theme.color(color)).unwrap_or(foreground);
             Some((decoration.letter?, color))
@@ -1154,6 +1159,8 @@ impl Workbench {
         div()
             .id(id.clone())
             .debug_selector(|| id.to_string())
+            .role(gpui::Role::TreeItem)
+            .aria_label(aria_label)
             .group(id.clone())
             .h(px(ROW_HEIGHT))
             .relative()
@@ -1351,6 +1358,21 @@ fn without_command(actions: Vec<crate::menus::MenuAction>, id: &str) -> Vec<crat
         cleaned.pop();
     }
     cleaned
+}
+
+/// scmViewPane.ts `getAriaLabel` for a resource item: basename, decoration tooltip, relative folder.
+pub(super) fn scm_resource_aria_label(name: &str, tooltip: Option<&str>, folder: &str) -> String {
+    let mut parts = Vec::with_capacity(3);
+    if !name.is_empty() {
+        parts.push(name);
+    }
+    if let Some(tooltip) = tooltip.filter(|tooltip| !tooltip.is_empty()) {
+        parts.push(tooltip);
+    }
+    if !folder.is_empty() {
+        parts.push(folder);
+    }
+    parts.join(", ")
 }
 
 /// actionViewItems.ts `EventHelper.stop(e, true)` on mouse down: an action takes no focus and the header under it

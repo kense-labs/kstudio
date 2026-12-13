@@ -448,3 +448,10 @@ fn explorer_mode_lists_artifact_groups_and_refreshes_them(cx: &mut TestAppContex
     cx.run_until_parked();
     workbench.read_with(cx, |workbench, _| assert_eq!(tree_rows(workbench), ["0 repo0 +", "1 Branches +", "2 main", "1 Tags +"]));
 }
+
+#[test]
+fn scm_resource_aria_label_matches_upstream_order() {
+    assert_eq!(super::scm_resource_aria_label("app.txt", Some("Modified"), "src"), "app.txt, Modified, src");
+    assert_eq!(super::scm_resource_aria_label("app.txt", Some("Modified"), ""), "app.txt, Modified");
+    assert_eq!(super::scm_resource_aria_label("app.txt", None, ""), "app.txt");
+}

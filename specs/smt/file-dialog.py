@@ -33,4 +33,23 @@ if selection.check(Or(allowed, matches) != expected) != unsat:
     raise AssertionError("File filter depends on a previous selection")
 if selection.check(And(valid, previous_any, Not(selected_any), Or(stale, matches) != expected)) != sat:
     raise AssertionError("Stale All Files control was not detected")
-print("Format picker gap, width bounds and file type transitions verified with both negative controls")
+
+# Sheet target selection (file_dialog/macos.rs `select_sheet_window`): prefer keyWindow,
+# then mainWindow, then frontmost visible non-minimized main-capable ordered window so
+# background/accessory mode attaches the dialog as a sheet instead of a detached panel.
+has_key, has_main, ordered_visible, ordered_minimized, ordered_can_main = Bools(
+    "has_key has_main ordered_visible ordered_minimized ordered_can_main"
+)
+ordered_eligible = And(ordered_visible, Not(ordered_minimized), ordered_can_main)
+attaches_sheet = Or(has_key, has_main, ordered_eligible)
+legacy_attaches = Or(has_key, has_main)
+
+sheet = Solver()
+if sheet.check(And(Not(has_key), Not(has_main), ordered_eligible, Not(attaches_sheet))) != unsat:
+    raise AssertionError("Visible main-capable window in background mode did not attach sheet")
+if sheet.check(And(Not(has_key), Not(has_main), Not(ordered_eligible), attaches_sheet)) != unsat:
+    raise AssertionError("Ineligible window attached a sheet")
+if sheet.check(And(Not(has_key), Not(has_main), ordered_eligible, Not(legacy_attaches))) != sat:
+    raise AssertionError("Legacy keyWindow/mainWindow-only negative control failed")
+
+print("Format picker gap, width bounds, file type transitions and sheet parent selection verified with negative controls")

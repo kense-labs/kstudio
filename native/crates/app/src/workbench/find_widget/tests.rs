@@ -237,3 +237,11 @@ fn the_find_input_shows_a_crlf_seed_with_lf(cx: &mut TestAppContext) {
     assert_eq!(find, ("ab\r\ncd".into(), "ab\ncd".into()));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn find_matches_label_formats_counts_and_caps_at_limit() {
+    assert_eq!(super::find_matches_label(0, 0), "No results");
+    assert_eq!(super::find_matches_label(0, 3), "? of 3");
+    assert_eq!(super::find_matches_label(1, 2), "1 of 2");
+    assert_eq!(super::find_matches_label(1, crate::editor::find::state::MATCHES_LIMIT), format!("1 of {}+", crate::editor::find::state::MATCHES_LIMIT));
+}

@@ -16,7 +16,7 @@ use gpui::prelude::{FluentBuilder, StatefulInteractiveElement};
 #[cfg(target_os = "macos")]
 use objc2::{MainThreadMarker, sel};
 #[cfg(target_os = "macos")]
-use objc2_app_kit::{NSApplication, NSMenuItem};
+use objc2_app_kit::{NSApplication, NSEventModifierFlags, NSEventType, NSMenuItem};
 #[cfg(target_os = "macos")]
 use objc2_foundation::NSString;
 use serde_json::{Value, json};
@@ -39,6 +39,7 @@ actions!(menubar, [Hide, HideOthers, ShowAll]);
 #[action(namespace = menubar, no_json)]
 pub struct RunMenuCommand {
     pub id: String,
+    pub accelerator: Option<String>,
 }
 
 /// An Open Recent entry of the menu bar, by its index in `Menubar::recent`.
@@ -77,24 +78,77 @@ pub struct Menubar {
 const MAX_MENU_RECENT_ENTRIES: usize = 10;
 const MAX_MENU_RECENT_LABEL_LENGTH: usize = 120;
 
+fn menu_accelerator_keystroke(accelerator: Option<&str>, triggered: impl FnOnce(&gpui::Keystroke) -> bool) -> Option<gpui::Keystroke> {
+    accelerator.and_then(|source| crate::parse_keystroke(source).ok()).filter(triggered)
+}
+
+fn event_matches_accelerator(key_down: bool, modifiers: gpui::Modifiers, chars: &str, expected: &gpui::Keystroke) -> bool {
+    if !key_down {
+        return false;
+    }
+    let m = expected.modifiers;
+    if modifiers.control != m.control || modifiers.shift != m.shift || modifiers.alt != m.alt || modifiers.platform != m.platform {
+        return false;
+    }
+    // Return/Space confirm a highlighted item while a menu is open rather than firing its accelerator.
+    match chars {
+        "\r" | "\n" | "\u{3}" => expected.key == "enter",
+        " " => expected.key == "space",
+        _ => true,
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn triggered_by_accelerator(expected: &gpui::Keystroke) -> bool {
+    let Some(event) = MainThreadMarker::new().and_then(|mtm| NSApplication::sharedApplication(mtm).currentEvent()) else {
+        return false;
+    };
+    let flags = event.modifierFlags();
+    let modifiers = gpui::Modifiers {
+        control: flags.contains(NSEventModifierFlags::Control),
+        shift: flags.contains(NSEventModifierFlags::Shift),
+        alt: flags.contains(NSEventModifierFlags::Option),
+        platform: flags.contains(NSEventModifierFlags::Command),
+        ..Default::default()
+    };
+    let chars = event.charactersIgnoringModifiers().map(|s| s.to_string()).unwrap_or_default();
+    event_matches_accelerator(event.r#type() == NSEventType::KeyDown, modifiers, &chars, expected)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn triggered_by_accelerator(_: &gpui::Keystroke) -> bool {
+    false
+}
+
+fn dispatch_menu_action(id: String, keystroke: Option<gpui::Keystroke>, cx: &mut App) {
+    // menubar.ts `createMenuItem` / `runActionInRenderer`: a keyboard accelerator resolves through the
+    // window's keybinding service so user args, `when` clauses and troubleshooting logs apply; a menu
+    // click runs the command directly with `{ from: 'menu' }`.
+    match menu_window(cx) {
+        Some(window) => update_menu_window(window, cx, |workbench, window, cx| {
+            if let Some(keystroke) = keystroke {
+                workbench.user_activity(cx);
+                workbench.dispatch_key(&keystroke, window, cx);
+            } else {
+                workbench.run_menu_command(&id, window, cx);
+            }
+        }),
+        None if id == "workbench.action.quit" => cx.quit(),
+        None if id == "workbench.action.newWindow" => crate::open_window_or_log(crate::WindowRequest::default(), cx),
+        None => {
+            let Ok(window) = crate::open_window(crate::WindowRequest::default(), cx) else { return };
+            let _ = window.update(cx, |workbench, window, cx| workbench.run_menu_command(&id, window, cx));
+        }
+    }
+}
+
 /// Runs the menu actions in the window `menu_window` picks.
 pub fn install(cx: &mut App) {
     cx.on_action(move |action: &RunMenuCommand, cx| {
         // With the window active, GPUI calls this inside its `window.update`, where a nested update fails.
         let id = action.id.clone();
-        cx.defer(move |cx| {
-            // menubar.ts `runActionInRenderer`: the focused window runs it; with no window Quit quits, New Window
-            // opens one and the others open an empty window first.
-            match menu_window(cx) {
-                Some(window) => update_menu_window(window, cx, |workbench, window, cx| workbench.run_menu_command(&id, window, cx)),
-                None if id == "workbench.action.quit" => cx.quit(),
-                None if id == "workbench.action.newWindow" => crate::open_window_or_log(crate::WindowRequest::default(), cx),
-                None => {
-                    let Ok(window) = crate::open_window(crate::WindowRequest::default(), cx) else { return };
-                    let _ = window.update(cx, |workbench, window, cx| workbench.run_menu_command(&id, window, cx));
-                }
-            }
-        });
+        let keystroke = menu_accelerator_keystroke(action.accelerator.as_deref(), triggered_by_accelerator);
+        cx.defer(move |cx| dispatch_menu_action(id, keystroke, cx));
     });
     cx.on_action(move |action: &OpenRecentMenuEntry, cx| {
         let index = action.index;
@@ -113,7 +167,7 @@ pub fn install(cx: &mut App) {
 /// menubar.ts `install`: the Dock menu's one item, New Window, opens an empty window.
 #[cfg(target_os = "macos")]
 fn dock_menu() -> Vec<MenuItem> {
-    vec![MenuItem::action(native_label(&main_label("miNewWindow", "New &&Window")), RunMenuCommand { id: "workbench.action.newWindow".into() })]
+    vec![MenuItem::action(native_label(&main_label("miNewWindow", "New &&Window")), RunMenuCommand { id: "workbench.action.newWindow".into(), accelerator: None })]
 }
 
 /// The window menu actions go to: the active workbench or editor window, else the frontmost workbench window, else
@@ -494,7 +548,7 @@ fn native_command(id: &str, title: &str, enabled: bool, checked: bool, menubar: 
         _ => None,
     };
     let item = match enabled {
-        true => action_item(label, RunMenuCommand { id: id.to_string() }, os_action, key_equivalent, key_equivalents, cx),
+        true => action_item(label, RunMenuCommand { id: id.to_string(), accelerator: key_equivalent.clone() }, os_action, key_equivalent, key_equivalents, cx),
         false => action_item(label, DisabledMenuCommand { id: id.to_string() }, os_action, key_equivalent, key_equivalents, cx),
     };
     item.checked(checked)

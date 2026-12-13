@@ -440,6 +440,7 @@ class BackgroundChecks(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     verify(bad, page, label)
         verify(snapshot("heading", "扩展: 已安装"), "extensions", labels["extensions"])
+        verify(snapshot("unknown", "扩展: 已安装"), "extensions", labels["extensions"])
 
     def test_zoom_requires_both_axes_to_change_after_save_and_restart(self):
         measure = harness["zoom_dimensions"]
@@ -577,6 +578,150 @@ class BackgroundChecks(unittest.TestCase):
                         capture([], target)
                 self.assertEqual(target.read_bytes(), b"previous capture")
                 self.assertEqual(list(Path(directory).iterdir()), [target])
+
+    @patch("time.sleep")
+    def test_save_as_retries_retryable_sheet_snapshot_errors_only(self, sleep):
+        check_save_as = harness["check_save_as"]
+        pack = harness["ROOT"] / "port/extensions/vscode-language-pack-zh-hans/translations/main.i18n.json"
+        messages = json.loads(pack.read_text())["contents"]
+        retryable = RuntimeError({
+            "code": "APP_UNRESPONSIVE",
+            "recovery": {"retryable": True},
+            "disposition": {"delivery": "not_delivered", "retry": "safe"},
+        })
+        fatal = RuntimeError({"code": "ACTION_NOT_SUPPORTED", "recovery": {"retryable": False}})
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "probe"
+            source.write_text("hello")
+            calls = 0
+
+            def flaky_desktop(*args):
+                nonlocal calls
+                calls += 1
+                if calls == 1:
+                    raise retryable
+                raise fatal
+
+            with patch.dict(check_save_as.__globals__, {"desktop": flaky_desktop}):
+                with self.assertRaises(RuntimeError) as ctx:
+                    check_save_as("zh-cn", source, messages, Mock(), Mock(), ("--app", harness["APP_NAME"], "--window-id", "w-1"))
+            self.assertIs(ctx.exception, fatal)
+            self.assertEqual(calls, 2)
+
+    @patch("time.sleep")
+    def test_save_as_handles_offscreen_unknown_popup_only_when_visible_and_actionable(self, sleep):
+        check_save_as = harness["check_save_as"]
+        pack = harness["ROOT"] / "port/extensions/vscode-language-pack-zh-hans/translations/main.i18n.json"
+        messages = json.loads(pack.read_text())["contents"]
+        offscreen_err = RuntimeError({
+            "code": "TIMEOUT",
+            "details": {
+                "kind": "actionability_timeout",
+                "last_report": {"report": {"checks": [
+                    {"check": "visible", "status": "unknown", "reason": "live offscreen state unavailable"},
+                    {"check": "enabled", "status": "pass"},
+                    {"check": "supported_action", "status": "pass"},
+                    {"check": "policy", "status": "pass"},
+                ]}},
+            },
+        })
+        other_err = RuntimeError({
+            "code": "TIMEOUT",
+            "details": {
+                "kind": "actionability_timeout",
+                "last_report": {"report": {"checks": [
+                    {"check": "visible", "status": "fail", "reason": "offscreen"},
+                ]}},
+            },
+        })
+        with tempfile.TemporaryDirectory() as directory:
+            sub = Path(directory) / "sub"
+            sub.mkdir()
+            source = sub / "probe"
+            source.write_text("hello")
+            field_val = ["probe"]
+
+            def sheet_tree():
+                return {"tree": {"role": "window", "children": [{"role": "sheet", "children": [
+                    {"role": "statictext", "value": "格式：", "bounds": {"x": 100, "width": 35}},
+                    {"role": "combobox", "name": "格式：", "value": "所有文件", "ref_id": "@s:popup",
+                     "bounds": {"x": 143, "width": 180}, "available_actions": ["Click", "Expand"]},
+                    {"role": "textfield", "native_id": {"value": "saveAsNameTextField"}, "value": field_val[0], "ref_id": "@s:field"},
+                    {"role": "combobox", "native_id": {"value": "where popup"}, "value": "sub", "ref_id": "@s:where"},
+                    {"role": "button", "native_id": {"value": "OKButton"}, "ref_id": "@s:ok"},
+                ]}]}}
+
+            def fake_desktop(*args):
+                if args[0] == "snapshot":
+                    return sheet_tree()
+                if args[0] == "set-value":
+                    field_val[0] = args[2]
+                    return {}
+                if args[0] == "click" and args[1] == "@s:popup":
+                    raise offscreen_err
+                if args[0] == "is" and args[1] == "@s:popup":
+                    return {"result": True}
+                if args[0] == "click" and args[1] == "@s:ok":
+                    (sub / field_val[0]).write_bytes(source.read_bytes())
+                    return {}
+                raise AssertionError(f"unexpected desktop call {args}")
+
+            with patch.dict(check_save_as.__globals__, {"desktop": fake_desktop}):
+                check_save_as("zh-cn", source, messages, Mock(), Mock(), ("--app", harness["APP_NAME"], "--window-id", "w-1"))
+            self.assertEqual((sub / "copy").read_text(), "hello")
+
+            # Any non-offscreen-unknown click error must still propagate.
+            field_val[0] = "probe"
+            (sub / "copy").unlink()
+            def failing_desktop(*args):
+                if args[0] == "click" and args[1] == "@s:popup":
+                    raise other_err
+                return fake_desktop(*args)
+            with patch.dict(check_save_as.__globals__, {"desktop": failing_desktop}):
+                with self.assertRaises(RuntimeError) as ctx:
+                    check_save_as("zh-cn", source, messages, Mock(), Mock(), ("--app", harness["APP_NAME"], "--window-id", "w-1"))
+            self.assertIs(ctx.exception, other_err)
+
+    def test_verify_find_klang_and_scm_helpers(self):
+        verify_find = harness["verify_find_dialog"]
+        find_tree = {
+            "role": "window",
+            "children": [{
+                "role": "dialog",
+                "name": "查找/替换",
+                "children": [
+                    {"role": "statictext", "name": "第 1 项，共 2 项"},
+                    {"role": "button", "name": "全部替换"},
+                ],
+            }],
+        }
+        verify_find(find_tree, "查找/替换", "第 1 项，共 2 项", "全部替换")
+        with self.assertRaises(AssertionError):
+            verify_find(find_tree, "查找/替换", "无结果")
+        with self.assertRaises(AssertionError):
+            verify_find({"role": "window", "children": [{"role": "dialog", "name": "查找/替换", "children": [{"role": "statictext", "name": "No results"}]}]}, "查找/替换", "无结果")
+        verify_find({"role": "window", "children": []}, "查找/替换", "无结果", open_expected=False)
+
+        verify_klang = harness["verify_klang_status"]
+        verify_klang({"role": "window", "children": [{"role": "button", "name": "K"}]})
+        with self.assertRaises(AssertionError):
+            verify_klang({"role": "window", "children": [{"role": "button", "name": "Plain Text"}]})
+
+        verify_scm = harness["verify_scm_changes"]
+        window = {"x": 0, "y": 0, "width": 1024, "height": 768}
+        scm_tree = {
+            "role": "window",
+            "bounds": window,
+            "children": [
+                {"role": "unknown", "name": "源代码管理", "bounds": {"x": 10, "y": 10, "width": 120, "height": 24}},
+                {"role": "outline", "name": "源代码管理", "children": [
+                    {"role": "treeitem", "name": "app.txt, Modified"},
+                ]},
+            ],
+        }
+        verify_scm(scm_tree, "源代码管理", "源代码管理", "app.txt")
+        with self.assertRaises(AssertionError):
+            verify_scm(scm_tree, "源代码管理", "源代码管理", "other.txt")
 
     @patch.dict(os.environ)
     @patch("subprocess.run")

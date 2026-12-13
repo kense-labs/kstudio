@@ -855,15 +855,11 @@ impl Workbench {
         let next_enabled = searching && has_matches && state.can_navigate_forward();
         let selection_checked = state.search_scope.is_some();
 
-        let matches_label = match state.matches_count {
-            0 => "No results".to_string(),
-            count => {
-                let position = if state.matches_position == 0 { "?".to_string() } else { state.matches_position.to_string() };
-                let plus = if count >= MATCHES_LIMIT { "+" } else { "" };
-                format!("{position} of {count}{plus}")
-            }
-        };
+        let matches_label = find_matches_label(state.matches_position, state.matches_count);
         let matches_color = if searching && !has_matches { self.color("errorForeground") } else { foreground };
+        let find_placeholder = crate::nls::ui_key("vs/editor/contrib/find/browser/findWidget#placeholder.find", "Find");
+        let replace_placeholder = crate::nls::ui_key("vs/editor/contrib/find/browser/findWidget#placeholder.replace", "Replace");
+        let dialog_label = crate::nls::ui_key("vs/editor/contrib/find/browser/findWidget#label.findDialog", "Find / Replace");
 
         let find_part = div()
             .mt(px(3.))
@@ -872,7 +868,7 @@ impl Workbench {
             .h(px(find_height + 2.))
             .flex()
             .child(
-                self.find_input_box(InputId::Find, input_width, "Find", window, cx)
+                self.find_input_box(InputId::Find, input_width, &find_placeholder, window, cx)
                     .when(!collapsed, |input| {
                         input.child(
                             div()
@@ -896,6 +892,9 @@ impl Workbench {
                     .when(!reduced, |actions| {
                         actions.child(
                             div()
+                                .id("find-matches-count")
+                                .role(gpui::Role::Label)
+                                .aria_label(matches_label.clone())
                                 .ml(px(3.))
                                 .pl(px(2.))
                                 .pt(px(2.))
@@ -934,7 +933,7 @@ impl Workbench {
                 .h(px(replace_height + 2.))
                 .flex()
                 .child(
-                    self.find_input_box(InputId::Replace, input_width, "Replace", window, cx).child(div().absolute().top(px(2.)).right(px(1.)).flex().child(self.option_toggle(
+                    self.find_input_box(InputId::Replace, input_width, &replace_placeholder, window, cx).child(div().absolute().top(px(2.)).right(px(1.)).flex().child(self.option_toggle(
                         "preserve-case",
                         state.preserve_case,
                         |state| NewFindState { preserve_case: Some(!state.preserve_case), ..Default::default() },
@@ -966,6 +965,8 @@ impl Workbench {
             div()
                 .id("find-widget")
                 .debug_selector(|| "find-widget".into())
+                .role(gpui::Role::Dialog)
+                .aria_label(dialog_label)
                 .absolute()
                 .left(px(left))
                 .top(px(top))
@@ -1141,7 +1142,10 @@ impl Workbench {
     /// draws the workbench focus outline (`outline-offset: -1px`); a click, Enter or Space triggers it when enabled.
     fn focusable_button(&self, button: Stateful<Div>, id: &'static str, enabled: bool, cx: &mut Context<Self>, trigger: fn(&mut Workbench, &mut Window, &mut Context<Workbench>)) -> Stateful<Div> {
         let focus_border = self.color("focusBorder");
+        let label = find_button_aria_label(id);
         button
+            .role(gpui::Role::Button)
+            .when_some(label, |button, label| button.aria_label(label))
             .when(!self.editor_groups.drawing_inactive, |button| button.track_focus(&self.find.button_focus[id]))
             .focus(move |button| button.border_color(focus_border))
             .when(enabled, |button| {
@@ -1317,6 +1321,32 @@ fn go_to_match_parses_like_parse_int() {
 /// `flexibleMaxHeight` 118.
 fn find_input_height(value: &str) -> f32 {
     (4. + 19. * value.split('\n').count() as f32).min(118.)
+}
+
+/// findWidget.ts `_updateMatchesCount`: localized "No results" or "{0} of {1}" (with "+" at `MATCHES_LIMIT`).
+pub(super) fn find_matches_label(matches_position: usize, matches_count: usize) -> String {
+    match matches_count {
+        0 => crate::nls::ui_key("vs/editor/contrib/find/browser/findWidget#label.noResults", "No results"),
+        count => {
+            let position = if matches_position == 0 { "?".to_string() } else { matches_position.to_string() };
+            let count = if count >= MATCHES_LIMIT { format!("{count}+") } else { count.to_string() };
+            crate::nls::format_key("vs/editor/contrib/find/browser/findWidget#label.matchesLocation", "{0} of {1}", &[&position, &count])
+        }
+    }
+}
+
+fn find_button_aria_label(id: &str) -> Option<String> {
+    let (key, english) = match id {
+        "find-previous" => ("label.previousMatchButton", "Previous Match"),
+        "find-next" => ("label.nextMatchButton", "Next Match"),
+        "find-selection" => ("label.toggleSelectionFind", "Find in Selection"),
+        "find-close" => ("label.closeButton", "Close"),
+        "replace" => ("label.replaceButton", "Replace"),
+        "replace-all" => ("label.replaceAllButton", "Replace All"),
+        "find-replace-toggle" => ("label.toggleReplaceButton", "Toggle Replace"),
+        _ => return None,
+    };
+    Some(crate::nls::ui_key(&format!("vs/editor/contrib/find/browser/findWidget#{key}"), english))
 }
 
 /// A textarea's value: its "\r\n" and "\r" read back as "\n".

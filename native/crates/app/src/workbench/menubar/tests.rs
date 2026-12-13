@@ -58,9 +58,58 @@ fn a_menu_click_runs_its_command_with_from_menu_in_the_active_window(cx: &mut Te
         });
     });
     cx.update(|_, cx| install(cx));
-    cx.dispatch_action(RunMenuCommand { id: "port.menu".into() });
+    cx.dispatch_action(RunMenuCommand { id: "port.menu".into(), accelerator: None });
     cx.run_until_parked();
     assert_eq!(*runs.borrow(), [vec![json!({ "from": "menu" })]]);
+}
+
+#[gpui::test]
+fn a_menu_accelerator_dispatches_through_keybindings_with_user_args_and_log(cx: &mut TestAppContext) {
+    let (workbench, cx) = workbench(None, cx);
+    let runs = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let expected_args = json!({ "query": "beta", "triggerSearch": true });
+    let log_path = std::env::temp_dir().join(format!("code-gpui-menubar-log-{}-{:?}.log", std::process::id(), std::thread::current().id()));
+    let _ = std::fs::remove_file(&log_path);
+    workbench.update(cx, |workbench, _| {
+        let runs = runs.clone();
+        workbench.commands.register("workbench.action.findInFiles", move |_, args, _, _| {
+            runs.borrow_mut().push(args);
+            crate::commands::Outcome::Ready(Ok(serde_json::Value::Null))
+        });
+        workbench.register_window_log(log_path.clone());
+        workbench.set_user_keybindings(vec![crate::keybindings::Item::new(
+            crate::keybindings::parse_keybinding("f2"),
+            "workbench.action.findInFiles",
+            Some(expected_args.clone()),
+            None,
+            false,
+        )]);
+        workbench.keybindings.logging = true;
+    });
+    let menubar = cx.update(|window, cx| workbench.read(cx).menubar(window));
+    assert_eq!(menubar.keybindings.get("workbench.action.findInFiles"), Some(&crate::keybindings::parse_keybinding("f2")));
+    let keystroke = menu_accelerator_keystroke(Some("f2"), |_| true);
+    assert_eq!(keystroke, Some(crate::parse_keystroke("f2").unwrap()));
+    cx.update(|_, cx| cx.defer(move |cx| dispatch_menu_action("workbench.action.findInFiles".into(), keystroke, cx)));
+    cx.run_until_parked();
+    assert_eq!(*runs.borrow(), [vec![expected_args]]);
+    let log = std::fs::read_to_string(&log_path).unwrap_or_default();
+    let _ = std::fs::remove_file(&log_path);
+    assert!(log.contains("[KeybindingService]: + Invoking command workbench.action.findInFiles."), "{log}");
+}
+
+#[test]
+fn menu_accelerator_matching_distinguishes_shortcuts_from_menu_confirmation() {
+    let cmd_s = gpui::Keystroke::parse("cmd-s").unwrap();
+    let f2 = gpui::Keystroke::parse("f2").unwrap();
+    let cmd = gpui::Modifiers { platform: true, ..Default::default() };
+    let plain = gpui::Modifiers::default();
+    assert!(event_matches_accelerator(true, cmd, "s", &cmd_s));
+    assert!(!event_matches_accelerator(false, cmd, "s", &cmd_s));
+    assert!(!event_matches_accelerator(true, plain, "\r", &cmd_s));
+    assert!(event_matches_accelerator(true, plain, "\u{f705}", &f2));
+    assert!(!event_matches_accelerator(true, plain, "\r", &f2));
+    assert!(!event_matches_accelerator(true, plain, " ", &f2));
 }
 
 #[gpui::test]
@@ -170,7 +219,7 @@ fn the_dock_menu_has_only_new_window() {
     let items = dock_menu();
     let [MenuItem::Action { name, action, .. }] = items.as_slice() else { panic!("one action item, as menubar.ts install") };
     assert_eq!(name.as_ref(), "New Window");
-    assert!(action.partial_eq(&RunMenuCommand { id: "workbench.action.newWindow".into() }));
+    assert!(action.partial_eq(&RunMenuCommand { id: "workbench.action.newWindow".into(), accelerator: None }));
 }
 
 /// menubarControl.ts `insertActionsBefore`: Windows' Help menu has the update item and a separator before About.

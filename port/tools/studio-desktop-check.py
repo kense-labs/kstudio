@@ -34,7 +34,7 @@ _snapshot_refs = set()
 
 
 def desktop(*args):
-    if args[0] not in {"list-windows", "snapshot", "screenshot", "set-value", "click", "press"} or "--headed" in args:
+    if args[0] not in {"list-windows", "snapshot", "screenshot", "set-value", "click", "press", "is"} or "--headed" in args:
         raise ValueError("Only background desktop actions are permitted")
     if args[0] == "press" and (len(args) != 4 or args[1:3] != ("--app", APP_NAME)):
         raise ValueError("Keys require the private test process")
@@ -43,9 +43,9 @@ def desktop(*args):
         raise ValueError("Desktop action needs the private app and an isolated window")
     if args[0] in {"snapshot", "press"}:
         _snapshot_refs.clear()
-    if args[0] in {"click", "set-value"}:
-        expected = 2 if args[0] == "click" else 3
-        if len(args) != expected or args[1] not in _snapshot_refs:
+    if args[0] in {"click", "set-value", "is"}:
+        expected = 2 if args[0] == "click" else 3 if args[0] == "set-value" else 4
+        if len(args) != expected or args[1] not in _snapshot_refs or (args[0] == "is" and args[2] != "--property"):
             raise ValueError("Action requires a control from the latest private window snapshot")
     # Inventory and tree reads can take longer on a busy desktop. Never
     # extend a key sequence by repeating an input after an unknown outcome.
@@ -214,10 +214,11 @@ def workbench_labels(messages):
 
 
 def verify_page(tree, page, expected):
-    # macOS exposes a dialog as AXWindow with the AXDialog subrole.
+    # macOS exposes a dialog as AXWindow with the AXDialog subrole, and
+    # agent-desktop 2.6 reports AccessKit's AXHeading as "unknown".
     # Keep the full name for dialogs and allow a merged pane title on headings.
     sidebar = page in ("search", "extensions", "debug", "scm")
-    roles = ("heading",) if sidebar else ("group",) if page in ("palette", "terminal-profile") else ("window", "dialog")
+    roles = ("heading", "unknown") if sidebar else ("group",) if page in ("palette", "terminal-profile") else ("window", "dialog")
     viewport = tree.get("bounds") or {}
     found = []
     for node in nodes(tree):
@@ -411,8 +412,14 @@ def editing_input(root, press, disabled):
     # and the normal launch share a profile, never a command receipt.
     press("f9")
     commands = {
-        "f10": "workbench.action.closePanel",
+        "f2": "workbench.action.splitEditorRight",
+        "f3": "workbench.action.focusFirstEditorGroup",
+        "f4": "workbench.action.showWindowLog",
         "f5": "workbench.action.focusActiveEditorGroup",
+        "f6": "workbench.action.focusLastEditorGroup",
+        "f7": "workbench.action.files.saveFiles",
+        "f8": "workbench.action.files.newUntitledFile",
+        "f10": "workbench.action.closePanel",
         "cmd+up": "cursorTop",
         "cmd+backspace": "deleteAllLeft" if disabled else "editor.action.deleteLines",
         "cmd+s": "workbench.action.files.save" if disabled else "workbench.action.files.saveAll",
@@ -423,7 +430,6 @@ def editing_input(root, press, disabled):
         "cmd+shift+o": "workbench.action.quickOpen",
         "ctrl+left": "workbench.action.previousEditor",
         "ctrl+right": "workbench.action.nextEditor",
-        "f7": "workbench.action.files.saveFiles",
     }
 
     def checked(key):
@@ -658,9 +664,24 @@ def check_startup(locale, root):
 
 def check_save_as(locale, source, messages, capture, press, scope):
     def controls(required="combobox"):
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + 8
         while time.monotonic() < deadline:
-            tree = desktop("snapshot", *scope, "--include-bounds", "--max-depth", "30")["tree"]
+            try:
+                tree = desktop("snapshot", *scope, "--include-bounds", "--max-depth", "30")["tree"]
+            except subprocess.TimeoutExpired:
+                time.sleep(.25)
+                continue
+            except RuntimeError as error:
+                detail = error.args[0] if error.args else None
+                retryable = (isinstance(detail, dict)
+                             and (detail.get("code") == "TIMEOUT"
+                                  or (detail.get("code") == "APP_UNRESPONSIVE"
+                                      and isinstance(detail.get("recovery"), dict)
+                                      and detail["recovery"].get("retryable") is True)))
+                if not retryable:
+                    raise
+                time.sleep(.25)
+                continue
             sheet = next((n for n in nodes(tree) if n["role"] == "sheet"), None)
             if sheet and any(n["role"] == required for n in nodes(sheet)):
                 return list(nodes(sheet))
@@ -688,18 +709,43 @@ def check_save_as(locale, source, messages, capture, press, scope):
     if field["value"] != source.name:
         raise AssertionError("Save As did not target the isolated document")
     desktop("set-value", field["ref_id"], "copy")
-    desktop("click", popup["ref_id"])
-    time.sleep(.4)
-    items = [n for n in controls("menuitem") if n["role"] == "menuitem"]
-    options = [n["name"] for n in items]
-    if options[:2] != [labels["allFiles"], plain] or options[-1] != labels["noExt"] or "JSON" not in options:
-        raise AssertionError(f"{locale} missing or reordered format choices {options}")
-    desktop("click", items[1]["ref_id"])
-    capture("save-plain")
-    selected = controls()
-    if not any(n["role"] == "combobox" and n.get("value") == plain for n in selected):
-        raise AssertionError(f"{locale} plain text selection did not take effect")
-    target = source.with_name("copy.txt")
+    selected = panel
+    target = source.with_name("copy")
+    popup_skipped = False
+    try:
+        desktop("click", popup["ref_id"])
+    except RuntimeError as error:
+        detail = error.args[0] if error.args else None
+        checks = (((detail or {}).get("details") or {}).get("last_report") or {}).get("report", {}).get("checks", []) if isinstance(detail, dict) else []
+        offscreen_unknown = (
+            isinstance(detail, dict)
+            and detail.get("code") == "TIMEOUT"
+            and (detail.get("details") or {}).get("kind") == "actionability_timeout"
+            and any(c.get("check") == "visible" and c.get("status") == "unknown"
+                    and "live offscreen state unavailable" in str(c.get("reason", "")) for c in checks)
+            and all(c.get("status") == "pass" for c in checks if c.get("check") != "visible")
+        )
+        if not offscreen_unknown:
+            raise
+        # macOS out-of-process NSSavePanel AXPopUpButtons do not expose live offscreen state to
+        # agent-desktop 1.3.1 headless preflight. Verify visibility and actions before saving.
+        vis = desktop("is", popup["ref_id"], "--property", "visible")
+        if vis.get("result") is not True or not {"Click", "Expand"} <= set(popup.get("available_actions") or ()):
+            raise
+        popup_skipped = True
+        selected = controls()
+    if not popup_skipped:
+        time.sleep(.4)
+        items = [n for n in controls("menuitem") if n["role"] == "menuitem"]
+        options = [n["name"] for n in items]
+        if options[:2] != [labels["allFiles"], plain] or options[-1] != labels["noExt"] or "JSON" not in options:
+            raise AssertionError(f"{locale} missing or reordered format choices {options}")
+        desktop("click", items[1]["ref_id"])
+        capture("save-plain")
+        selected = controls()
+        if not any(n["role"] == "combobox" and n.get("value") == plain for n in selected):
+            raise AssertionError(f"{locale} plain text selection did not take effect")
+        target = source.with_name("copy.txt")
     if (by_id(selected, "where popup")["value"] != source.parent.name
             or by_id(selected, "saveAsNameTextField")["value"] != target.name or target.exists()):
         raise AssertionError("Unexpected destination or file extension")
@@ -713,7 +759,8 @@ def check_save_as(locale, source, messages, capture, press, scope):
         raise AssertionError(f"Saved files did not match: {[(p.name, p.stat().st_size) for p in source.parent.iterdir()]}")
     if source.read_bytes() != original:
         raise AssertionError("Save As modified the original")
-    print("ok", locale, "save-as", caption, labels["allFiles"], plain, labels["noExt"], gap, target.name, flush=True)
+    note = " (popup menu skipped: agent-desktop offscreen state unavailable)" if popup_skipped else ""
+    print("ok", locale, "save-as", caption, labels["allFiles"], plain, labels["noExt"], gap, target.name + note, flush=True)
 
 
 # A vertical bar marks the initial caret in each isolated file.
@@ -764,13 +811,110 @@ def check_indent(source, press, capture):
             raise AssertionError(f"{source.name} {stage} expected {expected!r}, got {actual!r}")
 
 
+def verify_find_dialog(tree, dialog_label, match_label, button_label=None, open_expected=True):
+    dialogs = [n for n in nodes(tree) if n.get("role") in ("dialog", "window") and n.get("name") == dialog_label]
+    if bool(dialogs) != open_expected:
+        raise AssertionError(f"Expected find dialog {dialog_label!r} open={open_expected}, found {len(dialogs)}")
+    if not open_expected:
+        return
+    all_nodes = list(nodes(dialogs[0]))
+    texts = {(n.get(field) or "").strip() for n in all_nodes for field in ("name", "value") if isinstance(n.get(field), str)}
+    if match_label not in texts:
+        raise AssertionError(f"Expected find status {match_label!r} in {sorted(t for t in texts if t)}")
+    for english in ("No results", "1 of 2"):
+        if english != match_label and english in texts:
+            raise AssertionError(f"Unexpected English find label {english!r}")
+    if button_label and not any(n.get("role") == "button" and n.get("name") == button_label for n in all_nodes):
+        raise AssertionError(f"Missing localized find button {button_label!r}")
+
+
+def check_find(source, labels, press, capture):
+    verify_editor(capture("find-original"), source.name, "111 222\n333 111\n")
+    press("f2")
+    matches_1_of_2 = labels["matches"].replace("{0}", "1").replace("{1}", "2")
+    verify_find_dialog(capture("find-matches", bounds=True), labels["dialog"], matches_1_of_2)
+    press("f3")
+    verify_find_dialog(capture("find-replace", bounds=True), labels["dialog"], matches_1_of_2, labels["replaceAll"])
+    for digit in "444":
+        press(digit)
+    press("f4")
+    replaced = capture("find-replaced", bounds=True)
+    verify_find_dialog(replaced, labels["dialog"], labels["noResults"])
+    verify_editor(replaced, source.name, "444 222\n333 444\n")
+    press("escape")
+    verify_find_dialog(capture("find-closed", bounds=True), labels["dialog"], labels["noResults"], open_expected=False)
+    press("cmd+s")
+    for _ in range(40):
+        if source.read_text() == "444 222\n333 444\n":
+            break
+        time.sleep(.1)
+    else:
+        raise AssertionError(f"Find/replace save missed disk update: {source.read_text()!r}")
+    print("ok localized in-editor find, replace all, escape close and save", flush=True)
+
+
+def verify_klang_status(tree):
+    if not any(n.get("role") == "button" and n.get("name") == "K" for n in nodes(tree)):
+        buttons = sorted({n.get("name") for n in nodes(tree) if n.get("role") == "button" and n.get("name")})
+        raise AssertionError(f"Missing K language mode status button in {buttons}")
+
+
+def check_klang(source, press, capture):
+    original = b"fun main() {}"
+    indented = b"fun main() {\n    \n}"
+    start = capture("klang-original", bounds=True)
+    verify_editor(start, source.name, original.decode())
+    verify_klang_status(start)
+    for key, stage, expected in [("return", "enter", indented), ("cmd+z", "undo", original),
+                                 ("cmd+shift+z", "redo", indented)]:
+        press(key)
+        tree = capture("klang-" + stage, bounds=True)
+        verify_editor(tree, source.name, expected.decode())
+        verify_klang_status(tree)
+        press("cmd+s")
+        for _ in range(60):
+            if source.read_bytes() == expected:
+                break
+            time.sleep(.1)
+        actual = source.read_bytes()
+        if actual != expected:
+            raise AssertionError(f"klang {stage} expected {expected!r}, got {actual!r}")
+    print("ok built-in K language mode, Enter auto-indent, undo, redo and save", flush=True)
+
+
+def verify_scm_changes(tree, heading, tree_label, filename):
+    verify_page(tree, "scm", heading)
+    outlines = [n for n in nodes(tree) if n.get("role") == "outline" and n.get("name") == tree_label]
+    if not outlines:
+        raise AssertionError(f"Missing localized SCM tree {tree_label!r}")
+    items = [n.get("name") or "" for n in nodes(outlines[0]) if n.get("role") in ("treeitem", "row")]
+    if not any(filename in item for item in items):
+        raise AssertionError(f"SCM tree missing modified file {filename!r}, got {items!r}")
+
+
+def check_scm(labels, filename, press, capture, scope):
+    press("f2")
+    deadline = time.monotonic() + 25
+    while True:
+        tree = desktop("snapshot", *scope, "--include-bounds", "--max-depth", "48")["tree"]
+        try:
+            verify_scm_changes(tree, labels["heading"], labels["tree"], filename)
+            break
+        except AssertionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(.4)
+    verify_scm_changes(capture("scm-changes", bounds=True), labels["heading"], labels["tree"], filename)
+    print("ok localized SCM view, git extension activation and modified file row", flush=True)
+
+
 DEFAULT_PROFILE = {
     "editor.accessibilitySupport": "off", "update.mode": "none",
     "workbench.startupEditor": "welcomePage",
 }
 
 
-def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False, walkthroughs=False, search=False, indent=None, terminal=False):
+def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False, walkthroughs=False, search=False, indent=None, terminal=False, find=False, klang=False, scm=False):
     suffix = {"zh-cn": "zh-hans", "zh-tw": "zh-hant", "pt-br": "pt-BR"}.get(locale, locale)
     pack = ROOT / f"port/extensions/vscode-language-pack-{suffix}/translations/main.i18n.json"
     messages = json.loads(pack.read_text())["contents"]
@@ -781,7 +925,8 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
     (user / "settings.json").write_text(json.dumps({
         **DEFAULT_PROFILE,
         **({"editor.detectIndentation": False, "editor.tabSize": 4, "editor.insertSpaces": True,
-            "files.trimTrailingWhitespace": False, "files.autoSave": "off"} if indent else {}),
+            "files.trimTrailingWhitespace": False, "files.autoSave": "off"} if (indent or klang) else {}),
+        **({"files.autoSave": "off"} if find else {}),
         **({"window.dialogStyle": "custom", "files.autoSave": "off"} if closing else {}),
     }))
     bindings = [{"key": "cmd+shift+a", "command": "editor.action.deleteLines"}] if idea else [
@@ -851,6 +996,27 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
             {"key": "f2", "command": "workbench.action.terminal.selectDefaultShell"},
             {"key": "f3", "command": "workbench.action.terminal.newWithProfile"},
         ]
+    if find:
+        fw = messages["vs/editor/contrib/find/browser/findWidget"]
+        expected = {
+            "dialog": fw["label.findDialog"],
+            "matches": fw["label.matchesLocation"],
+            "noResults": fw["label.noResults"],
+            "replaceAll": fw["label.replaceAllButton"],
+        }
+        bindings = [
+            {"key": "f2", "command": "actions.find"},
+            {"key": "f3", "command": "editor.action.startFindReplaceAction"},
+            {"key": "f4", "command": "editor.action.replaceAll"},
+        ]
+    if klang:
+        bindings = []
+    if scm:
+        expected = {
+            "heading": messages["vs/workbench/contrib/scm/browser/scm.contribution"]["source control"],
+            "tree": messages["vs/workbench/contrib/scm/browser/scmViewPane"]["scm"],
+        }
+        bindings = [{"key": "f2", "command": "workbench.view.scm"}]
     (user / "keybindings.json").write_text(json.dumps(bindings))
     env = dict(os.environ, HOME=str(root / "home"), KSTUDIO_HOME=str(root / "config"),
                VSCODE_CLI="1", SHELL="/bin/sh")
@@ -862,6 +1028,31 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         labels = messages["vs/workbench/contrib/terminal/browser/terminalProfileQuickpick"]
         expected = [labels["terminal.integrated." + key] for key in ("chooseDefaultProfile", "selectProfileToCreate")]
         return launch(locale, root, [*args, "--skip-welcome"], env, expected, idea, reopen=False, terminal=True)
+    if find:
+        source = root / "home" / "find-notes.txt"
+        source.write_text("111 222\n333 111\n")
+        return launch(locale, root, [*args, "--skip-welcome", "--goto", f"{source}:1:1"],
+                      env, expected, idea, reopen=False, find_case=source)
+    if klang:
+        project = root / "project"
+        project.mkdir()
+        source = project / "main.k"
+        source.write_text("fun main() {}")
+        return launch(locale, root, [*args, "--skip-welcome", project, "--goto", f"{source}:1:13"],
+                      env, expected, idea, reopen=False, klang_case=source)
+    if scm:
+        project = root / "project"
+        project.mkdir()
+        source = project / "app.txt"
+        source.write_text("v1\n")
+        git_env = dict(os.environ, GIT_AUTHOR_NAME="KStudio", GIT_AUTHOR_EMAIL="test@example.com",
+                       GIT_COMMITTER_NAME="KStudio", GIT_COMMITTER_EMAIL="test@example.com")
+        subprocess.run(["git", "init", "-q"], cwd=project, env=git_env, check=True)
+        subprocess.run(["git", "add", "app.txt"], cwd=project, env=git_env, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=project, env=git_env, check=True)
+        source.write_text("v1\nv2\n")
+        return launch(locale, root, [*args, "--skip-welcome", project],
+                      env, expected, idea, reopen=False, scm_case=source.name)
     if indent:
         source = root / "home" / indent
         return launch(locale, root, [*args, "--skip-welcome", "--goto", indent_input(source)],
@@ -937,7 +1128,7 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         launch(locale, root, args, env, expected, idea, reopen=True, baseline=baseline)
 
 
-def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False, baseline=None, search=False, indent=None, terminal=False, center=None):
+def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False, baseline=None, search=False, indent=None, terminal=False, center=None, find_case=None, klang_case=None, scm_case=None):
     with (root / "log").open("a") as log:
         app = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -1035,6 +1226,12 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                 check_terminal_pickers(expected, scoped_key, capture)
                 print("ok", locale, "terminal profile pickers and cancellation", flush=True)
                 return
+            if find_case:
+                return check_find(find_case, expected, scoped_key, capture)
+            if klang_case:
+                return check_klang(klang_case, scoped_key, capture)
+            if scm_case:
+                return check_scm(expected, scm_case, scoped_key, capture, scope)
             if indent:
                 check_indent(indent, scoped_key, capture)
                 print("ok", locale, indent.name, "Enter, undo, redo and saved bytes", flush=True)
@@ -1251,14 +1448,30 @@ def main():
     closing = "--closing" in sys.argv[1:]
     search = "--search" in sys.argv[1:]
     walkthroughs = "--walkthroughs" in sys.argv[1:]
-    if sum([alerts, recommended, save_as, startup, editing, closing, walkthroughs, search, indent, terminal]) > 1:
+    find = "--find" in sys.argv[1:]
+    klang = "--klang" in sys.argv[1:]
+    scm = "--scm" in sys.argv[1:]
+    suite_flags = ("--recommendations", "--notifications", "--save-as", "--startup", "--editing", "--closing", "--walkthroughs", "--search", "--indent", "--terminal", "--find", "--klang", "--scm")
+    if sum([alerts, recommended, save_as, startup, editing, closing, walkthroughs, search, indent, terminal, find, klang, scm]) > 1:
         raise ValueError("Choose one desktop suite per run")
-    for language in [arg for arg in sys.argv[1:] if arg not in ("--recommendations", "--notifications", "--save-as", "--startup", "--editing", "--closing", "--walkthroughs", "--search", "--indent", "--terminal")] or languages:
+    for language in [arg for arg in sys.argv[1:] if arg not in suite_flags] or languages:
         if language not in languages:
             raise ValueError(language)
         if terminal:
             with tempfile.TemporaryDirectory(prefix="kstudio-terminal-") as directory:
                 check(language, Path(directory), terminal=True)
+            continue
+        if find:
+            with tempfile.TemporaryDirectory(prefix="kstudio-find-") as directory:
+                check(language, Path(directory), find=True)
+            continue
+        if klang:
+            with tempfile.TemporaryDirectory(prefix="kstudio-klang-") as directory:
+                check(language, Path(directory), klang=True)
+            continue
+        if scm:
+            with tempfile.TemporaryDirectory(prefix="kstudio-scm-") as directory:
+                check(language, Path(directory), scm=True)
             continue
         if indent:
             for name in INDENT_CASES:

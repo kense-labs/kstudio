@@ -3190,11 +3190,11 @@ impl Workbench {
                 .flex()
                 .items_center()
                 .whitespace_nowrap()
-                .child(label)
+                .child(label.clone())
                 .children(hover)
                 // statusbarItem.ts executeCommand on click.
                 .when(!command.is_empty(), |item| {
-                    item.cursor_pointer().on_click(cx.listener(move |workbench, _, window, cx| {
+                    item.role(gpui::Role::Button).aria_label(label.clone()).cursor_pointer().on_click(cx.listener(move |workbench, _, window, cx| {
                         let outcome = workbench.execute_command(command, Vec::new(), window, cx);
                         super::quick_access::show_failure(command.to_owned(), outcome, window, cx);
                     }))

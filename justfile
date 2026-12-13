@@ -126,7 +126,12 @@ studio-candidate:
 # 在 macOS 上用独立配置和后台输入逐个验证语言包并截图。
 [positional-arguments]
 studio-desktop-check *locales:
+    #!/usr/bin/env bash
+    set -euo pipefail
     just dev --version
+    tools="$PWD/native/target/dev-tools"
+    export PATH="$tools/bin:$tools/node_modules/.bin:$tools/zig-$(uname -m):$PATH"
+    source port/tools/vscode-src.sh
     python3 port/tools/studio-desktop-check.py "$@"
 
 # 用当前 Python 环境的 z3-solver 检查缩放、快捷键、标签导航、保存目标、文件对话框和通知。
@@ -137,6 +142,7 @@ studio-formal-check:
     printf 'Window zoom\n%s\n' "$results"
     [[ "$results" == $'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat' ]]
     python3 specs/smt/idea-keymap.py
+    python3 specs/smt/menubar-accelerator.py
     python3 specs/smt/editor-tabs.py
     python3 specs/smt/paste-indent.py
     python3 specs/smt/enter-indent.py
@@ -148,6 +154,7 @@ studio-formal-check:
     python3 specs/smt/save-groups.py
     python3 specs/smt/save-batch.py
     python3 specs/smt/search-replace.py
+    python3 specs/smt/find-widget.py
     python3 specs/smt/settings-write.py
     python3 specs/smt/file-dialog.py
     python3 specs/smt/startup.py
