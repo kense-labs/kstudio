@@ -3460,6 +3460,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "installer"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "serde",
+ "serde_json",
+ "sha2",
+ "url",
+]
+
+[[package]]
 name = "int-enum"
 version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

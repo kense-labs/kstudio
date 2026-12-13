@@ -123,6 +123,25 @@ studio-perf-check:
 studio-candidate:
     port/tools/studio-candidate
 
+# 构建并启动 KStudio 原生自定义安装器（支持 --payload / --feed / --locale / --appearance 等参数）。
+[positional-arguments]
+studio-installer *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tools="$PWD/native/target/dev-tools"
+    export PATH="$tools/bin:$tools/node_modules/.bin:$tools/zig-$(uname -m):$PATH"
+    (cd native && cargo gc build --release -p installer)
+    exec "$PWD/native/target/release/kstudio-installer" "$@"
+
+# 严格后台验证自定义安装器的深浅色界面、协议校验、本地在线 Feed 下载校验与原子安装。
+studio-installer-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tools="$PWD/native/target/dev-tools"
+    export PATH="$tools/bin:$tools/node_modules/.bin:$tools/zig-$(uname -m):$PATH"
+    (cd native && cargo gc test -p installer && cargo gc build --release -p installer)
+    KSTUDIO_BACKGROUND_DESKTOP_CHECK=1 python3 port/tools/studio-installer-check.py
+
 # 在 macOS 上用独立配置和后台输入逐个验证语言包并截图。
 [positional-arguments]
 studio-desktop-check *locales:
@@ -147,6 +166,7 @@ studio-formal-check:
     python3 specs/smt/paste-indent.py
     python3 specs/smt/enter-indent.py
     python3 specs/smt/update-install.py
+    python3 specs/smt/installer.py
     python3 specs/smt/terminal-pickers.py
     python3 specs/smt/terminal-session.py
     python3 specs/smt/editor-focus.py
