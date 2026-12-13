@@ -1,11 +1,15 @@
 #!/usr/bin/env bun
-// Packages KStudio Installer.app on macOS (hybrid online bootstrapper or offline-embedded installer):
+// Packages KStudio Installer.app (and optional signed/notarized .dmg) on macOS:
 //   bun port/tools/package-installer
 // Env:
-//   OUT             Output .app path (default native/target/KStudio Installer.app)
-//   EMBED_PAYLOAD   Optional path to a KStudio.zip archive or KStudio.app bundle embedded in Contents/Resources/
-//   DMG             Set to 1 to also emit a compressed UDZO .dmg beside the .app
-//   IDENTITY        Codesign identity (default "-" ad-hoc)
+//   OUT                  Output .app path (default native/target/KStudio Installer.app)
+//   EMBED_PAYLOAD        Optional path to KStudio.zip or KStudio.app embedded in Contents/Resources/
+//   DMG                  Set to 1 to emit a compressed UDZO .dmg beside the .app (signed with IDENTITY)
+//   IDENTITY             Codesign identity (default "-" ad-hoc; use "auto" to pick the sole Developer ID Application cert)
+//   NOTARIZE             Set to 1 to submit to Apple Notary Service, staple, and run Gatekeeper spctl verification
+//   NOTARY_PROFILE       Keychain profile name created with `xcrun notarytool store-credentials`
+//   ASC_KEY_PATH / ASC_KEY_ID / ASC_ISSUER_ID   Alternative: App Store Connect API key credentials
+//   APPLE_ID / APPLE_TEAM_ID / APPLE_APP_PASSWORD  Alternative: Apple ID + app-specific password
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
@@ -15,9 +19,43 @@ if (process.platform !== 'darwin') {
 
 const root = process.cwd();
 const out = process.env.OUT ?? join(root, 'native/target/KStudio Installer.app');
-const identity = process.env.IDENTITY ?? '-';
 const embedPayload = process.env.EMBED_PAYLOAD;
 const makeDmg = process.env.DMG === '1';
+const notarize = process.env.NOTARIZE === '1';
+
+async function resolveIdentity(): Promise<string> {
+	const requested = process.env.IDENTITY ?? '-';
+	if (requested !== 'auto') {
+		return requested;
+	}
+	const output = await Bun.$`security find-identity -v -p codesigning`.text();
+	const matches = [...output.matchAll(/"(Developer ID Application: [^"]+)"/g)].map(m => m[1]);
+	if (matches.length !== 1) {
+		throw new Error(`IDENTITY=auto expected exactly 1 Developer ID Application certificate, found ${matches.length}`);
+	}
+	return matches[0];
+}
+
+function notaryAuthArgs(): string[] {
+	if (process.env.NOTARY_PROFILE) {
+		return ['--keychain-profile', process.env.NOTARY_PROFILE];
+	}
+	if (process.env.ASC_KEY_PATH && process.env.ASC_KEY_ID && process.env.ASC_ISSUER_ID) {
+		return ['--key', process.env.ASC_KEY_PATH, '--key-id', process.env.ASC_KEY_ID, '--issuer', process.env.ASC_ISSUER_ID];
+	}
+	if (process.env.APPLE_ID && process.env.APPLE_TEAM_ID && process.env.APPLE_APP_PASSWORD) {
+		return ['--apple-id', process.env.APPLE_ID, '--team-id', process.env.APPLE_TEAM_ID, '--password', process.env.APPLE_APP_PASSWORD];
+	}
+	throw new Error(
+		'NOTARIZE=1 requires NOTARY_PROFILE (via `xcrun notarytool store-credentials`), ' +
+		'or ASC_KEY_PATH + ASC_KEY_ID + ASC_ISSUER_ID, or APPLE_ID + APPLE_TEAM_ID + APPLE_APP_PASSWORD.'
+	);
+}
+
+const identity = await resolveIdentity();
+if (notarize && identity === '-') {
+	throw new Error('NOTARIZE=1 requires a Developer ID Application signing IDENTITY (not ad-hoc "-")');
+}
 
 const binary = join(root, 'native/target/release/kstudio-installer');
 if (!existsSync(binary)) {
@@ -67,11 +105,30 @@ writeFileSync(join(contents, 'PkgInfo'), 'APPL????');
 
 await Bun.$`xcrun actool ${join(root, 'port/AppIcon.icon')} --compile ${resources} --platform macosx --minimum-deployment-target 13.0 --app-icon AppIcon --output-partial-info-plist /dev/null --errors`;
 
-const signArgs = identity === '-' ? ['--force', '--deep', '--sign', '-'] : ['--force', '--deep', '--options', 'runtime', '--timestamp', '--sign', identity];
-await Bun.$`codesign ${signArgs} ${out}`;
-await Bun.$`codesign --verify --deep --strict ${out}`;
+const isDeveloperId = identity !== '-';
+const signFlags = isDeveloperId
+	? ['--force', '--options', 'runtime', '--timestamp', '--sign', identity]
+	: ['--force', '--sign', '-'];
+await Bun.$`codesign ${signFlags} ${join(macos, 'kstudio-installer')}`;
+await Bun.$`codesign ${signFlags} ${out}`;
+await Bun.$`codesign --verify --deep --strict --verbose=2 ${out}`;
+console.log(`Signed ${out} with ${identity}`);
 
-console.log(`Packaged ${out}`);
+if (notarize) {
+	const auth = notaryAuthArgs();
+	const zip = `${out}.zip`;
+	rmSync(zip, { force: true });
+	try {
+		await Bun.$`ditto -c -k --keepParent ${out} ${zip}`;
+		await Bun.$`xcrun notarytool submit ${zip} ${auth} --wait`;
+		await Bun.$`xcrun stapler staple ${out}`;
+		await Bun.$`xcrun stapler validate ${out}`;
+		await Bun.$`spctl --assess --type execute --verbose=2 ${out}`;
+	} finally {
+		rmSync(zip, { force: true });
+	}
+	console.log(`Notarized and stapled ${out}`);
+}
 
 if (makeDmg) {
 	const dmg = join(dirname(out), `${basename(out, '.app')}.dmg`);
@@ -79,8 +136,29 @@ if (makeDmg) {
 	rmSync(dmg, { force: true });
 	rmSync(stage, { recursive: true, force: true });
 	mkdirSync(stage, { recursive: true });
-	cpSync(out, join(stage, basename(out)), { recursive: true });
-	await Bun.$`hdiutil create -volname "KStudio Installer" -srcfolder ${stage} -ov -format UDZO ${dmg}`;
-	rmSync(stage, { recursive: true, force: true });
-	console.log(`Packaged ${dmg}`);
+	try {
+		cpSync(out, join(stage, basename(out)), { recursive: true });
+		await Bun.$`hdiutil create -volname "KStudio Installer" -srcfolder ${stage} -ov -format UDZO ${dmg}`;
+	} finally {
+		rmSync(stage, { recursive: true, force: true });
+	}
+
+	if (isDeveloperId) {
+		await Bun.$`codesign --force --timestamp --sign ${identity} ${dmg}`;
+		await Bun.$`codesign --verify --verbose=2 ${dmg}`;
+		console.log(`Signed ${dmg} with ${identity}`);
+	}
+
+	if (notarize) {
+		const auth = notaryAuthArgs();
+		await Bun.$`xcrun notarytool submit ${dmg} ${auth} --wait`;
+		await Bun.$`xcrun stapler staple ${dmg}`;
+		await Bun.$`xcrun stapler validate ${dmg}`;
+		await Bun.$`spctl --assess --type open --context context:primary-signature --verbose=2 ${dmg}`;
+		console.log(`Notarized and stapled ${dmg}`);
+	}
+
+	const sha = (await Bun.$`shasum -a 256 ${dmg}`.text()).split(/\s+/)[0];
+	writeFileSync(`${dmg}.sha256`, `${sha}  ${basename(dmg)}\n`);
+	console.log(`Packaged ${dmg} (sha256: ${sha})`);
 }
