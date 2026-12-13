@@ -461,9 +461,36 @@ var require_language = __commonJS({
 var require_client = __commonJS({
   "src/client.js"(exports2, module2) {
     "use strict";
+    var fs2 = require("node:fs");
     var path2 = require("node:path");
     var { execFile } = require("node:child_process");
     var { compilerPath, absolute: absolute2 } = require_config();
+    function manifestEntry(dir) {
+      const kcl = path2.join(dir, "k.kcl");
+      if (!fs2.existsSync(kcl)) return void 0;
+      try {
+        const text = fs2.readFileSync(kcl, "utf8").replace(/(?:#|\/\/).*$/gm, "");
+        const buildBlock = /\bbuild\s*\{([^}]*)\}/.exec(text);
+        const entryMatch = buildBlock && /\bentry\s*=\s*"([^"]+)"/.exec(buildBlock[1]);
+        const rel = entryMatch ? entryMatch[1] : "main.k";
+        const candidate = path2.resolve(dir, rel);
+        return fs2.existsSync(candidate) && fs2.statSync(candidate).isFile() ? candidate : void 0;
+      } catch {
+        return void 0;
+      }
+    }
+    function nearestManifestEntry(filePath) {
+      let cur = path2.dirname(filePath);
+      while (cur) {
+        const found = manifestEntry(cur);
+        if (found) return found;
+        if (fs2.existsSync(path2.join(cur, ".git"))) break;
+        const parent = path2.dirname(cur);
+        if (parent === cur) break;
+        cur = parent;
+      }
+      return void 0;
+    }
     function probe2(compiler, cwd, spawn = execFile) {
       return new Promise((resolve) => {
         spawn(
@@ -486,10 +513,17 @@ var require_client = __commonJS({
       const cwd = first ? first.uri.fsPath : doc ? path2.dirname(doc.uri.fsPath) : process.cwd();
       const config = vscode2.workspace.getConfiguration("klang", first?.uri || doc?.uri);
       const stdlib = config.get("stdlibPath", "") ? absolute2(config.get("stdlibPath"), cwd, "") : "";
-      const entryFiles = folders.flatMap((folder) => {
+      const entrySet = /* @__PURE__ */ new Set();
+      for (const folder of folders) {
         const entry = vscode2.workspace.getConfiguration("klang", folder.uri).get("entryFile", "");
-        return entry ? [absolute2(entry, folder.uri.fsPath, "")] : [];
-      });
+        const resolved = entry ? absolute2(entry, folder.uri.fsPath, "") : manifestEntry(folder.uri.fsPath);
+        if (resolved) entrySet.add(resolved);
+      }
+      if (doc) {
+        const fromDoc = nearestManifestEntry(doc.uri.fsPath);
+        if (fromDoc) entrySet.add(fromDoc);
+      }
+      const entryFiles = [...entrySet];
       return {
         enabled: config.get("useLanguageServer", true),
         compiler: compilerPath(config.get("compilerPath", ""), cwd),
@@ -19186,9 +19220,13 @@ ${checkStatus.tooltip}`;
       queue.invalidate();
       void stopServer();
     } },
-    vscode.window.onDidChangeActiveTextEditor(() => {
+    vscode.window.onDidChangeActiveTextEditor((editor) => {
       updateRunStatus();
       updateCheckStatus();
+      if (editor && isKlang(editor.document) && server.status === "running") {
+        const next = serverSetup(vscode);
+        if (JSON.stringify(server.setup?.entryFiles) !== JSON.stringify(next.entryFiles)) void decide();
+      }
     }),
     vscode.languages.onDidChangeDiagnostics(() => {
       if (server.status !== "off") updateCheckStatus();
