@@ -2320,13 +2320,7 @@ impl Window {
             Box::new(move |event| {
                 handle
                     .update(&mut cx, |_, window, cx| {
-                        // Only platform events use unzoomed coordinates. Synthetic events
-                        // dispatched inside GPUI already use layout coordinates.
-                        let mut event = event;
-                        if window.ui_zoom != 1.0 {
-                            event.apply_ui_zoom(window.ui_zoom);
-                        }
-                        window.dispatch_event(event, cx)
+                        window.dispatch_platform_input(event, cx)
                     })
                     .with_context(|| {
                         format!("dispatching input for window {:?}", handle.window_id())
@@ -3550,6 +3544,21 @@ impl Window {
             self.ui_zoom = zoom;
             self.bounds_changed(cx);
         }
+    }
+
+    /// Dispatches a raw platform input event, converting unzoomed platform
+    /// coordinates into layout coordinates when UI zoom is active.
+    pub(crate) fn dispatch_platform_input(
+        &mut self,
+        mut event: PlatformInput,
+        cx: &mut App,
+    ) -> DispatchEventResult {
+        // Only platform events use unzoomed coordinates. Synthetic events
+        // dispatched inside GPUI already use layout coordinates.
+        if self.ui_zoom != 1.0 {
+            event.apply_ui_zoom(self.ui_zoom);
+        }
+        self.dispatch_event(event, cx)
     }
 
     /// The effective display scale including the window's UI zoom.

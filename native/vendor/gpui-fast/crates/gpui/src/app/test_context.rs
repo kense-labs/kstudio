@@ -980,6 +980,14 @@ impl VisualTestContext {
         self.cx.simulate_input(self.window, input)
     }
 
+    /// Dispatch a raw platform event through the window's `on_input` callback
+    /// (unzoomed platform coordinates, as real OS events arrive).
+    pub fn simulate_platform_input(&mut self, event: crate::PlatformInput) -> bool {
+        let handled = self.cx.test_window(self.window).simulate_input(event);
+        self.cx.run_until_parked();
+        handled
+    }
+
     /// Simulate a mouse move event to the given point
     pub fn simulate_mouse_move(
         &mut self,

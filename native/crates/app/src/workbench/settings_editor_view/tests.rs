@@ -488,3 +488,48 @@ fn zoom_commands_respect_the_per_window_preference(cx: &mut TestAppContext) {
         }
     }
 }
+
+#[gpui::test]
+fn platform_click_hits_bottom_manage_button_at_zoom_level_two(cx: &mut TestAppContext) {
+    let (workbench, cx) = settings_editor_window(cx);
+    workbench.update_in(cx, |workbench, _, cx| {
+        workbench.update_setting("window.zoomLevel", serde_json::json!(2.0));
+        workbench.apply_window_zoom(cx);
+    });
+    cx.run_until_parked();
+
+    let zoom = workbench.update_in(cx, |_, window, _| window.ui_zoom());
+    assert!((zoom - 1.44).abs() < 0.001, "expected 1.44 zoom, got {zoom}");
+
+    let manage = workbench.read_with(cx, |workbench, cx| workbench.drawn_action_bar_item_bounds("global-activity", "manage", cx));
+    let platform_center = manage.center().map(|v| v * zoom);
+
+    let click_platform = |cx: &mut VisualTestContext, position| {
+        cx.simulate_platform_input(gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent {
+            position,
+            pressed_button: None,
+            modifiers: gpui::Modifiers::default(),
+        }));
+        cx.simulate_platform_input(gpui::PlatformInput::MouseDown(gpui::MouseDownEvent {
+            button: gpui::MouseButton::Left,
+            position,
+            modifiers: gpui::Modifiers::default(),
+            click_count: 1,
+            first_mouse: false,
+        }));
+        cx.simulate_platform_input(gpui::PlatformInput::MouseUp(gpui::MouseUpEvent {
+            button: gpui::MouseButton::Left,
+            position,
+            modifiers: gpui::Modifiers::default(),
+            click_count: 1,
+        }));
+    };
+
+    // Unzoomed layout position must NOT open the Manage menu when zoomed 1.44x.
+    click_platform(cx, manage.center());
+    assert!(workbench.read_with(cx, |workbench, _| workbench.context_menu.is_none()), "unzoomed click should not open Manage menu");
+
+    // Drawn platform position (y > layout viewport height) MUST hit the Settings gear button and open its Manage menu.
+    click_platform(cx, platform_center);
+    assert!(workbench.read_with(cx, |workbench, _| workbench.context_menu.is_some()), "platform click at 1.44x drawn position must open Manage menu");
+}
