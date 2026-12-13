@@ -163,7 +163,11 @@ const keychain = identity === '-' ? '' : `--keychain ${shellQuote(join(process.e
 const sign = (paths: string[], withEntitlements: boolean) =>
 	`codesign --force ${timestamp} --options runtime ${keychain} --sign ${shellQuote(identity)} ${withEntitlements ? `--entitlements ${shellQuote(entitlements)}` : ''} ${paths.map(shellQuote).join(' ')}`;
 const commands = [...(binaries.length ? [sign(binaries, false)] : []), sign([join(contents, 'MacOS/bun')], true), sign([out], true)];
-const signed = identity === '-' ? await Bun.$`bash -ec ${commands.join('\n')}`.nothrow() : await inGuiSession('sign', commands);
+const runSigning = (name: string, commands: string[]) =>
+	identity === '-' || process.env.DIRECT_SIGN === '1'
+		? Bun.$`bash -ec ${commands.join('\n')}`.nothrow()
+		: inGuiSession(name, commands);
+const signed = await runSigning('sign', commands);
 rmSync(entitlements);
 if (signed.exitCode !== 0) {
 	console.log(`codesign failed: ${signed.stderr.toString().trim()}`);
@@ -173,7 +177,7 @@ if (signed.exitCode !== 0) {
 // Signing hosts configure their own notarytool keychain profile.
 if (process.env.NOTARIZE === '1') {
 	const zip = `${out}.zip`;
-	const notarized = await inGuiSession('notarize', [
+	const notarized = await runSigning('notarize', [
 		`ditto -c -k --keepParent ${shellQuote(out)} ${shellQuote(zip)}`,
 		`xcrun notarytool submit ${shellQuote(zip)} --keychain-profile ${shellQuote(process.env.NOTARY_PROFILE!)} --wait`,
 		`xcrun stapler staple ${shellQuote(out)}`,
