@@ -139,7 +139,8 @@ studio-installer-check:
     set -euo pipefail
     tools="$PWD/native/target/dev-tools"
     export PATH="$tools/bin:$tools/node_modules/.bin:$tools/zig-$(uname -m):$PATH"
-    (cd native && cargo gc test -p installer && cargo gc build --release -p installer)
+    (cd native && cargo gc test --locked -p installer && cargo gc build --locked --release -p installer)
+    python3 -m unittest port/tools/test_installer_check.py
     KSTUDIO_BACKGROUND_DESKTOP_CHECK=1 python3 port/tools/studio-installer-check.py
 
 # 在 macOS 上用独立配置和后台输入逐个验证语言包并截图。

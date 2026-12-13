@@ -171,6 +171,11 @@ impl InstallerView {
     }
 
     fn begin_install_task(&mut self, cx: &mut Context<Self>) {
+        if !self.agreed {
+            self.state = ScreenState::Welcome { agree_hint: true };
+            cx.notify();
+            return;
+        }
         self.state = ScreenState::Installing { progress: Progress { phase: Phase::Fetching, percent: 2 } };
         cx.notify();
 
@@ -222,6 +227,10 @@ impl InstallerView {
     fn handle_key_down(&mut self, event: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
         match event.keystroke.key.as_str() {
             "space" if matches!(self.state, ScreenState::Welcome { .. }) => self.toggle_agreed(cx),
+            "escape" if matches!(self.state, ScreenState::Failed { .. }) => {
+                self.state = ScreenState::Welcome { agree_hint: false };
+                cx.notify();
+            }
             "enter" => match &self.state {
                 ScreenState::Welcome { .. } => self.start_install(cx),
                 ScreenState::Failed { .. } => self.begin_install_task(cx),
