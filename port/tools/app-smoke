@@ -38,7 +38,7 @@ fixtures=$VSCODE_SRC/src/vs/workbench/services/textfile/test/node/encoding/fixtu
 cp "$fixtures/some.shiftjis.txt" "$fixtures/some.cp1252.txt" "$dir/workspace/"
 echo '{"workbench.startupEditor":"none","files.autoGuessEncoding":true}' >"$dir/user-data/User/settings.json"
 tests=$repo/port/fixtures/extensions/encoding-guess-tests
-env -u VSCODE_GPUI_EXTENSIONS PATH=/usr/bin:/bin timeout 120 "$APP/Contents/MacOS/kstudio" "$dir/workspace" --user-data-dir "$dir/user-data" --skip-welcome \
+timeout 120 env -u VSCODE_GPUI_EXTENSIONS PATH=/usr/bin:/bin "$APP/Contents/MacOS/kstudio" "$dir/workspace" --user-data-dir "$dir/user-data" --skip-welcome \
   --extensionDevelopmentPath="$tests" --extensionTestsPath="$tests/tests" >"$dir/guess-log" 2>&1
 guess=$?
 grep -E '^(ok|FAILED) ' "$dir/guess-log" || tail -20 "$dir/guess-log"
