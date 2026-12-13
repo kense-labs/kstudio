@@ -148,6 +148,8 @@ impl Workbench {
         let mut bar = div()
             .id("debug-toolbar")
             .debug_selector(|| "debug-toolbar".into())
+            .role(gpui::Role::Toolbar)
+            .aria_label(crate::nls::ui("Debug actions"))
             .absolute()
             .left(px(left))
             .top(px(y))
@@ -210,6 +212,8 @@ impl Workbench {
         let item = self
             .debug_toolbar_icon(&command, &title, enabled)
             .id(gpui::SharedString::from(format!("debug-toolbar-{command}")))
+            .role(gpui::Role::Button)
+            .aria_label(title.clone())
             .rounded(px(4.))
             .child(self.hover_target(gpui::SharedString::from(format!("debug-toolbar-hover-{command}")), HoverContent::Text(tooltip), HoverOptions::mouse()))
             .when(enabled, |item| {

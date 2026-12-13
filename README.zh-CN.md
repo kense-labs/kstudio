@@ -69,6 +69,10 @@ KStudio 基于 [RSCode](https://github.com/rokartur/rscode)，用 Rust 和 GPUI 
 | `just studio-desktop-check --find zh-cn` | 检查编辑器内本地化查找/替换框、匹配计数、全部替换、Escape 关闭与保存后的文件内容 |
 | `just studio-desktop-check --klang zh-cn` | 检查内置 K 语言模式状态指示、回车自动缩进、撤销、重做与保存后的字节内容 |
 | `just studio-desktop-check --scm zh-cn` | 在临时 Git 仓库中检查本地化源代码管理树、`vscode.git` 激活与修改文件条目 |
+| `just studio-desktop-check --terminal-run zh-cn` | 检查集成终端真实 PTY 命令执行、磁盘落盘验证、终端无障碍缓冲区回显与进程清理 |
+| `just studio-desktop-check --diff zh-cn` | 检查并排与行内 Diff 视图切换、变更导航及仅保存修改侧而不污染原文件 |
+| `just studio-desktop-check --editor-ops zh-cn` | 检查多光标同步编辑、原子撤销/重做、代码折叠/展开跳过隐藏行与保存后的字节内容 |
+| `just studio-desktop-check --debug zh-cn` | 检查本地化调试视图、断点切换、断点树无障碍暴露与清空全部断点 |
 | `just studio-formal-check` | 使用 Z3 检查编辑器、启动、保存和本地化的部分性质 |
 | `just studio-candidate` | 生成 macOS 本地测试包，检查文件清单、校验和与启动流程 |
 

@@ -84,6 +84,10 @@ native/target/release/kstudio
 | `just studio-desktop-check --find zh-cn` | Localized in-editor Find and Replace dialog, match counter, Replace All, Escape close and saved bytes |
 | `just studio-desktop-check --klang zh-cn` | Built-in K language mode indicator, Enter auto-indent, undo, redo and saved bytes |
 | `just studio-desktop-check --scm zh-cn` | Localized Source Control tree, `vscode.git` activation and modified file row in a disposable repository |
+| `just studio-desktop-check --terminal-run zh-cn` | Live PTY shell execution, disk output verification, Terminal Accessible Buffer readout and clean kill |
+| `just studio-desktop-check --diff zh-cn` | Side-by-side and inline diff editor toggle, change navigation and isolated save of the modified file |
+| `just studio-desktop-check --editor-ops zh-cn` | Multi-cursor simultaneous edit, atomic undo/redo, code folding/unfolding navigation and saved bytes |
+| `just studio-desktop-check --debug zh-cn` | Localized Debug view, breakpoint toggle, Breakpoints tree exposure and removing all breakpoints |
 | `just studio-formal-check` | Selected editor, startup, save and localization properties with Z3 |
 | `just studio-candidate` | Local macOS package, inventory, checksums and smoke tests |
 

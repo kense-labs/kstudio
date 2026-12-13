@@ -148,7 +148,11 @@ studio-formal-check:
     python3 specs/smt/enter-indent.py
     python3 specs/smt/update-install.py
     python3 specs/smt/terminal-pickers.py
+    python3 specs/smt/terminal-session.py
     python3 specs/smt/editor-focus.py
+    python3 specs/smt/editor-ops.py
+    python3 specs/smt/diff-editor.py
+    python3 specs/smt/debug-session.py
     python3 specs/smt/save-target.py
     python3 specs/smt/file-version.py
     python3 specs/smt/save-groups.py

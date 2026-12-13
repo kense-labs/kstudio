@@ -137,7 +137,7 @@ impl Workbench {
         });
         // `closeEditors({ savedOnly: true })`: dirty editors stay, so nothing asks.
         self.commands.register("workbench.action.closeUnmodifiedEditors", |workbench, _, window, cx| {
-            let saved = workbench.non_sticky_editors().into_iter().filter(|index| !workbench.editors.editors[*index].is_dirty()).collect();
+            let saved = workbench.non_sticky_editors().into_iter().filter(|index| !workbench.tab_is_dirty(*index)).collect();
             workbench.close_editors(saved, window, cx)
         });
         // breadcrumbsControl.ts `CopyBreadcrumbPath`: the active editor's symbol path, `breadcrumbs.symbolPathSeparator` between.
@@ -222,13 +222,15 @@ impl Workbench {
         let mut writes = Vec::new();
         let mut drafts = Vec::new();
         for (group, index) in tabs {
-            let editor = &self.group_editors(group)[index];
+            let tab = &self.group_editors(group)[index];
+            let tab_id = tab.model_id;
+            let editor = self.editors.editor_model(tab);
             let document = editor.document();
             if document.scheme == crate::notebook::NOTEBOOK_EDITOR_SCHEME {
                 notebooks.push(document.path.to_string_lossy().into_owned());
             } else if document.scheme == "untitled" {
                 if include_untitled {
-                    drafts.push(Draft::Text(group, editor.model_id));
+                    drafts.push(Draft::Text(group, tab_id));
                 }
             } else {
                 drop(document);
@@ -257,7 +259,7 @@ impl Workbench {
             for draft in drafts {
                 let saved = wb.update(cx, |wb, cx| match draft {
                     Draft::Text(group, id) => {
-                        let index = wb.group_editors(group).iter().position(|tab| tab.model_id == id && tab.is_dirty())?;
+                        let index = wb.group_editors(group).iter().position(|tab| tab.model_id == id && wb.editors.editor_model(tab).is_dirty())?;
                         Some(wb.with_group(group, |wb| wb.save_editor(index, cx)))
                     }
                     Draft::Notebook(key) => {
@@ -283,7 +285,7 @@ impl Workbench {
     }
 
     pub(super) fn dirty_editors(&self) -> Vec<usize> {
-        (0..self.editors.editors.len()).filter(|index| self.editors.editors[*index].is_dirty()).collect()
+        (0..self.editors.editors.len()).filter(|index| self.editors.tab_model(*index).is_dirty()).collect()
     }
 
     /// The dirty editors of every group as (group, index in the group), each working copy once: a file open in two
@@ -294,7 +296,7 @@ impl Workbench {
         for group in self.editors.group_ids_mru() {
             let tabs = self.group_editors(group);
             for index in self.editors.group_indices_by_recency(group) {
-                let editor = &tabs[index];
+                let editor = self.editors.editor_model(&tabs[index]);
                 if !editor.is_dirty() {
                     continue;
                 }
@@ -601,7 +603,7 @@ impl Workbench {
 
     /// The tab's working copy is dirty: its text model, or a notebook tab's notebook.
     fn tab_is_dirty(&self, index: usize) -> bool {
-        let editor = &self.editors.editors[index];
+        let editor = self.editors.tab_model(index);
         match editor.document().scheme == crate::notebook::NOTEBOOK_EDITOR_SCHEME {
             true => {
                 let key = editor.document().path.to_string_lossy().into_owned();
@@ -627,7 +629,7 @@ impl Workbench {
     /// `editorService.revert` of one editor: a file's model reads its file again and is clean; an untitled model
     /// is emptied and answers true: its input is disposed (untitledTextEditorInput.ts), so the caller closes it.
     pub(super) fn revert_editor(&mut self, index: usize, cx: &mut Context<Self>) -> bool {
-        let document = self.editors.editors[index].document();
+        let document = self.editors.tab_model(index).document();
         let (scheme, path) = (document.scheme.clone(), document.path.clone());
         drop(document);
         match scheme.as_str() {

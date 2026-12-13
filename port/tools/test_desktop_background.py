@@ -723,6 +723,53 @@ class BackgroundChecks(unittest.TestCase):
         with self.assertRaises(AssertionError):
             verify_scm(scm_tree, "源代码管理", "源代码管理", "other.txt")
 
+        verify_term = harness["verify_terminal_output"]
+        verify_term({"role": "window", "children": [{"role": "textfield", "value": "out KSTUDIO_TERM_OK_42"}]}, "KSTUDIO_TERM_OK_42")
+        with self.assertRaises(AssertionError):
+            verify_term({"role": "window", "children": [{"role": "textfield", "value": "empty"}]}, "KSTUDIO_TERM_OK_42")
+
+        verify_diff = harness["verify_diff_sides"]
+        sbs_tree = {"role": "window", "children": [{"role": "textfield", "value": "orig"}, {"role": "textfield", "value": "mod"}]}
+        inline_tree = {"role": "window", "children": [{"role": "textfield", "value": "mod"}]}
+        verify_diff(sbs_tree, "orig", "mod", side_by_side=True)
+        verify_diff(inline_tree, "orig", "mod", side_by_side=False)
+        with self.assertRaises(AssertionError):
+            verify_diff(inline_tree, "orig", "mod", side_by_side=True)
+        with self.assertRaises(AssertionError):
+            verify_diff(sbs_tree, "orig", "mod", side_by_side=False)
+
+        verify_dbg = harness["verify_debug_breakpoints"]
+        dbg_tree = {
+            "role": "window",
+            "bounds": window,
+            "children": [
+                {"role": "unknown", "name": "运行和调试", "bounds": {"x": 10, "y": 10, "width": 120, "height": 24}},
+                {"role": "outline", "name": "断点", "children": [{"role": "treeitem", "name": "app.k:2"}]},
+            ],
+        }
+        verify_dbg(dbg_tree, "运行和调试", "断点", "app.k:2", present=True)
+        with self.assertRaises(AssertionError):
+            verify_dbg(dbg_tree, "运行和调试", "断点", "app.k:2", present=False)
+        empty_dbg_tree = {
+            "role": "window",
+            "bounds": window,
+            "children": [
+                {"role": "unknown", "name": "运行和调试", "bounds": {"x": 10, "y": 10, "width": 120, "height": 24}},
+                {"role": "outline", "name": "断点", "children": []},
+            ],
+        }
+        verify_dbg(empty_dbg_tree, "运行和调试", "断点", "app.k:2", present=False)
+        simple_dbg_tree = {
+            "role": "window",
+            "bounds": window,
+            "children": [
+                {"role": "unknown", "name": "运行和调试", "bounds": {"x": 10, "y": 10, "width": 120, "height": 24}},
+            ],
+        }
+        verify_dbg(simple_dbg_tree, "运行和调试", "断点", "app.k:2", present=False)
+        with self.assertRaises(AssertionError):
+            verify_dbg(simple_dbg_tree, "运行和调试", "断点", "app.k:2", present=True)
+
     @patch.dict(os.environ)
     @patch("subprocess.run")
     def test_old_build_is_rejected_before_launch(self, run):

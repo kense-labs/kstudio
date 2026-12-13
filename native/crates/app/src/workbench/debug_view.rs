@@ -374,9 +374,14 @@ impl Workbench {
         if id == NOTEBOOK_VARIABLES_VIEW {
             return self.notebook_variables_pane(window, cx);
         }
-        let (title, actions) = match id {
-            WATCH_VIEW => ("Watch", vec![("add", "workbench.debug.viewlet.action.addWatchExpression", true), ("close-all", "workbench.debug.viewlet.action.removeAllWatchExpressions", !self.debug.model.watch_expressions.is_empty())]),
+        let (nls_key, title, actions) = match id {
+            WATCH_VIEW => (
+                "vs/workbench/contrib/debug/browser/debug.contribution#watch",
+                "Watch",
+                vec![("add", "workbench.debug.viewlet.action.addWatchExpression", true), ("close-all", "workbench.debug.viewlet.action.removeAllWatchExpressions", !self.debug.model.watch_expressions.is_empty())],
+            ),
             BREAKPOINTS_VIEW => (
+                "vs/workbench/contrib/debug/browser/debug.contribution#breakpoints",
                 "Breakpoints",
                 vec![
                     ("add", "workbench.debug.viewlet.action.addFunctionBreakpointAction", true),
@@ -384,10 +389,10 @@ impl Workbench {
                     ("close-all", "workbench.debug.viewlet.action.removeAllBreakpoints", !self.debug.model.breakpoints.is_empty() || !self.debug.model.function_breakpoints.is_empty()),
                 ],
             ),
-            VARIABLES_VIEW => ("Variables", Vec::new()),
-            CALL_STACK_VIEW => ("Call Stack", Vec::new()),
-            LOADED_SCRIPTS_VIEW => ("Loaded Scripts", Vec::new()),
-            _ => ("Run", Vec::new()),
+            VARIABLES_VIEW => ("vs/workbench/contrib/debug/browser/debug.contribution#variables", "Variables", Vec::new()),
+            CALL_STACK_VIEW => ("vs/workbench/contrib/debug/browser/debug.contribution#callStack", "Call Stack", Vec::new()),
+            LOADED_SCRIPTS_VIEW => ("vs/workbench/contrib/debug/browser/debug.contribution#loadedScripts", "Loaded Scripts", Vec::new()),
+            _ => ("", "Run", Vec::new()),
         };
         let list_focus = self.debug_view.list_focus.get(id);
         let menu_return = self.context_menu.as_ref().and_then(|menu| menu.focus_to_return.as_ref());
@@ -406,7 +411,11 @@ impl Workbench {
         });
         // The tree takes the focus in the capture phase, before a row's menu records it as the focus to return to.
         let body = div().id(id).when_some(list_focus.cloned(), |body, focus| {
-            body.track_focus(&focus).capture_any_mouse_down(move |_, window, cx| window.focus(&focus, cx))
+            let label = if nls_key.is_empty() { crate::nls::ui(title) } else { crate::nls::ui_key(nls_key, title) };
+            body.role(gpui::Role::Tree)
+                .aria_label(label)
+                .track_focus(&focus)
+                .capture_any_mouse_down(move |_, window, cx| window.focus(&focus, cx))
         });
         let depths = rows.iter().map(|(_, depth, _)| *depth).collect();
         let active: Vec<usize> = rows.iter().enumerate().filter(|(_, (_, _, selected))| *selected).map(|(index, _)| index).collect();
@@ -621,7 +630,13 @@ impl Workbench {
                 false => VariableMenuRow::Variable { menu: MenuId::DebugVariablesContext, session: session.to_owned(), parent_reference: reference, variable: variable.clone() },
             };
             let actions = self.row_action_bar(self.row_shows_actions(&key)).child(self.variable_inline_actions(&menu_row, window, cx)).children(self.visualizer_actions(&visualizer_row, cx));
-            let mut row = self.debug_row(key.clone(), depth, expandable.then_some(expanded), self.row_selected(&key), list_focused, cx).group(group).child(self.expression_label(variable, &[], lazy_button).font_family(EXPRESSION_FONT).text_size(px(EXPRESSION_FONT_SIZE))).child(actions);
+            let mut row = self
+                .debug_row(key.clone(), depth, expandable.then_some(expanded), self.row_selected(&key), list_focused, cx)
+                .role(gpui::Role::TreeItem)
+                .aria_label(debug_variable_aria_label(&variable.name, &variable.value))
+                .group(group)
+                .child(self.expression_label(variable, &[], lazy_button).font_family(EXPRESSION_FONT).text_size(px(EXPRESSION_FONT_SIZE)))
+                .child(actions);
             // variablesView.ts `onMouseDblClick`: a variable that `canSetExpressionValue` opens its value's input.
             let editable = !in_watch && self.can_set_variable_value(variable);
             row = row.on_click(cx.listener(move |workbench, event: &ClickEvent, window, cx| {
@@ -786,6 +801,8 @@ impl Workbench {
                     let (session_id, thread_id, frame_id) = (session.id.clone(), thread.id, frame.id);
                     let row = self
                         .debug_row(format!("frame/{}/{}", session.id, frame.id), frame_depth, None, focused, list_focused, cx)
+                        .role(gpui::Role::TreeItem)
+                        .aria_label(debug_frame_aria_label(&frame.name, &frame.source_name(), frame.line))
                         .when(frame.deemphasized(), |row| row.opacity(0.7))
                         .overflow_hidden()
                         .child(div().flex_1().flex_shrink_0().whitespace_nowrap().font_family(EXPRESSION_FONT).text_size(px(EXPRESSION_FONT_SIZE)).child(frame.name.clone()))
@@ -892,6 +909,8 @@ impl Workbench {
             let uri = breakpoint.uri.clone();
             rows.push(
                 self.debug_row(format!("breakpoint/{id}"), 0, None, self.row_selected(&format!("breakpoint/{id}")), list_focused, cx)
+                    .role(gpui::Role::TreeItem)
+                    .aria_label(debug_breakpoint_aria_label(&name, line))
                     .child(self.breakpoint_row_icon(icon))
                     .child(self.debug_checkbox(&id, breakpoint.base.enabled, cx))
                     .child(div().flex_none().child(name))
@@ -1423,4 +1442,30 @@ mod tests {
         assert_eq!(markdown_links("To customize, [open a folder](command:x) now."), vec![("To customize, ".into(), None), ("open a folder".into(), Some("command:x".into())), (" now.".into(), None)]);
         assert_eq!(command_link("command:a.b?%5B1%5D"), ("a.b".into(), vec![json!(1)]));
     }
+
+    #[test]
+    fn debug_tree_aria_labels_preserve_location_and_value() {
+        assert_eq!(debug_breakpoint_aria_label("app.js", 12), "app.js:12");
+        assert_eq!(debug_frame_aria_label("main", "app.js", 12), "main, app.js:12");
+        assert_eq!(debug_frame_aria_label("anonymous", "", 0), "anonymous");
+        assert_eq!(debug_variable_aria_label("count", "42"), "count: 42");
+    }
+}
+
+fn debug_breakpoint_aria_label(name: &str, line: u32) -> String {
+    format!("{name}:{line}")
+}
+
+fn debug_frame_aria_label(name: &str, source: &str, line: u32) -> String {
+    if source.is_empty() {
+        name.to_owned()
+    } else if line == 0 {
+        format!("{name}, {source}")
+    } else {
+        format!("{name}, {source}:{line}")
+    }
+}
+
+fn debug_variable_aria_label(name: &str, value: &str) -> String {
+    format!("{name}: {value}")
 }

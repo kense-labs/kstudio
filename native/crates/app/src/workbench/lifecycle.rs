@@ -287,7 +287,7 @@ fn asks_before_close(setting: &Value, keyboard: bool) -> bool {
 /// up for hot exit or asks about it; without modified editors the window's backups go.
 async fn backup_tracker_before_shutdown(workbench: &WeakEntity<Workbench>, reason: ShutdownReason, cx: &mut AsyncWindowContext) -> bool {
     let Ok(auto_saves) = workbench.update(cx, |workbench, cx| {
-        let dirty: Vec<(u32, usize)> = workbench.dirty_editors_in_groups().into_iter().filter(|&(group, index)| workbench.auto_saved_on_shutdown(&workbench.group_editors(group)[index])).collect();
+        let dirty: Vec<(u32, usize)> = workbench.dirty_editors_in_groups().into_iter().filter(|&(group, index)| workbench.auto_saved_on_shutdown(workbench.editors.editor_model(&workbench.group_editors(group)[index]))).collect();
         dirty.into_iter().map(|(group, index)| workbench.with_group(group, |workbench| workbench.save_editor(index, cx))).collect::<Vec<_>>()
     }) else {
         return false;

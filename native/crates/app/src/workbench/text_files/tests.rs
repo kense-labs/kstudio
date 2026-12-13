@@ -640,3 +640,28 @@ fn fast_save_path_requires_both_identity_and_a_precise_change_stamp() {
     let coarse = super::Stat { changed: (42, 123_000_000), ..base };
     assert!(!coarse.can_reuse(coarse));
 }
+
+#[gpui::test]
+fn save_all_saves_dirty_diff_modified_side_and_keeps_original_untouched(cx: &mut TestAppContext) {
+    let (dir, wb, cx) = workbench_in("save-diff-all", "{}", cx);
+    let orig = dir.join("orig.txt");
+    let modified = dir.join("mod.txt");
+    std::fs::write(&orig, "line1\norig2\n").unwrap();
+    std::fs::write(&modified, "line1\nmod2\n").unwrap();
+    run(&wb, "_workbench.diff", vec![crate::editor::uri_value("file", &orig), crate::editor::uri_value("file", &modified)], cx);
+    type_text(&wb, "X", cx);
+    wb.read_with(cx, |wb, _| {
+        assert_eq!(wb.dirty_editors().len(), 1);
+        assert_eq!(wb.dirty_editors_in_groups().len(), 1);
+        assert_eq!(wb.dirty_working_copy_count(), 1);
+    });
+    run(&wb, "workbench.action.files.saveAll", vec![], cx);
+    assert_eq!(std::fs::read_to_string(&modified).unwrap(), "line1\nXmod2\n");
+    assert_eq!(std::fs::read_to_string(&orig).unwrap(), "line1\norig2\n");
+    wb.read_with(cx, |wb, _| {
+        assert!(wb.dirty_editors().is_empty());
+        assert!(wb.dirty_editors_in_groups().is_empty());
+        assert_eq!(wb.dirty_working_copy_count(), 0);
+    });
+    std::fs::remove_dir_all(dir).unwrap();
+}

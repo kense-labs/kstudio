@@ -908,13 +908,173 @@ def check_scm(labels, filename, press, capture, scope):
     print("ok localized SCM view, git extension activation and modified file row", flush=True)
 
 
+def verify_terminal_output(tree, marker):
+    values = [n.get("value") or "" for n in nodes(tree) if n.get("role") == "textfield"]
+    if not any(marker in value for value in values):
+        raise AssertionError(f"Terminal accessible buffer missing {marker!r}, got {values!r}")
+
+
+def check_terminal_run(marker_file, press, capture, scope):
+    press("f2")
+    time.sleep(1.0)
+    press("f3")
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        if marker_file.exists() and marker_file.read_text() == "KSTUDIO_TERM_FILE_42":
+            break
+        time.sleep(.2)
+    else:
+        raise AssertionError(f"Shell command did not write marker file {marker_file}")
+    press("f4")
+    deadline = time.monotonic() + 10
+    while True:
+        tree = desktop("snapshot", *scope, "--include-bounds", "--max-depth", "48")["tree"]
+        try:
+            verify_terminal_output(tree, "KSTUDIO_TERM_OK_42")
+            break
+        except AssertionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(.25)
+    verify_terminal_output(capture("terminal-run-output", bounds=True), "KSTUDIO_TERM_OK_42")
+    press("escape")
+    press("f5")
+    capture("terminal-run-killed", bounds=True)
+    print("ok integrated terminal PTY execution, disk side effect, accessible buffer output and kill", flush=True)
+
+
+def verify_diff_sides(tree, original_text, modified_text, side_by_side=True):
+    values = [n.get("value") for n in nodes(tree) if n.get("role") == "textfield"]
+    if modified_text not in values:
+        raise AssertionError(f"Diff modified text {modified_text!r} missing from {values!r}")
+    if side_by_side and original_text not in values:
+        raise AssertionError(f"Diff side-by-side original text {original_text!r} missing from {values!r}")
+    if not side_by_side and original_text in values:
+        raise AssertionError(f"Diff inline mode unexpectedly exposed original textfield {original_text!r}")
+
+
+def check_diff(orig_file, mod_file, press, capture):
+    orig_text = "line1\norig2\nline3\n"
+    mod_text = "line1\nmod2\nline3\n"
+    verify_diff_sides(capture("diff-side-by-side", bounds=True), orig_text, mod_text, side_by_side=True)
+    press("f2")
+    verify_diff_sides(capture("diff-inline", bounds=True), orig_text, mod_text, side_by_side=False)
+    press("f2")
+    verify_diff_sides(capture("diff-restored", bounds=True), orig_text, mod_text, side_by_side=True)
+    press("f3")
+    press("9")
+    expected_mod = "line1\n9mod2\nline3\n"
+    verify_diff_sides(capture("diff-edited", bounds=True), orig_text, expected_mod, side_by_side=True)
+    press("cmd+s")
+    for _ in range(40):
+        if mod_file.read_text() == expected_mod:
+            break
+        time.sleep(.1)
+    else:
+        raise AssertionError(f"Diff modified save failed: {mod_file.read_text()!r}")
+    if orig_file.read_text() != orig_text:
+        raise AssertionError(f"Diff original file was mutated: {orig_file.read_text()!r}")
+    print("ok diff editor side-by-side, inline toggle, change navigation and isolated modified save", flush=True)
+
+
+def check_editor_ops(source, press, capture):
+    # Stage 1: Multi-cursor edit across 3 lines, atomic undo/redo, and save.
+    initial = "fun demo() {\n    let a = 1\n    let b = 2\n}\nlet tail = 3\n"
+    verify_editor(capture("ops-initial"), source.name, initial)
+    press("f2")
+    press("f2")
+    press("9")
+    multi = "9fun demo() {\n9    let a = 1\n9    let b = 2\n}\nlet tail = 3\n"
+    verify_editor(capture("ops-multicursor", bounds=True), source.name, multi)
+    press("cmd+s")
+    for _ in range(40):
+        if source.read_text() == multi:
+            break
+        time.sleep(.1)
+    else:
+        raise AssertionError(f"Multi-cursor save missed disk update: {source.read_text()!r}")
+    press("cmd+z")
+    verify_editor(capture("ops-multicursor-undo"), source.name, initial)
+    press("cmd+shift+z")
+    verify_editor(capture("ops-multicursor-redo"), source.name, multi)
+    press("cmd+z")
+    verify_editor(capture("ops-restored"), source.name, initial)
+    press("escape")
+    # Stage 2: Code folding hides lines 2-3 so cursorDown jumps directly to line 4 ('}').
+    press("cmd+up")
+    press("f3")
+    press("down")
+    press("8")
+    folded_edit = "fun demo() {\n    let a = 1\n    let b = 2\n8}\nlet tail = 3\n"
+    verify_editor(capture("ops-folded-down", bounds=True), source.name, folded_edit)
+    press("cmd+z")
+    press("cmd+up")
+    press("f4")
+    press("down")
+    press("7")
+    unfolded_edit = "fun demo() {\n7    let a = 1\n    let b = 2\n}\nlet tail = 3\n"
+    verify_editor(capture("ops-unfolded-down", bounds=True), source.name, unfolded_edit)
+    press("cmd+s")
+    for _ in range(40):
+        if source.read_text() == unfolded_edit:
+            break
+        time.sleep(.1)
+    else:
+        raise AssertionError(f"Post-unfold save missed disk update: {source.read_text()!r}")
+    print("ok multi-cursor simultaneous edit, atomic undo/redo, code fold/unfold navigation and save", flush=True)
+
+
+def verify_debug_breakpoints(tree, heading, bp_tree_label, expected_item, present=True):
+    verify_page(tree, "debug", heading)
+    outlines = [n for n in nodes(tree) if n.get("role") == "outline" and n.get("name") == bp_tree_label]
+    if not outlines:
+        if present:
+            raise AssertionError(f"Missing localized Breakpoints tree {bp_tree_label!r}")
+        return
+    items = [n.get("name") or "" for n in nodes(outlines[0]) if n.get("role") in ("treeitem", "row")]
+    has_item = any(expected_item in item for item in items)
+    if has_item != present:
+        raise AssertionError(f"Expected breakpoint {expected_item!r} present={present}, got {items!r}")
+
+
+def check_debug(labels, expected_item, press, capture, scope):
+    press("f2")
+    press("f3")
+    deadline = time.monotonic() + 10
+    while True:
+        tree = desktop("snapshot", *scope, "--include-bounds", "--max-depth", "48")["tree"]
+        try:
+            verify_debug_breakpoints(tree, labels["heading"], labels["breakpoints"], expected_item, present=True)
+            break
+        except AssertionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(.25)
+    verify_debug_breakpoints(capture("debug-breakpoint-added", bounds=True),
+                             labels["heading"], labels["breakpoints"], expected_item, present=True)
+    press("f4")
+    deadline = time.monotonic() + 10
+    while True:
+        tree = desktop("snapshot", *scope, "--include-bounds", "--max-depth", "48")["tree"]
+        try:
+            verify_debug_breakpoints(tree, labels["heading"], labels["breakpoints"], expected_item, present=False)
+            break
+        except AssertionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(.25)
+    verify_debug_breakpoints(capture("debug-breakpoint-cleared", bounds=True),
+                             labels["heading"], labels["breakpoints"], expected_item, present=False)
+    print("ok localized Debug view, breakpoint toggle, Breakpoints tree and removeAllBreakpoints", flush=True)
+
+
 DEFAULT_PROFILE = {
     "editor.accessibilitySupport": "off", "update.mode": "none",
     "workbench.startupEditor": "welcomePage",
 }
 
 
-def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False, walkthroughs=False, search=False, indent=None, terminal=False, find=False, klang=False, scm=False):
+def check(locale, root, idea=False, recommendations=False, notifications=False, save_as=False, closing=False, walkthroughs=False, search=False, indent=None, terminal=False, find=False, klang=False, scm=False, terminal_run=False, diff=False, editor_ops=False, debug=False):
     suffix = {"zh-cn": "zh-hans", "zh-tw": "zh-hant", "pt-br": "pt-BR"}.get(locale, locale)
     pack = ROOT / f"port/extensions/vscode-language-pack-{suffix}/translations/main.i18n.json"
     messages = json.loads(pack.read_text())["contents"]
@@ -925,8 +1085,8 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
     (user / "settings.json").write_text(json.dumps({
         **DEFAULT_PROFILE,
         **({"editor.detectIndentation": False, "editor.tabSize": 4, "editor.insertSpaces": True,
-            "files.trimTrailingWhitespace": False, "files.autoSave": "off"} if (indent or klang) else {}),
-        **({"files.autoSave": "off"} if find else {}),
+            "files.trimTrailingWhitespace": False, "files.autoSave": "off"} if (indent or klang or editor_ops) else {}),
+        **({"files.autoSave": "off"} if (find or diff) else {}),
         **({"window.dialogStyle": "custom", "files.autoSave": "off"} if closing else {}),
     }))
     bindings = [{"key": "cmd+shift+a", "command": "editor.action.deleteLines"}] if idea else [
@@ -1017,6 +1177,36 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
             "tree": messages["vs/workbench/contrib/scm/browser/scmViewPane"]["scm"],
         }
         bindings = [{"key": "f2", "command": "workbench.view.scm"}]
+    if terminal_run:
+        bindings = [
+            {"key": "f2", "command": "workbench.action.terminal.new"},
+            {"key": "f3", "command": "workbench.action.terminal.sendSequence",
+             "args": {"text": "echo KSTUDIO_TERM_OK_42 && printf 'KSTUDIO_TERM_FILE_42' > term-out.txt\n"}},
+            {"key": "f4", "command": "workbench.action.terminal.focusAccessibleBuffer"},
+            {"key": "f5", "command": "workbench.action.terminal.kill"},
+        ]
+    if diff:
+        bindings = [
+            {"key": "f2", "command": "toggle.diff.renderSideBySide"},
+            {"key": "f3", "command": "workbench.action.compareEditor.nextChange"},
+        ]
+    if editor_ops:
+        bindings = [
+            {"key": "f2", "command": "editor.action.insertCursorBelow"},
+            {"key": "f3", "command": "editor.fold"},
+            {"key": "f4", "command": "editor.unfold"},
+        ]
+    if debug:
+        dbg = messages["vs/workbench/contrib/debug/browser/debug.contribution"]
+        expected = {
+            "heading": dbg["run and debug"],
+            "breakpoints": dbg["breakpoints"],
+        }
+        bindings = [
+            {"key": "f2", "command": "editor.debug.action.toggleBreakpoint"},
+            {"key": "f3", "command": "workbench.view.debug"},
+            {"key": "f4", "command": "workbench.debug.viewlet.action.removeAllBreakpoints"},
+        ]
     (user / "keybindings.json").write_text(json.dumps(bindings))
     env = dict(os.environ, HOME=str(root / "home"), KSTUDIO_HOME=str(root / "config"),
                VSCODE_CLI="1", SHELL="/bin/sh")
@@ -1053,6 +1243,34 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         source.write_text("v1\nv2\n")
         return launch(locale, root, [*args, "--skip-welcome", project],
                       env, expected, idea, reopen=False, scm_case=source.name)
+    if terminal_run:
+        project = root / "project"
+        project.mkdir()
+        return launch(locale, root, [*args, "--skip-welcome", project],
+                      env, expected, idea, reopen=False, terminal_run_case=project / "term-out.txt")
+    if diff:
+        project = root / "project"
+        project.mkdir()
+        orig_file = project / "orig.txt"
+        mod_file = project / "mod.txt"
+        orig_file.write_text("line1\norig2\nline3\n")
+        mod_file.write_text("line1\nmod2\nline3\n")
+        return launch(locale, root, [*args, "--skip-welcome", "--diff", orig_file, mod_file],
+                      env, expected, idea, reopen=False, diff_case=(orig_file, mod_file))
+    if editor_ops:
+        project = root / "project"
+        project.mkdir()
+        source = project / "ops.k"
+        source.write_text("fun demo() {\n    let a = 1\n    let b = 2\n}\nlet tail = 3\n")
+        return launch(locale, root, [*args, "--skip-welcome", project, "--goto", f"{source}:1:1"],
+                      env, expected, idea, reopen=False, editor_ops_case=source)
+    if debug:
+        project = root / "project"
+        project.mkdir()
+        source = project / "app.k"
+        source.write_text("fun main() {\n    let x = 1\n    let y = x + 2\n}\n")
+        return launch(locale, root, [*args, "--skip-welcome", project, "--goto", f"{source}:2:1"],
+                      env, expected, idea, reopen=False, debug_case="app.k:2")
     if indent:
         source = root / "home" / indent
         return launch(locale, root, [*args, "--skip-welcome", "--goto", indent_input(source)],
@@ -1128,7 +1346,7 @@ def check(locale, root, idea=False, recommendations=False, notifications=False, 
         launch(locale, root, args, env, expected, idea, reopen=True, baseline=baseline)
 
 
-def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False, baseline=None, search=False, indent=None, terminal=False, center=None, find_case=None, klang_case=None, scm_case=None):
+def launch(locale, root, args, env, expected, idea, reopen, required=None, cases=None, hint=None, dialog=None, close_label=None, save_case=None, close_case=None, walkthroughs=False, baseline=None, search=False, indent=None, terminal=False, center=None, find_case=None, klang_case=None, scm_case=None, terminal_run_case=None, diff_case=None, editor_ops_case=None, debug_case=None):
     with (root / "log").open("a") as log:
         app = subprocess.Popen(args, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -1232,6 +1450,14 @@ def launch(locale, root, args, env, expected, idea, reopen, required=None, cases
                 return check_klang(klang_case, scoped_key, capture)
             if scm_case:
                 return check_scm(expected, scm_case, scoped_key, capture, scope)
+            if terminal_run_case:
+                return check_terminal_run(terminal_run_case, scoped_key, capture, scope)
+            if diff_case:
+                return check_diff(*diff_case, scoped_key, capture)
+            if editor_ops_case:
+                return check_editor_ops(editor_ops_case, scoped_key, capture)
+            if debug_case:
+                return check_debug(expected, debug_case, scoped_key, capture, scope)
             if indent:
                 check_indent(indent, scoped_key, capture)
                 print("ok", locale, indent.name, "Enter, undo, redo and saved bytes", flush=True)
@@ -1451,8 +1677,12 @@ def main():
     find = "--find" in sys.argv[1:]
     klang = "--klang" in sys.argv[1:]
     scm = "--scm" in sys.argv[1:]
-    suite_flags = ("--recommendations", "--notifications", "--save-as", "--startup", "--editing", "--closing", "--walkthroughs", "--search", "--indent", "--terminal", "--find", "--klang", "--scm")
-    if sum([alerts, recommended, save_as, startup, editing, closing, walkthroughs, search, indent, terminal, find, klang, scm]) > 1:
+    terminal_run = "--terminal-run" in sys.argv[1:]
+    diff = "--diff" in sys.argv[1:]
+    editor_ops = "--editor-ops" in sys.argv[1:]
+    debug = "--debug" in sys.argv[1:]
+    suite_flags = ("--recommendations", "--notifications", "--save-as", "--startup", "--editing", "--closing", "--walkthroughs", "--search", "--indent", "--terminal", "--find", "--klang", "--scm", "--terminal-run", "--diff", "--editor-ops", "--debug")
+    if sum([alerts, recommended, save_as, startup, editing, closing, walkthroughs, search, indent, terminal, find, klang, scm, terminal_run, diff, editor_ops, debug]) > 1:
         raise ValueError("Choose one desktop suite per run")
     for language in [arg for arg in sys.argv[1:] if arg not in suite_flags] or languages:
         if language not in languages:
@@ -1472,6 +1702,22 @@ def main():
         if scm:
             with tempfile.TemporaryDirectory(prefix="kstudio-scm-") as directory:
                 check(language, Path(directory), scm=True)
+            continue
+        if terminal_run:
+            with tempfile.TemporaryDirectory(prefix="kstudio-term-run-") as directory:
+                check(language, Path(directory), terminal_run=True)
+            continue
+        if diff:
+            with tempfile.TemporaryDirectory(prefix="kstudio-diff-") as directory:
+                check(language, Path(directory), diff=True)
+            continue
+        if editor_ops:
+            with tempfile.TemporaryDirectory(prefix="kstudio-ops-") as directory:
+                check(language, Path(directory), editor_ops=True)
+            continue
+        if debug:
+            with tempfile.TemporaryDirectory(prefix="kstudio-debug-") as directory:
+                check(language, Path(directory), debug=True)
             continue
         if indent:
             for name in INDENT_CASES:
