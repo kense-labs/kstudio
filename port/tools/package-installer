@@ -106,8 +106,9 @@ writeFileSync(join(contents, 'PkgInfo'), 'APPL????');
 await Bun.$`xcrun actool ${join(root, 'port/AppIcon.icon')} --compile ${resources} --platform macosx --minimum-deployment-target 13.0 --app-icon AppIcon --output-partial-info-plist /dev/null --errors`;
 
 const isDeveloperId = identity !== '-';
+const keychainFlags = isDeveloperId && process.env.SIGNING_KEYCHAIN ? ['--keychain', process.env.SIGNING_KEYCHAIN] : [];
 const signFlags = isDeveloperId
-	? ['--force', '--options', 'runtime', '--timestamp', '--sign', identity]
+	? ['--force', '--options', 'runtime', '--timestamp', ...keychainFlags, '--sign', identity]
 	: ['--force', '--sign', '-'];
 await Bun.$`codesign ${signFlags} ${join(macos, 'kstudio-installer')}`;
 await Bun.$`codesign ${signFlags} ${out}`;
@@ -144,7 +145,7 @@ if (makeDmg) {
 	}
 
 	if (isDeveloperId) {
-		await Bun.$`codesign --force --timestamp --sign ${identity} ${dmg}`;
+		await Bun.$`codesign --force --timestamp ${keychainFlags} --sign ${identity} ${dmg}`;
 		await Bun.$`codesign --verify --verbose=2 ${dmg}`;
 		console.log(`Signed ${dmg} with ${identity}`);
 	}

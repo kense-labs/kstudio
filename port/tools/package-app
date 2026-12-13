@@ -160,7 +160,8 @@ const binaries = machO.filter(file => file.startsWith(app));
 const timestamp = identity === '-' ? '--timestamp=none' : '--timestamp';
 // The Developer ID key sits in the login keychain, which stays locked in an ssh session (errSecInternalComponent):
 // signing with it runs as a script opened in the GUI session.
-const keychain = identity === '-' ? '' : `--keychain ${shellQuote(join(process.env.HOME!, 'Library/Keychains/login.keychain-db'))}`;
+const keychainPath = process.env.SIGNING_KEYCHAIN || join(process.env.HOME!, 'Library/Keychains/login.keychain-db');
+const keychain = identity === '-' ? '' : `--keychain ${shellQuote(keychainPath)}`;
 const sign = (paths: string[], withEntitlements: boolean) =>
 	`codesign --force ${timestamp} --options runtime ${keychain} --sign ${shellQuote(identity)} ${withEntitlements ? `--entitlements ${shellQuote(entitlements)}` : ''} ${paths.map(shellQuote).join(' ')}`;
 const commands = [...(binaries.length ? [sign(binaries, false)] : []), sign([join(contents, 'MacOS/bun')], true), sign([out], true)];
@@ -175,12 +176,25 @@ if (signed.exitCode !== 0) {
 	process.exit(1);
 }
 
-// Signing hosts configure their own notarytool keychain profile.
+function notaryAuthCli(): string {
+	if (process.env.NOTARY_PROFILE) {
+		return `--keychain-profile ${shellQuote(process.env.NOTARY_PROFILE)}`;
+	}
+	if (process.env.ASC_KEY_PATH && process.env.ASC_KEY_ID && process.env.ASC_ISSUER_ID) {
+		return `--key ${shellQuote(process.env.ASC_KEY_PATH)} --key-id ${shellQuote(process.env.ASC_KEY_ID)} --issuer ${shellQuote(process.env.ASC_ISSUER_ID)}`;
+	}
+	if (process.env.APPLE_ID && process.env.APPLE_TEAM_ID && process.env.APPLE_APP_PASSWORD) {
+		return `--apple-id ${shellQuote(process.env.APPLE_ID)} --team-id ${shellQuote(process.env.APPLE_TEAM_ID)} --password ${shellQuote(process.env.APPLE_APP_PASSWORD)}`;
+	}
+	throw new Error('NOTARIZE=1 requires NOTARY_PROFILE, ASC_KEY_PATH/ASC_KEY_ID/ASC_ISSUER_ID, or APPLE_ID/APPLE_TEAM_ID/APPLE_APP_PASSWORD.');
+}
+
+// Signing hosts configure their own notarytool keychain profile or App Store Connect API key.
 if (process.env.NOTARIZE === '1') {
 	const zip = `${out}.zip`;
 	const notarized = await runSigning('notarize', [
 		`ditto -c -k --keepParent ${shellQuote(out)} ${shellQuote(zip)}`,
-		`xcrun notarytool submit ${shellQuote(zip)} --keychain-profile ${shellQuote(process.env.NOTARY_PROFILE!)} --wait`,
+		`xcrun notarytool submit ${shellQuote(zip)} ${notaryAuthCli()} --wait`,
 		`xcrun stapler staple ${shellQuote(out)}`,
 	]);
 	rmSync(zip, { force: true });

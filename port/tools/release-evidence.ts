@@ -3,6 +3,14 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { basename, join, relative, resolve, sep } from 'node:path';
 
+export function hasNotaryCredentials(env: Record<string, string | undefined>) {
+    return Boolean(
+        env.NOTARY_PROFILE ||
+        (env.ASC_KEY_PATH && env.ASC_KEY_ID && env.ASC_ISSUER_ID) ||
+        (env.APPLE_ID && env.APPLE_TEAM_ID && env.APPLE_APP_PASSWORD),
+    );
+}
+
 export function distributionMode(product: { updateUrl: string }, identity: string, env: Record<string, string | undefined>) {
     const local = env.LOCAL_CANDIDATE === '1';
     const fixture = env.UPDATE_FIXTURE === '1';
@@ -13,8 +21,8 @@ export function distributionMode(product: { updateUrl: string }, identity: strin
         return 'fixture';
     }
     if (product.updateUrl !== 'https://github.com/kense-labs/kstudio/releases' || env.PRODUCT) throw new Error('Unexpected distribution product or update feed.');
-    if (!identity.startsWith('Developer ID Application: ') || env.NOTARIZE !== '1' || !env.NOTARY_PROFILE) {
-        throw new Error('Distribution requires Developer ID, NOTARIZE=1 and NOTARY_PROFILE. For offline testing use LOCAL_CANDIDATE=1.');
+    if (!identity.startsWith('Developer ID Application: ') || env.NOTARIZE !== '1' || !hasNotaryCredentials(env)) {
+        throw new Error('Distribution requires Developer ID, NOTARIZE=1 and notarytool credentials (NOTARY_PROFILE, ASC_KEY_PATH/ASC_KEY_ID/ASC_ISSUER_ID, or APPLE_ID/APPLE_TEAM_ID/APPLE_APP_PASSWORD). For offline testing use LOCAL_CANDIDATE=1.');
     }
     return 'distribution';
 }

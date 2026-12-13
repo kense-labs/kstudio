@@ -15,6 +15,8 @@ test('local packaging never selects a distribution or notarization path', () => 
     expect(() => distributionMode(product, identity, { NOTARIZE:'1' })).toThrow();
     expect(() => distributionMode(product, identity, { ...release, PRODUCT:'{}' })).toThrow();
     expect(distributionMode(product, identity, release)).toBe('distribution');
+    expect(distributionMode(product, identity, { NOTARIZE:'1', ASC_KEY_PATH:'/tmp/k.p8', ASC_KEY_ID:'KEY1', ASC_ISSUER_ID:'ISSUER1' })).toBe('distribution');
+    expect(() => distributionMode(product, identity, { NOTARIZE:'1', ASC_KEY_PATH:'/tmp/k.p8', ASC_KEY_ID:'KEY1' })).toThrow();
 });
 
 test('update fixtures can write loopback feeds only', () => {
