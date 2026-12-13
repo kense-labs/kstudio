@@ -578,6 +578,12 @@ mod tests {
         assert_eq!(languages.grammars.scope_name("klang"), Some("source.klang"));
         let extension = extensions.iter().find(|ext| ext.id == "kense-labs.klang-language").unwrap();
         assert!(extension.location.join("dist/extension.js").is_file());
+        assert_eq!(languages.language_of(Path::new("k.kcl"), ""), "kcl");
+        assert_eq!(languages.language_of(Path::new("kpm.kcl"), ""), "kcl");
+        assert_eq!(languages.name("kcl"), "KCL");
+        assert_eq!(languages.grammars.scope_name("kcl"), Some("source.kcl"));
+        let kcl = extensions.iter().find(|ext| ext.id == "kstudio.kcl").unwrap();
+        assert!(kcl.location.join("extension.js").is_file());
     }
 
     #[test]

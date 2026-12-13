@@ -40,10 +40,10 @@ exports.run = async () => {
     const packs = vscode.extensions.all.filter(e => e.id.toLowerCase().startsWith('ms-ceintl.vscode-language-pack-'));
     assert.equal(packs.length, 13);
     const languages = await vscode.languages.getLanguages();
-    for (const id of ['klang','zig','kotlin','elixir','eex','html-eex','javascript','typescript','python','rust','go','java','cpp','ruby','swift','sql']) {
+    for (const id of ['klang','kcl','zig','kotlin','elixir','eex','html-eex','javascript','typescript','python','rust','go','java','cpp','ruby','swift','sql']) {
         assert.ok(languages.includes(id), id);
     }
-    for (const [file, language] of Object.entries({ 'main.k':'klang', 'main.kt':'kotlin', 'main.zig':'zig', 'mix.exs':'elixir', 'page.eex':'eex' })) {
+    for (const [file, language] of Object.entries({ 'main.k':'klang', 'k.kcl':'kcl', 'main.kt':'kotlin', 'main.zig':'zig', 'mix.exs':'elixir', 'page.eex':'eex' })) {
         const doc = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, file));
         assert.equal(doc.languageId, language, file);
     }

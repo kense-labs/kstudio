@@ -30,6 +30,20 @@ var require_config = __commonJS({
         const candidate = path2.join(folder, relative);
         if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
       }
+      for (const dir of (process.env.PATH || "").split(path2.delimiter).filter(Boolean)) {
+        const candidate = path2.join(dir, name);
+        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+      }
+      const home = process.env.HOME || process.env.USERPROFILE || "";
+      const standard = [
+        home && path2.join(home, ".local/bin", name),
+        home && path2.join(home, ".klang/current", name),
+        process.platform !== "win32" && `/opt/homebrew/bin/${name}`,
+        process.platform !== "win32" && `/usr/local/bin/${name}`
+      ].filter(Boolean);
+      for (const candidate of standard) {
+        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+      }
       return "k";
     }
     function settings2(vscode2, uri, definition = {}, taskFolder) {
@@ -18713,8 +18727,16 @@ async function activate(context) {
   checkStatus.name = "K: Check";
   function updateCheckStatus() {
     const doc = vscode.window.activeTextEditor?.document;
-    if (!vscode.workspace.isTrusted || doc?.languageId !== "klang") {
+    if (doc?.languageId !== "klang") {
       checkStatus.hide();
+      return;
+    }
+    if (!vscode.workspace.isTrusted) {
+      checkStatus.text = "$(shield) K (Restricted)";
+      checkStatus.tooltip = "Trust this workspace to enable the K language server (k lsp) for full IntelliSense.";
+      checkStatus.command = "workbench.trust.manage";
+      checkStatus.backgroundColor = new vscode.ThemeColor("statusBarItem.warningBackground");
+      checkStatus.show();
       return;
     }
     checkStatus.command = "klang.showOutput";
@@ -18901,6 +18923,36 @@ ${checkStatus.tooltip}`;
       refresh(cwd);
     };
     fallback = vscode.Disposable.from(
+      vscode.languages.registerCompletionItemProvider([{ language: "klang", scheme: "file" }, { language: "klang", scheme: "untitled" }], {
+        provideCompletionItems(doc) {
+          const keywords = ["fn", "struct", "enum", "impl", "trait", "namespace", "import", "pub", "let", "var", "const", "return", "if", "else", "for", "while", "match", "in", "break", "continue", "true", "false", "null", "as", "defer", "spawn", "await", "type", "extern", "unsafe"];
+          const types = ["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64", "bool", "usize", "isize", "str", "void"];
+          const seen = /* @__PURE__ */ new Set();
+          const items = [];
+          for (const decl of declarations(doc.getText())) {
+            if (!decl.name || seen.has(decl.name)) continue;
+            seen.add(decl.name);
+            const item = new vscode.CompletionItem(decl.name, decl.kind === "Struct" ? vscode.CompletionItemKind.Struct : decl.kind === "Enum" ? vscode.CompletionItemKind.Enum : vscode.CompletionItemKind.Function);
+            if (decl.detail) item.detail = decl.detail;
+            items.push(item);
+          }
+          for (const ty of types) {
+            if (seen.has(ty)) continue;
+            seen.add(ty);
+            const item = new vscode.CompletionItem(ty, vscode.CompletionItemKind.TypeParameter);
+            item.detail = "K primitive type";
+            items.push(item);
+          }
+          for (const kw of keywords) {
+            if (seen.has(kw)) continue;
+            seen.add(kw);
+            const item = new vscode.CompletionItem(kw, vscode.CompletionItemKind.Keyword);
+            item.detail = "K keyword";
+            items.push(item);
+          }
+          return items;
+        }
+      }),
       vscode.languages.registerDocumentSymbolProvider([{ language: "klang", scheme: "file" }, { language: "klang", scheme: "untitled" }], {
         provideDocumentSymbols(doc) {
           return declarations(doc.getText()).map((item) => new vscode.DocumentSymbol(
@@ -19004,6 +19056,11 @@ ${checkStatus.tooltip}`;
       const version = vscode.workspace.isTrusted && setup.enabled ? await probe(setup.compiler, setup.cwd) : void 0;
       if (disposed) return;
       if (!version) {
+        if (!vscode.workspace.isTrusted) {
+          output.appendLine("Workspace is in Restricted Mode; using basic K completions until the workspace is trusted for k lsp.");
+        } else if (setup.enabled) {
+          output.appendLine(`K language server probe failed for '${setup.compiler}'; falling back to basic K completions.`);
+        }
         await stopServer();
         startFallback();
         return;

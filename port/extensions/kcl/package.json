@@ -1,0 +1,67 @@
+{
+  "name": "kcl",
+  "displayName": "KCL (Kense Configuration Language)",
+  "description": "Syntax highlighting, diagnostics, completions, hover documentation, outline symbols and formatting for KCL (.kcl) configuration files.",
+  "version": "1.0.0",
+  "publisher": "kstudio",
+  "license": "Apache-2.0",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Formatters",
+    "Linters"
+  ],
+  "keywords": [
+    "kcl",
+    "klang",
+    "kense",
+    "config"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:kcl"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": {
+      "supported": true
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "kcl",
+        "aliases": [
+          "KCL",
+          "kcl"
+        ],
+        "extensions": [
+          ".kcl"
+        ],
+        "filenames": [
+          "k.kcl",
+          "kpm.kcl",
+          "kboot.dev.kcl"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "kcl",
+        "scopeName": "source.kcl",
+        "path": "./syntaxes/kcl.tmLanguage.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[kcl]": {
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true
+      }
+    }
+  }
+}

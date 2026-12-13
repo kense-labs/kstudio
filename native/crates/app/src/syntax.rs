@@ -804,7 +804,7 @@ mod tests {
     fn bundled_programming_languages_tokenize_source() {
         let extensions = crate::scan_system_extensions(Path::new(env!("VSCODE_SRC"))).unwrap();
         let languages = Languages::new(&extensions);
-        for (id, text) in [("kotlin", "val answer = 42"), ("zig", "const answer = 42;"), ("elixir", "def hello(), do: :world"), ("eex", "<%= 42 %>")] {
+        for (id, text) in [("klang", "fn main() { let x = 42 }"), ("kcl", "package { name = \"kstudio\" port = 8080 }"), ("kotlin", "val answer = 42"), ("zig", "const answer = 42;"), ("elixir", "def hello(), do: :world"), ("eex", "<%= 42 %>")] {
             let grammar = languages.grammars.grammar(id).unwrap();
             let (tokens, _) = grammar.tokenize_line(text, None).unwrap();
             assert!(tokens.len() > 1, "{id}");

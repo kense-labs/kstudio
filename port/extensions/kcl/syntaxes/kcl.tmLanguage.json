@@ -1,0 +1,140 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "KCL",
+  "scopeName": "source.kcl",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#block-header" },
+    { "include": "#attribute" },
+    { "include": "#values" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.kcl",
+          "match": "#.*$"
+        },
+        {
+          "name": "comment.line.double-slash.kcl",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.kcl",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "block-header": {
+      "patterns": [
+        {
+          "match": "^\\s*([A-Za-z_][A-Za-z0-9_-]*)\\s+(?:\"([^\"]*)\"\\s+)+(?=\\{)",
+          "captures": {
+            "1": { "name": "entity.name.type.block.kcl" },
+            "2": { "name": "string.quoted.double.label.kcl" }
+          }
+        },
+        {
+          "match": "^\\s*([A-Za-z_][A-Za-z0-9_-]*)\\s+(?=\"[^\"]*\"\\s*\\{)",
+          "captures": {
+            "1": { "name": "entity.name.type.block.kcl" }
+          }
+        },
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_-]*)\\s*(?=\\{)",
+          "captures": {
+            "1": { "name": "entity.name.type.block.kcl" }
+          }
+        }
+      ]
+    },
+    "attribute": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_.-]*)\\s*(=)(?!=)",
+      "captures": {
+        "1": { "name": "variable.other.property.kcl" },
+        "2": { "name": "keyword.operator.assignment.kcl" }
+      }
+    },
+    "values": {
+      "patterns": [
+        { "include": "#strings" },
+        { "include": "#function-call" },
+        { "include": "#constants" },
+        { "include": "#numbers" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.kcl",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.kcl",
+              "match": "\\\\(?:[\\\\\"nrt0]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4})"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.kcl",
+          "begin": "'",
+          "end": "'",
+          "patterns": [
+            {
+              "name": "constant.character.escape.kcl",
+              "match": "\\\\(?:[\\\\'nrt0])"
+            }
+          ]
+        }
+      ]
+    },
+    "function-call": {
+      "match": "\\b(env|concat)\\s*(?=\\()",
+      "captures": {
+        "1": { "name": "support.function.builtin.kcl" }
+      }
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.kcl",
+          "match": "\\b(?:true|false)\\b"
+        },
+        {
+          "name": "constant.language.null.kcl",
+          "match": "\\bnull\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.kcl",
+          "match": "\\b0[xX][0-9A-Fa-f_]+\\b"
+        },
+        {
+          "name": "constant.numeric.float.kcl",
+          "match": "(?<![A-Za-z0-9_])-?\\d[\\d_]*\\.\\d[\\d_]*(?:[eE][+-]?\\d+)?\\b"
+        },
+        {
+          "name": "constant.numeric.integer.kcl",
+          "match": "(?<![A-Za-z0-9_])-?\\d[\\d_]*\\b"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.section.braces.begin.kcl", "match": "\\{" },
+        { "name": "punctuation.section.braces.end.kcl", "match": "\\}" },
+        { "name": "punctuation.section.brackets.begin.kcl", "match": "\\[" },
+        { "name": "punctuation.section.brackets.end.kcl", "match": "\\]" },
+        { "name": "punctuation.section.parens.begin.kcl", "match": "\\(" },
+        { "name": "punctuation.section.parens.end.kcl", "match": "\\)" },
+        { "name": "punctuation.separator.comma.kcl", "match": "," }
+      ]
+    }
+  }
+}

@@ -1034,7 +1034,7 @@ pub(crate) fn scan_system_extensions(app_root: &Path) -> anyhow::Result<Vec<Scan
 #[test]
 fn a_checkout_run_scans_the_port_extensions() {
     let ids: Vec<String> = scan_system_extensions(Path::new(env!("VSCODE_SRC"))).unwrap().into_iter().map(|extension| extension.id).collect();
-    for expected in ["kense-labs.material-icon-theme", "kstudio.apache", "kstudio.dotenv-intellisense", "kense-labs.klang-language", "kstudio.zig", "kstudio.kotlin", "kstudio.elixir"] {
+    for expected in ["kense-labs.material-icon-theme", "kstudio.apache", "kstudio.dotenv-intellisense", "kense-labs.klang-language", "kstudio.kcl", "kstudio.zig", "kstudio.kotlin", "kstudio.elixir"] {
         assert_eq!(ids.iter().filter(|id| id.as_str() == expected).count(), 1, "{expected} in {ids:?}");
     }
 }

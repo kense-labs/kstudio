@@ -119,6 +119,7 @@ const plist = {
 	CFBundleVersion: version,
 	CFBundleDocumentTypes: [
 		{ CFBundleTypeName: 'K Source File', CFBundleTypeExtensions: ['k'], CFBundleTypeRole: 'Editor', LSHandlerRank: 'Alternate' },
+		{ CFBundleTypeName: 'KCL Configuration File', CFBundleTypeExtensions: ['kcl'], CFBundleTypeRole: 'Editor', LSHandlerRank: 'Alternate' },
 		...documents,
 	],
 	CFBundleURLTypes: [{ CFBundleTypeRole: 'Viewer', CFBundleURLName: product.nameLong, CFBundleURLSchemes: [product.urlProtocol] }],

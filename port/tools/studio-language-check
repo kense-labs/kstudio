@@ -13,7 +13,7 @@ export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" XDG_CA
 unset VSCODE_GPUI_EXTENSIONS
 fixture="$PWD/port/fixtures/extensions/studio-tests"
 mkdir -p "$HOME/.kstudio" "$base/files" "$KSTUDIO_HOME"
-touch "$base/files"/{main.k,main.kt,main.zig,mix.exs,page.eex}
+touch "$base/files"/{main.k,k.kcl,main.kt,main.zig,mix.exs,page.eex}
 check() {
     local user="$base/$1"
     export EXPECT_LANGUAGE="$2"
