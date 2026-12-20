@@ -83,6 +83,19 @@ if [[ "$mode" == verify || "$mode" == publish ]]; then
     sha=$(jq -er .version "$stage/darwin-arm64.json")
     [[ "$sha" == "$(jq -er .version "$stage/darwin-x64.json")" ]]
     [[ "$sha" =~ ^[0-9a-f]{40}$ && "$sha" == "$(git rev-parse "${KSTUDIO_RELEASE_COMMIT:-HEAD}^{commit}")" ]]
+    # Push the exact build commit with Git. The Releases API can reject setting
+    # target_commitish for commits that change hosted workflows.
+    push_tag() {
+      local remote ref
+      remote=$(git remote get-url --push origin)
+      case "$remote" in
+        "git@github.com:$repo.git"|"https://github.com/$repo"|"https://github.com/$repo.git") ;;
+        *) echo "Expected origin to point to $repo" >&2; return 1 ;;
+      esac
+      ref="refs/tags/$TAG"
+      git push origin "$sha:$ref"
+      [[ "$(git ls-remote --refs origin "$ref" | cut -f1)" == "$sha" ]]
+    }
     assets=()
     for a in arm64 x64; do
       assets+=("$stage/KStudio-$version-darwin-$a.zip" "$stage/KStudio-$version-darwin-$a.zip.cdx.json"
@@ -99,11 +112,13 @@ if [[ "$mode" == verify || "$mode" == publish ]]; then
       gh api "repos/$repo/releases/tags/$old" > "$backup.json"
       gh release download "$old" -R "$repo" -D "$backup" --skip-existing
       (cd "$backup" && jq -r '.assets[] | [(.digest|ltrimstr("sha256:")), .name] | join("  ")' "$backup.json" | shasum -a 256 -c -)
+      push_tag
       gh release upload "$old" -R "$repo" "${assets[@]}" --clobber
-      gh release edit "$old" -R "$repo" --tag "$TAG" --target "$sha" --title "KStudio $TAG" --notes-file "$KSTUDIO_NOTES" --latest
+      gh release edit "$old" -R "$repo" --tag "$TAG" --title "KStudio $TAG" --notes-file "$KSTUDIO_NOTES" --latest
       gh release upload "$TAG" -R "$repo" "${feeds[@]}" --clobber
     else
-      gh release create "$TAG" "${assets[@]}" "${feeds[@]}" -R "$repo" --target "$sha" --latest --title "KStudio $TAG" --generate-notes
+      push_tag
+      gh release create "$TAG" "${assets[@]}" "${feeds[@]}" -R "$repo" --verify-tag --latest --title "KStudio $TAG" --generate-notes
     fi
     gh release upload pre-release "$stage"/darwin-*-prerelease.json -R "$repo" --clobber
     for a in arm64 x64; do
