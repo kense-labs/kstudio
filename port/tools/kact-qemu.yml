@@ -1,0 +1,7 @@
+name: KStudio QEMU
+on: workflow_dispatch
+jobs:
+  package:
+    runs-on: self-hosted
+    steps:
+      - run: bash port/tools/qemu-package

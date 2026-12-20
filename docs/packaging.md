@@ -137,3 +137,21 @@ The ZIP's .cdx.json lists packaged manifests, executable hashes and the editor C
 - `port/tools/studio --lane 'port/tools/app-smoke'` starts that package from outside the checkout.
 - `port/tools/update-check` is the end to end check: it packages an old build, a new one, a pre-release and a foreign-signed one, serves them with `port/tools/update-feed`, and runs each update and each refusal. Its header has the two commands; it needs `IDENTITY` and `FOREIGN_IDENTITY`.
 - `port/tools/check-licenses` after a new crate, `port/tools/telemetry-source-check` after a change to what ships.
+
+## Package a release tag in local QEMU guests
+
+Use `port/tools/kact-qemu.yml` from the checkout on the Mac. The workflow accepts one target per invocation. The SSH alias must resolve to 127.0.0.1 through the QEMU port forward, with key authentication and the guest host key already verified. Keep VM images, connection settings and credentials outside the repository.
+
+Prepare each guest with a clean checkout at `~/kstudio` on the same release commit as the local tag. Include the VS Code 1.150.0 checkout in `upstream` with its dependencies and compiled extensions. Use the Rust version in `native/rust-toolchain.toml`, cargo-gc, Zig 0.17.1, Node 24 and Bun 1.4.5 for the guest architecture.
+
+- For Linux, install the libraries and tools in `port/tools/linux/Dockerfile`, plus the development headers for Kerberos and xkbfile. The guest script includes `~/tools/bin` and `~/.cargo/bin` on PATH.
+- For Windows, use Git Bash, MSVC Build Tools with the Windows SDK, 7-Zip, jq and Inno Setup 6. Use a disposable build account without KStudio installed. The job tests the installer and uninstaller in that account. The Windows path still needs validation on both architectures.
+
+```bash
+kact workflow_dispatch -W port/tools/kact-qemu.yml -P self-hosted=-self-hosted \
+  --env KSTUDIO_TARGET=linux-arm64 --env KSTUDIO_GUEST="$GUEST_ALIAS"
+```
+
+The targets are `linux-arm64`, `linux-x64`, `win32-arm64` and `win32-x64`. To accelerate Linux x64, also pass `--env KSTUDIO_CROSS_GUEST="$ARM_GUEST_ALIAS"`. That ARM64 Linux guest needs the Rust x86_64-unknown-linux-gnu target, Clang, LLD and an x64 sysroot at `~/sysroot` with the target guest's headers, libraries and pkg-config files. The x64 guest builds the native Node modules, packages the result and runs the smoke tests.
+
+A successful job prints the directory under `native/target/qemu-<version>` containing the archives, installer, checksums and update manifests. The job does not publish files.

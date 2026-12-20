@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+sha=$1 target=$2 version=$3
+case "$(uname -sm)" in
+  'Linux aarch64') arch=arm64;;
+  'Linux x86_64') arch=x64;;
+  *) exit 1;;
+esac
+[[ $target == linux-$arch ]]
+cd "$HOME/kstudio"
+export PATH="$HOME/tools/bin:$HOME/.cargo/bin:$PATH"
+export CARGO_TARGET_DIR="$PWD/native/target" CARGO_BUILD_JOBS=3
+export TAG=v$version
+[[ $(git rev-parse HEAD) == "$sha" && -z $(git status --porcelain --untracked-files=no) ]]
+export RUSTUP_TOOLCHAIN=$(awk -F'"' '/^channel =/ {print $2}' native/rust-toolchain.toml)
+[[ $(zig version) == 0.17.1 ]]
+[[ $(jq -r .version upstream/package.json) == 1.150.0 ]]
+if [[ ${4:-native} == cross ]]; then
+  [[ $arch == x64 ]]
+  export CARGO_TARGET_DIR="$CARGO_TARGET_DIR/cross"
+else
+  port/tools/fetch-ghostty-zig-packages
+  (cd native && cargo gc build --release --locked -p app)
+fi
+[[ $(bun --version) == 1.4.5 ]]
+bun port/tools/build-exthost
+bun port/tools/package-linux
+app="$CARGO_TARGET_DIR/KStudio-$target/kstudio"
+"$app" --version | tee "$CARGO_TARGET_DIR/version-$target"
+for field in "$version" "$sha" "$arch"; do grep -Fx "$field" "$CARGO_TARGET_DIR/version-$target"; done
+APP="$app" port/tools/linux/smoke
+cd "$CARGO_TARGET_DIR"
+base="KStudio-$version-$target"
+"./$base.AppImage" --appimage-extract-and-run --version | grep -Fx "$version"
+dist="$HOME/kstudio/native/target/dist-$target"
+mkdir -p "$dist"
+cp "$base.AppImage" "$base.tar.gz" "$target.json" "$target-prerelease.json" "$dist/"
+cd "$dist"
+sha256sum "$base.AppImage" "$base.tar.gz" "$target.json" "$target-prerelease.json" >"SHA256SUMS-$target.txt"

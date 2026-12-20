@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Run in Git Bash in the Windows guest.
+set -euo pipefail
+sha=$1 target=$2 version=$3
+arch=${target#win32-}
+cd "$HOME/kstudio"
+export TAG=v$version CARGO_BUILD_JOBS=3
+[[ $(git rev-parse HEAD) == "$sha" && -z $(git status --porcelain --untracked-files=no) ]]
+[[ $(bun -p 'process.platform+"-"+process.arch') == "$target" ]]
+[[ $(bun --version) == 1.4.5 && $(zig version) == 0.17.1 ]]
+[[ $(jq -r .version upstream/package.json) == 1.150.0 ]]
+port/tools/fetch-ghostty-zig-packages
+(cd native && cargo gc build --release --locked -p app)
+bun port/tools/build-exthost
+bun port/tools/package-windows
+dir="native/target/KStudio-$target"
+APP="$dir/kstudio.exe" port/tools/linux/smoke
+raw="$(jq -r .version "$dir/resources/app/product.json").$(jq -r .release port/product.json)"
+export PATH="/c/Program Files (x86)/Inno Setup 6:$PATH"
+iscc -Q "-DSourceDir=$(cygpath -aw "$dir")" "-DOutputDir=$(cygpath -aw native/target)" \
+  "-DArch=$arch" "-DVersion=$version" "-DRawVersion=$raw" "-DNameLong=KStudio" \
+  "-DNameShort=KStudio" "-DApplicationName=kstudio" "-DRepoDir=$(cygpath -aw .)" "-DUpstream=$(cygpath -aw upstream)" \
+  port/tools/windows/code.iss
+cd native/target
+setup="KStudioUserSetup-$arch-$version.exe"
+test -s "$setup"
+test ! -e "$LOCALAPPDATA/Programs/KStudio/kstudio.exe"
+MSYS2_ARG_CONV_EXCL='*' "./$setup" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART '/MERGETASKS=!runcode'
+"$LOCALAPPDATA/Programs/KStudio/kstudio.exe" --version | tr -d '\r' > "version-$target"
+for field in "$version" "$sha" "$arch"; do grep -Fx "$field" "version-$target"; done
+MSYS2_ARG_CONV_EXCL='*' "$LOCALAPPDATA/Programs/KStudio/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+test ! -e "$LOCALAPPDATA/Programs/KStudio/kstudio.exe"
+archive="KStudio-$version-$target.zip"
+mkdir -p "dist-$target"
+cp "$archive" "$setup" "$target.json" "$target-prerelease.json" "dist-$target/"
+cd "dist-$target"
+sha256sum "$archive" "$setup" "$target.json" "$target-prerelease.json" >"SHA256SUMS-$target.txt"

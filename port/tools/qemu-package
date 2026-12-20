@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Local kact runner. Each prepared guest has a checkout of the same release tag.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+target=${KSTUDIO_TARGET:?set the guest platform and architecture}
+guest=${KSTUDIO_GUEST:?set the SSH alias of the local QEMU guest}
+[[ $guest =~ ^[[:alnum:]_][[:alnum:]_.-]*$ ]]
+version=$(jq -er .studioVersion port/product.json)
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+sha=$(git rev-parse "refs/tags/v$version^{commit}")
+case "$target" in
+  linux-arm64|linux-x64) shell="bash -s"; ext=tar.gz; job=linux;;
+  win32-arm64|win32-x64) shell='"C:\Program Files\Git\bin\bash.exe" -l -s'; ext=zip; job=windows;;
+  *) echo "Unsupported target $target" >&2; exit 2;;
+esac
+ssh_opts=(-o BatchMode=yes -o ConnectTimeout=90)
+[[ $(ssh -G "$guest" 2>/dev/null | awk '$1=="hostname"{print $2}') == 127.0.0.1 ]]
+mode=native
+if [[ -n ${KSTUDIO_CROSS_GUEST:-} ]]; then
+  cross=$KSTUDIO_CROSS_GUEST
+  [[ $target == linux-x64 && $cross =~ ^[[:alnum:]_][[:alnum:]_.-]*$ ]]
+  [[ $(ssh -G "$cross" 2>/dev/null | awk '$1=="hostname"{print $2}') == 127.0.0.1 ]]
+  ssh "${ssh_opts[@]}" "$cross" "bash -s -- $sha" < port/tools/qemu-cross-linux
+  ssh "${ssh_opts[@]}" "$cross" 'set -o pipefail; gzip -1c cross-build/x86_64-unknown-linux-gnu/release/kstudio' |
+    ssh "${ssh_opts[@]}" "$guest" 'set -e; cd kstudio; mkdir -p native/target/cross/release; cd native/target/cross/release; gzip -dc > kstudio.tmp; chmod +x kstudio.tmp; mv kstudio.tmp kstudio'
+  mode=cross
+fi
+ssh "${ssh_opts[@]}" "$guest" "$shell -- $sha $target $version $mode" < "port/tools/qemu-$job"
+out="$PWD/native/target/qemu-$version"
+mkdir -p "$out"
+tmp=$(mktemp -d "$out/$target.XXXXXXXX")
+scp "${ssh_opts[@]}" "$guest:kstudio/native/target/dist-$target/*" "$tmp/"
+cd "$tmp"
+shasum -a 256 -c "SHA256SUMS-$target.txt"
+for file in "$target.json" "$target-prerelease.json"; do
+  jq -e --arg sha "$sha" --arg version "$version" --arg url "https://github.com/kense-labs/kstudio/releases/download/v$version/KStudio-$version-$target.$ext" \
+    '.version==$sha and .studioVersion==$version and .url==$url' "$file"
+  echo "$(jq -er .sha256hash "$file")  KStudio-$version-$target.$ext" | shasum -a 256 -c -
+done
+echo "Verified $tmp"
