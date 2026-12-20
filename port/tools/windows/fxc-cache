@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+d=$HOME/tools/fxc
+[[ $# == 10 && $1 == /T && $3 == /E && $5 == /Fh && $7 == /Vn && $9 == /O3 ]]
+cmp "$d/shader.hlsl" "${10}"
+case "$2:$4" in
+ vs_4_1:*_vertex) f=${4%_vertex}_vs.h;;
+ ps_4_1:*_fragment) f=${4%_fragment}_ps.h;;
+ *) exit 1;;
+esac
+[[ $(basename "$6") == "$f" ]]
+grep -iq "const BYTE $8" "$d/$f"
+cp "$d/$f" "$6"

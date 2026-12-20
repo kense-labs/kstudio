@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Prepare a new FAT32 disk, or collect the result after detaching it from QEMU.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/../../.."
+action=${1:?prepare or collect}
+arch=${2:?x64 or arm64}
+disk=${3:?absolute path to a detached raw disk}
+stage=${4:?path to verified qemu-package output}
+[[ $disk == /* && ( $arch == arm64 || $arch == x64 ) ]]
+version=$(jq -er .studioVersion port/product.json)
+target=win32-$arch
+zip=KStudio-$version-$target.zip
+exe=KStudioUserSetup-$arch-$version.exe
+sums=SHA256SUMS-$target.txt
+(cd "$stage" && shasum -a 256 -c "$sums")
+volume="$disk@@1M"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+case "$action" in
+prepare)
+  git_zip=${5:?verified MinGit archive for this architecture}
+  test -f "$git_zip"
+  python3 - "$disk" <<'PY'
+import struct, sys
+sectors = 1024 * 2048
+with open(sys.argv[1], 'xb') as f:
+    f.truncate(sectors * 512)
+    f.seek(446)
+    f.write(struct.pack('<B3sB3sII', 0, b'\x20\x21\x00', 12, b'\xfe\xff\xff', 2048, sectors - 2048))
+    f.seek(510)
+    f.write(b'\x55\xaa')
+PY
+  mformat -i "$volume" -F -v KBUILD ::
+  zip -qr "$tmp/fixture.zip" port/fixtures/workspace port/fixtures/extensions/linux-smoke-tests \
+    port/tools/windows/code.iss port/AppIcon.ico LICENSE.txt
+  python3 - "$tmp/fixture.zip" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], 'a') as z:
+    z.write('upstream/build/win32/i18n/messages.en.isl')
+PY
+  mcopy -i "$volume" "$tmp/fixture.zip" "$stage/$zip" "$stage/$target.json" ::
+  mcopy -i "$volume" "$git_zip" ::git.zip
+  mcopy -i "$volume" port/tools/windows/qemu-install.ps1 ::pkg.ps1
+  ;;
+collect)
+  digest=$(mtype -i "$volume" ::passed.txt | tr -d '\r\n' | tr 'A-F' 'a-f')
+  [[ $digest =~ ^[0-9a-f]{64}$ ]]
+  mcopy -i "$volume" "::$exe" "$tmp/"
+  (cd "$tmp" && echo "$digest  $exe" | shasum -a 256 -c -)
+  test ! -e "$stage/$exe"
+  mv "$tmp/$exe" "$stage/"
+  (cd "$stage" && shasum -a 256 "$zip" "$exe" "$target.json" "$target-prerelease.json" > "$sums")
+  ;;
+*) exit 2;;
+esac

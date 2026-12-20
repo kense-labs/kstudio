@@ -155,3 +155,18 @@ kact workflow_dispatch -W port/tools/kact-qemu.yml -P self-hosted=-self-hosted \
 The targets are `linux-arm64`, `linux-x64`, `win32-arm64` and `win32-x64`. To accelerate Linux x64, also pass `--env KSTUDIO_CROSS_GUEST="$ARM_GUEST_ALIAS"`. That ARM64 Linux guest needs the Rust x86_64-unknown-linux-gnu target, Clang, LLD and an x64 sysroot at `~/sysroot` with the target guest's headers, libraries and pkg-config files. The x64 guest builds the native Node modules, packages the result and runs the smoke tests.
 
 A successful job prints the directory under `native/target/qemu-<version>` containing the archives, installer, checksums and update manifests. The job does not publish files.
+
+### Stage Windows archives in Linux and finish in Windows
+
+For a local QEMU build with slow Windows CPU emulation, set `--env KSTUDIO_WIN_STAGE=1` on the kact invocation with a Windows target and the ARM64 Linux guest alias. This job stops at the ZIP, manifests and checksums. The following steps use the Windows SDK and an interactive Windows VM for each target.
+
+1. Prepare the Linux guest with cargo-xwin, both MSVC Rust targets, LLVM 20, 7-Zip and the matching SDK and CRT in the cargo-xwin cache. Use Node 24.24.0 headers in the node-gyp cache, node-gyp in `~/gyp` and the matching official Node import library and Bun 1.4.5 executable in each of `~/tools/win-x64` and `~/tools/win-arm64`. Verify the downloads against the upstream checksums. Run `port/tools/windows/build-addons` in that guest.
+2. In a Windows SDK command prompt, run `port/tools/windows/compile-shaders.cmd` in the directory containing the GPUI build's generated `shader.hlsl`. Copy the source and all generated headers to `~/tools/fxc` in Linux. Install `port/tools/windows/fxc-cache` as `~/tools/fxc-cache`. It rejects stale shader input and unexpected compiler options.
+3. After kact verifies the staged archive, use the Mac with mtools, zip and Python 3 to prepare a fresh disk. Set `ARCH` to `x64` or `arm64`, `STAGE` to the verified directory, `DISK` to an absolute path outside this checkout and `MINGIT` to a verified target MinGit ZIP.
+
+```bash
+port/tools/windows/qemu-media prepare "$ARCH" "$DISK" "$STAGE" "$MINGIT"
+```
+
+4. Attach the raw disk as USB storage to the matching Windows VM. Install Inno Setup 6 for all users. In a clean interactive account, run `powershell -NoProfile -ExecutionPolicy Bypass -File D:\pkg.ps1` using the KBUILD drive letter. The script checks the archive, builds the unsigned user installer, installs it, checks version and architecture, runs the Git, Emmet and save tests, and uninstalls. Inspect `build.log` on failure.
+5. After `KSTUDIO_PASS`, safely eject and detach the disk. Run `port/tools/windows/qemu-media collect "$ARCH" "$DISK" "$STAGE"` to verify the installer against the guest digest and regenerate checksums. Publish archives and installers before the update manifests. Windows and Linux open a download link for updates.

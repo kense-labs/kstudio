@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Stage a portable Windows ZIP on an ARM64 Linux QEMU guest for native installer tests.
+set -euo pipefail
+cd "$HOME/kstudio"
+sha=$1 target=$2 version=$3
+[[ $(uname -sm) == 'Linux aarch64' && $(git rev-parse HEAD) == "$sha" ]]
+[[ -z $(git status --porcelain --untracked-files=no) ]]
+case "$target" in
+  win32-x64) triple=x86_64-pc-windows-msvc;;
+  win32-arm64) triple=aarch64-pc-windows-msvc;;
+  *) exit 2;;
+esac
+export PATH="$HOME/tools/bin:$HOME/.cargo/bin:/usr/lib/llvm-20/bin:$PATH"
+export RUSTUP_TOOLCHAIN=$(awk -F'"' '/^channel =/ {print $2}' native/rust-toolchain.toml)
+export GPUI_FXC_PATH="$HOME/tools/fxc-cache"
+export CARGO_BUILD_JOBS=3 CARGO_TARGET_DIR="$HOME/win-build" TAG=v$version
+export KSTUDIO_WIN_ARCH=${target#win32-}
+export KSTUDIO_WIN_RUNTIME="$HOME/tools/win-$KSTUDIO_WIN_ARCH"
+[[ $(bun --version) == 1.4.5 && $(zig version) == 0.17.1 ]]
+# Stock Windows 11 does not include the Visual C++ Redistributable.
+export RUSTFLAGS='-C target-feature=+crt-static'
+port/tools/fetch-ghostty-zig-packages
+(cd native && cargo gc xwin build --release --locked -p app --target x86_64-pc-windows-msvc --target aarch64-pc-windows-msvc)
+imports=$(llvm-readobj --coff-imports "$CARGO_TARGET_DIR/$triple/release/kstudio.exe")
+if grep -Eiq 'Name: (vcruntime|msvcp)[0-9]' <<<"$imports"; then
+  echo 'Unexpected Visual C++ runtime dependency' >&2
+  exit 1
+fi
+bun port/tools/build-exthost
+export CARGO_TARGET_DIR="$CARGO_TARGET_DIR/$triple"
+bun port/tools/package-windows-cross.ts
+dist="$PWD/native/target/dist-$target"
+mkdir -p "$dist"
+archive="KStudio-$version-$target.zip"
+cd "$CARGO_TARGET_DIR"
+7z t "$archive" | tail -4
+cp "$archive" "$target.json" "$target-prerelease.json" "$dist/"
+cd "$dist"
+sha256sum "$archive" "$target.json" "$target-prerelease.json" >"SHA256SUMS-$target.txt"

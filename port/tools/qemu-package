@@ -16,6 +16,12 @@ esac
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=90)
 [[ $(ssh -G "$guest" 2>/dev/null | awk '$1=="hostname"{print $2}') == 127.0.0.1 ]]
 mode=native
+if [[ ${KSTUDIO_WIN_STAGE:-} == 1 ]]; then
+  [[ $job == windows && -z ${KSTUDIO_CROSS_GUEST:-} ]]
+  shell="bash -s"
+  job=win-stage
+  scp "${ssh_opts[@]}" port/tools/package-windows "$guest:kstudio/port/tools/package-windows-cross.ts"
+fi
 if [[ -n ${KSTUDIO_CROSS_GUEST:-} ]]; then
   cross=$KSTUDIO_CROSS_GUEST
   [[ $target == linux-x64 && $cross =~ ^[[:alnum:]_][[:alnum:]_.-]*$ ]]

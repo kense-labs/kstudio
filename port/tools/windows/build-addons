@@ -1,0 +1,31 @@
+#!/bin/bash
+set -eu
+export PATH=$HOME/tools/bin:/usr/lib/llvm-20/bin:$PATH
+r=$HOME/.cache/cargo-xwin/xwin
+src=$HOME/kstudio/upstream/node_modules
+test -e "$r/sdk/include/ucrt/stdio.h"
+for target in x86_64 aarch64;do
+ arch=x64; test "$target" != aarch64 || arch=arm64
+ dest=$HOME/tools/win-$arch
+ for addon in @vscode/spdlog kerberos .pnpm/bufferutil@4.1.0/node_modules/bufferutil .pnpm/utf-8-validate@5.0.10/node_modules/utf-8-validate; do
+  cd "$src/$addon"
+  mod=$(basename "$addon")
+  if [[ $mod = utf-8-validate ]];then mod=validation;fi
+  api=$HOME/.cache/node-gyp/24.24.0/include/node
+  if [[ $mod = kerberos || $mod = spdlog ]];then api=$(dirname "$(node -p 'require.resolve("node-addon-api")')");fi
+  flags=(--target="$target-pc-windows-msvc" /O2 /MT /EHsc /LD /std:c++20 /DNDEBUG /DNOMINMAX /DWIN32 /D_WINDOWS /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 /DNODE_GYP_MODULE_NAME=$mod '/DHOST_BINARY="node.exe"' /I"$api" /I"$HOME/.cache/node-gyp/24.24.0/include/node")
+  for i in crt/include sdk/include/{um,ucrt,shared,winrt}; do flags+=(/imsvc"$r/$i");done
+  libs=(/link /libpath:"$r/crt/lib/$target" /libpath:"$r/sdk/lib/ucrt/$target" /libpath:"$r/sdk/lib/um/$target" "$dest/node.lib" /delayload:node.exe delayimp.lib kernel32.lib user32.lib advapi32.lib shell32.lib ole32.lib)
+  if test "$mod" = spdlog;then
+    flags+=(/DSPDLOG_WCHAR_FILENAMES /DFMT_CONSTEVAL= /DNODE_API_SWALLOW_UNTHROWABLE_EXCEPTIONS /Ideps/spdlog/include src/{main,logger}.cc)
+  elif [[ $mod = validation || $mod = bufferutil ]];then
+    flags+=("src/$mod.c")
+  else
+    flags+=(src/kerberos.cc src/win32/{kerberos_sspi,kerberos_win32}.cc)
+    libs+=(crypt32.lib secur32.lib shlwapi.lib)
+  fi
+  mkdir -p "$dest/obj"
+  clang-cl -fuse-ld=lld /Fo"$dest/obj/" /Fe"$dest/$mod.node" "${flags[@]}" "$HOME/gyp/node_modules/node-gyp/src/win_delay_load_hook.cc" "${libs[@]}"
+  file "$dest/$mod.node"
+ done
+done
