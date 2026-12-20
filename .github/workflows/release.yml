@@ -184,7 +184,14 @@ jobs:
             brew install coreutils
             export PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH"
           fi
-          APP="$PWD/native/target/KStudio.app" port/tools/app-smoke
+          app="$PWD/native/target/KStudio.app"
+          "$app/Contents/MacOS/kstudio" --version | tee "$RUNNER_TEMP/app-version"
+          grep -Fx "${{ matrix.arch }}" "$RUNNER_TEMP/app-version"
+          "$app/Contents/MacOS/bun" --version
+          if [[ "${{ matrix.arch }}" == x64 ]]; then
+            export KSTUDIO_SMOKE_STARTUP_SECONDS=180
+          fi
+          APP="$app" port/tools/app-smoke
 
       - name: Stage release assets and checksums
         id: assets

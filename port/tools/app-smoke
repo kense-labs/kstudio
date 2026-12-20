@@ -17,7 +17,12 @@ mkdir -p "$dir/user-data/User" && echo '{"workbench.startupEditor":"none"}' >"$d
 cd "$dir" || exit 1
 env -u VSCODE_GPUI_EXTENSIONS PATH=/usr/bin:/bin "$APP/Contents/MacOS/kstudio" "$dir/workspace" "$dir/workspace/notes.txt" "$dir/workspace/README.md" --user-data-dir "$dir/user-data" --disable-workspace-trust >"$dir/log" 2>&1 &
 pid=$!
-for _ in $(seq 40); do grep -q "eager extensions activated" "$dir/log" && break; sleep 1; done
+# A fresh Rosetta cache can delay the first launch of the editor and bundled Bun.
+for _ in $(seq "${KSTUDIO_SMOKE_STARTUP_SECONDS:-40}"); do
+  grep -q "eager extensions activated" "$dir/log" && break
+  kill -0 "$pid" 2>/dev/null || break
+  sleep 1
+done
 sleep 2
 host=$(pgrep -P "$pid" | head -1)
 echo "host: $(ps -o comm= -p "$host" 2>/dev/null)"
@@ -25,6 +30,10 @@ kill "$pid"; wait "$pid" 2>/dev/null
 grep -E "eager extensions activated|failed|error" "$dir/log" | head -5
 grep -qE "eager extensions activated: (.*, )?vscode\.git(, |$)" "$dir/log" && code=0 || code=1
 ! grep -q "activating .* failed" "$dir/log" || code=1
+if [[ $code != 0 ]]; then
+  echo "Extension activation check failed"
+  tail -30 "$dir/log"
+fi
 
 # Issue 134: the language servers resolve their packages from server/node_modules. --no-install: bun would fetch a
 # missing package from npm instead. A server that loads exits 1 with no output at the end of stdin; 124 is a hang.
