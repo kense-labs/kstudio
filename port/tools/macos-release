@@ -5,8 +5,14 @@ cd "$(dirname "$0")/../.."
 tools="$PWD/native/target/dev-tools"
 export PATH="$tools/bin:$tools/node_modules/.bin:$tools/zig-arm64:/opt/homebrew/bin:$PATH"
 source port/tools/vscode-src.sh
-mode=${1:?candidate, signed, verify or publish}
-case "$mode" in candidate|signed|verify|publish) ;; *) exit 2;; esac
+mode=${1:?sync, candidate, signed, verify or publish}
+case "$mode" in
+  sync)
+    exec bun port/tools/sync-kcode-version.ts "${KCODE_MANIFEST:-../kcode/Cargo.toml}"
+    ;;
+  candidate|signed|verify|publish) ;;
+  *) exit 2 ;;
+esac
 unset PRODUCT VERSION PRERELEASE TAG UPDATE_FIXTURE LOCAL_CANDIDATE ARCH OUT CARGO_TARGET_DIR
 version=$(jq -er '.studioVersion' port/product.json)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]

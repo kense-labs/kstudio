@@ -110,11 +110,15 @@ Use an Apple Silicon Mac with the development checkout prepared by `just dev --v
 
 ```sh
 mac_release=(kact workflow_dispatch -W port/tools/kact-macos.yml -P self-hosted=-self-hosted)
+"${mac_release[@]}" --env KSTUDIO_TASK=sync
+# Review and commit any version change before signing.
 "${mac_release[@]}" --env KSTUDIO_TASK=candidate
 "${mac_release[@]}" --env KSTUDIO_TASK=signed --env NOTARY_PROFILE="$NOTARY_PROFILE"
 "${mac_release[@]}" --env KSTUDIO_TASK=verify
 "${mac_release[@]}" --env KSTUDIO_TASK=publish --env KSTUDIO_PUBLISH_TAG="v$(jq -r .studioVersion port/product.json)"
 ```
+
+The optional sync job reads the sibling KCode workspace version from `../kcode/Cargo.toml` (override with `--env KCODE_MANIFEST=...`). A higher version updates `studioVersion` and advances the legacy update counter once. The job refuses downgrades and leaves the upstream extension API version unchanged.
 
 The default candidate job builds both architectures with ad hoc signatures and no update URL. Each run writes to its own directory in `native/target/macos-<version>`. Signing needs a clean checkout, an accessible Developer ID Application certificate and an Apple notarytool keychain profile. Only pass the profile name to kact. Keep passwords and private keys outside the workflow. The signed job stages files under `signed/`. Verification checks both update feeds, signatures, notarization, the installers' embedded archives and the packaged apps. Publishing requires a matching explicit tag and a GitHub CLI login with release access. The rolling pre-release feed must already exist.
 
