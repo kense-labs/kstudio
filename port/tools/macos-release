@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# Run a single job with kact workflow_dispatch -W port/tools/kact-macos.yml -P self-hosted=-self-hosted --env KSTUDIO_TASK=candidate
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+tools="$PWD/native/target/dev-tools"
+export PATH="$tools/bin:$tools/node_modules/.bin:$tools/zig-arm64:/opt/homebrew/bin:$PATH"
+source port/tools/vscode-src.sh
+mode=${1:?candidate, signed, verify or publish}
+case "$mode" in candidate|signed|verify|publish) ;; *) exit 2;; esac
+unset PRODUCT VERSION PRERELEASE TAG UPDATE_FIXTURE LOCAL_CANDIDATE ARCH OUT CARGO_TARGET_DIR
+version=$(jq -er '.studioVersion' port/product.json)
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+export TAG="v$version"
+root="$PWD/native/target/macos-$version"
+stage="$root/signed"
+repo=kense-labs/kstudio
+repo_dir="$PWD"
+if [[ "$mode" == publish ]]; then
+  [[ ${KSTUDIO_PUBLISH_TAG:-} == "$TAG" ]] || { echo "Set KSTUDIO_PUBLISH_TAG=$TAG to publish" >&2; exit 2; }
+fi
+verify() (
+  cd "$stage"
+  for a in arm64 x64; do
+    test -s "SHA256SUMS-darwin-$a.txt" || { echo "Missing signed darwin-$a assets" >&2; exit 1; }
+  done
+  for a in arm64 x64; do
+    zip="KStudio-$version-darwin-$a.zip"
+    dmg="KStudio-Installer-$version-darwin-$a.dmg"
+    feed="darwin-$a.json"
+    shasum -a 256 -c "SHA256SUMS-darwin-$a.txt"
+    for asset in "$zip" "$zip.cdx.json" "$dmg" "$feed" "darwin-$a-prerelease.json"; do
+      grep -Fxq "$(shasum -a 256 "$asset")" "SHA256SUMS-darwin-$a.txt"
+    done
+    cmp "$feed" "darwin-$a-prerelease.json"
+    jq -e --arg label "$version" --arg sha "$(shasum -a 256 "$zip"|cut -d' ' -f1)" \
+      --arg url "https://github.com/$repo/releases/download/$TAG/$zip" \
+      '.studioVersion==$label and .sha256hash==$sha and .url==$url and .prerelease==false' "$feed"
+    test -s "$zip.cdx.json"
+    codesign --verify "$dmg"
+    xcrun stapler validate "$dmg"
+    spctl --assess --type open --context context:primary-signature "$dmg"
+    tmp=$(mktemp -d)
+    ditto -x -k "$zip" "$tmp"
+    mkdir "$tmp/volume"
+    hdiutil attach -readonly -nobrowse -mountpoint "$tmp/volume" "$dmg"
+    trap 'hdiutil detach "$tmp/volume"' EXIT
+    installer="$tmp/volume/KStudio Installer.app"
+    cmp "$zip" "$installer/Contents/Resources/payload.zip"
+    codesign --verify --deep --strict "$installer"
+    cpu=arm64
+    if [[ "$a" == x64 ]]; then cpu=x86_64; fi
+    [[ $(lipo -archs "$installer/Contents/MacOS/kstudio-installer") == "$cpu" ]]
+    hdiutil detach "$tmp/volume"
+    trap - EXIT
+    app="$tmp/KStudio.app"
+    codesign --verify --deep --strict "$app"
+    jq -e --slurpfile feed "$feed" '
+      .version==$feed[0].productVersion and .release==$feed[0].release and
+      .studioVersion==$feed[0].studioVersion and .commit==$feed[0].version and
+      .updateUrl=="https://github.com/kense-labs/kstudio/releases"
+    ' "$app/Contents/Resources/app/product.json"
+    xcrun stapler validate "$app"
+    spctl --assess --type execute "$app"
+    "$app/Contents/MacOS/kstudio" --version > "$tmp/version"
+    grep -Fx "$version" "$tmp/version"
+    grep -Fx "$a" "$tmp/version"
+    grep -Fx "$(jq -er .version "$feed")" "$tmp/version"
+    mkdir "$tmp/home"
+    (cd "$repo_dir" && HOME="$tmp/home" APP="$app" KSTUDIO_SMOKE_STARTUP_SECONDS=180 port/tools/app-smoke)
+    rm -r "$tmp"
+  done
+)
+if [[ "$mode" == verify || "$mode" == publish ]]; then
+  verify
+  if [[ "$mode" == publish ]]; then
+    sha=$(jq -er .version "$stage/darwin-arm64.json")
+    [[ "$sha" == "$(jq -er .version "$stage/darwin-x64.json")" ]]
+    [[ "$sha" =~ ^[0-9a-f]{40}$ && "$sha" == "$(git rev-parse "${KSTUDIO_RELEASE_COMMIT:-HEAD}^{commit}")" ]]
+    assets=()
+    for a in arm64 x64; do
+      assets+=("$stage/KStudio-$version-darwin-$a.zip" "$stage/KStudio-$version-darwin-$a.zip.cdx.json"
+        "$stage/KStudio-Installer-$version-darwin-$a.dmg" "$stage/SHA256SUMS-darwin-$a.txt")
+    done
+    feeds=("$stage"/darwin-{arm64,x64}{,-prerelease}.json)
+    if [[ -n "${KSTUDIO_REPLACE_TAG:-}" ]]; then
+      old=$KSTUDIO_REPLACE_TAG
+      [[ "$old" =~ ^v[0-9]+(\.[0-9]+)+$ && "$old" != "$TAG" ]]
+      [[ $(gh api "repos/$repo/releases/latest" --jq .tag_name) == "$old" ]]
+      [[ -s "${KSTUDIO_NOTES:?Provide release notes}" ]]
+      backup="$root/backup-$old"
+      mkdir -p "$backup"
+      gh api "repos/$repo/releases/tags/$old" > "$backup.json"
+      gh release download "$old" -R "$repo" -D "$backup" --skip-existing
+      (cd "$backup" && jq -r '.assets[] | [(.digest|ltrimstr("sha256:")), .name] | join("  ")' "$backup.json" | shasum -a 256 -c -)
+      gh release upload "$old" -R "$repo" "${assets[@]}" --clobber
+      gh release edit "$old" -R "$repo" --tag "$TAG" --target "$sha" --title "KStudio $TAG" --notes-file "$KSTUDIO_NOTES" --latest
+      gh release upload "$TAG" -R "$repo" "${feeds[@]}" --clobber
+    else
+      gh release create "$TAG" "${assets[@]}" "${feeds[@]}" -R "$repo" --target "$sha" --latest --title "KStudio $TAG" --generate-notes
+    fi
+    gh release upload pre-release "$stage"/darwin-*-prerelease.json -R "$repo" --clobber
+    for a in arm64 x64; do
+      for path in "latest/download/darwin-$a.json" "download/pre-release/darwin-$a-prerelease.json"; do
+        file="$root/${path##*/}.published"
+        curl -fsSL --retry 3 --max-time 45 "https://github.com/$repo/releases/$path" -o "$file"
+        cmp "$stage/${path##*/}" "$file"
+      done
+    done
+  fi
+  exit 0
+fi
+[[ $(uname -sm) == 'Darwin arm64' && $(bun --version) == 1.4.5 ]]
+export DIRECT_SIGN=1
+if [[ "$mode" == signed ]]; then
+  : "${NOTARY_PROFILE:?Set NOTARY_PROFILE to an Apple notarytool keychain profile}"
+  xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null
+  [[ -z $(git status --porcelain) ]] || { echo "Commit pending changes before signing" >&2; exit 1; }
+  export IDENTITY="${IDENTITY:-$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application:/ {print $2}')}"
+  [[ "$IDENTITY" == 'Developer ID Application: '* && "$IDENTITY" != *$'\n'* ]]
+  export NOTARIZE=1
+else
+  export LOCAL_CANDIDATE=1 IDENTITY=- NOTARIZE=0
+fi
+xcrun metal --version
+arch -x86_64 /usr/bin/true
+(cd native && rustup target add x86_64-apple-darwin)
+port/tools/build-exthost
+mkdir -p "$root"
+run=$(mktemp -d "$root/$mode.XXXXXXXX")
+mkdir "$run/assets"
+for a in arm64 x64; do
+  echo "Building $TAG for $a"
+  out="$run/$a"
+  mkdir "$out"
+  if [[ "$a" == x64 ]]; then
+    (cd native && cargo gc build --release --locked -p app -p installer --target x86_64-apple-darwin)
+  else
+    (cd native && cargo gc build --release --locked -p app -p installer)
+  fi
+  ARCH="$a" OUT="$out/KStudio.app" port/tools/package-app
+  zip="KStudio-$version-darwin-$a.zip"
+  payload="$out/$zip"
+  if [[ "$mode" == candidate ]]; then payload="$out/KStudio-local.zip"; fi
+  ARCH="$a" OUT="$out/KStudio Installer.app" EMBED_PAYLOAD="$payload" DMG=1 port/tools/package-installer
+  mkdir "$out/home"
+  HOME="$out/home" APP="$out/KStudio.app" KSTUDIO_SMOKE_STARTUP_SECONDS=180 port/tools/app-smoke
+  cp "$payload" "$run/assets/$zip"
+  cp "$payload.cdx.json" "$run/assets/$zip.cdx.json"
+  cp "$out/KStudio Installer.dmg" "$run/assets/KStudio-Installer-$version-darwin-$a.dmg"
+  if [[ "$mode" == signed ]]; then cp "$out"/darwin-"$a"*.json "$run/assets/"; fi
+  (
+    cd "$run/assets"
+    files=(KStudio-*-darwin-"$a".*)
+    if [[ "$mode" == signed ]]; then files+=(darwin-"$a"*.json); fi
+    shasum -a 256 "${files[@]}" > "SHA256SUMS-darwin-$a.txt"
+  )
+done
+if [[ "$mode" == signed ]]; then
+  [[ ! -e "$stage" ]] || mv "$stage" "$run/previous"
+  mv "$run/assets" "$stage"
+  verify
+else
+  echo "Local candidates: $run/assets"
+fi

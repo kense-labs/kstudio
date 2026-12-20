@@ -1,0 +1,8 @@
+# Local kact entry point. No remote runner, checkout, action download or implicit publication.
+name: KStudio local macOS
+on: workflow_dispatch
+jobs:
+  macos:
+    runs-on: self-hosted
+    steps:
+      - run: bash port/tools/macos-release "${KSTUDIO_TASK:-candidate}"

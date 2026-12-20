@@ -104,6 +104,20 @@ For a manual release, `port/notes.md` has the steps ("Update feed", "Publishing 
 - A stable release writes both feed entries, a pre-release only the pre-release one (`port/tools/app-files.ts::writeFeedEntries`). Both channels read fixed URLs, so an entry uploaded to the wrong release is an update nobody sees.
 - `.github/workflows/linux.yml` builds the Linux package as an artifact; it does not upload to a release. Publishing a release starts `.github/workflows/update-flake.yml` and `.github/workflows/update-issue-release-options.yml`, which commit to the default branch.
 
+## Run the macOS release locally
+
+Use an Apple Silicon Mac with the development checkout prepared by `just dev --version`, Xcode with Metal, Rosetta, kact, jq, GitHub CLI, and the pinned Bun and Zig tools. The following commands run directly on that Mac. The workflow is outside GitHub's workflow directory.
+
+```sh
+mac_release=(kact workflow_dispatch -W port/tools/kact-macos.yml -P self-hosted=-self-hosted)
+"${mac_release[@]}" --env KSTUDIO_TASK=candidate
+"${mac_release[@]}" --env KSTUDIO_TASK=signed --env NOTARY_PROFILE="$NOTARY_PROFILE"
+"${mac_release[@]}" --env KSTUDIO_TASK=verify
+"${mac_release[@]}" --env KSTUDIO_TASK=publish --env KSTUDIO_PUBLISH_TAG="v$(jq -r .studioVersion port/product.json)"
+```
+
+The default candidate job builds both architectures with ad hoc signatures and no update URL. Each run writes to its own directory in `native/target/macos-<version>`. Signing needs a clean checkout, an accessible Developer ID Application certificate and an Apple notarytool keychain profile. Only pass the profile name to kact. Keep passwords and private keys outside the workflow. The signed job stages files under `signed/`. Verification checks both update feeds, signatures, notarization, the installers' embedded archives and the packaged apps. Publishing requires a matching explicit tag and a GitHub CLI login with release access. The rolling pre-release feed must already exist.
+
 ## Local candidate verification
 
 On macOS run `just studio-candidate` in a GUI session. It checks the extracted app in a temporary profile and runs language and startup integration tests. Find the ZIP under native/target. This command does not publish.
