@@ -50,7 +50,8 @@ verify() (
     cpu=arm64
     if [[ "$a" == x64 ]]; then cpu=x86_64; fi
     [[ $(lipo -archs "$installer/Contents/MacOS/kstudio-installer") == "$cpu" ]]
-    hdiutil detach "$tmp/volume"
+    # macOS may retain a just-verified image briefly.
+    hdiutil detach "$tmp/volume" || { sleep 3; hdiutil detach "$tmp/volume"; }
     trap - EXIT
     app="$tmp/KStudio.app"
     codesign --verify --deep --strict "$app"
