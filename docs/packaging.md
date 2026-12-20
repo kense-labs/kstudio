@@ -106,7 +106,7 @@ For a manual release, `port/notes.md` has the steps ("Update feed", "Publishing 
 
 ## Run the macOS release locally
 
-Use an Apple Silicon Mac with the development checkout prepared by `just dev --version`, Xcode with Metal, Rosetta, kact, jq, GitHub CLI, and the pinned Bun and Zig tools. The following commands run directly on that Mac. The workflow is outside GitHub's workflow directory.
+Use an Apple Silicon Mac with the development checkout prepared by `just dev --version`, Xcode with Metal, Rosetta, kact, jq, GitHub CLI, and the pinned Bun and Zig tools. The following commands run directly on that Mac. The workflow is outside GitHub's workflow directory. The hosted release workflow is a manual fallback. Tags on commits with this configuration do not start a second build.
 
 ```sh
 mac_release=(kact workflow_dispatch -W port/tools/kact-macos.yml -P self-hosted=-self-hosted)
