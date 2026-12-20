@@ -136,7 +136,7 @@ mod tests {
         super::load(std::path::Path::new(env!("VSCODE_SRC")), false);
         let release = super::get("release").as_u64().expect("port/product.json has release");
         assert!(release > 0);
-        assert_eq!(super::display_version(), format!("1.150.0.{release}"));
+        assert_eq!(super::display_version(), super::get("studioVersion").as_str().unwrap());
     }
 
     /// The release is the port's: extensions (init data, gallery and engines checks) keep VS Code's version.

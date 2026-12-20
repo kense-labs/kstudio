@@ -5,7 +5,7 @@
   <p>
     <a href="https://github.com/kense-labs/kstudio/releases/latest"><img src="https://img.shields.io/github/v/release/kense-labs/kstudio?label=release&color=4f46e5" alt="最新版本" /></a>
     <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-2da44e" alt="MIT 协议" /></a>
-    <img src="https://img.shields.io/badge/macOS-Apple%20Silicon%20(已公证)-111827" alt="macOS Apple Silicon" />
+    <img src="https://img.shields.io/badge/macOS-Apple%20Silicon%20%2B%20Intel%20(已公证)-111827" alt="macOS Apple Silicon + Intel" />
     <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20GPUI-ea580c" alt="Rust + GPUI" />
   </p>
   <p>
@@ -39,11 +39,11 @@ KStudio 将 **Rust + GPUI** 的原生 GPU 渲染性能与熟悉的 VS Code 工�
 
 ## 下载与安装
 
-### macOS（Apple Silicon）
+### macOS（Apple Silicon 和 Intel）
 
 直接前往 **[GitHub Releases](https://github.com/kense-labs/kstudio/releases/latest)** 下载已签名公证的离线安装包：
 
-1. 下载最新版 `KStudio-Installer-<version>-darwin-arm64.dmg`。
+1. Apple Silicon 机型下载 `KStudio-Installer-<version>-darwin-arm64.dmg`，Intel 机型下载 `KStudio-Installer-<version>-darwin-x64.dmg`。
 2. 双击挂载 DMG，运行 **KStudio Installer**（已通过 Apple Developer ID 签名与公证，无需进入系统「隐私与安全性」手动放行）。
 3. 勾选许可协议并点击 **「立即使用」**，安装器会原子安装到 `/Applications/KStudio.app`（非管理员账号自动降级至 `~/Applications/KStudio.app`）并直接启动。
 

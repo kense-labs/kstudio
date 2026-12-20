@@ -5,7 +5,7 @@
   <p>
     <a href="https://github.com/kense-labs/kstudio/releases/latest"><img src="https://img.shields.io/github/v/release/kense-labs/kstudio?label=release&color=4f46e5" alt="Latest Release" /></a>
     <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-2da44e" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/macOS-Apple%20Silicon%20(Notarized)-111827" alt="macOS Apple Silicon" />
+    <img src="https://img.shields.io/badge/macOS-Apple%20Silicon%20%2B%20Intel%20(Notarized)-111827" alt="macOS Apple Silicon + Intel" />
     <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20GPUI-ea580c" alt="Built with Rust + GPUI" />
   </p>
   <p>
@@ -39,11 +39,11 @@ KStudio combines GPU-accelerated native rendering (**Rust + GPUI**) with the fam
 
 ## Download & Install
 
-### macOS (Apple Silicon)
+### macOS (Apple Silicon and Intel)
 
 Download the latest signed and Apple-notarized offline installer from **[GitHub Releases](https://github.com/kense-labs/kstudio/releases/latest)**:
 
-1. Download `KStudio-Installer-<version>-darwin-arm64.dmg`.
+1. Download `KStudio-Installer-<version>-darwin-arm64.dmg` for Apple Silicon or `KStudio-Installer-<version>-darwin-x64.dmg` for Intel.
 2. Open the DMG and launch **KStudio Installer** (Developer ID signed & notarized — no Gatekeeper override required).
 3. Accept the license and click **Install / Launch** to install atomically into `/Applications/KStudio.app` (or `~/Applications/KStudio.app` for non-admin accounts).
 

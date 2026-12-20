@@ -225,8 +225,10 @@ mod tests {
     fn a_stable_build_shows_the_release_notes_of_a_ready_minor_update(cx: &mut TestAppContext) {
         let update = |product_version: &str| Update { version: "bbbb".into(), product_version: product_version.into(), timestamp: 2, url: "https://example.com/a.zip".into(), sha256hash: "ab".repeat(32) };
         let ready = |product_version: &str| State::Ready { update: update(product_version), app: "/tmp/KStudio.app".into() };
-        // The checkout's product.json version, 1.150.x.
         crate::product::load(Path::new(env!("VSCODE_SRC")), false);
+        let current = semver::Version::parse(&crate::product::display_version()).unwrap();
+        let minor = format!("{}.{}.0", current.major, current.minor + 1);
+        let patch = format!("{}.{}.{}", current.major, current.minor, current.patch + 1);
         for quality in [Some("stable"), Some("insider"), None] {
             let _quality = crate::product::test_quality::set(quality);
             let (workbench, cx) = workbench(cx);
@@ -240,13 +242,13 @@ mod tests {
                 });
                 let stable = quality == Some("stable");
                 let item = |workbench: &Workbench, window: &Window| update_titles(workbench, window).contains(&"Show Update Release Notes".to_owned());
-                workbench.update_state_changed(&ready("1.151.0"), window, cx);
+                workbench.update_state_changed(&ready(&minor), window, cx);
                 assert_eq!(item(workbench, window), stable, "{quality:?}");
                 assert_eq!(workbench.commands.get("update.showUpdateReleaseNotes").is_some(), stable, "{quality:?}");
                 if stable {
                     workbench.execute_command("update.showUpdateReleaseNotes", Vec::new(), window, cx);
-                    assert_eq!(*shown.borrow(), [vec![serde_json::json!("1.151.0")]]);
-                    workbench.update_state_changed(&ready("1.150.9"), window, cx);
+                    assert_eq!(*shown.borrow(), [vec![serde_json::json!(minor)]]);
+                    workbench.update_state_changed(&ready(&patch), window, cx);
                     assert!(!item(workbench, window), "a patch update has no item");
                     workbench.update_state_changed(&State::Idle { error: None, not_available: false }, window, cx);
                     workbench.execute_command("update.showUpdateReleaseNotes", Vec::new(), window, cx);

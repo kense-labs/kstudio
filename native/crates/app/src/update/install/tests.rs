@@ -161,6 +161,10 @@ fn the_packaged_builds_verify_as_the_update_check_expects() {
     std::fs::create_dir_all(dir.join("Applications")).unwrap();
     let installed = dir.join("Applications/KStudio.app");
     assert!(Command::new("ditto").arg(&installed_n).arg(&installed).status().unwrap().success());
+    let identity = |app: &Path| sha256_file(&app.join("Contents/Resources/app/product.json")).unwrap();
+    let original = identity(&installed_n);
+    let replacement = identity(&staged);
+    assert_ne!(original, replacement, "the fixture must exercise two distinct releases");
     let mut exited = Command::new("true").spawn().unwrap();
     exited.wait().unwrap();
     assert!(Command::new("chflags").arg("uchg").arg(&staged).status().unwrap().success());
@@ -169,13 +173,11 @@ fn the_packaged_builds_verify_as_the_update_check_expects() {
     assert!(Command::new("chflags").arg("nouchg").arg(&staged).status().unwrap().success());
     assert!(format!("{:#}", swapped.unwrap_err()).contains("the installed app was put back"));
     verify_signature(&installed, &installed_n).unwrap();
-    let version = Command::new("plutil").args(["-extract", "CFBundleShortVersionString", "raw"]).arg(installed.join("Contents/Info.plist")).output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&version.stdout).trim(), "1.147.0");
+    assert_eq!(identity(&installed), original);
     // And with the update movable, the helper installs it.
     apply_update(&args).unwrap();
     verify_signature(&installed, &installed_n).unwrap();
-    let version = Command::new("plutil").args(["-extract", "CFBundleShortVersionString", "raw"]).arg(installed.join("Contents/Info.plist")).output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&version.stdout).trim(), "1.148.0");
+    assert_eq!(identity(&installed), replacement);
     assert!(!dir.join("Applications/.KStudio.app.old").exists());
 }
 
