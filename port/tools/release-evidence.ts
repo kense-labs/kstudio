@@ -88,7 +88,7 @@ export function inventory(bundle: string, archive: string, editorLock: string) {
     const archiveHash = sha(archive);
     const sbom = archive + '.cdx.json';
     const data = { bomFormat:'CycloneDX', specVersion:'1.5', version:1,
-        metadata:{ component:{ type:'application', name:'KStudio', version:product.version,
+        metadata:{ component:{ type:'application', name:'KStudio', version:product.studioVersion ?? product.version,
             hashes:[{ alg:'SHA-256', content:archiveHash }], properties:[
                 { name:'kstudio:base-commit', value:product.commit }, { name:'kstudio:release', value:String(product.release) },
                 { name:'kstudio:editor-lock-sha256', value:sha(editorLock) },

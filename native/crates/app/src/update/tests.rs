@@ -20,6 +20,21 @@ fn release(version: &str, product_version: &str, timestamp: i64) -> Vec<u8> {
 const FEED: &str = "https://github.com/kense-labs/kstudio/releases/latest/download/darwin-arm64.json";
 
 #[test]
+fn kcode_version_migrates_legacy_build_once() {
+    let mut old = Build { version: semver::Version::parse("1.150.0").unwrap(), release: 1, commit: "old".into(), timestamp: 2000 };
+    let feed = json!({
+        "version": "new", "productVersion": "1.150.0", "release": 2, "studioVersion": "0.3.32",
+        "url": "https://github.com/kense-labs/kstudio/releases/download/v0.3.32/KStudio-0.3.32-darwin-arm64.zip",
+        "timestamp": 1000, "sha256hash": "ab".repeat(32),
+    }).to_string();
+    let next = parse_feed(FEED, 200, feed.as_bytes(), &old).unwrap().unwrap();
+    assert_eq!(next.product_version, "0.3.32");
+    old.release = 2;
+    old.timestamp = 1000;
+    assert!(parse_feed(FEED, 200, feed.as_bytes(), &old).unwrap().is_none());
+}
+
+#[test]
 fn each_channel_has_its_feed_under_the_releases_url() {
     let releases = "https://github.com/kense-labs/kstudio/releases";
     assert_eq!(feed_url(releases, "darwin-arm64", "latest"), FEED);

@@ -89,9 +89,11 @@ pub mod test_quality {
     }
 }
 
-/// The port's version users see: VS Code's `version` with product.json `release` (port/product.json, the port's build
-/// of that VS Code version) as a fourth number, `1.150.0.1` or `1.150.0.1-insider`. Extensions see `crate::VERSION`.
+/// KStudio's public version follows KCode. Extensions and old updaters keep the upstream version.
 pub fn display_version() -> String {
+    if let Some(version) = get("studioVersion").as_str() {
+        return if get("quality") == "insider" { format!("{version}-insider") } else { version.to_owned() };
+    }
     with_release(get("version").as_str().unwrap_or_default(), get("release").as_u64().unwrap_or(0))
 }
 

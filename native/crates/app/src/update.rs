@@ -71,7 +71,7 @@ pub enum DisablementReason {
 pub struct Update {
     /// The build's commit.
     pub version: String,
-    /// The display version, `productVersion` with the feed's `release` (`product::with_release`).
+    /// KStudio release label, or the legacy display version for older feeds.
     pub product_version: String,
     /// When the build was packaged, in ms since the epoch: a later build is newer.
     pub timestamp: i64,
@@ -143,7 +143,11 @@ pub fn parse_feed(feed_url: &str, status: u16, body: &[u8], build: &Build) -> an
     if (&candidate, release, timestamp) <= (&build.version, build.release, build.timestamp) {
         return Ok(None);
     }
-    Ok(Some(Update { version: version.into(), product_version: crate::product::with_release(product_version, release), timestamp, url: url.into(), sha256hash: sha256hash.to_ascii_lowercase() }))
+    let product_version = match text("studioVersion") {
+        Some(value) => semver::Version::parse(value).context("Invalid KStudio version")?.to_string(),
+        None => crate::product::with_release(product_version, release),
+    };
+    Ok(Some(Update { version: version.into(), product_version, timestamp, url: url.into(), sha256hash: sha256hash.to_ascii_lowercase() }))
 }
 
 /// GETs the feed through curl (redirects followed, as a GitHub `releases/latest/download` URL needs): status and body.

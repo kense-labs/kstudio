@@ -115,8 +115,8 @@ const plist = {
 	CFBundleIdentifier: product.darwinBundleIdentifier,
 	CFBundleInfoDictionaryVersion: '6.0',
 	CFBundlePackageType: 'APPL',
-	CFBundleShortVersionString: version,
-	CFBundleVersion: version,
+	CFBundleShortVersionString: product.studioVersion ?? version,
+	CFBundleVersion: `${version.split('.').slice(0, 2).join('.')}.${product.release}`,
 	CFBundleDocumentTypes: [
 		{ CFBundleTypeName: 'K Source File', CFBundleTypeExtensions: ['k'], CFBundleTypeRole: 'Editor', LSHandlerRank: 'Alternate' },
 		{ CFBundleTypeName: 'KCL Configuration File', CFBundleTypeExtensions: ['kcl'], CFBundleTypeRole: 'Editor', LSHandlerRank: 'Alternate' },

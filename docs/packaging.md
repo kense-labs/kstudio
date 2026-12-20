@@ -95,9 +95,11 @@ The helper is the app's own executable: `app/src/main.rs` hands `app/src/update/
 
 ## What a release needs
 
-A release is made by hand; `port/notes.md` has the steps ("Update feed", "Publishing a release"). What must be true:
+The macOS release workflow builds Apple Silicon and Intel packages on separate Apple Silicon runners. The Intel job needs Rosetta for the packaged smoke test and builds both Rust binaries with `--target x86_64-apple-darwin`. Set `ARCH=x64` for both `port/tools/package-app` and `port/tools/package-installer` when reproducing that job. The publish job waits for both architectures and verifies both checksum lists before uploading the assets and rolling feeds.
 
-- `release` in `port/product.json` is bumped, and `port/tools/build-exthost` ran after that.
+For a manual release, `port/notes.md` has the steps ("Update feed", "Publishing a release"). What must be true:
+
+- Set `studioVersion` in `port/product.json` to the KCode workspace version and increment `release` for each release. Run `port/tools/build-exthost` afterwards. The Git tag, archive names and app version use `studioVersion`. Existing clients compare the upstream `productVersion`, revision and timestamp, so keep the upstream version in the feed.
 - One run of `port/tools/package-app` per arch, with `IDENTITY`, `NOTARY_PROFILE` and `NOTARIZE=1`, on a machine with a GUI session. `PRERELEASE=1` makes an Insiders build; `TAG` must be the tag the files are uploaded to, because the feed entry's URL names it.
 - A stable release writes both feed entries, a pre-release only the pre-release one (`port/tools/app-files.ts::writeFeedEntries`). Both channels read fixed URLs, so an entry uploaded to the wrong release is an update nobody sees.
 - `.github/workflows/linux.yml` builds the Linux package as an artifact; it does not upload to a release. Publishing a release starts `.github/workflows/update-flake.yml` and `.github/workflows/update-issue-release-options.yml`, which commit to the default branch.

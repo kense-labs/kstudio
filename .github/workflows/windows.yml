@@ -76,7 +76,7 @@ jobs:
           fi
           version=$(jq -r .version native/target/KStudio-win32-${{ matrix.arch }}/resources/app/product.json)
           release=$(jq -r .release port/product.json)
-          display=${version%%-*}.$release${version#"${version%%-*}"}
+          display="$(jq -r .studioVersion port/product.json)${version#"${version%%-*}"}"
           # -D, not /D: Git Bash turns an argument that starts with / into a Windows path.
           iscc -Q "-DSourceDir=$(cygpath -aw native/target/KStudio-win32-${{ matrix.arch }})" "-DOutputDir=$(cygpath -aw native/target)" \
             "-DArch=${{ matrix.arch }}" "-DVersion=$display" "-DRawVersion=${version%%-*}.$release" "-DNameLong=KStudio" \

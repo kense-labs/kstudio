@@ -2,6 +2,7 @@
 // Packages KStudio Installer.app (and optional signed/notarized .dmg) on macOS:
 //   bun port/tools/package-installer
 // Env:
+//   ARCH                 arm64 or x64, as in package-app (default the host architecture)
 //   OUT                  Output .app path (default native/target/KStudio Installer.app)
 //   EMBED_PAYLOAD        Optional path to KStudio.zip or KStudio.app embedded in Contents/Resources/
 //   DMG                  Set to 1 to emit a compressed UDZO .dmg beside the .app (signed with IDENTITY)
@@ -10,7 +11,7 @@
 //   NOTARY_PROFILE       Keychain profile name created with `xcrun notarytool store-credentials`
 //   ASC_KEY_PATH / ASC_KEY_ID / ASC_ISSUER_ID   Alternative: App Store Connect API key credentials
 //   APPLE_ID / APPLE_TEAM_ID / APPLE_APP_PASSWORD  Alternative: Apple ID + app-specific password
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 if (process.platform !== 'darwin') {
@@ -57,9 +58,19 @@ if (notarize && identity === '-') {
 	throw new Error('NOTARIZE=1 requires a Developer ID Application signing IDENTITY (not ad-hoc "-")');
 }
 
-const binary = join(root, 'native/target/release/kstudio-installer');
+const arch = process.env.ARCH ?? process.arch;
+if (arch !== 'arm64' && arch !== 'x64') {
+	throw new Error(`Invalid installer ARCH: ${arch}`);
+}
+const machine = arch === 'x64' ? 'x86_64' : 'arm64';
+const target = arch === process.arch ? '' : `${machine === 'arm64' ? 'aarch64' : machine}-apple-darwin`;
+const binary = join(root, 'native/target', target, 'release/kstudio-installer');
 if (!existsSync(binary)) {
-	throw new Error('Missing release binary native/target/release/kstudio-installer; run `cd native && cargo gc build --release -p installer` first.');
+	throw new Error(`Missing ${binary}. Build installer with cargo gc build --release -p installer${target ? ' --target ' + target : ''}`);
+}
+const actual = (await Bun.$`lipo -archs ${binary}`.text()).trim();
+if (actual !== machine) {
+	throw new Error(`Expected ${machine} installer, got ${actual}`);
 }
 
 rmSync(out, { recursive: true, force: true });
@@ -89,7 +100,7 @@ const plist = {
 	CFBundleIdentifier: 'com.kense.kstudio.installer',
 	CFBundleInfoDictionaryVersion: '6.0',
 	CFBundlePackageType: 'APPL',
-	CFBundleShortVersionString: '1.0.0',
+	CFBundleShortVersionString: JSON.parse(readFileSync(join(root, 'port/product.json'), 'utf8')).studioVersion,
 	CFBundleVersion: '1',
 	LSApplicationCategoryType: 'public.app-category.utilities',
 	LSMinimumSystemVersion: '13.0',

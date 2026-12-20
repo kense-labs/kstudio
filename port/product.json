@@ -25,7 +25,8 @@
 	"win32x64AppId": "{{CB74778B-6F4E-4BF0-B692-59EEA9730242}",
 	"darwinProfileUUID": "2AFF93C9-2068-4CCA-A6AE-1C80F9988B47",
 	"darwinProfilePayloadUUID": "B5EAB60A-01C3-484B-BD36-6F5A665F1B4E",
-	"release": 1,
+	"studioVersion": "0.3.32",
+	"release": 2,
 	"extensionEnabledApiProposals": {
 		"mrleemurray.theme-2026": [
 			"css"
