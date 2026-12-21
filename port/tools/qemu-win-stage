@@ -20,7 +20,13 @@ export KSTUDIO_WIN_RUNTIME="$HOME/tools/win-$KSTUDIO_WIN_ARCH"
 # Stock Windows 11 does not include the Visual C++ Redistributable.
 export RUSTFLAGS='-C target-feature=+crt-static'
 port/tools/fetch-ghostty-zig-packages
-(cd native && cargo gc xwin build --release --locked -p app --target x86_64-pc-windows-msvc --target aarch64-pc-windows-msvc)
+# Compile only the requested Windows target by default (avoiding duplicate dual-target compilation);
+# pass KSTUDIO_WIN_BATCH=1 when explicitly staging both architectures in a single shared pass.
+if [[ ${KSTUDIO_WIN_BATCH:-0} == 1 ]]; then
+  (cd native && cargo gc xwin build --release --locked -p app --target x86_64-pc-windows-msvc --target aarch64-pc-windows-msvc)
+else
+  (cd native && cargo gc xwin build --release --locked -p app --target "$triple")
+fi
 imports=$(llvm-readobj --coff-imports "$CARGO_TARGET_DIR/$triple/release/kstudio.exe")
 if grep -Eiq 'Name: (vcruntime|msvcp)[0-9]' <<<"$imports"; then
   echo 'Unexpected Visual C++ runtime dependency' >&2

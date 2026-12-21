@@ -1,0 +1,41 @@
+// KStudio Local Cross-Platform Build Infrastructure Config (.kact/build.kcl)
+// Zero secrets or machine-specific paths; resolves VM root via ${env.KACT_VM_ROOT}.
+
+project "kstudio" {
+  repo = "kense-labs/kstudio"
+  workflow = ".github/workflows/cross-build.yml"
+  version_source = "Cargo.toml"
+  targets = ["darwin-arm64", "darwin-x64", "win32-arm64", "win32-x64", "linux-arm64", "linux-x64"]
+}
+
+host {
+  ram_limit_gb = 32
+  reserve_host_gb = 7
+  max_guest_ram_gb = 13
+  max_parallel_vms = 2
+  max_parallel_native = 1
+  swap_pause_gb = 4
+  min_free_disk_gb = 30
+  vm_root = "${env.KACT_VM_ROOT}"
+}
+
+cross_route "linux-x64" {
+  compile_runner = "krun-arm64"
+  verify_runner = "krun-amd64"
+}
+
+cross_route "win32-arm64" {
+  compile_runner = "krun-arm64"
+  verify_runner = "win-arm64"
+}
+
+cross_route "win32-x64" {
+  compile_runner = "krun-arm64"
+  verify_runner = "win-x64"
+}
+
+release {
+  channel = "stable"
+  require_macos_signed = true
+  two_phase_feed_barrier = true
+}
