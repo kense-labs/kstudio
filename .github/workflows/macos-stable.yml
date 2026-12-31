@@ -4,6 +4,7 @@ on:
     branches: [release/kstudio-0.3.33]
     paths:
       - packaging/release/candidate.sha256
+      - .github/workflows/macos-stable.yml
       - packaging/release/approved.sha256
 permissions:
   contents: read
@@ -13,7 +14,7 @@ concurrency:
 jobs:
   stage:
     if: github.repository == 'kense-labs/kstudio' && startsWith(github.event.head_commit.message, 'Stage macOS 0.3.33')
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 80
     permissions:
       contents: write
