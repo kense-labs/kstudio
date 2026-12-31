@@ -9,7 +9,7 @@ ditto -x -k "$RUNNER_TEMP/KStudio-universal.zip" .
 app=KStudio.app
 bin="$app/Contents/MacOS/KStudio"
 test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.kense.kstudio
-test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 0.3.34
+test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 0.3.35
 test "$(lipo -archs "$bin")" = "x86_64 arm64"
 keychain="$RUNNER_TEMP/ks.keychain-db"
 key="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY_ID.p8"
@@ -46,14 +46,14 @@ notarize submit.zip "$app"
 spctl --assess --type execute -vv "$app"
 ditto "$app" "volume/$app"
 ln -s /Applications volume/Applications
-dmg=KStudio-0.3.34-universal.dmg
-hdiutil create -volname 'KStudio 0.3.34' -srcfolder volume -format UDZO -fs HFS+ "$dmg"
+dmg=KStudio-0.3.35-universal.dmg
+hdiutil create -volname 'KStudio 0.3.35' -srcfolder volume -format UDZO -fs HFS+ "$dmg"
 codesign --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$dmg"
 notarize "$dmg" "$dmg"
 spctl --assess --type open --context context:primary-signature -vv "$dmg"
 hdiutil verify "$dmg"
 mv "$dmg" dist/
-ditto -c -k --keepParent "$app" dist/KStudio-0.3.34-darwin-arm64.zip
-cp dist/KStudio-0.3.34-darwin-{arm64,x64}.zip
-tar -czf dist/KStudio-K-v0.3.34-darwin-arm64.tar.gz "$app"
-cp dist/KStudio-K-v0.3.34-darwin-{arm64,x64}.tar.gz
+ditto -c -k --keepParent "$app" dist/KStudio-0.3.35-darwin-arm64.zip
+cp dist/KStudio-0.3.35-darwin-{arm64,x64}.zip
+tar -czf dist/KStudio-K-v0.3.35-darwin-arm64.tar.gz "$app"
+cp dist/KStudio-K-v0.3.35-darwin-{arm64,x64}.tar.gz
