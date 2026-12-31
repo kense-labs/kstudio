@@ -7,7 +7,7 @@ lipo -create "$out/arm64" "$out/x64" -output "$out/universal"
 test "$(lipo -archs "$out/universal")" = "x86_64 arm64"
 xcrun vtool -show-build "$out/universal"
 for cpu in arm64 x86_64; do
-  arch -"$cpu" "$out/universal" --version | grep 'KStudio 0.3.33'
+  arch -"$cpu" "$out/universal" --version | grep 'KStudio 0.3.34'
 done
 cp "$out/universal" build/kstudio.next
 mv build/kstudio.next build/kstudio

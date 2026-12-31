@@ -1,15 +1,15 @@
-## KStudio 0.3.33 for macOS
+## KStudio 0.3.34 for macOS
 
-This release moves the macOS stable channel from Rust to the native K implementation. The Universal app supports Apple Silicon and Intel. Download the DMG, open it and drag KStudio to Applications. Version 0.3.32 can use Check for Updates.
+Fixes the K updater failing on long GitHub redirects when downloading checksums. Network diagnostics now omit query strings and skip paths that exceed the capture limit. The Universal app and disk image are signed with Developer ID and notarized by Apple.
 
-Save open files before updating. The new editor has a separate preferences and workspace format. Existing Rust profiles are left in place and are not imported automatically. Extension compatibility and feature coverage differ. Keep a copy of 0.3.32 if you depend on a specific extension. [Previous release and downloads](https://github.com/kense-labs/kstudio/releases/tag/v0.3.32).
+**Updating from 0.3.33** — Save your work and quit KStudio. Download [KStudio-0.3.34-universal.dmg](https://github.com/kense-labs/kstudio/releases/download/v0.3.34/KStudio-0.3.34-universal.dmg), open it, and drag KStudio into Applications, replacing the old app. This one-time manual upgrade avoids the download issue in the previous updater. Your profile is stored separately.
 
-Changes include a compact title bar, text selection and minimap fixes, image previews, stable input hints and revised settings and update controls. The app and DMG are signed with Developer ID and notarized by Apple. SHA256SUMS lists the download checksums.
+The 0.3.32 macOS updater can use Check for Updates. This switches from Rust to K. Existing Rust profiles are kept separately and are not imported automatically. Extension and feature support differ. Windows and Linux remain on 0.3.32.
 
-Linux and Windows remain on 0.3.32.
+## macOS 更新说明
 
-## macOS 升级说明
+修复纯 K 更新器下载校验文件时因 GitHub 重定向地址过长而报错的问题。网络诊断不再记录查询参数，路径超长时跳过记录。安装包同时支持 Apple Silicon 和 Intel，已完成 Developer ID 签名和 Apple 公证。
 
-本次将 macOS 稳定通道切换至纯 K 实现。安装包兼容 Apple Silicon 与 Intel。可从 0.3.32 检查更新，或打开 DMG 将 KStudio 拖至“应用程序”。
+**从 0.3.33 升级**请先保存文件并退出应用。下载上方 DMG，打开后将 KStudio 拖到“应用程序”并替换旧版。旧版更新器自身存在下载问题，需要手动安装这一次。用户配置独立保留。
 
-请先保存文件。新版使用独立格式，不会自动导入旧版设置和工作区。旧版配置保留，部分扩展和功能存在差异。依赖特定扩展的用户请保留 0.3.32 副本。Windows 和 Linux 仍使用 0.3.32。
+macOS 0.3.32 可以使用“检查更新”。从 Rust 版切换到纯 K 版时，旧配置独立保留，不自动导入，功能和扩展兼容性有所差异。Windows 和 Linux 保留 0.3.32。

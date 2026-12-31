@@ -1,7 +1,7 @@
 name: KStudio macOS stable
 on:
   push:
-    branches: [release/kstudio-0.3.33]
+    branches: [release/kstudio-0.3.34]
     paths:
       - packaging/release/candidate.sha256
       - .github/workflows/macos-stable.yml
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   stage:
-    if: github.repository == 'kense-labs/kstudio' && startsWith(github.event.head_commit.message, 'Stage macOS 0.3.33')
+    if: github.repository == 'kense-labs/kstudio' && startsWith(github.event.head_commit.message, 'Stage macOS 0.3.34')
     runs-on: macos-15
     timeout-minutes: 80
     permissions:
@@ -27,8 +27,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh release view v0.3.33 --json isDraft --jq .isDraft)" = true
-          gh release download v0.3.33 -p KStudio-universal.zip -D "$RUNNER_TEMP"
+          test "$(gh release view v0.3.34 --json isDraft --jq .isDraft)" = true
+          gh release download v0.3.34 -p KStudio-universal.zip -D "$RUNNER_TEMP"
           (cd "$RUNNER_TEMP" && shasum -a 256 -c "$GITHUB_WORKSPACE/packaging/release/candidate.sha256")
       - name: Sign with Developer ID and notarize the app and disk image
         env:
@@ -44,10 +44,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 packaging/release/feeds.py "$RUNNER_TEMP/signed/dist"
-          test "$(gh release view v0.3.33 --json isDraft --jq .isDraft)" = true
-          gh release upload v0.3.33 "$RUNNER_TEMP"/signed/dist/* --clobber
+          test "$(gh release view v0.3.34 --json isDraft --jq .isDraft)" = true
+          gh release upload v0.3.34 "$RUNNER_TEMP"/signed/dist/* --clobber
   publish:
-    if: github.repository == 'kense-labs/kstudio' && startsWith(github.event.head_commit.message, 'Publish verified macOS 0.3.33')
+    if: github.repository == 'kense-labs/kstudio' && startsWith(github.event.head_commit.message, 'Publish verified macOS 0.3.34')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -62,12 +62,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh release view v0.3.33 --json isDraft --jq .isDraft)" = true
-          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = v0.3.32
-          gh release download v0.3.33 -D "$RUNNER_TEMP/verified"
+          test "$(gh release view v0.3.34 --json isDraft --jq .isDraft)" = true
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = v0.3.33
+          gh release download v0.3.34 -D "$RUNNER_TEMP/verified"
           cd "$RUNNER_TEMP/verified"
           sha256sum -c "$GITHUB_WORKSPACE/packaging/release/approved.sha256"
           sha256sum -c SHA256SUMS
           diff <(ls -1A | sort) <(awk '{print $2}' "$GITHUB_WORKSPACE/packaging/release/approved.sha256" | sort)
-          gh release delete-asset v0.3.33 KStudio-universal.zip -y -R "$GITHUB_REPOSITORY"
-          gh release edit v0.3.33 --target "$GITHUB_SHA" --draft=false --latest -R "$GITHUB_REPOSITORY"
+          gh release delete-asset v0.3.34 KStudio-universal.zip -y -R "$GITHUB_REPOSITORY"
+          gh release edit v0.3.34 --target "$GITHUB_SHA" --draft=false --latest -R "$GITHUB_REPOSITORY"
