@@ -1,0 +1,14 @@
+KLOCK	1
+project	kstudio	.	0.3.35	dc050cdc7bc9e007fb6b76a54edd6407a6ddd104766af6a4b7ec141466b4ae5c
+git	kui	https://github.com/kense-labs/KUI	0.2.0	b5ff13b0976b011d55ace1d8c43695a1f148c201	570efba8e95cbd7fd6e9d1248cd4fe8ba21c6fd231601a1088f3f1834512b88d	b5ff13b0976b011d55ace1d8c43695a1f148c201
+git	kgpui	https://github.com/kense-labs/KGPUI	1.1.2	f61ea792c8bf672283e64e98170b00bacf19c476	903585ca643e148f2a28fbef6bc84ee26a30baad641117647b4fce828c308801	^1.1.2
+git	gfx	https://github.com/kense-labs/k-gfx	0.8.3	3edeb2736899346bb9d468f593c4b0b09c7fe69f	d3a72115ecf9b208ddda1067368794b08cc59c3b365a0ce4cd698659bd7fd9b7	main
+git	ui	https://github.com/kense-labs/k-ui	0.8.3	facf154d92726b506139a4d109bab4f38e54dbe7	06c7b08653ed56d9891fd06547e14d293410491e5d23db5e11f1e73537739484	main
+edge	0	1	run	b5ff13b0976b011d55ace1d8c43695a1f148c201
+edge	0	2	run	^1.1.2
+edge	0	3	run	main
+edge	0	4	run	main
+edge	1	2	run	^1.1.2
+edge	1	3	run	main
+edge	1	4	run	main
+checksum	a7da70b5d2715dcca4db1dd7750bccac82e0c3d7e8f4e479932ee0434baa04c7

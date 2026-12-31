@@ -1,0 +1,44 @@
+package {
+    name = "kstudio"
+    version = "0.3.35"
+    license = "MIT"
+    description = "KStudio -- Pure-K cross-platform code editor for macOS, Linux, and Windows."
+    edition = "2026"
+}
+
+toolchain { version = ">=0.8.3" }
+
+dependencies {
+    kui                   = { git = "kense-labs/KUI" ref = "b5ff13b0976b011d55ace1d8c43695a1f148c201" }
+    kgpui                 = { git = "kense-labs/KGPUI" version = "^1.1.2" }
+    gfx                   = { git = "kense-labs/k-gfx" ref = "main" }
+    ui                    = { git = "kense-labs/k-ui" ref = "main" }
+}
+
+dev_dependencies {}
+
+build { entry = "main.k" output = "build" }
+test { directory = "tests" }
+
+tasks {
+    dev = {
+        desc = "Build and launch the native desktop window on the current host"
+        run = ["make app", "python3 packaging/launch.py {{ARGS}}"]
+    }
+    build = {
+        desc = "Build the pure-K KStudio desktop binary for the current host"
+        run = ["make build"]
+    }
+    test = {
+        desc = "Run unit, headless UI, formal verification, and updater E2E tests"
+        run = ["make test"]
+    }
+    verify = {
+        desc = "Run native K formal verification on domain contracts"
+        run = ["make verify"]
+    }
+    smoke = {
+        desc = "Render headless SDL GPU screenshots of KStudio screens"
+        run = ["make smoke"]
+    }
+}

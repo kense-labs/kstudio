@@ -1,0 +1,13 @@
+name: KStudio macOS Universal
+on: workflow_dispatch
+jobs:
+  macos:
+    runs-on: self-hosted
+    steps:
+      - name: Verify and build both macOS architectures
+        run: bash packaging/release/build.sh
+  package:
+    runs-on: self-hosted
+    steps:
+      - name: Assemble verified macOS slices without recompiling
+        run: bash packaging/release/package.sh
