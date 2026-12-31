@@ -10,7 +10,7 @@ app=KStudio.app
 bin="$app/Contents/MacOS/KStudio"
 test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.kense.kstudio
 test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 0.3.33
-lipo -verify_arch arm64 x86_64 "$bin"
+test "$(lipo -archs "$bin")" = "x86_64 arm64"
 keychain="$RUNNER_TEMP/ks.keychain-db"
 key="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY_ID.p8"
 p12="$RUNNER_TEMP/signing.p12"
