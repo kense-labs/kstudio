@@ -14,7 +14,7 @@ concurrency:
 jobs:
   stage:
     if: github.repository == 'kense-labs/kstudio' && startsWith(github.event.head_commit.message, 'Stage macOS 0.3.34')
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 80
     permissions:
       contents: write
